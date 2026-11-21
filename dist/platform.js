@@ -1321,15 +1321,19 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
       await api.changePassword(a); m.close(); toast('تم تعيين كلمة المرور الجديدة', 'ok');
     });
   }
+  // مدارسيرا (المنصة الأم على madarisera.com أو ?db=core): نص الدخول وزخرفته بهوية مدارسيرا لا دينا
+  const ONMADA = () => (window.APP_CONFIG || {}).db === 'core' && !!window.MADARISERA_BRAND;
+  const MADA_DECO = '<svg class="deco" viewBox="0 0 120 120" aria-hidden="true" style="opacity:.28"><g fill="none" stroke="#3AB1DB" stroke-width="2"><path d="M25 92V61a9 9 0 0 1 18 0v31M51 92V49a9 9 0 0 1 18 0v43M77 92V61a9 9 0 0 1 18 0v31"/><path d="M21 92h78"/><circle cx="60" cy="25" r="8"/></g></svg>';
   function loginScreen(err = '') {
     $('#app').innerHTML = `
     ${DEMO ? '<div class="demo-banner">وضع التجربة — بيانات تجريبية في المتصفح فقط ولا تُحفظ</div>' : ''}
     <div class="login">
       <div class="art">
         <img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
-        <div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
-        <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>
-        <svg class="deco" viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
+        ${ONMADA() ? `<div class="nobrand"><h1>مدارسيرا<br>منصة المدرسة المتكاملة</h1><p>الخطط والجداول والحضور والاختبارات والتواصل مع أولياء الأمور — في مكان واحد، بهوية مدرستك.</p></div>
+        <div class="small nobrand" style="color:#8FD3EC">عصرٌ جديد لمدارسنا · madarisera.com</div>` : `<div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
+        <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>`}
+        ${ONMADA() ? MADA_DECO : ''}<svg class="deco"${ONMADA() ? ' style="display:none"' : ''} viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
       </div>
       <div class="form"><form class="box card" id="lf" autocomplete="on">
         <h2>تسجيل الدخول</h2><p class="sub">ادخل ببريدك المدرسي وكلمة المرور التي استلمتها من الإدارة.</p>
@@ -1553,7 +1557,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     let info = null; try { info = await api.joinInfo(code); } catch (e) { }
     const bad = !info;
     $('#app').innerHTML = `<div class="login"><div class="art"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
-      <div><h1>انضم إلى<br>منصة دينا</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div></div>
+      <div><h1>انضم إلى<br>منصة ${ONMADA() ? 'مدرستك' : 'دينا'}</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small${ONMADA() ? ' nobrand' : ''}" style="color:#8FB3D9">${ONMADA() ? 'عصرٌ جديد لمدارسنا · madarisera.com' : 'رحلتهم الكبرى... تبدأ من هنا'}</div></div>
       <div class="form"><form class="box card" id="jf">
         ${bad ? `<h2>الرابط غير صالح</h2><p class="sub">رابط الانضمام غير صحيح أو أوقفته الإدارة. اطلب رابطاً جديداً، أو سجّل الدخول إن كان لديك حساب.</p><a class="btn" href="${location.pathname}">تسجيل الدخول</a>` : `
         <h2>إنشاء حساب — ${esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}</p>
@@ -24487,13 +24491,18 @@ ${S.me.full_name}`;
   const STEPS = [['id', 'الهوية'], ['sec', 'الأقسام'], ['cls', 'الفصول'], ['tch', 'المعلمون'], ['stu', 'الطلاب'], ['go', 'الانطلاق']];
   const STAGES = [['رياض الأطفال', 'KG', ['الأول', 'الثاني', 'الثالث'], ['KG1', 'KG2', 'KG3']], ['الابتدائية', 'ابتدائي', ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'], ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس']], ['المتوسطة', 'متوسط', ['الأول', 'الثاني', 'الثالث'], ['أول', 'ثاني', 'ثالث']], ['الثانوية', 'ثانوي', ['الأول', 'الثاني', 'الثالث'], ['أول', 'ثاني', 'ثالث']]];
   const LABELS = { ar: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'], num: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], en: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] };
-  const PRESETS = [['الكحلي (الافتراضي)', { navy: '#082B5A', blue: '#005499', sky: '#3AB1DB', green: '#2E8B57' }], ['أخضر', { navy: '#0E3B2E', blue: '#1F6E45', sky: '#5BC48A', green: '#C9A44C' }], ['عنابي', { navy: '#4A1020', blue: '#7A1F35', sky: '#C9A44C', green: '#2E8B57' }], ['بنفسجي', { navy: '#2D1B4E', blue: '#5B3C99', sky: '#9D7FE0', green: '#2E8B57' }], ['فيروزي', { navy: '#06343D', blue: '#0E7C86', sky: '#3FC1C9', green: '#E0A32E' }]];
+  const ON_MADA = () => (window.APP_CONFIG || {}).db === 'core' && !!window.MADARISERA_BRAND;
+  const DEFC = () => ON_MADA() ? window.MADARISERA_BRAND.colors : BR().DINA.colors; // الألوان الافتراضية: مدارسيرا على المنصة، ودينا على منصة دينا
+  const PRESETS = [['مدارسيرا', { navy: '#0B2545', blue: '#0B5CAD', sky: '#3AB1DB', green: '#0DA9A6' }], ['الكحلي', { navy: '#082B5A', blue: '#005499', sky: '#3AB1DB', green: '#2E8B57' }], ['أخضر', { navy: '#0E3B2E', blue: '#1F6E45', sky: '#5BC48A', green: '#C9A44C' }], ['عنابي', { navy: '#4A1020', blue: '#7A1F35', sky: '#C9A44C', green: '#2E8B57' }], ['بنفسجي', { navy: '#2D1B4E', blue: '#5B3C99', sky: '#9D7FE0', green: '#2E8B57' }], ['فيروزي', { navy: '#06343D', blue: '#0E7C86', sky: '#3FC1C9', green: '#E0A32E' }]];
 
   // ---------- (١) تطبيق الهوية ----------
   let lastB = null, setupPushed = false;
   setInterval(() => {
     if (!S.school || !BR()) return;
-    const b = (S.school.settings || {}).brand || null, k = S.school.id + JSON.stringify(b);
+    let b = (S.school.settings || {}).brand || null; const k = S.school.id + JSON.stringify(b);
+    // على مدارسيرا: مدرسة لم تضبط هويتها بعد تظهر باسمها وشعار مدارسيرا — لا بهوية دينا أبداً
+    const MB = (window.APP_CONFIG || {}).db === 'core' && window.MADARISERA_BRAND;
+    if (MB && (!b || !b.name)) b = Object.assign({}, MB, b || {}, { name: S.school.name || MB.name, short: S.school.name || MB.short, app: MB.app, platform: MB.platform });
     if (k !== lastB) { lastB = k; BR().set(b, true); }
     const st = (S.school.settings || {}).setup;
     if (!setupPushed && own() && st && st.done === false && !/^#\/setup/.test(location.hash)) { setupPushed = true; location.hash = '#/setup'; }
@@ -24588,11 +24597,11 @@ ${S.me.full_name}`;
 
   // ----- ١ الهوية -----
   function sId(box, next) {
-    const D = BR().DINA, cur = Object.assign({}, (S.school.settings || {}).brand || {}), b = JSON.parse(JSON.stringify(cur)); b.colors = Object.assign({}, D.colors, b.colors); b.signers = Object.assign({}, b.signers || {});
+    const D = BR().DINA, cur = Object.assign({}, (S.school.settings || {}).brand || {}), b = JSON.parse(JSON.stringify(cur)); b.colors = Object.assign({}, DEFC(), b.colors); b.signers = Object.assign({}, b.signers || {});
     const isDinaNow = BR().isDina();
     const val = (k, def) => b[k] != null ? b[k] : def;
     box.innerHTML = `<div class="su-two"><div>
-      ${isDinaNow && !cur.name ? `<div class="sec-box nobrand" style="margin-bottom:10px"><b>هذه مدرستك الحالية بهوية دينا الافتراضية.</b><div class="small muted">أي تعديل هنا يغيّر هوية هذه المدرسة. للمدارس الجديدة تُضبط هويتها من حساب مديرها.</div></div>` : ''}
+      ${isDinaNow && !cur.name && !ON_MADA() ? `<div class="sec-box nobrand" style="margin-bottom:10px"><b>هذه مدرستك الحالية بهوية دينا الافتراضية.</b><div class="small muted">أي تعديل هنا يغيّر هوية هذه المدرسة. للمدارس الجديدة تُضبط هويتها من حساب مديرها.</div></div>` : ''}
       <div class="grid g2">
         <div class="field"><label for="bN">اسم المدرسة كاملاً</label><input class="in" id="bN" value="${esc(val('name', S.school.name || D.name))}"></div>
         <div class="field"><label for="bS">الاسم المختصر (يظهر في «منصة …»)</label><input class="in" id="bS" value="${esc(val('short', D.short))}"></div>
@@ -24619,7 +24628,7 @@ ${S.me.full_name}`;
     $$('[data-sg]', box).forEach(i => i.oninput = () => { b.signers[i.dataset.sg] = i.value.trim(); pv(); });
     $$('[data-rm]', box).forEach(x => x.onclick = () => { delete b[x.dataset.rm]; sId.__b = b; pv(); x.closest('.su-logo').querySelector('img').src = D[x.dataset.rm]; x.remove(); });
     $$('[data-up]', box).forEach(i => i.onchange = () => { const f = i.files[0]; if (!f) return; if (f.size > 2e6) return A.toast('الشعار أكبر من ٢ م.ب', 'err'); A.run(null, async () => { const url = await api.uploadAsset(f, { max: 800 }); b[i.dataset.up] = url; i.closest('.su-logo').querySelector('img').src = url; pv(); A.toast('رُفع الشعار — اضغط «حفظ الهوية»', 'ok'); }); });
-    const save = async () => { const out = JSON.parse(JSON.stringify(b)); const D2 = BR().DINA; if (JSON.stringify(out.colors) === JSON.stringify(D2.colors)) delete out.colors; Object.keys(out).forEach(k => { if (out[k] === '' || out[k] == null) delete out[k]; }); out.app = 'منصة ' + (out.short || D2.short); await saveSettings({ brand: out }); BR().set(out, true); };
+    const save = async () => { const out = JSON.parse(JSON.stringify(b)); const D2 = BR().DINA; if (JSON.stringify(out.colors) === JSON.stringify(DEFC())) delete out.colors; Object.keys(out).forEach(k => { if (out[k] === '' || out[k] == null) delete out[k]; }); out.app = 'منصة ' + (out.short || (ON_MADA() ? window.MADARISERA_BRAND.short : D2.short)); await saveSettings({ brand: out }); BR().set(out, true); };
     $('#bSv', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); A.toast('حُفظت الهوية وطُبّقت على المنصة', 'ok'); });
     $('#bNx', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); next('sec'); });
     pv();
@@ -24869,7 +24878,7 @@ ${S.me.full_name}`;
   V.schools = async function (root) {
     if (!own() || !PA()) { root.innerHTML = ''; location.hash = '#/home'; return; }
     A._scRoot = root; const t = A.LS.get('pc_t') || 'ov';
-    root.innerHTML = `<div class="card" style="padding-bottom:6px"><div class="head" style="margin-bottom:0"><div class="grow"><h2 style="margin:0">لوحة مالك المنصة</h2><p class="sub" style="margin:2px 0 0">كل المدارس ومستخدموها ومشكلاتها وتقاريرها في مكان واحد — لك وحدك. كل إجراء دعم يُسجَّل ويراه مالك المدرسة.</p></div><a class="btn ghost sm" href="index.html?demo=1" target="_blank" rel="noopener" title="نسخة كاملة ببيانات وهمية تعمل داخل المتصفح فقط — لا تستهلك القاعدة ولا تحفظ شيئاً">🧪 العرض التجريبي</a></div>
+    root.innerHTML = `<div class="card" style="padding-bottom:6px"><div class="head" style="margin-bottom:0"><div class="grow"><h2 style="margin:0">لوحة مالك المنصة</h2><p class="sub" style="margin:2px 0 0">كل المدارس ومستخدموها ومشكلاتها وتقاريرها في مكان واحد — لك وحدك. كل إجراء دعم يُسجَّل ويراه مالك المدرسة.</p></div><a class="btn ghost sm" href="index.html?demo=1" target="_blank" rel="noopener" title="نسخة كاملة ببيانات تجريبية تعمل داخل المتصفح فقط — لا تستهلك القاعدة ولا تحفظ شيئاً">🧪 العرض التجريبي</a></div>
       <div class="pc-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" aria-selected="${k === t}" class="${k === t ? 'on' : ''}" data-t="${k}">${n}<span class="bd" data-bd="${k}" hidden></span></button>`).join('')}</div></div><div id="pcB"></div>`;
     $$('[data-t]', root).forEach(b => b.onclick = () => { A.LS.set('pc_t', b.dataset.t); V.schools(root); });
     const box = $('#pcB', root);
@@ -24900,7 +24909,7 @@ ${S.me.full_name}`;
     $$('[data-ol]', root).forEach(b => b.onclick = () => A.run(b, async () => { if (!(await A.confirmBox('إنشاء رابط تفعيل جديد لمدير هذه المدرسة؟ يتوقف الرابط السابق.', 'إنشاء'))) return; const c = await api.rpc('platform_owner_link', { p_school: b.dataset.ol }); const link = location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + c; await navigator.clipboard.writeText(link).catch(() => { }); A.modal(`<h3>رابط التفعيل الجديد</h3><input class="in" readonly dir="ltr" value="${esc(link)}" onfocus="this.select()"><p class="small muted">نُسخ الرابط. أرسله لمدير المدرسة.</p>`); }));
   };
   function stateDlg(x) {
-    const p = Object.assign({ status: 'active', features: {} }, (x.platform || x.plat || {})); // الحفظ يدمج مع الموجود (sql/119) فلا تضيع علامة البيانات الوهمية
+    const p = Object.assign({ status: 'active', features: {} }, (x.platform || x.plat || {})); // الحفظ يدمج مع الموجود (sql/119) فلا تضيع علامة البيانات التجريبية
     const items = (A.NAV || []).filter(n => !['home', 'schools', 'setup', 'support'].includes(n[0]));
     const m = A.modal(`<h3>الحالة والميزات — ${esc(x.name)}</h3>
       <div class="field"><label>حالة المدرسة</label><div class="row" style="gap:12px"><label class="chk"><input type="radio" name="pst" value="active" ${!['suspended', 'archived'].includes(p.status) ? 'checked' : ''}> فعّالة</label><label class="chk"><input type="radio" name="pst" value="suspended" ${p.status === 'suspended' ? 'checked' : ''}> موقوفة (تظهر لهم رسالة، والبيانات محفوظة)</label>${x.mine ? '' : `<label class="chk"><input type="radio" name="pst" value="archived" ${p.status === 'archived' ? 'checked' : ''}> مؤرشفة (موقوفة ومخفية من القائمة)</label>`}</div></div>
@@ -25027,7 +25036,7 @@ ${S.me.full_name}`;
 /* ==== src/core/platform-links.js ==== */
 ;try{
 /* منصة دينا — امتداد لوحة مالك المنصة (للمنصة الأم فقط):
-   (١) «البيانات الوهمية» لكل مدرسة: توليد بيانات شبيهة بدينا ومسحها (RPC platform_demo_seed / platform_demo_clear — sql/118).
+   (١) «البيانات التجريبية» لكل مدرسة: توليد بيانات شبيهة بدينا ومسحها (RPC platform_demo_seed / platform_demo_clear — sql/118).
    (٢) تبويب «المنصات التابعة»: الاطلاع على منصة مستقلة (دينا أو غيرها) بقاعدتها الخاصة — قراءة فقط.
        يدخل المالك بحسابه في تلك المنصة مرة واحدة (جلسة منفصلة على هذا الجهاز)، فتُقرأ المؤشرات بصلاحياته هناك
        بعدّ الصفوف فقط (بلا تنزيل بيانات) — لا يُكتب شيء في قاعدتها ولا تُضاف لها أي دالة.
@@ -25054,7 +25063,7 @@ ${S.me.full_name}`;
   .dm-cnt div{background:#F4F7FB;border-radius:12px;padding:8px;text-align:center}.dm-cnt b{display:block;font-size:22px;color:var(--navy)}.dm-cnt span{font-size:12px;color:var(--muted)}
   `; document.head.appendChild(s); }
 
-  // =============== (١) البيانات الوهمية ===============
+  // =============== (١) البيانات التجريبية ===============
   const CNT = [['classes', 'فصلاً'], ['teachers', 'معلماً'], ['students', 'طالباً'], ['weeks', 'أسبوعاً'], ['slots', 'حصة في الجدول'], ['entries', 'حصة في الخطط'], ['attendance', 'رصد حضور'], ['behaviors', 'سلوكاً']];
   const cntHtml = c => `<div class="dm-cnt">${CNT.filter(([k]) => c && c[k] != null).map(([k, n]) => `<div><b>${AR(c[k])}</b><span>${n}</span></div>`).join('')}</div>`;
   const prevActs = A.schoolCardActs;
@@ -25062,27 +25071,27 @@ ${S.me.full_name}`;
     if (prevActs) prevActs(root, L);
     $$('[data-acts]', root).forEach(row => { const x = L.find(s => s.id === row.dataset.acts); if (!x) return;
       const on = !!(((x.platform || {}).demo || {}).on);
-      row.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" data-dm="${x.id}">🎲 بيانات وهمية${on ? ' <span class="su-st new">مفعّلة</span>' : ''}</button>`); });
+      row.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" data-dm="${x.id}">🧪 بيانات تجريبية${on ? ' <span class="su-st new">مفعّلة</span>' : ''}</button>`); });
     $$('[data-dm]', root).forEach(b => b.onclick = () => demoDlg(L.find(s => s.id === b.dataset.dm)));
   };
   A.demoDlg = demoDlg;
   function demoDlg(x) {
     const dm = (x.platform || {}).demo || {};
     if (dm.on) {
-      const m = A.modal(`<h3>البيانات الوهمية — ${esc(x.name)}</h3><p class="sub">أُنشئت ${esc(A.fmtDT ? A.fmtDT(dm.at) : String(dm.at || '').slice(0, 16))}. تظهر في المنصة كأنها بيانات مدرسة حقيقية (فصول، معلمون بلا حسابات، طلاب، جدول معتمد، خطط، حضور، سلوك).</p>${cntHtml(dm.counts)}
-        <div class="pc-al i">المسح يحذف ما أنشأته البيانات الوهمية فقط. أي شيء أضفته بنفسك يبقى كما هو (مادة أو فصل دراسي مستخدَم في بياناتك لا يُحذف).</div>
-        <div class="acts"><button class="btn bad" id="dmClr">مسح البيانات الوهمية</button></div>`);
+      const m = A.modal(`<h3>البيانات التجريبية — ${esc(x.name)}</h3><p class="sub">أُنشئت ${esc(A.fmtDT ? A.fmtDT(dm.at) : String(dm.at || '').slice(0, 16))}. تظهر في المنصة كأنها بيانات مدرسة حقيقية (فصول، معلمون بلا حسابات، طلاب، جدول معتمد، خطط، حضور، سلوك).</p>${cntHtml(dm.counts)}
+        <div class="pc-al i">المسح يحذف ما أنشأته البيانات التجريبية فقط. أي شيء أضفته بنفسك يبقى كما هو (مادة أو فصل دراسي مستخدَم في بياناتك لا يُحذف).</div>
+        <div class="acts"><button class="btn bad" id="dmClr">مسح البيانات التجريبية</button></div>`);
       m.el.querySelector('#dmClr').onclick = ev => A.run(ev.currentTarget, async () => {
-        if (!(await A.confirmBox(`مسح كل البيانات الوهمية من «${esc(x.name)}»؟ المسح مباشر ولا رجعة فيه (لا تمر بسلة المحذوفات).`, 'مسح'))) return;
+        if (!(await A.confirmBox(`مسح كل البيانات التجريبية من «${esc(x.name)}»؟ المسح مباشر ولا رجعة فيه (لا تمر بسلة المحذوفات).`, 'مسح'))) return;
         const r = await api.rpc('platform_demo_clear', { p_school: x.id }); m.close();
         A.toast(`مُسحت: ${AR(r.classes || 0)} فصلاً، ${AR(r.teachers || 0)} معلماً، ${AR(r.students || 0)} طالباً`, 'ok'); afterChange(x);
       });
       return;
     }
     const real = (+x.students || 0) > 0 || (+x.classes || 0) > 0;
-    const m = A.modal(`<h3>توليد بيانات وهمية — ${esc(x.name)}</h3>
-      <p class="sub">تملأ المدرسة ببيانات شبيهة بمدارس دينا لتجربة المنصة كاملة أو عرضها: فصول من الرابع الابتدائي إلى الثالث الثانوي لكل قسم، معلمون بتخصصاتهم (بلا حسابات دخول)، طلاب، جدول دراسي معتمد بلا تعارض، خطط أسابيع سابقة وحالية وقادمة بحالات مختلفة، حضور يومي وسلوك. يمكن مسحها كلها بزر واحد.</p>
-      ${real ? '<div class="pc-al w">⚠️ في هذه المدرسة بيانات حالية. ستُضاف البيانات الوهمية بجانبها ولن تُمس بياناتك، لكن يُفضّل استخدامها في المدارس التجريبية فقط.</div>' : ''}
+    const m = A.modal(`<h3>توليد بيانات تجريبية — ${esc(x.name)}</h3>
+      <p class="sub">تملأ المدرسة ببيانات تجريبية واقعية لتجربة المنصة كاملة أو عرضها على العملاء (أسماء رباعية، أولياء أمور، حضور بأنماط مختلفة، سلوك بملاحظات): فصول من الرابع الابتدائي إلى الثالث الثانوي لكل قسم، معلمون بتخصصاتهم (بلا حسابات دخول)، طلاب، جدول دراسي معتمد بلا تعارض، خطط أسابيع سابقة وحالية وقادمة بحالات مختلفة، حضور يومي وسلوك. يمكن مسحها كلها بزر واحد.</p>
+      ${real ? '<div class="pc-al w">⚠️ في هذه المدرسة بيانات حالية. ستُضاف البيانات التجريبية بجانبها ولن تُمس بياناتك، لكن يُفضّل استخدامها في المدارس التجريبية فقط.</div>' : ''}
       <div class="dm-opt">
         <div class="field"><label for="dmK">فصول لكل صف</label><select class="in" id="dmK"><option value="1">فصل واحد</option><option value="2">فصلان (أ، ب)</option><option value="3">ثلاثة فصول</option></select></div>
         <div class="field"><label for="dmS">طلاب لكل فصل</label><select class="in" id="dmS">${[10, 15, 18, 20, 25, 30].map(n => `<option value="${n}" ${n === 18 ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
@@ -25096,7 +25105,7 @@ ${S.me.full_name}`;
     $$('select', m.el).forEach(s => s.onchange = est); est();
     m.el.querySelector('#dmGo').onclick = ev => A.run(ev.currentTarget, async () => {
       const c = await api.rpc('platform_demo_seed', { p_school: x.id, p_opts: { classes_per_grade: v('#dmK'), students: v('#dmS'), weeks_back: v('#dmW'), attendance_days: v('#dmA') } });
-      m.el.innerHTML = `<h3>✓ أُنشئت البيانات الوهمية</h3>${cntHtml(c)}${c.no_teacher ? `<div class="pc-al w">${AR(c.no_teacher)} حصة بلا معلم (يمكن إسنادها من استوديو الجداول).</div>` : ''}<p class="small muted">${x.mine ? 'أعد تحميل الصفحة لتظهر البيانات في منصتك.' : 'تظهر لمستخدمي هذه المدرسة عند دخولهم.'}</p><div class="acts">${x.mine ? '<button class="btn" id="dmRl">إعادة تحميل المنصة</button>' : '<button class="btn" id="dmOk">تم</button>'}</div>`;
+      m.el.innerHTML = `<h3>✓ أُنشئت البيانات التجريبية</h3>${cntHtml(c)}${c.no_teacher ? `<div class="pc-al w">${AR(c.no_teacher)} حصة بلا معلم (يمكن إسنادها من استوديو الجداول).</div>` : ''}<p class="small muted">${x.mine ? 'أعد تحميل الصفحة لتظهر البيانات في منصتك.' : 'تظهر لمستخدمي هذه المدرسة عند دخولهم.'}</p><div class="acts">${x.mine ? '<button class="btn" id="dmRl">إعادة تحميل المنصة</button>' : '<button class="btn" id="dmOk">تم</button>'}</div>`;
       const rl = m.el.querySelector('#dmRl'); if (rl) rl.onclick = () => location.reload();
       const ok = m.el.querySelector('#dmOk'); if (ok) ok.onclick = () => m.close();
       afterChange(x, true);

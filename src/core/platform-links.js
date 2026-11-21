@@ -1,5 +1,5 @@
 /* منصة دينا — امتداد لوحة مالك المنصة (للمنصة الأم فقط):
-   (١) «البيانات الوهمية» لكل مدرسة: توليد بيانات شبيهة بدينا ومسحها (RPC platform_demo_seed / platform_demo_clear — sql/118).
+   (١) «البيانات التجريبية» لكل مدرسة: توليد بيانات شبيهة بدينا ومسحها (RPC platform_demo_seed / platform_demo_clear — sql/118).
    (٢) تبويب «المنصات التابعة»: الاطلاع على منصة مستقلة (دينا أو غيرها) بقاعدتها الخاصة — قراءة فقط.
        يدخل المالك بحسابه في تلك المنصة مرة واحدة (جلسة منفصلة على هذا الجهاز)، فتُقرأ المؤشرات بصلاحياته هناك
        بعدّ الصفوف فقط (بلا تنزيل بيانات) — لا يُكتب شيء في قاعدتها ولا تُضاف لها أي دالة.
@@ -26,7 +26,7 @@
   .dm-cnt div{background:#F4F7FB;border-radius:12px;padding:8px;text-align:center}.dm-cnt b{display:block;font-size:22px;color:var(--navy)}.dm-cnt span{font-size:12px;color:var(--muted)}
   `; document.head.appendChild(s); }
 
-  // =============== (١) البيانات الوهمية ===============
+  // =============== (١) البيانات التجريبية ===============
   const CNT = [['classes', 'فصلاً'], ['teachers', 'معلماً'], ['students', 'طالباً'], ['weeks', 'أسبوعاً'], ['slots', 'حصة في الجدول'], ['entries', 'حصة في الخطط'], ['attendance', 'رصد حضور'], ['behaviors', 'سلوكاً']];
   const cntHtml = c => `<div class="dm-cnt">${CNT.filter(([k]) => c && c[k] != null).map(([k, n]) => `<div><b>${AR(c[k])}</b><span>${n}</span></div>`).join('')}</div>`;
   const prevActs = A.schoolCardActs;
@@ -34,27 +34,27 @@
     if (prevActs) prevActs(root, L);
     $$('[data-acts]', root).forEach(row => { const x = L.find(s => s.id === row.dataset.acts); if (!x) return;
       const on = !!(((x.platform || {}).demo || {}).on);
-      row.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" data-dm="${x.id}">🎲 بيانات وهمية${on ? ' <span class="su-st new">مفعّلة</span>' : ''}</button>`); });
+      row.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" data-dm="${x.id}">🧪 بيانات تجريبية${on ? ' <span class="su-st new">مفعّلة</span>' : ''}</button>`); });
     $$('[data-dm]', root).forEach(b => b.onclick = () => demoDlg(L.find(s => s.id === b.dataset.dm)));
   };
   A.demoDlg = demoDlg;
   function demoDlg(x) {
     const dm = (x.platform || {}).demo || {};
     if (dm.on) {
-      const m = A.modal(`<h3>البيانات الوهمية — ${esc(x.name)}</h3><p class="sub">أُنشئت ${esc(A.fmtDT ? A.fmtDT(dm.at) : String(dm.at || '').slice(0, 16))}. تظهر في المنصة كأنها بيانات مدرسة حقيقية (فصول، معلمون بلا حسابات، طلاب، جدول معتمد، خطط، حضور، سلوك).</p>${cntHtml(dm.counts)}
-        <div class="pc-al i">المسح يحذف ما أنشأته البيانات الوهمية فقط. أي شيء أضفته بنفسك يبقى كما هو (مادة أو فصل دراسي مستخدَم في بياناتك لا يُحذف).</div>
-        <div class="acts"><button class="btn bad" id="dmClr">مسح البيانات الوهمية</button></div>`);
+      const m = A.modal(`<h3>البيانات التجريبية — ${esc(x.name)}</h3><p class="sub">أُنشئت ${esc(A.fmtDT ? A.fmtDT(dm.at) : String(dm.at || '').slice(0, 16))}. تظهر في المنصة كأنها بيانات مدرسة حقيقية (فصول، معلمون بلا حسابات، طلاب، جدول معتمد، خطط، حضور، سلوك).</p>${cntHtml(dm.counts)}
+        <div class="pc-al i">المسح يحذف ما أنشأته البيانات التجريبية فقط. أي شيء أضفته بنفسك يبقى كما هو (مادة أو فصل دراسي مستخدَم في بياناتك لا يُحذف).</div>
+        <div class="acts"><button class="btn bad" id="dmClr">مسح البيانات التجريبية</button></div>`);
       m.el.querySelector('#dmClr').onclick = ev => A.run(ev.currentTarget, async () => {
-        if (!(await A.confirmBox(`مسح كل البيانات الوهمية من «${esc(x.name)}»؟ المسح مباشر ولا رجعة فيه (لا تمر بسلة المحذوفات).`, 'مسح'))) return;
+        if (!(await A.confirmBox(`مسح كل البيانات التجريبية من «${esc(x.name)}»؟ المسح مباشر ولا رجعة فيه (لا تمر بسلة المحذوفات).`, 'مسح'))) return;
         const r = await api.rpc('platform_demo_clear', { p_school: x.id }); m.close();
         A.toast(`مُسحت: ${AR(r.classes || 0)} فصلاً، ${AR(r.teachers || 0)} معلماً، ${AR(r.students || 0)} طالباً`, 'ok'); afterChange(x);
       });
       return;
     }
     const real = (+x.students || 0) > 0 || (+x.classes || 0) > 0;
-    const m = A.modal(`<h3>توليد بيانات وهمية — ${esc(x.name)}</h3>
-      <p class="sub">تملأ المدرسة ببيانات شبيهة بمدارس دينا لتجربة المنصة كاملة أو عرضها: فصول من الرابع الابتدائي إلى الثالث الثانوي لكل قسم، معلمون بتخصصاتهم (بلا حسابات دخول)، طلاب، جدول دراسي معتمد بلا تعارض، خطط أسابيع سابقة وحالية وقادمة بحالات مختلفة، حضور يومي وسلوك. يمكن مسحها كلها بزر واحد.</p>
-      ${real ? '<div class="pc-al w">⚠️ في هذه المدرسة بيانات حالية. ستُضاف البيانات الوهمية بجانبها ولن تُمس بياناتك، لكن يُفضّل استخدامها في المدارس التجريبية فقط.</div>' : ''}
+    const m = A.modal(`<h3>توليد بيانات تجريبية — ${esc(x.name)}</h3>
+      <p class="sub">تملأ المدرسة ببيانات تجريبية واقعية لتجربة المنصة كاملة أو عرضها على العملاء (أسماء رباعية، أولياء أمور، حضور بأنماط مختلفة، سلوك بملاحظات): فصول من الرابع الابتدائي إلى الثالث الثانوي لكل قسم، معلمون بتخصصاتهم (بلا حسابات دخول)، طلاب، جدول دراسي معتمد بلا تعارض، خطط أسابيع سابقة وحالية وقادمة بحالات مختلفة، حضور يومي وسلوك. يمكن مسحها كلها بزر واحد.</p>
+      ${real ? '<div class="pc-al w">⚠️ في هذه المدرسة بيانات حالية. ستُضاف البيانات التجريبية بجانبها ولن تُمس بياناتك، لكن يُفضّل استخدامها في المدارس التجريبية فقط.</div>' : ''}
       <div class="dm-opt">
         <div class="field"><label for="dmK">فصول لكل صف</label><select class="in" id="dmK"><option value="1">فصل واحد</option><option value="2">فصلان (أ، ب)</option><option value="3">ثلاثة فصول</option></select></div>
         <div class="field"><label for="dmS">طلاب لكل فصل</label><select class="in" id="dmS">${[10, 15, 18, 20, 25, 30].map(n => `<option value="${n}" ${n === 18 ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
@@ -68,7 +68,7 @@
     $$('select', m.el).forEach(s => s.onchange = est); est();
     m.el.querySelector('#dmGo').onclick = ev => A.run(ev.currentTarget, async () => {
       const c = await api.rpc('platform_demo_seed', { p_school: x.id, p_opts: { classes_per_grade: v('#dmK'), students: v('#dmS'), weeks_back: v('#dmW'), attendance_days: v('#dmA') } });
-      m.el.innerHTML = `<h3>✓ أُنشئت البيانات الوهمية</h3>${cntHtml(c)}${c.no_teacher ? `<div class="pc-al w">${AR(c.no_teacher)} حصة بلا معلم (يمكن إسنادها من استوديو الجداول).</div>` : ''}<p class="small muted">${x.mine ? 'أعد تحميل الصفحة لتظهر البيانات في منصتك.' : 'تظهر لمستخدمي هذه المدرسة عند دخولهم.'}</p><div class="acts">${x.mine ? '<button class="btn" id="dmRl">إعادة تحميل المنصة</button>' : '<button class="btn" id="dmOk">تم</button>'}</div>`;
+      m.el.innerHTML = `<h3>✓ أُنشئت البيانات التجريبية</h3>${cntHtml(c)}${c.no_teacher ? `<div class="pc-al w">${AR(c.no_teacher)} حصة بلا معلم (يمكن إسنادها من استوديو الجداول).</div>` : ''}<p class="small muted">${x.mine ? 'أعد تحميل الصفحة لتظهر البيانات في منصتك.' : 'تظهر لمستخدمي هذه المدرسة عند دخولهم.'}</p><div class="acts">${x.mine ? '<button class="btn" id="dmRl">إعادة تحميل المنصة</button>' : '<button class="btn" id="dmOk">تم</button>'}</div>`;
       const rl = m.el.querySelector('#dmRl'); if (rl) rl.onclick = () => location.reload();
       const ok = m.el.querySelector('#dmOk'); if (ok) ok.onclick = () => m.close();
       afterChange(x, true);

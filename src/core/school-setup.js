@@ -13,13 +13,18 @@
   const STEPS = [['id', 'الهوية'], ['sec', 'الأقسام'], ['cls', 'الفصول'], ['tch', 'المعلمون'], ['stu', 'الطلاب'], ['go', 'الانطلاق']];
   const STAGES = [['رياض الأطفال', 'KG', ['الأول', 'الثاني', 'الثالث'], ['KG1', 'KG2', 'KG3']], ['الابتدائية', 'ابتدائي', ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'], ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس']], ['المتوسطة', 'متوسط', ['الأول', 'الثاني', 'الثالث'], ['أول', 'ثاني', 'ثالث']], ['الثانوية', 'ثانوي', ['الأول', 'الثاني', 'الثالث'], ['أول', 'ثاني', 'ثالث']]];
   const LABELS = { ar: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'], num: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], en: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] };
-  const PRESETS = [['الكحلي (الافتراضي)', { navy: '#082B5A', blue: '#005499', sky: '#3AB1DB', green: '#2E8B57' }], ['أخضر', { navy: '#0E3B2E', blue: '#1F6E45', sky: '#5BC48A', green: '#C9A44C' }], ['عنابي', { navy: '#4A1020', blue: '#7A1F35', sky: '#C9A44C', green: '#2E8B57' }], ['بنفسجي', { navy: '#2D1B4E', blue: '#5B3C99', sky: '#9D7FE0', green: '#2E8B57' }], ['فيروزي', { navy: '#06343D', blue: '#0E7C86', sky: '#3FC1C9', green: '#E0A32E' }]];
+  const ON_MADA = () => (window.APP_CONFIG || {}).db === 'core' && !!window.MADARISERA_BRAND;
+  const DEFC = () => ON_MADA() ? window.MADARISERA_BRAND.colors : BR().DINA.colors; // الألوان الافتراضية: مدارسيرا على المنصة، ودينا على منصة دينا
+  const PRESETS = [['مدارسيرا', { navy: '#0B2545', blue: '#0B5CAD', sky: '#3AB1DB', green: '#0DA9A6' }], ['الكحلي', { navy: '#082B5A', blue: '#005499', sky: '#3AB1DB', green: '#2E8B57' }], ['أخضر', { navy: '#0E3B2E', blue: '#1F6E45', sky: '#5BC48A', green: '#C9A44C' }], ['عنابي', { navy: '#4A1020', blue: '#7A1F35', sky: '#C9A44C', green: '#2E8B57' }], ['بنفسجي', { navy: '#2D1B4E', blue: '#5B3C99', sky: '#9D7FE0', green: '#2E8B57' }], ['فيروزي', { navy: '#06343D', blue: '#0E7C86', sky: '#3FC1C9', green: '#E0A32E' }]];
 
   // ---------- (١) تطبيق الهوية ----------
   let lastB = null, setupPushed = false;
   setInterval(() => {
     if (!S.school || !BR()) return;
-    const b = (S.school.settings || {}).brand || null, k = S.school.id + JSON.stringify(b);
+    let b = (S.school.settings || {}).brand || null; const k = S.school.id + JSON.stringify(b);
+    // على مدارسيرا: مدرسة لم تضبط هويتها بعد تظهر باسمها وشعار مدارسيرا — لا بهوية دينا أبداً
+    const MB = (window.APP_CONFIG || {}).db === 'core' && window.MADARISERA_BRAND;
+    if (MB && (!b || !b.name)) b = Object.assign({}, MB, b || {}, { name: S.school.name || MB.name, short: S.school.name || MB.short, app: MB.app, platform: MB.platform });
     if (k !== lastB) { lastB = k; BR().set(b, true); }
     const st = (S.school.settings || {}).setup;
     if (!setupPushed && own() && st && st.done === false && !/^#\/setup/.test(location.hash)) { setupPushed = true; location.hash = '#/setup'; }
@@ -114,11 +119,11 @@
 
   // ----- ١ الهوية -----
   function sId(box, next) {
-    const D = BR().DINA, cur = Object.assign({}, (S.school.settings || {}).brand || {}), b = JSON.parse(JSON.stringify(cur)); b.colors = Object.assign({}, D.colors, b.colors); b.signers = Object.assign({}, b.signers || {});
+    const D = BR().DINA, cur = Object.assign({}, (S.school.settings || {}).brand || {}), b = JSON.parse(JSON.stringify(cur)); b.colors = Object.assign({}, DEFC(), b.colors); b.signers = Object.assign({}, b.signers || {});
     const isDinaNow = BR().isDina();
     const val = (k, def) => b[k] != null ? b[k] : def;
     box.innerHTML = `<div class="su-two"><div>
-      ${isDinaNow && !cur.name ? `<div class="sec-box nobrand" style="margin-bottom:10px"><b>هذه مدرستك الحالية بهوية دينا الافتراضية.</b><div class="small muted">أي تعديل هنا يغيّر هوية هذه المدرسة. للمدارس الجديدة تُضبط هويتها من حساب مديرها.</div></div>` : ''}
+      ${isDinaNow && !cur.name && !ON_MADA() ? `<div class="sec-box nobrand" style="margin-bottom:10px"><b>هذه مدرستك الحالية بهوية دينا الافتراضية.</b><div class="small muted">أي تعديل هنا يغيّر هوية هذه المدرسة. للمدارس الجديدة تُضبط هويتها من حساب مديرها.</div></div>` : ''}
       <div class="grid g2">
         <div class="field"><label for="bN">اسم المدرسة كاملاً</label><input class="in" id="bN" value="${esc(val('name', S.school.name || D.name))}"></div>
         <div class="field"><label for="bS">الاسم المختصر (يظهر في «منصة …»)</label><input class="in" id="bS" value="${esc(val('short', D.short))}"></div>
@@ -145,7 +150,7 @@
     $$('[data-sg]', box).forEach(i => i.oninput = () => { b.signers[i.dataset.sg] = i.value.trim(); pv(); });
     $$('[data-rm]', box).forEach(x => x.onclick = () => { delete b[x.dataset.rm]; sId.__b = b; pv(); x.closest('.su-logo').querySelector('img').src = D[x.dataset.rm]; x.remove(); });
     $$('[data-up]', box).forEach(i => i.onchange = () => { const f = i.files[0]; if (!f) return; if (f.size > 2e6) return A.toast('الشعار أكبر من ٢ م.ب', 'err'); A.run(null, async () => { const url = await api.uploadAsset(f, { max: 800 }); b[i.dataset.up] = url; i.closest('.su-logo').querySelector('img').src = url; pv(); A.toast('رُفع الشعار — اضغط «حفظ الهوية»', 'ok'); }); });
-    const save = async () => { const out = JSON.parse(JSON.stringify(b)); const D2 = BR().DINA; if (JSON.stringify(out.colors) === JSON.stringify(D2.colors)) delete out.colors; Object.keys(out).forEach(k => { if (out[k] === '' || out[k] == null) delete out[k]; }); out.app = 'منصة ' + (out.short || D2.short); await saveSettings({ brand: out }); BR().set(out, true); };
+    const save = async () => { const out = JSON.parse(JSON.stringify(b)); const D2 = BR().DINA; if (JSON.stringify(out.colors) === JSON.stringify(DEFC())) delete out.colors; Object.keys(out).forEach(k => { if (out[k] === '' || out[k] == null) delete out[k]; }); out.app = 'منصة ' + (out.short || (ON_MADA() ? window.MADARISERA_BRAND.short : D2.short)); await saveSettings({ brand: out }); BR().set(out, true); };
     $('#bSv', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); A.toast('حُفظت الهوية وطُبّقت على المنصة', 'ok'); });
     $('#bNx', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); next('sec'); });
     pv();

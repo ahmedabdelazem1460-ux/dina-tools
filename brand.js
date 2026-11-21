@@ -14,7 +14,8 @@
   let B = null, isDina = true;
   function build(src) {
     const s = clean(src);
-    const b = Object.assign({}, DINA, s, { colors: Object.assign({}, DINA.colors, clean(s.colors)) });
+    const MB = window.MADARISERA_BRAND && (window.APP_CONFIG || {}).db === 'core' ? window.MADARISERA_BRAND : null; // على مدارسيرا: الألوان الافتراضية ألوانها لا ألوان دينا
+    const b = Object.assign({}, DINA, s, { colors: Object.assign({}, MB ? MB.colors : DINA.colors, clean(s.colors)) });
     const same = !src || ((!s.short || s.short === DINA.short) && (!s.name || s.name === DINA.name));
     // مدرسة أخرى: لا تُرث أسماء موقّعي دينا ولا شعارها
     if (!same) { b.signers = Object.assign({ deputy: '', academic: '', principal: '' }, clean(s.signers)); ['logo', 'logoWhite', 'mark'].forEach(k => { if (!s[k]) b[k] = k === 'logo' ? (s.logoWhite || s.mark || '') : k === 'logoWhite' ? (s.logo || s.mark || '') : (s.logo || s.logoWhite || ''); });

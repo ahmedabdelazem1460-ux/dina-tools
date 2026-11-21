@@ -175,15 +175,19 @@
       await api.changePassword(a); m.close(); toast('تم تعيين كلمة المرور الجديدة', 'ok');
     });
   }
+  // مدارسيرا (المنصة الأم على madarisera.com أو ?db=core): نص الدخول وزخرفته بهوية مدارسيرا لا دينا
+  const ONMADA = () => (window.APP_CONFIG || {}).db === 'core' && !!window.MADARISERA_BRAND;
+  const MADA_DECO = '<svg class="deco" viewBox="0 0 120 120" aria-hidden="true" style="opacity:.28"><g fill="none" stroke="#3AB1DB" stroke-width="2"><path d="M25 92V61a9 9 0 0 1 18 0v31M51 92V49a9 9 0 0 1 18 0v43M77 92V61a9 9 0 0 1 18 0v31"/><path d="M21 92h78"/><circle cx="60" cy="25" r="8"/></g></svg>';
   function loginScreen(err = '') {
     $('#app').innerHTML = `
     ${DEMO ? '<div class="demo-banner">وضع التجربة — بيانات تجريبية في المتصفح فقط ولا تُحفظ</div>' : ''}
     <div class="login">
       <div class="art">
         <img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
-        <div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
-        <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>
-        <svg class="deco" viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
+        ${ONMADA() ? `<div class="nobrand"><h1>مدارسيرا<br>منصة المدرسة المتكاملة</h1><p>الخطط والجداول والحضور والاختبارات والتواصل مع أولياء الأمور — في مكان واحد، بهوية مدرستك.</p></div>
+        <div class="small nobrand" style="color:#8FD3EC">عصرٌ جديد لمدارسنا · madarisera.com</div>` : `<div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
+        <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>`}
+        ${ONMADA() ? MADA_DECO : ''}<svg class="deco"${ONMADA() ? ' style="display:none"' : ''} viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
       </div>
       <div class="form"><form class="box card" id="lf" autocomplete="on">
         <h2>تسجيل الدخول</h2><p class="sub">ادخل ببريدك المدرسي وكلمة المرور التي استلمتها من الإدارة.</p>
@@ -407,7 +411,7 @@
     let info = null; try { info = await api.joinInfo(code); } catch (e) { }
     const bad = !info;
     $('#app').innerHTML = `<div class="login"><div class="art"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
-      <div><h1>انضم إلى<br>منصة دينا</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div></div>
+      <div><h1>انضم إلى<br>منصة ${ONMADA() ? 'مدرستك' : 'دينا'}</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small${ONMADA() ? ' nobrand' : ''}" style="color:#8FB3D9">${ONMADA() ? 'عصرٌ جديد لمدارسنا · madarisera.com' : 'رحلتهم الكبرى... تبدأ من هنا'}</div></div>
       <div class="form"><form class="box card" id="jf">
         ${bad ? `<h2>الرابط غير صالح</h2><p class="sub">رابط الانضمام غير صحيح أو أوقفته الإدارة. اطلب رابطاً جديداً، أو سجّل الدخول إن كان لديك حساب.</p><a class="btn" href="${location.pathname}">تسجيل الدخول</a>` : `
         <h2>إنشاء حساب — ${esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}</p>

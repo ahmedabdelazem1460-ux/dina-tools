@@ -1,0 +1,21 @@
+{
+  "name": "مدارسيرا",
+  "short_name": "مدارسيرا",
+  "description": "مدارسيرا — منصة متكاملة لإدارة المدارس: الخطط والجداول والحضور والاختبارات والتواصل",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html?src=app",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#0B2545",
+  "icons": [
+    { "src": "assets/madarisera/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/madarisera/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/madarisera/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "id": "./index.html?app=madarisera",
+  "categories": ["education", "productivity"],
+  "orientation": "any",
+  "prefer_related_applications": false
+}

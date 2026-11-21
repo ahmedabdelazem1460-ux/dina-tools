@@ -9,7 +9,7 @@
     core: { supabaseUrl: 'https://jpdxzhpszcvzajmcjprm.supabase.co', supabaseKey: 'sb_publishable_PRSYVU-uzARBu1VejEvtjw_7jG7nnVT' }
   };
   // نطاقات المنصة الأم (تُضاف هنا عند ربط النطاق أو Cloudflare Pages)
-  var CORE_HOSTS = [/almenasa/i];
+  var CORE_HOSTS = [/almenasa/i, /madarisera/i];
   var db = 'dina', h = (location.hostname || '');
   try {
     var q = new URLSearchParams(location.search).get('db');
@@ -22,15 +22,33 @@
   }
   window.APP_CONFIG = { supabaseUrl: DBS[db].supabaseUrl, supabaseKey: DBS[db].supabaseKey, db: db };
   // هوية المنصة الأم قبل الدخول (شاشة الدخول وما قبل تحميل المدرسة) — بعد الدخول تُطبَّق هوية المدرسة نفسها
-  if (db === 'core') window.APP_CONFIG.brand = { name: 'المنصة', short: 'المنصة', nameEn: 'Almenasa', shortEn: 'Almenasa', app: 'المنصة', platform: 'المنصة — نظام إدارة المدارس' };
+  // هوية مدارسيرا (المنصة الأم) — شاشة الدخول وتطبيق الجوال، والافتراضي لأي مدرسة لم تضبط هويتها بعد
+  var MADA = { name: 'مدارسيرا', short: 'مدارسيرا', nameEn: 'Madarisera', shortEn: 'Madarisera', app: 'مدارسيرا', platform: 'مدارسيرا — منصة إدارة المدارس',
+    logo: './assets/madarisera/logo.svg', logoWhite: './assets/madarisera/logo_white.svg', mark: './assets/madarisera/mark.svg',
+    colors: { navy: '#0B2545', blue: '#0B5CAD', sky: '#3AB1DB', green: '#0DA9A6' }, signers: {} };
+  window.MADARISERA_BRAND = MADA;
+  if (db === 'core') {
+    window.APP_CONFIG.brand = MADA;
+    // تطبيق الجوال وأيقونة المتصفح بهوية مدارسيرا (لا هوية دينا) — يُضبط قبل أن يطلب المتصفح التثبيت
+    var swapHead = function () {
+      var set = function (sel, attr, val, make) { var el = document.querySelector(sel); if (!el && make) { el = document.createElement(make.tag); Object.keys(make.attrs).forEach(function (k) { el.setAttribute(k, make.attrs[k]); }); document.head.appendChild(el); } if (el) el.setAttribute(attr, val); };
+      set('link[rel="manifest"]', 'href', 'manifest-madarisera.webmanifest', { tag: 'link', attrs: { rel: 'manifest' } });
+      set('link[rel="apple-touch-icon"]', 'href', 'assets/madarisera/apple-touch-icon.png', { tag: 'link', attrs: { rel: 'apple-touch-icon' } });
+      set('link[rel="icon"]', 'href', 'assets/madarisera/mark.svg', { tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml' } });
+      set('meta[name="theme-color"]', 'content', '#0B2545', { tag: 'meta', attrs: { name: 'theme-color' } });
+      set('meta[name="apple-mobile-web-app-title"]', 'content', 'مدارسيرا', { tag: 'meta', attrs: { name: 'apple-mobile-web-app-title' } });
+      if (/دينا/.test(document.title)) document.title = 'مدارسيرا — منصة إدارة المدارس';
+    };
+    if (document.head) swapHead(); document.addEventListener('DOMContentLoaded', swapHead);
+  }
   window.APP_DBS = DBS; // للوحة مالك المنصة: الاطلاع على المنصات التابعة (قراءة فقط)
   // شارة صغيرة عند العمل على المنصة الأم حتى لا تختلط بمنصة دينا
   if (db === 'core') document.addEventListener('DOMContentLoaded', function () {
     var b = document.createElement('span');
     b.id = 'dbBadge'; b.className = 'nobrand'; b.setAttribute('role', 'note');
-    b.textContent = 'المنصة الأم'; b.title = 'أنت متصل بقاعدة المنصة الأم (منفصلة تماماً عن قاعدة دينا)';
+    b.textContent = 'مدارسيرا'; b.title = 'أنت على مدارسيرا (قاعدة منفصلة تماماً عن قاعدة دينا)';
     var st = document.createElement('style');
-    st.textContent = '#dbBadge{position:fixed;bottom:8px;left:8px;z-index:10002;background:#2E8B57;color:#fff;font:600 12px/1 inherit;padding:6px 10px;border-radius:999px;opacity:.92;pointer-events:none}@media (max-width:900px){#dbBadge{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);font-size:10px;padding:3px 8px}}@media print{#dbBadge{display:none}}';
+    st.textContent = '#dbBadge{position:fixed;bottom:8px;left:8px;z-index:10002;background:#0DA9A6;color:#fff;font:600 12px/1 inherit;padding:6px 10px;border-radius:999px;opacity:.92;pointer-events:none}@media (max-width:900px){#dbBadge{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);font-size:10px;padding:3px 8px}}@media print{#dbBadge{display:none}}';
     document.head.appendChild(st); document.body.appendChild(b);
   });
 })();

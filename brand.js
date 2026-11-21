@@ -33,6 +33,8 @@
   const mkPairs = () => {
     const ws = s => new RegExp('(?<![' + AR + '])' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![' + AR + '])', 'g');
     PAIRS = [[ws(DINA.platform), B.platform], [ws(DINA.name), B.name], [ws('مدارس دينا'), B.name], [ws(DINA.app), B.app], [/Dina International Schools/g, B.nameEn], [/Dina Platform/g, B.shortEn + ' Platform'], [ws('دينا'), B.short], [/\bDina\b/g, B.shortEn]];
+    // لا نستبدل بقيمة تحتوي الكلمة نفسها (مدرسة في اسمها «دينا»): كان النص يتضاعف بلا نهاية
+    PAIRS = PAIRS.filter(([, v]) => v && !/دينا|\bDina\b/.test(String(v)));
   };
   const fix = s => { if (isDina || !s || typeof s !== 'string' || !/دينا|Dina/.test(s)) return s; let t = s; PAIRS.forEach(([re, v]) => { t = t.replace(re, v); }); return t; };
   const LOGOS = [[/assets\/logo_white\.svg/, 'logoWhite'], [/assets\/logo\.svg/, 'logo'], [/assets\/mark\.svg/, 'mark']];
@@ -55,8 +57,8 @@
       if (n.nodeType === 3) { const p = n.parentElement; if (p && !SKIP(p) && /دينا|Dina/.test(n.nodeValue)) { const t = fix(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; } continue; }
       if (n.tagName === 'IMG') fixImg(n);
       if (n.tagName === 'IFRAME') hookFrame(n);
-      if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') { const ph = n.getAttribute('placeholder'); if (ph && /دينا|Dina/.test(ph)) n.setAttribute('placeholder', fix(ph)); continue; }
-      for (const a of ATTRS) { const v = n.getAttribute && n.getAttribute(a); if (v && /دينا|Dina/.test(v)) n.setAttribute(a, fix(v)); }
+      if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') { const ph = n.getAttribute('placeholder'); if (ph && /دينا|Dina/.test(ph)) { const t = fix(ph); if (t !== ph) n.setAttribute('placeholder', t); } continue; }
+      for (const a of ATTRS) { const v = n.getAttribute && n.getAttribute(a); if (v && /دينا|Dina/.test(v)) { const t = fix(v); if (t !== v) n.setAttribute(a, t); } } // لا نعيد كتابة القيمة نفسها (كانت تُحدث حلقة لا تنتهي مع «ديناميكي» وأمثالها)
     }
   }
   const observed = new WeakSet();
@@ -65,12 +67,12 @@
     const go = () => { walk(doc.body || doc.documentElement); if (doc.title) doc.title = fix(doc.title); colorize(doc); };
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', go); else go();
     try {
-      const mo = new (doc.defaultView || window).MutationObserver(ms => { for (const m of ms) { if (m.type === 'childList') m.addedNodes.forEach(walk); else if (m.type === 'characterData') walk(m.target); else if (m.type === 'attributes') walk(m.target); } if (doc.title && /دينا/.test(doc.title)) doc.title = fix(doc.title); });
+      const mo = new (doc.defaultView || window).MutationObserver(ms => { for (const m of ms) { if (m.type === 'childList') m.addedNodes.forEach(walk); else if (m.type === 'characterData') walk(m.target); else if (m.type === 'attributes') walk(m.target); } if (doc.title && /دينا/.test(doc.title)) { const t = fix(doc.title); if (t !== doc.title) doc.title = t; } });
       mo.observe(doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src', 'alt', 'title', 'placeholder', 'aria-label'] });
     } catch (_) { }
   }
   function hookFrame(f) {
-    const att = () => { try { const d = f.contentDocument; if (d) { observed.delete(d); observe(d); } } catch (_) { } };
+    const att = () => { try { const d = f.contentDocument; if (d && !observed.has(d)) observe(d); } catch (_) { } }; // مرة لكل مستند (كان يعيد المراقبة مع كل تغيير)
     if (!f.__brandHook) { f.__brandHook = 1; f.addEventListener('load', att); }
     att();
   }

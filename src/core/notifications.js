@@ -127,9 +127,10 @@
   const permOK = () => 'Notification' in window && Notification.permission === 'granted';
   async function osNotify(n) {
     if (!permOK() || S.realMe) return false;
-    const opts = { body: n.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'dina-' + n.id, dir: 'rtl', lang: 'ar', data: { link: n.link || '', id: n.id } };
-    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(n.title || 'منصة دينا', opts); return true; } } catch (_) { }
-    try { const x = new Notification(n.title || 'منصة دينا', opts); x.onclick = () => { window.focus(); openItem(n); x.close(); }; return true; } catch (_) { return false; }
+    const DB = window.DinaBrand, ic = DB && DB.icon ? DB.icon() : 'assets/icon-192.png', ttl = n.title || (DB && DB.appName ? DB.appName() : 'منصة دينا');
+    const opts = { body: n.body || '', icon: ic, badge: ic, tag: 'dina-' + n.id, dir: 'rtl', lang: 'ar', data: { link: n.link || '', id: n.id } };
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(ttl, opts); return true; } } catch (_) { }
+    try { const x = new Notification(ttl, opts); x.onclick = () => { window.focus(); openItem(n); x.close(); }; return true; } catch (_) { return false; }
   }
   function inPage(n) {
     const old = $('.nf-toastpush:not(#nfSoft)'); if (old) old.remove();

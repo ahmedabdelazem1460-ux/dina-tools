@@ -19,6 +19,8 @@
     const same = !src || ((!s.short || s.short === DINA.short) && (!s.name || s.name === DINA.name));
     // مدرسة أخرى: لا تُرث أسماء موقّعي دينا ولا شعارها
     if (!same) { b.signers = Object.assign({ deputy: '', academic: '', principal: '' }, clean(s.signers)); ['logo', 'logoWhite', 'mark'].forEach(k => { if (!s[k]) b[k] = k === 'logo' ? (s.logoWhite || s.mark || '') : k === 'logoWhite' ? (s.logo || s.mark || '') : (s.logo || s.logoWhite || ''); });
+      // على مدارسيرا: مدرسة لم ترفع شعاراً تأخذ شعار مدارسيرا (لا شعاراً مولَّداً ولا شعار دينا)
+      if (MB && !s.logo && !s.logoWhite && !s.mark) ['logo', 'logoWhite', 'mark'].forEach(k => { b[k] = MB[k]; });
       if (!s.app) b.app = 'منصة ' + b.short; if (!s.platform) b.platform = 'منصة ' + b.short + ' للتخطيط الدراسي'; if (!s.shortEn) b.shortEn = s.nameEn || b.short; if (!s.nameEn) b.nameEn = b.name; }
     else b.signers = Object.assign({}, DINA.signers, clean(s.signers));
     isDina = same; return b;
@@ -98,7 +100,10 @@
     },
     // معاينة دون حفظ (معالج التجهيز)
     preview: src => { const keep = B, kd = isDina; const r = build(src); r.logoOf = k => r[k] && !/^assets\//.test(r[k]) ? r[k] : (B = r, genLogo(k)); const out = Object.assign({}, r, { logo: r.logoOf('logo'), logoWhite: r.logoOf('logoWhite'), mark: r.logoOf('mark') }); B = keep; isDina = kd; return out; },
-    logoOf: k => isDina ? DINA[k] : logoOf(k)
+    logoOf: k => isDina ? DINA[k] : logoOf(k),
+    // أيقونة الإشعارات (صورة PNG): دينا ← أيقونتها، مدارسيرا ← أيقونتها، مدرسة رفعت شعاراً ← شعارها المصغّر
+    icon: () => { const core = (window.APP_CONFIG || {}).db === 'core'; if (isDina && !core) return 'assets/icon-192.png'; const m = B.mark || ''; if (m && !/^(\.\/)?assets\//.test(m)) return m; return core ? 'assets/madarisera/icon-192.png' : 'assets/icon-192.png'; },
+    appName: () => B.app || DINA.app
   };
   apply();
 })();

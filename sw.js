@@ -1,7 +1,9 @@
 /* منصة دينا — Service Worker: تثبيت كتطبيق، فتح أسرع، وعرض الإشعارات والضغط عليها.
    الاستراتيجية: الشبكة أولاً لكل شيء (حتى لا تظهر نسخة قديمة)، والمخزن احتياطي عند انقطاع الاتصال. */
-const CACHE = 'dina-v1';
-const SHELL = ['./', './index.html', './assets/logo_white.svg', './assets/icon-192.png'];
+const MADA = /almenasa|madarisera/i.test(self.location.hostname); // المنصة الأم مدارسيرا: أيقونتها واسمها
+const ICON = MADA ? 'assets/madarisera/icon-192.png' : 'assets/icon-192.png', APPN = MADA ? 'مدارسيرا' : 'منصة دينا';
+const CACHE = 'dina-v2';
+const SHELL = ['./', './index.html', './assets/logo_white.svg', './' + ICON];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -20,6 +22,6 @@ self.addEventListener('notificationclick', e => {
 });
 // جاهز لاستقبال Web Push لاحقاً (عند تفعيله من الخادم)
 self.addEventListener('push', e => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'منصة دينا', body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'منصة دينا', { body: d.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', dir: 'rtl', lang: 'ar', tag: 'dina-' + (d.id || Date.now()), data: { id: d.id, link: d.link || '' } }));
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: APPN, body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || APPN, { body: d.body || '', icon: ICON, badge: ICON, dir: 'rtl', lang: 'ar', tag: 'dina-' + (d.id || Date.now()), data: { id: d.id, link: d.link || '' } }));
 });

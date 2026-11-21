@@ -9223,6 +9223,13 @@ ${S.me.full_name}`;
 
   if (!document.getElementById('hm2css')) { const st = document.createElement('style'); st.id = 'hm2css'; st.textContent = `
 .hm-grp h2{display:flex;align-items:center;gap:8px}
+.hm-ge svg{width:18px;height:18px;color:#fff}
+.hm-fav{margin:0 0 18px}.hm-fav h2{font-size:15px;margin:0 0 8px;color:var(--muted)}
+.hm-fav-in{display:flex;flex-wrap:wrap;gap:8px}
+.hm-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;background:var(--card,#fff);border:1px solid var(--border);color:var(--ink);font-weight:800;text-decoration:none;transition:transform .2s,box-shadow .2s,border-color .2s}
+.hm-chip:hover{transform:translateY(-2px);border-color:var(--sky);box-shadow:0 10px 20px -14px rgba(8,43,90,.6)}
+.hm-chip:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.hm-chip .hm-ci{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--sky),var(--blue))}.hm-chip .hm-ci svg{width:16px;height:16px}
 .hm-ge{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:16px;background:linear-gradient(145deg,var(--ga),var(--gb));box-shadow:0 6px 12px -6px var(--gb)}
 .hm-gn{font-size:12px;font-weight:800;color:var(--gb);background:#fff;border:1px solid #e3eaf3;border-radius:20px;padding:0 8px;margin-inline-start:2px}
 .hm-grp .hm-ic{background:linear-gradient(145deg,var(--ga),var(--gb));box-shadow:0 8px 16px -8px var(--gb);position:relative;overflow:hidden}
@@ -9243,13 +9250,22 @@ ${S.me.full_name}`;
       have.has('classes') && A.anyPerm('review') ? ['بانتظار المراجعة', AR(toReview), 'حصة مُرسلة', 'classes'] : null,
       ['الرسائل', AR(unread), unread ? 'غير مقروءة' : 'لا جديد', 'inbox'],
     ].filter(Boolean);
-    const groups = GROUPS.map(([g, ks, ca, cb, em]) => [g, ks.filter(k => have.has(k)), ca, cb, em]).filter(([, ks]) => ks.length);
-    const other = items.filter(([k]) => !GROUPS.some(([, ks]) => ks.includes(k)));
+    // الأقسام نفسها في الشريط الجانبي (بأسمائها وألوانها وترتيبها الذي يحدده المالك) — وإلا المجموعات القديمة
+    const src = A.navGroups ? (() => {
+      const gs = A.navGroups().map(g => [g.label, g.keys.filter(k => k[0] !== '|'), g.ca || '#3AB1DB', g.cb || '#005499', (A.NAV_GI && A.NAV_GI[g.k]) || '✨']);
+      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app'];
+      if (A.NAV_HUB) gs.push(['إدارة النظام', A.NAV_HUB, '#9AA9BC', '#40526A', (A.NAV_GI && A.NAV_GI.sys) || '⚙️']);
+      return gs;
+    })() : GROUPS;
+    have.delete('sysadmin');
+    const groups = src.map(([g, ks, ca, cb, em]) => [g, ks.filter(k => have.has(k)), ca, cb, em]).filter(([, ks]) => ks.length);
+    const other = items.filter(([k]) => k !== 'sysadmin' && !src.some(([, ks]) => ks.includes(k)));
     if (other.length) groups.push(['المزيد', other.map(([k]) => k), '#3AB1DB', '#005499', '✨']);
     root.innerHTML = `<section class="hm-hero"><div class="hm-hero-in"><div><p class="hm-hi">${hello()}، ${esc(S.me.full_name)}</p><h1>منصة دينا للتخطيط الدراسي</h1><p class="hm-sub">${esc(S.school.name)} · ${esc(A.section().name)}${w ? ' · الأسبوع ' + esc(w.word) : ''}</p></div>
         <img src="assets/logo_white.svg" alt="" class="hm-logo"></div>
         <div class="hm-kpis">${kpis.map(([l, v, d, go]) => `<button class="hm-kpi" data-go="${go}"><span class="hm-kl">${l}</span><b>${v}</b><span class="hm-kd">${d}</span></button>`).join('')}</div></section>
       <div class="hm-tools"><input class="in" id="hmQ" type="search" placeholder="ابحث عن ميزة… (مثال: جدول، اختبار، تقرير)" aria-label="بحث في مزايا المنصة"><span class="small muted" id="hmN"></span></div>
+      ${(() => { const f = A.navFreq ? A.navFreq() : {}; const top = Object.keys(f).filter(k => have.has(k) && f[k] >= 2).sort((a, b) => f[b] - f[a]).slice(0, 6); return top.length >= 2 ? `<section class="hm-fav" aria-label="الأكثر استخداماً"><h2>الأكثر استخداماً</h2><div class="hm-fav-in">${top.map(k => `<a href="#/${k}" class="hm-chip"><span class="hm-ci">${A.HOME_ICO(k)}</span>${esc(have.get(k))}</a>`).join('')}</div></section>` : ''; })()}
       <div id="hmG">${groups.map(([g, ks, ca, cb, em]) => `<section class="hm-grp" style="--ga:${ca};--gb:${cb}"><h2><span class="hm-ge" aria-hidden="true">${em}</span>${g}<span class="hm-gn">${AR(ks.length)}</span></h2><div class="hm-grid">${ks.map(k => `<a class="hm-card" href="${ACT[k] ? '#/home' : '#/' + k}" ${ACT[k] ? `data-act="${k}" role="button"` : ''} data-k="${k}" data-s="${esc(have.get(k) + ' ' + (DESC[k] || ''))}"><span class="hm-ic">${A.HOME_ICO(k)}</span><b>${esc(have.get(k))}</b><span class="hm-d">${esc(DESC[k] || '')}</span><span class="hm-go" aria-hidden="true">←</span></a>`).join('')}</div></section>`).join('')}</div>`;
     $$('.hm-kpi', root).forEach(b => b.onclick = () => { if (b.dataset.go === 'inbox') { const ib = $('#inboxBtn'); if (ib) ib.click(); } else location.hash = '#/' + b.dataset.go; });
     $$('[data-act]', root).forEach(a => a.onclick = e => { e.preventDefault(); ACT[a.dataset.act][2](); });
@@ -25452,15 +25468,16 @@ ${S.me.full_name}`;
     sys: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     chev: SVG('<path d="M6 9l6 6 6-6"/>')
   };
+  // لكل قسم لونان (فاتح/داكن) يشترك فيهما الشريط الجانبي والصفحة الرئيسية
   const DEF_GROUPS = [
-    { k: 'today', label: 'اليوم الدراسي', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
-    { k: 'teach', label: 'التخطيط والتدريس', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
-    { k: 'assess', label: 'الواجبات والتقييم', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
-    { k: 'students', label: 'شؤون الطلاب', keys: ['stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
-    { k: 'comm', label: 'التواصل', keys: ['notify', 'pmsg', 'posts', 'pitems', 'pview'] },
-    { k: 'tt', label: 'الجداول والأنصبة', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
-    { k: 'quality', label: 'الإشراف والجودة', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
-    { k: 'platform', label: 'لوحة المنصة', keys: ['schools'] }
+    { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
+    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
+    { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
+    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
+    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'posts', 'pitems', 'pview'] },
+    { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
+    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
+    { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }
   ];
   const TOP = ['home'];                       // تبقى بلا قسم أعلى القائمة
   // بنود «إدارة النظام» ووصف كل بطاقة
@@ -25508,6 +25525,10 @@ ${S.me.full_name}`;
   .nav .ng-h:hover{background:var(--pale);color:var(--navy)}
   .nav .ng-h:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
   .nav .ng-h svg{width:20px;height:20px;flex:none}
+  .nav .ng-h>svg:first-child{color:var(--gc,currentColor)}
+  body[data-th]:not([data-th=classic]) .nav .ng-g[style] .ng-in>a:not(.on) svg{--ic1:var(--gca);--ic2:var(--gc)}
+  body[data-th]:not([data-th=classic]) .nav .ng-g[style] .ng-in>a:not(.on):hover svg{box-shadow:0 8px 14px -6px var(--gc)}
+  .nav .ng-g.has-on>.ng-in,.nav .ng-g.has-on .ng-in{border-inline-start-color:var(--gc,var(--border))}
   .nav .ng-h .ng-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav .ng-h .ng-c{margin-inline-start:auto;width:18px;height:18px;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
   .nav .ng-g.open>.ng-h .ng-c{transform:rotate(180deg)}
@@ -25588,6 +25609,7 @@ ${S.me.full_name}`;
         wrap.classList.toggle('open', open); wrap.classList.toggle('has-on', onHere);
         const cnt = items.reduce((s, x) => s + (x.querySelector && x.querySelector('.cnt') ? (+(x.querySelector('.cnt').textContent.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0) : 0), 0);
         const id = 'ngb-' + g.k;
+        if (g.cb) { wrap.style.setProperty('--gc', g.cb); wrap.style.setProperty('--gca', g.ca || g.cb); }
         wrap.innerHTML = `<button type="button" class="ng-h" aria-expanded="${open}" aria-controls="${id}" title="${esc(g.label)}">${icon || GI[g.k] || GI.other}<span class="ng-l">${esc(g.label)}</span><span class="ng-n" aria-label="عناصر تحتاج إجراء">${cnt ? AR(cnt) : ''}</span><span class="ng-c">${GI.chev}</span></button><div class="ng-b" id="${id}" role="group" aria-label="${esc(g.label)}"><div class="ng-in"></div></div>`;
         const inn = wrap.querySelector('.ng-in'); items.forEach(x => inn.appendChild(x));
         if (!open) items.forEach(x => x.tagName === 'A' && x.setAttribute('tabindex', '-1'));
@@ -25727,6 +25749,15 @@ ${S.me.full_name}`;
   }
   A.navEditor = editor;
   A.navGroups = groups;
+  A.NAV_HUB = HUB_KEYS;
+  A.NAV_GI = GI;
+  A.navHubOn = hubOn;
+  // الأكثر استخداماً (لكل مستخدم على جهازه) — تعرضه الصفحة الرئيسية
+  const FK = () => 'ng_freq_' + ((S.realMe || S.me || {}).id || '');
+  A.navFreq = () => { try { return JSON.parse(localStorage.getItem(FK()) || '{}'); } catch (_) { return {}; } };
+  const bump = () => { const k = S.view; if (!S.me || S.realMe || !k || k === 'home' || k === 'sysadmin') return; const f = A.navFreq(); f[k] = (f[k] || 0) + 1; const ks = Object.keys(f); if (ks.length > 60) ks.sort((a, b) => f[a] - f[b]).slice(0, ks.length - 60).forEach(x => delete f[x]); try { localStorage.setItem(FK(), JSON.stringify(f)); } catch (_) { } };
+  let lastBump = null;
+  window.addEventListener('hashchange', () => setTimeout(() => { if (S.view !== lastBump) { lastBump = S.view; bump(); } }, 60));
 
   // ---------- الربط ----------
   const navObs = new MutationObserver(() => { regroup(); crumb(); });

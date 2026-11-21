@@ -48,7 +48,7 @@
     b.id = 'dbBadge'; b.className = 'nobrand'; b.setAttribute('role', 'note');
     b.textContent = 'مدارسيرا'; b.title = 'أنت على مدارسيرا (قاعدة منفصلة تماماً عن قاعدة دينا)';
     var st = document.createElement('style');
-    st.textContent = '#dbBadge{position:fixed;bottom:8px;left:8px;z-index:10002;background:#0DA9A6;color:#fff;font:600 12px/1 inherit;padding:6px 10px;border-radius:999px;opacity:.92;pointer-events:none}@media (max-width:900px){#dbBadge{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 2px);left:50%;transform:translateX(-50%);font-size:10px;padding:3px 8px}}@media print{#dbBadge{display:none}}';
+    st.textContent = '#dbBadge{position:fixed;bottom:8px;left:8px;z-index:10002;background:#0DA9A6;color:#fff;font:600 12px/1 inherit;padding:6px 10px;border-radius:999px;opacity:.92;pointer-events:none}@media (max-width:900px){#dbBadge{display:none}}@media print{#dbBadge{display:none}}';
     document.head.appendChild(st); document.body.appendChild(b);
   });
 })();

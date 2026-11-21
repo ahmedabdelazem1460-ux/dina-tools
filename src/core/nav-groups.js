@@ -25,15 +25,16 @@
     sys: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     chev: SVG('<path d="M6 9l6 6 6-6"/>')
   };
+  // لكل قسم لونان (فاتح/داكن) يشترك فيهما الشريط الجانبي والصفحة الرئيسية
   const DEF_GROUPS = [
-    { k: 'today', label: 'اليوم الدراسي', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
-    { k: 'teach', label: 'التخطيط والتدريس', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
-    { k: 'assess', label: 'الواجبات والتقييم', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
-    { k: 'students', label: 'شؤون الطلاب', keys: ['stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
-    { k: 'comm', label: 'التواصل', keys: ['notify', 'pmsg', 'posts', 'pitems', 'pview'] },
-    { k: 'tt', label: 'الجداول والأنصبة', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
-    { k: 'quality', label: 'الإشراف والجودة', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
-    { k: 'platform', label: 'لوحة المنصة', keys: ['schools'] }
+    { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
+    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
+    { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
+    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
+    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'posts', 'pitems', 'pview'] },
+    { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
+    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
+    { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }
   ];
   const TOP = ['home'];                       // تبقى بلا قسم أعلى القائمة
   // بنود «إدارة النظام» ووصف كل بطاقة
@@ -81,6 +82,10 @@
   .nav .ng-h:hover{background:var(--pale);color:var(--navy)}
   .nav .ng-h:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
   .nav .ng-h svg{width:20px;height:20px;flex:none}
+  .nav .ng-h>svg:first-child{color:var(--gc,currentColor)}
+  body[data-th]:not([data-th=classic]) .nav .ng-g[style] .ng-in>a:not(.on) svg{--ic1:var(--gca);--ic2:var(--gc)}
+  body[data-th]:not([data-th=classic]) .nav .ng-g[style] .ng-in>a:not(.on):hover svg{box-shadow:0 8px 14px -6px var(--gc)}
+  .nav .ng-g.has-on>.ng-in,.nav .ng-g.has-on .ng-in{border-inline-start-color:var(--gc,var(--border))}
   .nav .ng-h .ng-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav .ng-h .ng-c{margin-inline-start:auto;width:18px;height:18px;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
   .nav .ng-g.open>.ng-h .ng-c{transform:rotate(180deg)}
@@ -161,6 +166,7 @@
         wrap.classList.toggle('open', open); wrap.classList.toggle('has-on', onHere);
         const cnt = items.reduce((s, x) => s + (x.querySelector && x.querySelector('.cnt') ? (+(x.querySelector('.cnt').textContent.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0) : 0), 0);
         const id = 'ngb-' + g.k;
+        if (g.cb) { wrap.style.setProperty('--gc', g.cb); wrap.style.setProperty('--gca', g.ca || g.cb); }
         wrap.innerHTML = `<button type="button" class="ng-h" aria-expanded="${open}" aria-controls="${id}" title="${esc(g.label)}">${icon || GI[g.k] || GI.other}<span class="ng-l">${esc(g.label)}</span><span class="ng-n" aria-label="عناصر تحتاج إجراء">${cnt ? AR(cnt) : ''}</span><span class="ng-c">${GI.chev}</span></button><div class="ng-b" id="${id}" role="group" aria-label="${esc(g.label)}"><div class="ng-in"></div></div>`;
         const inn = wrap.querySelector('.ng-in'); items.forEach(x => inn.appendChild(x));
         if (!open) items.forEach(x => x.tagName === 'A' && x.setAttribute('tabindex', '-1'));
@@ -300,6 +306,15 @@
   }
   A.navEditor = editor;
   A.navGroups = groups;
+  A.NAV_HUB = HUB_KEYS;
+  A.NAV_GI = GI;
+  A.navHubOn = hubOn;
+  // الأكثر استخداماً (لكل مستخدم على جهازه) — تعرضه الصفحة الرئيسية
+  const FK = () => 'ng_freq_' + ((S.realMe || S.me || {}).id || '');
+  A.navFreq = () => { try { return JSON.parse(localStorage.getItem(FK()) || '{}'); } catch (_) { return {}; } };
+  const bump = () => { const k = S.view; if (!S.me || S.realMe || !k || k === 'home' || k === 'sysadmin') return; const f = A.navFreq(); f[k] = (f[k] || 0) + 1; const ks = Object.keys(f); if (ks.length > 60) ks.sort((a, b) => f[a] - f[b]).slice(0, ks.length - 60).forEach(x => delete f[x]); try { localStorage.setItem(FK(), JSON.stringify(f)); } catch (_) { } };
+  let lastBump = null;
+  window.addEventListener('hashchange', () => setTimeout(() => { if (S.view !== lastBump) { lastBump = S.view; bump(); } }, 60));
 
   // ---------- الربط ----------
   const navObs = new MutationObserver(() => { regroup(); crumb(); });

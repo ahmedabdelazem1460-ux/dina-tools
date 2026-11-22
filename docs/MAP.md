@@ -9,9 +9,9 @@
 | 1 | `tpl_consts.js` | — | 8 | ثوابت قوالب التصدير (TPL) | — | — |
 | 2 | `export.js` | — | 35 | قوالب تصدير الخطة الأسبوعية PDF/Word بهوية المدرسة | — | — |
 | 3 | `api.js` | — | 18 | طبقة البيانات Supabase: list/ins/upd/ups/del/rpc/subscribe | — | — |
-| 4 | `demo.js` | — | 41 | وضع التجربة ?demo=1: نفس واجهة api في الذاكرة | — | — |
+| 4 | `demo.js` | — | 47 | وضع التجربة ?demo=1: نفس واجهة api في الذاكرة | — | — |
 | 5 | `bellcore.js` | — | 17 | نواة التوقيت الموحّدة DinaBell (المنصة + board.html) | — | — |
-| 6 | `src/core/core.js` | app.js | 105 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
+| 6 | `src/core/core.js` | app.js | 106 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
 | 7 | `src/core/order.js` | — | 2 | ترتيب منطقي موحّد للمراحل والصفوف والفصول والمواد: A.cmpCls / A.cmpSubj / A.cmpEntrySG (عرض فقط) | — | clsRank cmpCls cmpEntrySG cmpSubj gradeOrd stageIdx subjRank |
 | 8 | `src/plan/export-timetable-weeks-admin.js` | app2.js | 113 | التصدير، الجدول الدراسي، الأسابيع، الإدارة | admin export timetable weeks | _ttLoadRefresh _ttReqRefresh slotDialog verName verWhen |
 | 9 | `src/core/tools-dev.js` | app3.js | 18 | أداتا النصاب والجدول الآلي داخل المنصة + لوحة المطوّر | builder dev nisab | — |
@@ -37,7 +37,7 @@
 | 29 | `lijan3d.js` | — | 18 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
 | 30 | `src/assess/committees-pro.js` | — | 87 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
 | 31 | `src/core/activity.js` | app17.js | 10 | النشاط والدخول (للمالك) | activity reports | — |
-| 32 | `src/core/home.js` | app18.js | 14 | الصفحة الرئيسية V.home | home | HOME_ACT HOME_GROUPS HOME_ICO |
+| 32 | `src/core/home.js` | app18.js | 16 | الصفحة الرئيسية V.home | home | HOME_ACT HOME_GROUPS HOME_ICO |
 | 33 | `src/schedule/studio.js` | app19.js | 12 | استوديو الجداول والأنصبة V.studio (حاوية تبويبات) | studio | — |
 | 34 | `src/schedule/saved-versions.js` | app20.js | 10 | النسخ المحفوظة والحفظ السحابي للنصاب والتوزيع | nisab plan | addSnapshot readNisabAny snapshots |
 | 35 | `src/schedule/term-bridge.js` | — | 67 | ربط أدوات الجداول: نقل النصاب إلى التوزيع بمعالج (الفصل الأول/الثاني، مطابقة الفصول والمواد)، اقتراح المعلمين من إسناد الفصل الأول، استيراد معلمي المنصة للأداة الكلاسيكية، طباعة التوزيع والجداول A4 طولي/عرضي، ودليل إكمال جداول الفصل الثاني | builder nisab plan | _tbSuggest builderImport nisabTransfer planPrint planSuggest term2View |
@@ -108,5 +108,9 @@
 | 100 | `src/core/search.js` | — | 20 | البحث الشامل لكل الحسابات (Ctrl+K) ضمن الصلاحيات | — | globalSearch |
 | 101 | `src/core/staff-work.js` | — | 20 | متابعة الموظفين وأعمالهم V.staffwork (للمالك) | staffwork | — |
 | 102 | `src/core/people-merge.js` | — | 15 | دمج الحسابات المكررة وحذف الموظفين/الطلاب بأمان (للمالك) A.peopleDups A.peopleRemove — sql/111b | — | peopleDups peopleRemove |
-| 103 | `src/attendance/student360.js` | — | 32 | ملف الطالب الشامل ٣٦٠: A.student360(id) نافذة وصفحة V.s360 تجمع البيانات وولي الأمر والحضور اليومي وبالحصة والاختبارات الورقية والإلكترونية ونور والسلوك والإحالات والحالات والأعذار والتقارير والاستئذان والمقاييس والموهبة، خط زمني موحّد ومؤشر «يحتاج متابعة» وطباعة — قراءة فقط، مفتاح s360، وأي عنصر data-s360 يفتحه | s360 | s360OK student360 |
-| 104 | `src/core/ui-pro.js` | — | 27 | الواجهة الاحترافية: السمات (كلاسيكي/عمق ثلاثي الأبعاد/زجاجي/زخارف دينا) وأيقونات القائمة التفاعلية، لوحة المعلم home2 (الأسبوع أعلى الصفحة + أيقونات)، أيقونات الإشعارات ونوع new، «ما الجديد»، A.announceNew عند تفعيل ميزة — يجب أن تبقى آخر وحدة (تغلّف V.my) | — | THEMES announceNew applyTheme |
+| 103 | `src/core/school-setup.js` | — | 48 | المنتج متعدد المدارس: تطبيق هوية المدرسة DinaBrand بعد الدخول، «تجهيز المدرسة والهوية» V.setup للمالك (الهوية والشعارات والألوان والموقّعون، الأقسام، مولّد الفصول، استيراد المعلمين والطلاب من Excel/نور، الانطلاق)، و«المدارس والاشتراكات» V.schools لمدير المنصة (تجهيز مدرسة جديدة برابط تفعيل لمديرها) — sql/113 | setup | _scRoot isPlatformAdmin schoolsList schoolsRefresh |
+| 104 | `src/core/platform-console.js` | — | 39 | لوحة مالك المنصة V.schools (تغليف بتبويبات: نظرة عامة وتنبيهات، المدارس + الحالة والميزات ورابط تفعيل جديد، المستخدمون وآخر دخول، المشكلات: أخطاء تلقائية وبلاغات، تقارير الاستخدام)، تسجيل الأخطاء تلقائياً log_error، «الدعم الفني» V.support بمفتاح support، فرض إيقاف المدرسة وإخفاء أقسامها — sql/114 (للمنصة الأم فقط) | schools support | PC_TABS PC_VIEWS _scRoot pcDrill schoolCardActs |
+| 105 | `src/core/platform-links.js` | — | 25 | امتداد لوحة مالك المنصة: «البيانات الوهمية» لكل مدرسة (platform_demo_seed/clear — sql/118) وتبويب «المنصات التابعة» للاطلاع على منصة مستقلة مثل دينا بقاعدتها (دخول بحساب المالك فيها، عدّ فقط، قراءة فقط)، وزر «العرض التجريبي» ?demo=1 | — | demoDlg schoolCardActs |
+| 106 | `src/attendance/student360.js` | — | 32 | ملف الطالب الشامل ٣٦٠: A.student360(id) نافذة وصفحة V.s360 تجمع البيانات وولي الأمر والحضور اليومي وبالحصة والاختبارات الورقية والإلكترونية ونور والسلوك والإحالات والحالات والأعذار والتقارير والاستئذان والمقاييس والموهبة، خط زمني موحّد ومؤشر «يحتاج متابعة» وطباعة — قراءة فقط، مفتاح s360، وأي عنصر data-s360 يفتحه | s360 | s360OK student360 |
+| 107 | `src/core/nav-groups.js` | — | 31 | القائمة الجانبية المنظَّمة: أقسام قابلة للطي (اليوم الدراسي، التخطيط والتدريس، الواجبات والتقييم، شؤون الطلاب، التواصل، الجداول والأنصبة، الإشراف والجودة، لوحة المنصة) فوق رسم core دون تغيير أي رابط، و«إدارة النظام» V.sysadmin بطاقات تجمع الإدارة والصلاحيات وتخصيص صفحة المعلم والتجهيز والنشاط والأرشيف والمحذوفات والدعم والمطوّر مع شريط تنقّل داخلها، ومحرر ترتيب القائمة للمالك settings.nav {labels,order,hidden,move,mode}، وانتقالات الصفحات والأقسام، وتقسيم «المزيد» في الجوال | sysadmin | NAV_GI NAV_HUB navEditor navFreq navGroups navHubOn navOn |
+| 108 | `src/core/ui-pro.js` | — | 27 | الواجهة الاحترافية: السمات (كلاسيكي/عمق ثلاثي الأبعاد/زجاجي/زخارف دينا) وأيقونات القائمة التفاعلية، لوحة المعلم home2 (الأسبوع أعلى الصفحة + أيقونات)، أيقونات الإشعارات ونوع new، «ما الجديد»، A.announceNew عند تفعيل ميزة — يجب أن تبقى آخر وحدة (تغلّف V.my) | — | THEMES announceNew applyTheme |

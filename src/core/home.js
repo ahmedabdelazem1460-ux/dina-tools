@@ -42,6 +42,13 @@
 
   if (!document.getElementById('hm2css')) { const st = document.createElement('style'); st.id = 'hm2css'; st.textContent = `
 .hm-grp h2{display:flex;align-items:center;gap:8px}
+.hm-ge svg{width:18px;height:18px;color:#fff}
+.hm-fav{margin:0 0 18px}.hm-fav h2{font-size:15px;margin:0 0 8px;color:var(--muted)}
+.hm-fav-in{display:flex;flex-wrap:wrap;gap:8px}
+.hm-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;background:var(--card,#fff);border:1px solid var(--border);color:var(--ink);font-weight:800;text-decoration:none;transition:transform .2s,box-shadow .2s,border-color .2s}
+.hm-chip:hover{transform:translateY(-2px);border-color:var(--sky);box-shadow:0 10px 20px -14px rgba(8,43,90,.6)}
+.hm-chip:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.hm-chip .hm-ci{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--sky),var(--blue))}.hm-chip .hm-ci svg{width:16px;height:16px}
 .hm-ge{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:16px;background:linear-gradient(145deg,var(--ga),var(--gb));box-shadow:0 6px 12px -6px var(--gb)}
 .hm-gn{font-size:12px;font-weight:800;color:var(--gb);background:#fff;border:1px solid #e3eaf3;border-radius:20px;padding:0 8px;margin-inline-start:2px}
 .hm-grp .hm-ic{background:linear-gradient(145deg,var(--ga),var(--gb));box-shadow:0 8px 16px -8px var(--gb);position:relative;overflow:hidden}
@@ -62,13 +69,22 @@
       have.has('classes') && A.anyPerm('review') ? ['بانتظار المراجعة', AR(toReview), 'حصة مُرسلة', 'classes'] : null,
       ['الرسائل', AR(unread), unread ? 'غير مقروءة' : 'لا جديد', 'inbox'],
     ].filter(Boolean);
-    const groups = GROUPS.map(([g, ks, ca, cb, em]) => [g, ks.filter(k => have.has(k)), ca, cb, em]).filter(([, ks]) => ks.length);
-    const other = items.filter(([k]) => !GROUPS.some(([, ks]) => ks.includes(k)));
+    // الأقسام نفسها في الشريط الجانبي (بأسمائها وألوانها وترتيبها الذي يحدده المالك) — وإلا المجموعات القديمة
+    const src = (A.navGroups && (!A.navOn || A.navOn())) ? (() => {
+      const gs = A.navGroups().map(g => [g.label, g.keys.filter(k => k[0] !== '|'), g.ca || '#3AB1DB', g.cb || '#005499', (A.NAV_GI && A.NAV_GI[g.k]) || '✨']);
+      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app'];
+      if (A.NAV_HUB) gs.push(['إدارة النظام', A.NAV_HUB, '#9AA9BC', '#40526A', (A.NAV_GI && A.NAV_GI.sys) || '⚙️']);
+      return gs;
+    })() : GROUPS;
+    have.delete('sysadmin');
+    const groups = src.map(([g, ks, ca, cb, em]) => [g, ks.filter(k => have.has(k)), ca, cb, em]).filter(([, ks]) => ks.length);
+    const other = items.filter(([k]) => k !== 'sysadmin' && !src.some(([, ks]) => ks.includes(k)));
     if (other.length) groups.push(['المزيد', other.map(([k]) => k), '#3AB1DB', '#005499', '✨']);
     root.innerHTML = `<section class="hm-hero"><div class="hm-hero-in"><div><p class="hm-hi">${hello()}، ${esc(S.me.full_name)}</p><h1>منصة دينا للتخطيط الدراسي</h1><p class="hm-sub">${esc(S.school.name)} · ${esc(A.section().name)}${w ? ' · الأسبوع ' + esc(w.word) : ''}</p></div>
         <img src="assets/logo_white.svg" alt="" class="hm-logo"></div>
         <div class="hm-kpis">${kpis.map(([l, v, d, go]) => `<button class="hm-kpi" data-go="${go}"><span class="hm-kl">${l}</span><b>${v}</b><span class="hm-kd">${d}</span></button>`).join('')}</div></section>
       <div class="hm-tools"><input class="in" id="hmQ" type="search" placeholder="ابحث عن ميزة… (مثال: جدول، اختبار، تقرير)" aria-label="بحث في مزايا المنصة"><span class="small muted" id="hmN"></span></div>
+      ${(() => { const f = A.navFreq ? A.navFreq() : {}; const top = Object.keys(f).filter(k => have.has(k) && f[k] >= 2).sort((a, b) => f[b] - f[a]).slice(0, 6); return top.length >= 2 ? `<section class="hm-fav" aria-label="الأكثر استخداماً"><h2>الأكثر استخداماً</h2><div class="hm-fav-in">${top.map(k => `<a href="#/${k}" class="hm-chip"><span class="hm-ci">${A.HOME_ICO(k)}</span>${esc(have.get(k))}</a>`).join('')}</div></section>` : ''; })()}
       <div id="hmG">${groups.map(([g, ks, ca, cb, em]) => `<section class="hm-grp" style="--ga:${ca};--gb:${cb}"><h2><span class="hm-ge" aria-hidden="true">${em}</span>${g}<span class="hm-gn">${AR(ks.length)}</span></h2><div class="hm-grid">${ks.map(k => `<a class="hm-card" href="${ACT[k] ? '#/home' : '#/' + k}" ${ACT[k] ? `data-act="${k}" role="button"` : ''} data-k="${k}" data-s="${esc(have.get(k) + ' ' + (DESC[k] || ''))}"><span class="hm-ic">${A.HOME_ICO(k)}</span><b>${esc(have.get(k))}</b><span class="hm-d">${esc(DESC[k] || '')}</span><span class="hm-go" aria-hidden="true">←</span></a>`).join('')}</div></section>`).join('')}</div>`;
     $$('.hm-kpi', root).forEach(b => b.onclick = () => { if (b.dataset.go === 'inbox') { const ib = $('#inboxBtn'); if (ib) ib.click(); } else location.hash = '#/' + b.dataset.go; });
     $$('[data-act]', root).forEach(a => a.onclick = e => { e.preventDefault(); ACT[a.dataset.act][2](); });

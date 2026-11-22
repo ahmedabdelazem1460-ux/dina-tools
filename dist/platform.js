@@ -844,7 +844,24 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
       upd: (t, id, p) => wait(upd(t, id, p)),
       del: (t, id) => wait(del(t, r => r.id === id)),
       async ups(t, rows, on) { D[t] = D[t] || []; const keys = on.split(','); return wait(rows.map(r => { const x = D[t].find(y => keys.every(k => y[k] === r[k])); if (x) { Object.assign(x, r); return clone(x); } return ins(t, { school_id: D.schools[0].id, by_staff: meId, ...(t === 'paper_results' ? { token: Math.random().toString(16).slice(2, 18) } : {}), ...r }); })); },
-      async rpc(n, a) { if (n === 'edit_week_cell') { D.plan_entries = D.plan_entries || []; let e = D.plan_entries.find(x => x.week_id === a.p_week && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!e) { e = { id: uid(), week_id: a.p_week, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', status: 'empty', exec_status: 'pending' }; D.plan_entries.push(e); } Object.assign(e, { subject_id: a.p_subject, teacher_id: a.p_teacher, override: true }); if (a.p_content === 'clear') Object.assign(e, { topic: '', homework: '', note: '', status: 'empty' }); if (a.p_teacher && !D.memberships.some(m => m.staff_id === a.p_teacher)) D.memberships.push({ id: uid(), staff_id: a.p_teacher, section_id: (D.weeks.find(w => w.id === a.p_week) || {}).section_id, role: 'teacher' }); return wait({ ...e }); } if (n === 'game_host') { const g = find('games', a.p_game); if (a.p_act === 'next') { if (g.qi + 1 >= g.questions.length) g.state = 'end'; else { g.state = 'question'; g.qi = (g.qi ?? -1) + 1; g.q_started_at = new Date().toISOString(); } } else if (a.p_act === 'reveal') g.state = 'reveal'; else if (a.p_act === 'end') g.state = 'end'; else if (a.p_act === 'restart') { g.state = 'lobby'; g.qi = -1; D.game_answers = (D.game_answers || []).filter(x => x.game_id !== g.id); } return wait({ state: g.state, qi: g.qi, at: g.q_started_at, now: new Date().toISOString() }); } if (n === 'student_codes_list') { D.student_codes = D.student_codes || []; return wait((D.students || []).filter(x => x.class_id === a.p_class && x.active !== false).map(x => { const c = D.student_codes.find(k => k.student_id === x.id) || {}; return { id: x.id, name: x.full_name, no: x.student_no, phone: x.guardian_phone || '0551234567', code: c.code || null, active: c.active, last: c.last_login || null, logins: c.logins || 0 }; })); } if (n === 'student_codes_gen') { D.student_codes = D.student_codes || []; let k = 0; (D.students || []).filter(x => x.class_id === a.p_class && (!a.p_student || x.id === a.p_student)).forEach(x => { if (!a.p_student && D.student_codes.some(c => c.student_id === x.id)) return; D.student_codes = D.student_codes.filter(c => c.student_id !== x.id); const r = () => Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[01OIL]/g, 'K'); D.student_codes.push({ code: r() + '-' + r(), student_id: x.id, active: true, logins: 0 }); k++; }); return wait({ created: k }); } if (n === 'student_code_toggle') { const c = (D.student_codes || []).find(c => c.student_id === a.p_student); if (c) c.active = a.p_active; return wait(null); } if (n === 'save_duty') { upd('sections', a.p_section, { duty: a.p_duty }); return wait(a.p_duty); } if (n === 'duty_check') { D.duty_log = D.duty_log || []; const i = D.duty_log.findIndex(r => r.section_id === a.p_section && r.day === a.p_day && r.slot === a.p_slot && r.place === a.p_place && r.staff_id === a.p_staff); if (a.p_status === 'clear') { if (i >= 0) D.duty_log.splice(i, 1); return wait(null); } const row = { id: uid(), school_id: D.schools[0].id, section_id: a.p_section, day: a.p_day, slot: a.p_slot, place: a.p_place, staff_id: a.p_staff, status: a.p_status, sub_staff: a.p_sub, note: '', at: new Date().toISOString() }; if (i >= 0) D.duty_log[i] = row; else D.duty_log.push(row); return wait(row); } if (n === 'trash_list') return wait([{ batch: 1, deleted_at: new Date().toISOString(), deleted_by: null, main_tbl: 'weeks', main_label: 'الأسبوع التجريبي', n: 31, n_open: 31, tbls: { weeks: 1, plan_entries: 30 } }]); if (n === 'trash_restore') return wait({ restored: 31, failed: 0 }); if (n === 'trash_purge') return wait(1); if (n === 'calendar_apply') { let u = 0, c = 0; a.p_weeks.forEach(r => { const ws = D.weeks.filter(w => w.section_id === a.p_section && w.number === r.number); ws.forEach(w => { w.start_date = r.start; w.holidays = (w.holidays || []).filter(h => !h.auto && !r.holidays.some(x => x.day === h.day)).concat(r.holidays); u++; }); }); return wait({ updated: u, created: c, timetable: 0 }); } if (n === 'save_period_attendance') { const c = find('classes', a.p_class); D.period_attendance = D.period_attendance || []; const w = D.weeks.find(x => x.section_id === c.section_id && x.start_date <= a.p_day && a.p_day <= (() => { const d = new Date(x.start_date + 'T00:00:00'); d.setDate(d.getDate() + 6); return d.toISOString().slice(0, 10); })()); const di = new Date(a.p_day + 'T00:00:00').getDay(); const e = w && D.plan_entries.find(y => y.week_id === w.id && y.class_id === a.p_class && y.day === di && y.period === a.p_period) || {}; a.p_rows.forEach(r => { let x = D.period_attendance.find(y => y.student_id === r.s && y.day === a.p_day && y.period === a.p_period); if (!x) { x = { id: uid(), school_id: c.school_id || D.schools[0].id, section_id: c.section_id, class_id: a.p_class, student_id: r.s, day: a.p_day, period: a.p_period }; D.period_attendance.push(x); } Object.assign(x, { status: r.st, minutes: r.m ? +r.m : null, note: r.n || '', subject_id: e.subject_id || null, teacher_id: e.teacher_id || null, by_staff: (D._me || {}).id || null, updated_at: new Date().toISOString() }); }); return wait(a.p_rows.length); } if (n === 'week_quizzes') return wait(clone((D.quizzes || []).filter(z => z.week_id === a.p_week && z.status === 'published'))); if (n === 'sup_acknowledge') { const r = find('sup_records', a.p_id); Object.assign(r, { status: 'acknowledged', ack_at: new Date().toISOString(), ack_name: a.p_name, ack_signature: a.p_signature, ack_note: a.p_note }); } if (n === 'save_live_extra') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', link: '' }; D.live_entries.push(r); } r.extra = (a.p_extra || []).filter(x => (x.t || '').trim() || (x.u || '').trim()).slice(0, 12); return wait(clone(r)); } if (n === 'save_live_entry') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period }; D.live_entries.push(r); } Object.assign(r, { topic: (a.p_topic || '').trim(), homework: (a.p_homework || '').trim(), note: (a.p_note || '').trim(), link: (a.p_link || '').trim(), updated_at: new Date().toISOString() }); return wait(clone(r)); } return wait(null); },
+      async rpc(n, a) { if (n === 'is_platform_admin') return wait(!!(D.staff.find(x => x.id === meId) || {}).is_owner);
+        if (n === 'platform_schools') return wait(D.schools.map(sc => ({ id: sc.id, name: sc.name, brand: (sc.settings || {}).brand, setup: (sc.settings || {}).setup, plan: (sc.settings || {}).plan, mine: sc.id === D.schools[0].id, sections: D.sections.filter(x => x.school_id === sc.id).length, classes: D.classes.filter(c => D.sections.some(x => x.id === c.section_id && x.school_id === sc.id)).length, staff: D.staff.filter(x => x.school_id === sc.id).length, accounts: D.staff.filter(x => x.school_id === sc.id && x.user_id).length, students: (D.students || []).filter(x => x.school_id === sc.id).length, platform: (sc.settings || {}).platform, owners: D.staff.filter(x => x.school_id === sc.id && x.is_owner).map(x => ({ name: x.full_name, email: x.email, joined: !!x.user_id })), codes: D.join_codes.filter(j => j.owner_of === sc.id).map(j => j.code) })));
+        if (n === 'platform_school_plan') { const sc = D.schools.find(x => x.id === a.p_school); sc.settings = Object.assign({}, sc.settings, { plan: a.p_plan }); return wait(null); }
+        if (n === 'log_error') { (D.platform_errors = D.platform_errors || []).push(Object.assign({ id: D.platform_errors.length + 1, n: 1, last_at: new Date().toISOString(), resolved: false }, a.p)); return wait(null); }
+        if (n === 'platform_errors_list') { if (!D.platform_errors) D.platform_errors = [{ id: 1, msg: "Cannot read properties of undefined (reading 'name')", page: '#/weeks', n: 7, last_at: new Date().toISOString(), resolved: false, school: D.schools[0].name, who: 'أ. خالد الشهري', ver: '1795', stack: 'TypeError at platform.js:1234' }, { id: 2, msg: 'تعذّر حفظ الحضور', page: '#/attendance', n: 1, last_at: new Date(Date.now() - 864e5).toISOString(), resolved: true, school: D.schools[0].name }]; return wait(clone(D.platform_errors)); }
+        if (n === 'platform_error_set') { const e = (D.platform_errors || []).find(x => x.id === a.p_id); if (e) Object.assign(e, { resolved: a.p_resolved, note: a.p_note }); return wait(null); }
+        if (n === 'support_report') { if ((a.p.body || '').length < 5) throw new Error('اكتب وصفاً للمشكلة'); const r = { id: uid(), school_id: D.schools[0].id, staff_id: meId, body: a.p.body, shot: a.p.shot, page: a.p.page, status: 'open', created_at: new Date().toISOString() }; (D.support_reports = D.support_reports || []).unshift(r); return wait(r.id); }
+        if (n === 'platform_reports_list') return wait((D.support_reports || []).map(r => Object.assign({}, r, { school: D.schools[0].name, who: (D.staff.find(x => x.id === r.staff_id) || {}).full_name })));
+        if (n === 'platform_report_set') { const r = (D.support_reports || []).find(x => x.id === a.p_id); if (r) Object.assign(r, { status: a.p_status, reply: a.p_reply }); return wait(null); }
+        if (n === 'platform_users') return wait(D.staff.filter(x => x.school_id === a.p_school).map((x, i) => ({ id: x.id, name: x.full_name, email: x.email, owner: x.is_owner, active: x.active !== false, joined: !!x.user_id || x.is_owner, last_in: i % 3 ? new Date(Date.now() - i * 3 * 864e5).toISOString() : null, roles: D.memberships.filter(m => m.staff_id === x.id).map(m => m.role), acts30: (i * 7) % 40 })));
+        if (n === 'platform_usage') return wait(D.schools.map((sc, i) => ({ id: sc.id, name: sc.name, active_users: 9 - i * 4, actions: 320 - i * 200, plans: 210 - i * 150, attendance: 140, behaviors: 12, quizzes: 4, questions: 60, forms: 9, preps: 30, exams: 2, errors: i ? 0 : 8, reports: (D.support_reports || []).length })));
+        if (n === 'platform_demo_seed') { const sc = D.schools.find(x => x.id === a.p_school); const k = (a.p_opts || {}).classes_per_grade || 1, st = (a.p_opts || {}).students || 18, ns = D.sections.filter(x => x.school_id === sc.id).length || 1; const c = { classes: 9 * k * ns, teachers: 26 * ns, students: 9 * k * ns * st, weeks: 5 * ns, slots: 315 * k * ns, no_teacher: 0, entries: 1575 * k * ns, attendance: 1800 * ns, behaviors: 23 * ns }; sc.settings = Object.assign({}, sc.settings, { platform: Object.assign({}, (sc.settings || {}).platform, { demo: { on: true, at: new Date().toISOString(), counts: c } }) }); return wait(c); }
+        if (n === 'platform_demo_clear') { const sc = D.schools.find(x => x.id === a.p_school); const c = (((sc.settings || {}).platform || {}).demo || {}).counts || {}; sc.settings = Object.assign({}, sc.settings, { platform: Object.assign({}, (sc.settings || {}).platform, { demo: { on: false } }) }); return wait({ classes: c.classes, teachers: c.teachers, students: c.students, weeks: c.weeks }); }
+        if (n === 'platform_school_set') { const sc = D.schools.find(x => x.id === a.p_school); sc.settings = Object.assign({}, sc.settings, { platform: Object.assign({}, (sc.settings || {}).platform, a.p_platform) }); return wait(null); }
+        if (n === 'platform_usage_daily') { const out = [], f = new Date(a.p_from), t = new Date(a.p_to); let i = 0; for (let d = new Date(f); d <= t; d.setDate(d.getDate() + 1), i++) { const w = d.getDay() < 5 ? 1 : 0.1, r = k => Math.round((Math.sin(i * 1.7 + k) + 1.3) * w * (k + 3)); out.push({ d: d.toISOString().slice(0, 10), active_users: r(2), actions: r(9), plans: r(7), attendance: r(8), behaviors: r(1), quizzes: r(0), questions: r(2), forms: r(1), preps: r(3), exams: r(0), errors: i % 9 === 0 ? 1 : 0, reports: 0 }); } return wait(out); }
+        if (n === 'platform_owner_link') return wait('OWN' + Math.random().toString(36).slice(2, 10).toUpperCase());
+        if (n === 'school_provision') { const p = a.p || {}; if (!p.name || p.name.length < 3) throw new Error('اكتب اسم المدرسة'); if (!/@/.test((p.owner || {}).email || '')) throw new Error('بريد مدير المدرسة غير صحيح'); const sc = { id: uid(), name: p.name, term_label: p.term_label, settings: { brand: { name: p.name, short: p.short || p.name }, setup: { done: false }, plan: p.plan || {} } }; D.schools.push(sc); let first; (p.sections || []).forEach((x, i) => { const s2 = { id: uid(), school_id: sc.id, name: x.name, short_name: x.short_name, days: 5, periods: 7, sort: i }; D.sections.push(s2); first = first || s2.id; }); const st = { id: uid(), school_id: sc.id, full_name: p.owner.name, email: p.owner.email, is_owner: true, active: true }; D.staff.push(st); const code = 'OWN' + Math.random().toString(36).slice(2, 10).toUpperCase(); D.join_codes.push({ code, section_id: first, role: 'supervisor', active: true, uses: 0, owner_of: sc.id }); return wait({ school_id: sc.id, owner_id: st.id, code }); }
+        if (n === 'edit_week_cell') { D.plan_entries = D.plan_entries || []; let e = D.plan_entries.find(x => x.week_id === a.p_week && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!e) { e = { id: uid(), week_id: a.p_week, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', status: 'empty', exec_status: 'pending' }; D.plan_entries.push(e); } Object.assign(e, { subject_id: a.p_subject, teacher_id: a.p_teacher, override: true }); if (a.p_content === 'clear') Object.assign(e, { topic: '', homework: '', note: '', status: 'empty' }); if (a.p_teacher && !D.memberships.some(m => m.staff_id === a.p_teacher)) D.memberships.push({ id: uid(), staff_id: a.p_teacher, section_id: (D.weeks.find(w => w.id === a.p_week) || {}).section_id, role: 'teacher' }); return wait({ ...e }); } if (n === 'game_host') { const g = find('games', a.p_game); if (a.p_act === 'next') { if (g.qi + 1 >= g.questions.length) g.state = 'end'; else { g.state = 'question'; g.qi = (g.qi ?? -1) + 1; g.q_started_at = new Date().toISOString(); } } else if (a.p_act === 'reveal') g.state = 'reveal'; else if (a.p_act === 'end') g.state = 'end'; else if (a.p_act === 'restart') { g.state = 'lobby'; g.qi = -1; D.game_answers = (D.game_answers || []).filter(x => x.game_id !== g.id); } return wait({ state: g.state, qi: g.qi, at: g.q_started_at, now: new Date().toISOString() }); } if (n === 'student_codes_list') { D.student_codes = D.student_codes || []; return wait((D.students || []).filter(x => x.class_id === a.p_class && x.active !== false).map(x => { const c = D.student_codes.find(k => k.student_id === x.id) || {}; return { id: x.id, name: x.full_name, no: x.student_no, phone: x.guardian_phone || '0551234567', code: c.code || null, active: c.active, last: c.last_login || null, logins: c.logins || 0 }; })); } if (n === 'student_codes_gen') { D.student_codes = D.student_codes || []; let k = 0; (D.students || []).filter(x => x.class_id === a.p_class && (!a.p_student || x.id === a.p_student)).forEach(x => { if (!a.p_student && D.student_codes.some(c => c.student_id === x.id)) return; D.student_codes = D.student_codes.filter(c => c.student_id !== x.id); const r = () => Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[01OIL]/g, 'K'); D.student_codes.push({ code: r() + '-' + r(), student_id: x.id, active: true, logins: 0 }); k++; }); return wait({ created: k }); } if (n === 'student_code_toggle') { const c = (D.student_codes || []).find(c => c.student_id === a.p_student); if (c) c.active = a.p_active; return wait(null); } if (n === 'save_duty') { upd('sections', a.p_section, { duty: a.p_duty }); return wait(a.p_duty); } if (n === 'duty_check') { D.duty_log = D.duty_log || []; const i = D.duty_log.findIndex(r => r.section_id === a.p_section && r.day === a.p_day && r.slot === a.p_slot && r.place === a.p_place && r.staff_id === a.p_staff); if (a.p_status === 'clear') { if (i >= 0) D.duty_log.splice(i, 1); return wait(null); } const row = { id: uid(), school_id: D.schools[0].id, section_id: a.p_section, day: a.p_day, slot: a.p_slot, place: a.p_place, staff_id: a.p_staff, status: a.p_status, sub_staff: a.p_sub, note: '', at: new Date().toISOString() }; if (i >= 0) D.duty_log[i] = row; else D.duty_log.push(row); return wait(row); } if (n === 'trash_list') return wait([{ batch: 1, deleted_at: new Date().toISOString(), deleted_by: null, main_tbl: 'weeks', main_label: 'الأسبوع التجريبي', n: 31, n_open: 31, tbls: { weeks: 1, plan_entries: 30 } }]); if (n === 'trash_restore') return wait({ restored: 31, failed: 0 }); if (n === 'trash_purge') return wait(1); if (n === 'calendar_apply') { let u = 0, c = 0; a.p_weeks.forEach(r => { const ws = D.weeks.filter(w => w.section_id === a.p_section && w.number === r.number); ws.forEach(w => { w.start_date = r.start; w.holidays = (w.holidays || []).filter(h => !h.auto && !r.holidays.some(x => x.day === h.day)).concat(r.holidays); u++; }); }); return wait({ updated: u, created: c, timetable: 0 }); } if (n === 'save_period_attendance') { const c = find('classes', a.p_class); D.period_attendance = D.period_attendance || []; const w = D.weeks.find(x => x.section_id === c.section_id && x.start_date <= a.p_day && a.p_day <= (() => { const d = new Date(x.start_date + 'T00:00:00'); d.setDate(d.getDate() + 6); return d.toISOString().slice(0, 10); })()); const di = new Date(a.p_day + 'T00:00:00').getDay(); const e = w && D.plan_entries.find(y => y.week_id === w.id && y.class_id === a.p_class && y.day === di && y.period === a.p_period) || {}; a.p_rows.forEach(r => { let x = D.period_attendance.find(y => y.student_id === r.s && y.day === a.p_day && y.period === a.p_period); if (!x) { x = { id: uid(), school_id: c.school_id || D.schools[0].id, section_id: c.section_id, class_id: a.p_class, student_id: r.s, day: a.p_day, period: a.p_period }; D.period_attendance.push(x); } Object.assign(x, { status: r.st, minutes: r.m ? +r.m : null, note: r.n || '', subject_id: e.subject_id || null, teacher_id: e.teacher_id || null, by_staff: (D._me || {}).id || null, updated_at: new Date().toISOString() }); }); return wait(a.p_rows.length); } if (n === 'week_quizzes') return wait(clone((D.quizzes || []).filter(z => z.week_id === a.p_week && z.status === 'published'))); if (n === 'sup_acknowledge') { const r = find('sup_records', a.p_id); Object.assign(r, { status: 'acknowledged', ack_at: new Date().toISOString(), ack_name: a.p_name, ack_signature: a.p_signature, ack_note: a.p_note }); } if (n === 'save_live_extra') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', link: '' }; D.live_entries.push(r); } r.extra = (a.p_extra || []).filter(x => (x.t || '').trim() || (x.u || '').trim()).slice(0, 12); return wait(clone(r)); } if (n === 'save_live_entry') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period }; D.live_entries.push(r); } Object.assign(r, { topic: (a.p_topic || '').trim(), homework: (a.p_homework || '').trim(), note: (a.p_note || '').trim(), link: (a.p_link || '').trim(), updated_at: new Date().toISOString() }); return wait(clone(r)); } return wait(null); },
       resources: () => wait(clone(D.resources || (D.resources = []))),
       addResource: r => { D.resources = D.resources || []; const me = D.staff.find(x => x.id === meId) || {}; const x = { school_id: D.schools[0].id, created_by: meId, share_scope: 'all', ...r };
         if (!me.is_owner) { const p = Object.assign({ review: true, auto: 'none', trusted: [], trusted_scope: 'all', parents: false }, ((D.schools[0].settings || {}).res_policy) || {}); const tr = p.trusted.includes(meId), au = tr ? p.trusted_scope : p.auto; const ask = r.share_status === 'pending' || tr || p.review; x.share_status = ask ? (au !== 'none' ? 'shared' : 'pending') : 'private'; x.share_scope = ask && au !== 'none' ? au : 'all'; if (p.parents && x.visible_to_parents) { x.visible_to_parents = false; x.parents_req = true; } } else x.share_status = r.share_status || 'private';
@@ -1304,15 +1321,19 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
       await api.changePassword(a); m.close(); toast('تم تعيين كلمة المرور الجديدة', 'ok');
     });
   }
+  // مدارسيرا (المنصة الأم على madarisera.com أو ?db=core): نص الدخول وزخرفته بهوية مدارسيرا لا دينا
+  const ONMADA = () => (window.APP_CONFIG || {}).db === 'core' && !!window.MADARISERA_BRAND;
+  const MADA_DECO = '<svg class="deco" viewBox="0 0 120 120" aria-hidden="true" style="opacity:.28"><g fill="none" stroke="#3AB1DB" stroke-width="2"><path d="M25 92V61a9 9 0 0 1 18 0v31M51 92V49a9 9 0 0 1 18 0v43M77 92V61a9 9 0 0 1 18 0v31"/><path d="M21 92h78"/><circle cx="60" cy="25" r="8"/></g></svg>';
   function loginScreen(err = '') {
     $('#app').innerHTML = `
     ${DEMO ? '<div class="demo-banner">وضع التجربة — بيانات تجريبية في المتصفح فقط ولا تُحفظ</div>' : ''}
     <div class="login">
       <div class="art">
         <img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
-        <div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
-        <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>
-        <svg class="deco" viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
+        ${ONMADA() ? `<div class="nobrand"><h1>مدارسيرا<br>منصة المدرسة المتكاملة</h1><p>الخطط والجداول والحضور والاختبارات والتواصل مع أولياء الأمور — في مكان واحد، بهوية مدرستك.</p></div>
+        <div class="small nobrand" style="color:#8FD3EC">عصرٌ جديد لمدارسنا · madarisera.com</div>` : `<div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
+        <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>`}
+        ${ONMADA() ? MADA_DECO : ''}<svg class="deco"${ONMADA() ? ' style="display:none"' : ''} viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
       </div>
       <div class="form"><form class="box card" id="lf" autocomplete="on">
         <h2>تسجيل الدخول</h2><p class="sub">ادخل ببريدك المدرسي وكلمة المرور التي استلمتها من الإدارة.</p>
@@ -1536,7 +1557,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     let info = null; try { info = await api.joinInfo(code); } catch (e) { }
     const bad = !info;
     $('#app').innerHTML = `<div class="login"><div class="art"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
-      <div><h1>انضم إلى<br>منصة دينا</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div></div>
+      <div><h1>انضم إلى<br>منصة ${ONMADA() ? 'مدرستك' : 'دينا'}</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small${ONMADA() ? ' nobrand' : ''}" style="color:#8FB3D9">${ONMADA() ? 'عصرٌ جديد لمدارسنا · madarisera.com' : 'رحلتهم الكبرى... تبدأ من هنا'}</div></div>
       <div class="form"><form class="box card" id="jf">
         ${bad ? `<h2>الرابط غير صالح</h2><p class="sub">رابط الانضمام غير صحيح أو أوقفته الإدارة. اطلب رابطاً جديداً، أو سجّل الدخول إن كان لديك حساب.</p><a class="btn" href="${location.pathname}">تسجيل الدخول</a>` : `
         <h2>إنشاء حساب — ${esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}</p>
@@ -4391,9 +4412,10 @@ ${S.me.full_name}`;
   const permOK = () => 'Notification' in window && Notification.permission === 'granted';
   async function osNotify(n) {
     if (!permOK() || S.realMe) return false;
-    const opts = { body: n.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'dina-' + n.id, dir: 'rtl', lang: 'ar', data: { link: n.link || '', id: n.id } };
-    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(n.title || 'منصة دينا', opts); return true; } } catch (_) { }
-    try { const x = new Notification(n.title || 'منصة دينا', opts); x.onclick = () => { window.focus(); openItem(n); x.close(); }; return true; } catch (_) { return false; }
+    const DB = window.DinaBrand, ic = DB && DB.icon ? DB.icon() : 'assets/icon-192.png', ttl = n.title || (DB && DB.appName ? DB.appName() : 'منصة دينا');
+    const opts = { body: n.body || '', icon: ic, badge: ic, tag: 'dina-' + n.id, dir: 'rtl', lang: 'ar', data: { link: n.link || '', id: n.id } };
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(ttl, opts); return true; } } catch (_) { }
+    try { const x = new Notification(ttl, opts); x.onclick = () => { window.focus(); openItem(n); x.close(); }; return true; } catch (_) { return false; }
   }
   function inPage(n) {
     const old = $('.nf-toastpush:not(#nfSoft)'); if (old) old.remove();
@@ -9201,6 +9223,13 @@ ${S.me.full_name}`;
 
   if (!document.getElementById('hm2css')) { const st = document.createElement('style'); st.id = 'hm2css'; st.textContent = `
 .hm-grp h2{display:flex;align-items:center;gap:8px}
+.hm-ge svg{width:18px;height:18px;color:#fff}
+.hm-fav{margin:0 0 18px}.hm-fav h2{font-size:15px;margin:0 0 8px;color:var(--muted)}
+.hm-fav-in{display:flex;flex-wrap:wrap;gap:8px}
+.hm-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;background:var(--card,#fff);border:1px solid var(--border);color:var(--ink);font-weight:800;text-decoration:none;transition:transform .2s,box-shadow .2s,border-color .2s}
+.hm-chip:hover{transform:translateY(-2px);border-color:var(--sky);box-shadow:0 10px 20px -14px rgba(8,43,90,.6)}
+.hm-chip:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.hm-chip .hm-ci{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--sky),var(--blue))}.hm-chip .hm-ci svg{width:16px;height:16px}
 .hm-ge{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:16px;background:linear-gradient(145deg,var(--ga),var(--gb));box-shadow:0 6px 12px -6px var(--gb)}
 .hm-gn{font-size:12px;font-weight:800;color:var(--gb);background:#fff;border:1px solid #e3eaf3;border-radius:20px;padding:0 8px;margin-inline-start:2px}
 .hm-grp .hm-ic{background:linear-gradient(145deg,var(--ga),var(--gb));box-shadow:0 8px 16px -8px var(--gb);position:relative;overflow:hidden}
@@ -9221,13 +9250,22 @@ ${S.me.full_name}`;
       have.has('classes') && A.anyPerm('review') ? ['بانتظار المراجعة', AR(toReview), 'حصة مُرسلة', 'classes'] : null,
       ['الرسائل', AR(unread), unread ? 'غير مقروءة' : 'لا جديد', 'inbox'],
     ].filter(Boolean);
-    const groups = GROUPS.map(([g, ks, ca, cb, em]) => [g, ks.filter(k => have.has(k)), ca, cb, em]).filter(([, ks]) => ks.length);
-    const other = items.filter(([k]) => !GROUPS.some(([, ks]) => ks.includes(k)));
+    // الأقسام نفسها في الشريط الجانبي (بأسمائها وألوانها وترتيبها الذي يحدده المالك) — وإلا المجموعات القديمة
+    const src = (A.navGroups && (!A.navOn || A.navOn())) ? (() => {
+      const gs = A.navGroups().map(g => [g.label, g.keys.filter(k => k[0] !== '|'), g.ca || '#3AB1DB', g.cb || '#005499', (A.NAV_GI && A.NAV_GI[g.k]) || '✨']);
+      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app'];
+      if (A.NAV_HUB) gs.push(['إدارة النظام', A.NAV_HUB, '#9AA9BC', '#40526A', (A.NAV_GI && A.NAV_GI.sys) || '⚙️']);
+      return gs;
+    })() : GROUPS;
+    have.delete('sysadmin');
+    const groups = src.map(([g, ks, ca, cb, em]) => [g, ks.filter(k => have.has(k)), ca, cb, em]).filter(([, ks]) => ks.length);
+    const other = items.filter(([k]) => k !== 'sysadmin' && !src.some(([, ks]) => ks.includes(k)));
     if (other.length) groups.push(['المزيد', other.map(([k]) => k), '#3AB1DB', '#005499', '✨']);
     root.innerHTML = `<section class="hm-hero"><div class="hm-hero-in"><div><p class="hm-hi">${hello()}، ${esc(S.me.full_name)}</p><h1>منصة دينا للتخطيط الدراسي</h1><p class="hm-sub">${esc(S.school.name)} · ${esc(A.section().name)}${w ? ' · الأسبوع ' + esc(w.word) : ''}</p></div>
         <img src="assets/logo_white.svg" alt="" class="hm-logo"></div>
         <div class="hm-kpis">${kpis.map(([l, v, d, go]) => `<button class="hm-kpi" data-go="${go}"><span class="hm-kl">${l}</span><b>${v}</b><span class="hm-kd">${d}</span></button>`).join('')}</div></section>
       <div class="hm-tools"><input class="in" id="hmQ" type="search" placeholder="ابحث عن ميزة… (مثال: جدول، اختبار، تقرير)" aria-label="بحث في مزايا المنصة"><span class="small muted" id="hmN"></span></div>
+      ${(() => { const f = A.navFreq ? A.navFreq() : {}; const top = Object.keys(f).filter(k => have.has(k) && f[k] >= 2).sort((a, b) => f[b] - f[a]).slice(0, 6); return top.length >= 2 ? `<section class="hm-fav" aria-label="الأكثر استخداماً"><h2>الأكثر استخداماً</h2><div class="hm-fav-in">${top.map(k => `<a href="#/${k}" class="hm-chip"><span class="hm-ci">${A.HOME_ICO(k)}</span>${esc(have.get(k))}</a>`).join('')}</div></section>` : ''; })()}
       <div id="hmG">${groups.map(([g, ks, ca, cb, em]) => `<section class="hm-grp" style="--ga:${ca};--gb:${cb}"><h2><span class="hm-ge" aria-hidden="true">${em}</span>${g}<span class="hm-gn">${AR(ks.length)}</span></h2><div class="hm-grid">${ks.map(k => `<a class="hm-card" href="${ACT[k] ? '#/home' : '#/' + k}" ${ACT[k] ? `data-act="${k}" role="button"` : ''} data-k="${k}" data-s="${esc(have.get(k) + ' ' + (DESC[k] || ''))}"><span class="hm-ic">${A.HOME_ICO(k)}</span><b>${esc(have.get(k))}</b><span class="hm-d">${esc(DESC[k] || '')}</span><span class="hm-go" aria-hidden="true">←</span></a>`).join('')}</div></section>`).join('')}</div>`;
     $$('.hm-kpi', root).forEach(b => b.onclick = () => { if (b.dataset.go === 'inbox') { const ib = $('#inboxBtn'); if (ib) ib.click(); } else location.hash = '#/' + b.dataset.go; });
     $$('[data-act]', root).forEach(a => a.onclick = e => { e.preventDefault(); ACT[a.dataset.act][2](); });
@@ -12851,7 +12889,8 @@ ${S.me.full_name}`;
   if (!A.I.standby) A.I.standby = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-1a6 6 0 0 1 9-5.2"/><path d="M16 13l2 2 4-4"/><rect x="13" y="16" width="0" height="0"/></svg>';
   if (A.NAV && !A.NAV.some(n => n[0] === 'standby')) { const i = A.NAV.findIndex(n => n[0] === 'timetable'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['standby', 'حصص الانتظار', () => !!S.me && !S.me.is_owner && (can('view') || (A.tfeat && A.tfeat('sbsign')))]); }
 
-  const DEF_SIGS = () => [{ id: 'wk', title: 'وكيل المدرسة', name: 'أحمد رضوان المالكي', mode: 'blank' }, { id: 'ad', title: 'المدير الأكاديمي', name: 'أحمد عبد العظيم صلاح', mode: 'auto' }, { id: 'pr', title: 'مدير المدرسة', name: 'إبراهيم حسن الفيفي', mode: 'auto' }];
+  const SG = k => (window.DinaBrand ? DinaBrand.sig(k) : '');
+  const DEF_SIGS = () => [{ id: 'wk', title: 'وكيل المدرسة', name: SG('deputy'), mode: 'blank' }, { id: 'ad', title: 'المدير الأكاديمي', name: SG('academic'), mode: 'auto' }, { id: 'pr', title: 'مدير المدرسة', name: SG('principal'), mode: 'auto' }];
   const FORM_DEF = () => ({ title: 'نموذج تأمين حصص الانتظار', tsig: 'e', showRoster: false, note: '', sigs: DEF_SIGS() });
   const cfgOf = sec => { const c = Object.assign({ max: 24, per: 2, perDay: 2, excl: [], roster: {}, rules: {}, prio: 'first', coverDay: 2 }, sec.standby || {}); c.form = Object.assign(FORM_DEF(), c.form || {}); if (!Array.isArray(c.form.sigs)) c.form.sigs = DEF_SIGS(); c.rules = c.rules || {}; c.excl = c.excl || []; return c; };
   // قيود المعلم: mode normal|limit|last|never، perDay، perWeek، days[]، periods[]، why
@@ -18230,7 +18269,7 @@ ${S.me.full_name}`;
   const { S, api, $, $$, esc, AR } = A;
   const own = () => !!(S.me && S.me.is_owner && !S.realMe);
   const KEY = 'dsigs';
-  const DEF = () => [{ id: 'pr', title: 'مدير المدرسة', name: 'إبراهيم حسن الفيفي', img: '', keys: 'مدير المدرسة، قائد المدرسة' }];
+  const DEF = () => [{ id: 'pr', title: 'مدير المدرسة', name: (window.DinaBrand ? DinaBrand.sig('principal') : ''), img: '', keys: 'مدير المدرسة، قائد المدرسة' }];
   let LIB = null, LIBUSER = null;
   async function load(force) {
     if (!own()) return [];
@@ -21518,6 +21557,7 @@ ${S.me.full_name}`;
     ['games2', 'قوالب الألعاب الجديدة', 'ترتيب الحروف، فرقعة البالونات، الفرز، سباق الفريقين — ضمن طرق اللعب عند إنشاء لعبة.', '🎮', 'tch'],
     ['models3d', 'المجسمات التفاعلية', 'المجسمات الهندسية ونموذج الذرة والمجموعة الشمسية داخل المعامل الافتراضية.', '🧪', 'tch'],
     ['gifted', 'رعاية الموهوبين', 'الدليل المرجعي ونماذج الكشف والترشيح؛ يرى المعلم ترشيحاته فقط، والملفات كاملة للمالك ومن يُمنح «gifted» أو «counselor».', '⭐', 'adm'],
+    ['navgroups', 'القائمة المنظَّمة بالأقسام', 'القائمة الجانبية والرئيسية مقسّمة في أقسام ملوّنة قابلة للطي («اليوم الدراسي»، «التخطيط والتدريس»…) بدل القائمة الطويلة.', '🗂️', 'com'],
     ['home2', 'واجهة المعلم الجديدة', 'لوحة أعلى صفحة المعلم: الأسبوع الحالي وأيامه ونسبة الإنجاز وأيقونات تفاعلية للوصول السريع.', '🏠', 'com'],
     ['pcodes', 'حسابات أولياء الأمور والتصدير الشامل', 'تبويبات «أولياء الأمور» و«التصدير الشامل» في «حسابات الطلاب» لمن لديه صلاحية الحضور أو الإشراف: رمز لكل عائلة، وتصدير رموز المدرسة Excel وبطاقات.', '👨‍👩‍👧', 'adm'],
     ['pmsg', 'أولياء الأمور (رسائل وتقارير وتدريب)', 'صفحة «أولياء الأمور»: مراسلة خاصة مع أولياء الأمور، إرسال التقارير (تُعتمد من الإدارة إن فُعّل)، ونشر التدريبات من بنك الأسئلة لبوابة ولي الأمر.', '💬', 'com'],
@@ -21526,6 +21566,7 @@ ${S.me.full_name}`;
     ['clarify', 'طلبات التوضيح', 'صفحة «طلبات التوضيح»: يرى الموظف طلبات التوضيح الموجهة إليه من الإدارة ويرد عليها (تُفعَّل تلقائياً لمن يرسل له المالك طلباً إلا إن ألغى ذلك).', '❓', 'adm'],
     ['visits', 'الزيارات الصفية', 'صفحة «الزيارات الصفية» لمن مُنح «الزيارات» أو «الإشراف التربوي» (كالمدير والوكيل والمشرف): اختيار الفصل فتُحدَّد الحصة والمعلم والدرس من الجدول والخطة، وتقييم بالنموذج المختار وتوقيع المعلم.', '👁️', 'adm'],
     ['sbsign', 'حصص الانتظار المسندة إليّ والتوقيع', 'بند «حصص الانتظار» للمعلم: يرى الحصص التي أُسندت إليه بعد اعتماد تأمين اليوم، ويوقّع إلكترونياً أمام كل حصة فيظهر توقيعه في نموذج التأمين المعتمد.', '✍️', 'adm'],
+    ['support', 'الدعم الفني والبلاغات', 'صفحة يرسل منها الموظف بلاغاً بمشكلة أو اقتراح مع صورة للشاشة، ويتابع رد الدعم عليه.', '🛟', 'com'],
     ['s360', 'ملف الطالب الشامل', 'صفحة «ملف الطالب الشامل»: الحضور والتقييم والسلوك والإرشاد وولي الأمر لكل طالب في مكان واحد (المعلم يرى طلاب فصوله فقط، وفي حدود صلاحياته).', '🧑‍🎓', 'adm'],
     ['lijan', 'اللجان والمقاعد', 'صفحة «اللجان والمقاعد» لمن تمنحه «اللجان» من الصلاحيات: توزيع الطلاب على اللجان، الكروكي ثلاثي الأبعاد، الكشوف، ورابط أولياء الأمور.', '🏫', 'asm'],
     ['pitems', 'بنود أولياء الأمور', 'صفحة «بنود أولياء الأمور» لمن تمنحه «البنود» من الصلاحيات: إضافة مراجعات وأسئلة من البنك وملفات وروابط وفيديو لفصوله، وتُعتمد منك قبل النشر (حسب الإعدادات).', '📚', 'com'],
@@ -24640,6 +24681,768 @@ ${S.me.full_name}`;
 })();
 }catch(e){console.error('[dina] src/core/people-merge.js',e)}
 
+/* ==== src/core/school-setup.js ==== */
+;try{
+/* منصة دينا — المنتج متعدد المدارس (sql/113 + brand.js)
+   (١) تطبيق هوية المدرسة بعد الدخول: DinaBrand.set(schools.settings.brand) — الافتراضي هوية دينا فلا يتغير شيء لدينا.
+   (٢) V.setup «تجهيز المدرسة» للمالك: الهوية، الأقسام، الفصول (مولّد)، المعلمون (استيراد)، الطلاب (استيراد)، الانطلاق.
+       إضافة فقط: لا يحذف ولا يكرر شيئاً موجوداً. يُفتح تلقائياً لمدرسة جديدة (settings.setup.done = false).
+   (٣) V.schools «المدارس والاشتراكات» لمدير المنصة فقط (is_platform_admin): قائمة المدارس، تجهيز مدرسة جديدة برابط تفعيل لمديرها، حالة الاشتراك. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A) return;
+  const { S, api, $, $$, esc } = A;
+  const AR = A.AR || (n => String(n));
+  const BR = () => window.DinaBrand;
+  const own = () => !!(S.me && S.me.is_owner);
+  const nk = s => (A.normKey ? A.normKey(String(s || '')) : String(s || '').trim());
+  const STEPS = [['id', 'الهوية'], ['sec', 'الأقسام'], ['cls', 'الفصول'], ['tch', 'المعلمون'], ['stu', 'الطلاب'], ['go', 'الانطلاق']];
+  const STAGES = [['رياض الأطفال', 'KG', ['الأول', 'الثاني', 'الثالث'], ['KG1', 'KG2', 'KG3']], ['الابتدائية', 'ابتدائي', ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'], ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس']], ['المتوسطة', 'متوسط', ['الأول', 'الثاني', 'الثالث'], ['أول', 'ثاني', 'ثالث']], ['الثانوية', 'ثانوي', ['الأول', 'الثاني', 'الثالث'], ['أول', 'ثاني', 'ثالث']]];
+  const LABELS = { ar: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'], num: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], en: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] };
+  const ON_MADA = () => (window.APP_CONFIG || {}).db === 'core' && !!window.MADARISERA_BRAND;
+  const DEFC = () => ON_MADA() ? window.MADARISERA_BRAND.colors : BR().DINA.colors; // الألوان الافتراضية: مدارسيرا على المنصة، ودينا على منصة دينا
+  const PRESETS = [['مدارسيرا', { navy: '#0B2545', blue: '#0B5CAD', sky: '#3AB1DB', green: '#0DA9A6' }], ['الكحلي', { navy: '#082B5A', blue: '#005499', sky: '#3AB1DB', green: '#2E8B57' }], ['أخضر', { navy: '#0E3B2E', blue: '#1F6E45', sky: '#5BC48A', green: '#C9A44C' }], ['عنابي', { navy: '#4A1020', blue: '#7A1F35', sky: '#C9A44C', green: '#2E8B57' }], ['بنفسجي', { navy: '#2D1B4E', blue: '#5B3C99', sky: '#9D7FE0', green: '#2E8B57' }], ['فيروزي', { navy: '#06343D', blue: '#0E7C86', sky: '#3FC1C9', green: '#E0A32E' }]];
+
+  // ---------- (١) تطبيق الهوية ----------
+  let lastB = null, setupPushed = false;
+  setInterval(() => {
+    if (!S.school || !BR()) return;
+    let b = (S.school.settings || {}).brand || null; const k = S.school.id + JSON.stringify(b);
+    // على مدارسيرا: مدرسة لم تضبط هويتها بعد تظهر باسمها وشعار مدارسيرا — لا بهوية دينا أبداً
+    const MB = (window.APP_CONFIG || {}).db === 'core' && window.MADARISERA_BRAND;
+    if (MB && (!b || !b.name)) b = Object.assign({}, MB, b || {}, { name: S.school.name || MB.name, short: S.school.name || MB.short, app: MB.app, platform: MB.platform });
+    if (k !== lastB) { lastB = k; BR().set(b, true); }
+    const st = (S.school.settings || {}).setup;
+    if (!setupPushed && own() && st && st.done === false && !/^#\/setup/.test(location.hash)) { setupPushed = true; location.hash = '#/setup'; }
+  }, 700);
+  // مدير المنصة
+  // إدارة المنصة (المدارس والاشتراكات، لوحة المالك) على المنصة الأم وحدها؛ في وضع التجربة تبقى للاختبار
+  const CORE = () => (window.APP_CONFIG || {}).db === 'core' || /[?&]demo=1/.test(location.search);
+  let PA = null; A.isPlatformAdmin = () => PA === true && CORE();
+  const checkPA = async () => { if (PA !== null || !S.me) return; PA = false; try { PA = !!(await api.rpc('is_platform_admin', {})); } catch (_) { PA = false; } if (PA && A.renderNav) try { A.renderNav(); } catch (_) { } };
+  setInterval(() => { if (S.me && PA === null) checkPA(); }, 1500);
+
+  A.I.setup = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10" r="1.6"/></svg>';
+  A.I.schools = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21h20"/><path d="M4 21V10l5-3 5 3v11"/><path d="M14 21V6l4-3 4 3v15"/><path d="M7 14h4M17 9h2M17 13h2"/></svg>';
+  if (A.NAV) { const at = () => { const i = A.NAV.findIndex(n => n[0] === 'admin'); return i < 0 ? A.NAV.length : i + 1; };
+    if (!A.NAV.some(n => n[0] === 'setup')) A.NAV.splice(at(), 0, ['setup', 'تجهيز المدرسة والهوية', () => own()]);
+    if (!A.NAV.some(n => n[0] === 'schools')) A.NAV.splice(at(), 0, ['schools', 'المدارس والاشتراكات', () => own() && A.isPlatformAdmin()]); }
+
+  if (!document.getElementById('su-css')) { const s = document.createElement('style'); s.id = 'su-css'; s.textContent = `
+  .su-steps{display:flex;gap:6px;overflow-x:auto;margin:8px 0 14px;padding:2px;scrollbar-width:thin;counter-reset:su}
+  .su-steps button{flex:1 0 auto;border:1.5px solid var(--border);background:#fff;border-radius:14px;padding:9px 12px;font:inherit;font-weight:800;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .su-steps button i{font-style:normal;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--pale);color:var(--navy);font-size:12px}
+  .su-steps button.on{background:var(--navy);color:#fff;border-color:var(--navy)}.su-steps button.on i{background:#fff}
+  .su-steps button.ok i{background:#2E8B57;color:#fff}
+  .su-steps button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+  .su-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:900px){.su-two{grid-template-columns:minmax(0,1fr)}}
+  .su-pv{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:#F6F9FD;position:sticky;top:12px}
+  .su-pv .bar{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
+  .su-pv .bar img{height:38px;max-width:120px;object-fit:contain}
+  .su-pv .bar b{font-size:15px;display:block}.su-pv .bar small{opacity:.8}
+  .su-pv .body{padding:14px}.su-pv .rep{background:#fff;border-radius:12px;padding:10px;border:1px solid var(--border)}
+  .su-pv .rh{border-radius:10px;padding:10px 12px;color:#fff;display:flex;justify-content:space-between;align-items:center}
+  .su-pv .chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.su-pv .chips span{border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800;color:#fff}
+  .su-logo{display:flex;align-items:center;gap:10px;border:1px dashed var(--border);border-radius:12px;padding:8px;min-height:62px}
+  .su-logo img{height:44px;max-width:120px;object-fit:contain;background:repeating-conic-gradient(#eef2f8 0 25%,#fff 0 50%) 0 0/12px 12px;border-radius:6px}
+  .su-logo.dark img{background:#082B5A}
+  .su-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+  .su-cols label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted)}
+  .su-cols input[type=color]{width:44px;height:36px;border:1px solid var(--border);border-radius:8px;padding:2px;background:#fff}
+  .su-pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.su-pre button{border:1px solid var(--border);border-radius:20px;background:#fff;padding:4px 10px 4px 6px;font:inherit;font-size:12px;cursor:pointer;display:flex;gap:6px;align-items:center}
+  .su-pre i{display:inline-flex;width:28px;height:14px;border-radius:7px;overflow:hidden}.su-pre i b{flex:1}
+  .su-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+  .su-grid th,.su-grid td{padding:6px;border-bottom:1px solid #EEF2F8;text-align:center}
+  .su-grid th:first-child,.su-grid td:first-child{text-align:start}
+  .su-grid input{width:56px;text-align:center;border:1.5px solid var(--border);border-radius:8px;padding:5px;font:inherit}
+  .su-st{font-size:11px;font-weight:800;border-radius:10px;padding:1px 8px;display:inline-block}
+  .su-st.new{background:#E5F4EA;color:#23704A}.su-st.old{background:#EEF2F8;color:#4D6A8F}.su-st.bad{background:#FDE7E4;color:#B3261E}
+  .su-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .su-kp div{background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 12px}.su-kp b{display:block;font-size:24px;color:var(--navy)}.su-kp span{font-size:12px;color:var(--muted);font-weight:700}
+  .su-kp .ok b{color:#23704A}.su-kp .no b{color:#B3261E}
+  .sc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+  .sc-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:var(--sh1)}
+  .sc-card h4{margin:0 0 4px;color:var(--navy)}
+  `; document.head.appendChild(s); }
+
+  // ---------- مساعدات القراءة من Excel أو اللصق ----------
+  function parseRows(text) {
+    const lines = String(text || '').split(/\r?\n/).map(l => l.trimEnd()).filter(l => l.trim());
+    return lines.map(l => (l.includes('\t') ? l.split('\t') : l.split(/[،,;]/)).map(c => c.trim()));
+  }
+  async function readFile(f) {
+    if (/\.(xlsx|xls|csv)$/i.test(f.name) && window.XLSX) { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const ws = wb.Sheets[wb.SheetNames[0]]; return XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }).filter(r => r.some(c => String(c).trim())).map(r => r.map(c => String(c).trim())); }
+    return parseRows(await f.text());
+  }
+  // كشف الأعمدة من صف العناوين (عربي/إنجليزي/نور)
+  function mapCols(rows, defs) {
+    const head = (rows[0] || []).map(nk); let hasHead = false; const idx = {};
+    defs.forEach(([k, keys]) => { const i = head.findIndex(h => keys.some(x => h && h.includes(nk(x)))); if (i >= 0) { idx[k] = i; hasHead = true; } });
+    if (!hasHead) defs.forEach(([k], i) => idx[k] = i);
+    return { idx, body: hasHead ? rows.slice(1) : rows };
+  }
+  const digits = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '');
+
+  // =============== (٢) تجهيز المدرسة ===============
+  V.setup = async function (root) {
+    if (!own()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    const t = A.LS.get('su_t') || 'id', st = (S.school.settings || {}).setup || {};
+    const counts = await stats();
+    const okOf = { id: !!(S.school.settings || {}).brand, sec: S.sections.length > 0, cls: counts.cls > 0, tch: counts.staff > 1, stu: counts.stu > 0, go: st.done !== false && !!st.doneAt };
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">تجهيز المدرسة والهوية</h2><p class="sub" style="margin:2px 0 0">خطوات تجهيز المدرسة: الهوية، الأقسام، الفصول، المعلمون، الطلاب. كل خطوة تضيف فقط ولا تحذف أو تكرر ما هو موجود، ويمكنك العودة لأي خطوة لاحقاً.</p></div></div>
+      <div class="su-steps" role="tablist">${STEPS.map(([k, n], i) => `<button role="tab" aria-selected="${k === t}" class="${k === t ? 'on' : ''} ${okOf[k] ? 'ok' : ''}" data-s="${k}"><i>${okOf[k] ? '✓' : AR(i + 1)}</i>${n}</button>`).join('')}</div><div id="suB"></div></div>`;
+    $$('[data-s]', root).forEach(b => b.onclick = () => { A.LS.set('su_t', b.dataset.s); V.setup(root); });
+    const box = $('#suB', root), next = k => { A.LS.set('su_t', k); V.setup(root); };
+    ({ id: sId, sec: sSec, cls: sCls, tch: sTch, stu: sStu, go: sGo }[t] || sId)(box, next, counts, root);
+  };
+  async function stats() {
+    const sid = S.school.id; let staff = [], cls = [], stu = 0;
+    try { staff = await api.list('staff', { school_id: sid }); } catch (_) { }
+    try { cls = await api.list('classes', { section_id: S.sections.map(s => s.id) }); } catch (_) { }
+    try { stu = (await api.list('students', { school_id: sid, active: true }, { select: 'id' })).length; } catch (_) { }
+    return { staff: staff.filter(x => x.active !== false).length, acc: staff.filter(x => x.user_id).length, cls: cls.length, stu, staffL: staff, clsL: cls };
+  }
+  const saveSettings = async patch => { const settings = Object.assign({}, S.school.settings || {}, patch); const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; };
+
+  // ----- ١ الهوية -----
+  function sId(box, next) {
+    const D = BR().DINA, cur = Object.assign({}, (S.school.settings || {}).brand || {}), b = JSON.parse(JSON.stringify(cur)); b.colors = Object.assign({}, DEFC(), b.colors); b.signers = Object.assign({}, b.signers || {});
+    const isDinaNow = BR().isDina();
+    const val = (k, def) => b[k] != null ? b[k] : def;
+    box.innerHTML = `<div class="su-two"><div>
+      ${isDinaNow && !cur.name && !ON_MADA() ? `<div class="sec-box nobrand" style="margin-bottom:10px"><b>هذه مدرستك الحالية بهوية دينا الافتراضية.</b><div class="small muted">أي تعديل هنا يغيّر هوية هذه المدرسة. للمدارس الجديدة تُضبط هويتها من حساب مديرها.</div></div>` : ''}
+      <div class="grid g2">
+        <div class="field"><label for="bN">اسم المدرسة كاملاً</label><input class="in" id="bN" value="${esc(val('name', S.school.name || D.name))}"></div>
+        <div class="field"><label for="bS">الاسم المختصر (يظهر في «منصة …»)</label><input class="in" id="bS" value="${esc(val('short', D.short))}"></div>
+        <div class="field"><label for="bE">الاسم بالإنجليزية</label><input class="in" id="bE" dir="ltr" value="${esc(val('nameEn', D.nameEn))}"></div>
+        <div class="field"><label for="bA">اسم المنصة</label><input class="in" id="bA" value="${esc(val('platform', D.platform))}"></div></div>
+      <b style="display:block;margin-top:10px">الشعارات</b><p class="small muted" style="margin:2px 0 6px">SVG أو PNG بخلفية شفافة. الشعار الملوّن للتقارير، والأبيض للشريط الداكن، والرمز للأيقونة.</p>
+      <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">${[['logo', 'الشعار الملوّن', ''], ['logoWhite', 'الشعار الأبيض', 'dark'], ['mark', 'الرمز (أيقونة)', '']].map(([k, n, c]) => `<div><div class="small" style="font-weight:700;color:var(--muted)">${n}</div><div class="su-logo ${c}"><img alt="${n}" src="${esc(val(k, D[k]) || D[k])}"><label class="btn ghost sm" style="cursor:pointer">رفع<input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" data-up="${k}" hidden></label>${b[k] ? `<button class="btn ghost sm" data-rm="${k}">افتراضي</button>` : ''}</div></div>`).join('')}</div>
+      <b style="display:block;margin-top:12px">الألوان</b>
+      <div class="su-cols" style="margin-top:6px">${[['navy', 'الأساسي الداكن'], ['blue', 'الأساسي'], ['sky', 'التمييز'], ['green', 'النجاح/التأكيد']].map(([k, n]) => `<label><input type="color" data-c="${k}" value="${esc(b.colors[k])}"> ${n}</label>`).join('')}</div>
+      <div class="su-pre">${PRESETS.map(([n, c], i) => `<button type="button" data-pre="${i}"><i>${Object.values(c).map(x => `<b style="background:${x}"></b>`).join('')}</i>${n}</button>`).join('')}</div>
+      <b style="display:block;margin-top:12px">الموقّعون الافتراضيون</b><p class="small muted" style="margin:2px 0 6px">تظهر في نماذج التأمين والتواقيع والتقارير، ويمكن تغييرها في كل نموذج.</p>
+      <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">${[['principal', 'مدير المدرسة'], ['deputy', 'وكيل المدرسة'], ['academic', 'المدير الأكاديمي']].map(([k, n]) => `<div class="field"><label for="sg${k}">${n}</label><input class="in" id="sg${k}" data-sg="${k}" value="${esc(b.signers[k] != null ? b.signers[k] : BR().sig(k))}"></div>`).join('')}</div>
+      <div class="acts" style="justify-content:flex-start"><button class="btn" id="bSv">حفظ الهوية</button><button class="btn ghost" id="bNx">التالي: الأقسام ←</button></div></div>
+      <div class="su-pv" id="bPv" aria-label="معاينة الهوية"></div></div>`;
+    const pv = () => { const p = BR().preview(b), c = p.colors; $('#bPv', box).innerHTML = `<div class="bar" style="background:linear-gradient(135deg,${c.navy},${c.blue})"><img src="${esc(p.logoWhite || p.logo)}" alt=""><div><b>${esc(p.platform)}</b><small>${esc(p.name)}</small></div></div>
+      <div class="body"><div class="rep"><div class="rh" style="background:${c.navy}"><div><b>تقرير تجريبي</b><div class="small" style="opacity:.8">${esc(p.name)}</div></div><img src="${esc(p.logoWhite || p.logo)}" alt="" style="height:34px;max-width:100px;object-fit:contain"></div>
+      <table class="tbl" style="margin-top:8px;font-size:12px"><tr><th style="color:${c.navy}">البند</th><th style="color:${c.navy}">القيمة</th></tr><tr><td>مثال</td><td><b style="color:${c.blue}">١٢٣</b></td></tr></table>
+      <div class="small" style="margin-top:8px;color:#4D6A8F">${['principal', 'deputy', 'academic'].map(k => (p.signers || {})[k]).filter(Boolean).map(esc).join(' · ') || 'بلا موقّعين افتراضيين'}</div></div>
+      <div class="chips">${Object.values(c).map(x => `<span style="background:${x}">${x}</span>`).join('')}</div></div>`; };
+    const bind = (id, k) => { const el = $(id, box); el.oninput = () => { b[k] = el.value.trim(); pv(); }; };
+    bind('#bN', 'name'); bind('#bS', 'short'); bind('#bE', 'nameEn'); bind('#bA', 'platform');
+    $$('[data-c]', box).forEach(i => i.oninput = () => { b.colors[i.dataset.c] = i.value; pv(); });
+    $$('[data-pre]', box).forEach(x => x.onclick = () => { b.colors = Object.assign({}, PRESETS[+x.dataset.pre][1]); $$('[data-c]', box).forEach(i => i.value = b.colors[i.dataset.c]); pv(); });
+    $$('[data-sg]', box).forEach(i => i.oninput = () => { b.signers[i.dataset.sg] = i.value.trim(); pv(); });
+    $$('[data-rm]', box).forEach(x => x.onclick = () => { delete b[x.dataset.rm]; sId.__b = b; pv(); x.closest('.su-logo').querySelector('img').src = D[x.dataset.rm]; x.remove(); });
+    $$('[data-up]', box).forEach(i => i.onchange = () => { const f = i.files[0]; if (!f) return; if (f.size > 2e6) return A.toast('الشعار أكبر من ٢ م.ب', 'err'); A.run(null, async () => { const url = await api.uploadAsset(f, { max: 800 }); b[i.dataset.up] = url; i.closest('.su-logo').querySelector('img').src = url; pv(); A.toast('رُفع الشعار — اضغط «حفظ الهوية»', 'ok'); }); });
+    const save = async () => { const out = JSON.parse(JSON.stringify(b)); const D2 = BR().DINA; if (JSON.stringify(out.colors) === JSON.stringify(DEFC())) delete out.colors; Object.keys(out).forEach(k => { if (out[k] === '' || out[k] == null) delete out[k]; }); out.app = 'منصة ' + (out.short || (ON_MADA() ? window.MADARISERA_BRAND.short : D2.short)); await saveSettings({ brand: out }); BR().set(out, true); };
+    $('#bSv', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); A.toast('حُفظت الهوية وطُبّقت على المنصة', 'ok'); });
+    $('#bNx', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); next('sec'); });
+    pv();
+  }
+
+  // ----- ٢ الأقسام -----
+  function sSec(box, next) {
+    const L = S.sections.slice();
+    box.innerHTML = `<p class="small muted" style="margin-top:0">لكل قسم (بنين، بنات، عالمي، فرع…) فصوله ومعلموه وجدوله وجرسه. عدد الأيام والحصص يُضبط بدقة لاحقاً من «اليوم الدراسي والجدول الزمني».</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>اسم القسم</th><th>الاسم المختصر</th><th>أيام الدراسة</th><th>الحصص اليومية</th></tr></thead><tbody>${L.map(s => `<tr><td><input class="in" data-k="name" data-id="${s.id}" value="${esc(s.name)}" aria-label="اسم القسم"></td><td><input class="in" data-k="short_name" data-id="${s.id}" value="${esc(s.short_name || '')}" aria-label="المختصر" style="max-width:140px"></td><td><input class="in" type="number" min="1" max="7" data-k="days" data-id="${s.id}" value="${s.days || 5}" style="max-width:80px" aria-label="الأيام"></td><td><input class="in" type="number" min="1" max="12" data-k="periods" data-id="${s.id}" value="${s.periods || 7}" style="max-width:80px" aria-label="الحصص"></td></tr>`).join('')}
+      <tr><td><input class="in" id="nN" placeholder="قسم جديد — مثال: قسم البنات"></td><td><input class="in" id="nS" placeholder="البنات" style="max-width:140px"></td><td><input class="in" type="number" id="nD" min="1" max="7" value="5" style="max-width:80px"></td><td><input class="in" type="number" id="nP" min="1" max="12" value="7" style="max-width:80px"></td></tr></tbody></table></div>
+      <div class="acts" style="justify-content:flex-start"><button class="btn" id="sSv">حفظ الأقسام</button><button class="btn ghost" id="sNx">التالي: الفصول ←</button></div>`;
+    const save = async () => {
+      for (const s of L) { const p = {}; $$(`[data-id="${s.id}"]`, box).forEach(i => { let v = i.value.trim(); if (i.dataset.k === 'days' || i.dataset.k === 'periods') v = Math.max(1, parseInt(digits(v), 10) || (i.dataset.k === 'days' ? 5 : 7)); if (String(v) !== String(s[i.dataset.k] ?? '')) p[i.dataset.k] = v || null; }); if (Object.keys(p).length) { await api.updateSection(s.id, p); Object.assign(s, p); } }
+      const nn = $('#nN', box).value.trim(); if (nn) { const r = await api.addSection({ school_id: S.school.id, name: nn, short_name: $('#nS', box).value.trim() || nn, days: +digits($('#nD', box).value) || 5, periods: +digits($('#nP', box).value) || 7, sort: S.sections.length }); if (r) S.sections.push(r); }
+    };
+    $('#sSv', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); A.toast('حُفظت الأقسام', 'ok'); sSec(box, next); });
+    $('#sNx', box).onclick = ev => A.run(ev.currentTarget, async () => { await save(); next('cls'); });
+  }
+
+  // ----- ٣ الفصول (مولّد) -----
+  function sCls(box, next, counts) {
+    let sec = A.LS.get('su_sec') || S.sectionId; if (!S.sections.some(s => s.id === sec)) sec = (S.sections[0] || {}).id;
+    const existing = counts.clsL.filter(c => c.section_id === sec), Q = A.LS.get('su_cls_' + sec) || {}; let lab = A.LS.get('su_lab') || 'ar';
+    const nameOf = (st, gi, li) => `${st[3][gi]} ${st[1]} ${LABELS[lab][li]}`.replace(/\s+/g, ' ').trim();
+    const plan = () => { const out = []; STAGES.forEach((st, si) => st[2].forEach((gw, gi) => { const n = +Q[si + '-' + gi] || 0; for (let li = 0; li < n; li++) { const name = nameOf(st, gi, li); out.push({ name, stage: st[0], grade_word: gw, class_label: `${st[3][gi]} - ${LABELS[lab][li]}`, exists: existing.some(c => nk(c.name) === nk(name)) }); } })); return out; };
+    const draw = () => {
+      const P = plan(), add = P.filter(x => !x.exists);
+      box.innerHTML = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="cS">القسم</label><select class="in" id="cS">${S.sections.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field" style="margin:0"><label for="cL">تسمية الفصول</label><select class="in" id="cL"><option value="ar" ${lab === 'ar' ? 'selected' : ''}>أ، ب، ج</option><option value="num" ${lab === 'num' ? 'selected' : ''}>١، ٢، ٣</option><option value="en" ${lab === 'en' ? 'selected' : ''}>A, B, C</option></select></div>
+        <span class="small muted">الموجود في القسم: <b>${AR(existing.length)}</b> فصلاً</span></div>
+        <p class="small muted">اكتب عدد الفصول لكل صف. الفصول الموجودة بالاسم نفسه لا تتكرر.</p>
+        <div class="grid g2" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px">${STAGES.map((st, si) => `<div class="sec-box"><b>${st[0]}</b><table class="su-grid" style="margin-top:6px">${st[2].map((gw, gi) => `<tr><td>${esc(st[3][gi] + ' ' + st[1])}</td><td><input data-q="${si}-${gi}" value="${Q[si + '-' + gi] ? AR(Q[si + '-' + gi]) : ''}" placeholder="٠" inputmode="numeric" aria-label="عدد فصول ${esc(st[3][gi] + ' ' + st[1])}"></td></tr>`).join('')}</table></div>`).join('')}</div>
+        <div class="sec-box" style="margin-top:10px"><b>المعاينة: ${AR(P.length)} فصلاً — جديد ${AR(add.length)}</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${P.map(x => `<span class="su-st ${x.exists ? 'old' : 'new'}">${esc(x.name)}${x.exists ? ' (موجود)' : ''}</span>`).join('') || '<span class="small muted">لا شيء بعد</span>'}</div></div>
+        <div class="acts" style="justify-content:flex-start"><button class="btn" id="cGo" ${add.length ? '' : 'disabled'}>إنشاء ${AR(add.length)} فصلاً</button><button class="btn ghost" id="cNx">التالي: المعلمون ←</button></div>
+        ${existing.length ? `<details style="margin-top:8px"><summary class="small">الفصول الموجودة (${AR(existing.length)})</summary><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${existing.slice().sort((a, b) => (A.cmpCls ? A.cmpCls(a, b) : 0)).map(c => `<span class="su-st old">${esc(c.name)}</span>`).join('')}</div></details>` : ''}`;
+      $('#cS', box).onchange = e => { A.LS.set('su_sec', e.target.value); sCls(box, next, counts); };
+      $('#cL', box).onchange = e => { lab = e.target.value; A.LS.set('su_lab', lab); draw(); };
+      $$('[data-q]', box).forEach(i => i.onchange = () => { const v = Math.max(0, Math.min(12, parseInt(digits(i.value), 10) || 0)); if (v) Q[i.dataset.q] = v; else delete Q[i.dataset.q]; A.LS.set('su_cls_' + sec, Q); draw(); const n = box.querySelector(`[data-q="${i.dataset.q}"]`); if (n) n.focus(); });
+      const g = $('#cGo', box); if (g) g.onclick = ev => A.run(ev.currentTarget, async () => { let k = existing.length; for (const x of plan().filter(x => !x.exists)) { const r = await api.addClass({ section_id: sec, name: x.name, stage: x.stage, grade_word: x.grade_word, class_label: x.class_label, sort: k++, active: true }); if (r && sec === S.sectionId && S.classes) S.classes.push(r); } A.toast(`أُنشئت ${AR(add.length)} فصلاً`, 'ok'); counts.clsL = await api.list('classes', { section_id: S.sections.map(s => s.id) }); sCls(box, next, counts); });
+      $('#cNx', box).onclick = () => next('tch');
+    };
+    draw();
+  }
+
+  // ----- ٤ المعلمون -----
+  const TCOLS = [['name', ['الاسم', 'اسم المعلم', 'name', 'الموظف']], ['email', ['البريد', 'الإيميل', 'email', 'mail']], ['phone', ['الجوال', 'الهاتف', 'phone', 'mobile']], ['spec', ['التخصص', 'المادة', 'specialty', 'subject']], ['no', ['الرقم الوظيفي', 'السجل المدني', 'employee', 'id']], ['sec', ['القسم', 'section']]];
+  function sTch(box, next, counts) {
+    let rows = [], sec = S.sectionId;
+    const all = counts.staffL;
+    const analyze = () => { const { idx, body } = mapCols(rows, TCOLS); return body.map(r => { const g = k => idx[k] != null ? String(r[idx[k]] || '').trim() : ''; const x = { name: g('name').replace(/\s+/g, ' '), email: g('email').toLowerCase(), phone: digits(g('phone')), spec: g('spec'), no: digits(g('no')) || g('no'), secName: g('sec') };
+      x.sec = (S.sections.find(s => x.secName && (nk(s.name).includes(nk(x.secName)) || nk(s.short_name || '').includes(nk(x.secName)))) || {}).id || sec;
+      x.bad = x.name.length < 5 ? 'الاسم قصير' : x.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email) ? 'بريد غير صحيح' : '';
+      x.old = all.find(s => (x.email && (s.email || '').toLowerCase() === x.email) || nk(s.full_name) === nk(x.name)); return x; }).filter(x => x.name); };
+    const draw = () => {
+      const L = analyze(), add = L.filter(x => !x.bad && !x.old);
+      box.innerHTML = `<p class="small muted" style="margin-top:0">الصق من Excel (الاسم، البريد، الجوال، التخصص، الرقم الوظيفي، القسم) أو ارفع ملف Excel/CSV. يُنشأ ملف لكل معلم، ثم يفعّل حسابه بنفسه من رابط الانضمام فيُربط بملفه تلقائياً بالبريد أو الاسم.</p>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="tS">القسم الافتراضي</label><select class="in" id="tS">${S.sections.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div><label class="btn ghost sm" style="cursor:pointer">📄 ملف Excel/CSV<input type="file" id="tF" accept=".xlsx,.xls,.csv,.txt" hidden></label><span class="small muted">الموجود حالياً: ${AR(all.length)} موظفاً</span></div>
+        <textarea class="in" id="tP" rows="5" style="margin-top:8px" placeholder="الاسم	البريد	الجوال	التخصص">${esc(rows.map(r => r.join('\t')).join('\n'))}</textarea>
+        ${L.length ? `<div class="scroll" style="max-height:46vh;margin-top:8px"><table class="tbl"><thead><tr><th>الاسم</th><th>البريد</th><th>الجوال</th><th>التخصص</th><th>القسم</th><th>الحالة</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.name)}</td><td dir="ltr">${esc(x.email)}</td><td dir="ltr">${esc(x.phone)}</td><td>${esc(x.spec)}</td><td class="small">${esc((S.sections.find(s => s.id === x.sec) || {}).name || '')}</td><td>${x.bad ? `<span class="su-st bad">${x.bad}</span>` : x.old ? '<span class="su-st old">موجود</span>' : '<span class="su-st new">جديد</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        <div class="acts" style="justify-content:flex-start"><button class="btn" id="tGo" ${add.length ? '' : 'disabled'}>إضافة ${AR(add.length)} معلماً</button><button class="btn ghost" id="tNx">التالي: الطلاب ←</button></div>`;
+      $('#tS', box).onchange = e => { sec = e.target.value; draw(); };
+      $('#tP', box).onchange = e => { rows = parseRows(e.target.value); draw(); };
+      $('#tF', box).onchange = e => { const f = e.target.files[0]; if (f) A.run(null, async () => { rows = await readFile(f); draw(); }); };
+      const g = $('#tGo', box); if (g) g.onclick = ev => A.run(ev.currentTarget, async () => { let n = 0; for (const x of analyze().filter(x => !x.bad && !x.old)) { const r = await api.ins('staff', { school_id: S.school.id, full_name: x.name, email: x.email || null, phone: x.phone || null, specialty: x.spec || null, employee_no: x.no || null, active: true }); const st = Array.isArray(r) ? r[0] : r; if (st && st.id) { try { await api.ins('memberships', { staff_id: st.id, section_id: x.sec, role: 'teacher' }); } catch (_) { } all.push(st); n++; } } if (A.refreshPeople) try { await A.refreshPeople(); } catch (_) { } A.toast(`أُضيف ${AR(n)} معلماً — أرسل لهم رابط الانضمام من خطوة «الانطلاق»`, 'ok'); rows = []; draw(); });
+      $('#tNx', box).onclick = () => next('stu');
+    };
+    draw();
+  }
+
+  // ----- ٥ الطلاب -----
+  const SCOLS = [['name', ['اسم الطالب', 'الاسم', 'name']], ['no', ['رقم الطالب', 'الرقم الأكاديمي', 'student', 'رقم']], ['nid', ['الهوية', 'السجل المدني', 'الإقامة', 'national', 'iqama']], ['cls', ['الفصل', 'الصف', 'class', 'الشعبة']], ['phone', ['جوال ولي الأمر', 'الجوال', 'phone', 'mobile']], ['gname', ['ولي الأمر', 'guardian']]];
+  function sStu(box, next, counts) {
+    let rows = [], sec = A.LS.get('su_ssec') || S.sectionId, fixCls = '';
+    const draw = async () => {
+      const C = counts.clsL.filter(c => c.section_id === sec);
+      let have = []; try { have = await api.list('students', { school_id: S.school.id, section_id: sec }, { select: 'id,full_name,class_id,student_no' }); } catch (_) { }
+      const findC = v => { if (fixCls) return C.find(c => c.id === fixCls); const k = nk(v); if (!k) return null; return C.find(c => nk(c.name) === k) || C.find(c => nk(c.class_label || '') === k) || C.find(c => k.includes(nk(c.name)) || nk(c.name).includes(k)); };
+      const { idx, body } = mapCols(rows, SCOLS);
+      const L = body.map(r => { const g = k => idx[k] != null ? String(r[idx[k]] || '').trim() : ''; const x = { name: g('name').replace(/\s+/g, ' '), no: digits(g('no')) || g('no'), nid: digits(g('nid')), clsTxt: g('cls'), phone: digits(g('phone')), gname: g('gname') }; const c = findC(x.clsTxt); x.cls = c && c.id;
+        x.bad = x.name.length < 5 ? 'الاسم قصير' : !x.cls ? 'الفصل غير معروف' : ''; x.old = have.find(s => (x.no && s.student_no === x.no) || (nk(s.full_name) === nk(x.name) && s.class_id === x.cls)); return x; }).filter(x => x.name);
+      const add = L.filter(x => !x.bad && !x.old);
+      box.innerHTML = `<p class="small muted" style="margin-top:0">الصق من Excel أو ارفع ملف «بيانات الطلاب» المصدّر من نور: اسم الطالب، رقم الطالب، الهوية، الفصل، جوال ولي الأمر. يُطابق الفصل بالاسم تلقائياً، أو اختر فصلاً واحداً لكل الملف.</p>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="uS">القسم</label><select class="in" id="uS">${S.sections.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label for="uC">الفصل</label><select class="in" id="uC"><option value="">تلقائي من عمود الفصل</option>${C.map(c => `<option value="${c.id}" ${c.id === fixCls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+          <label class="btn ghost sm" style="cursor:pointer">📄 ملف Excel/CSV<input type="file" id="uF" accept=".xlsx,.xls,.csv,.txt" hidden></label><span class="small muted">في القسم الآن: ${AR(have.length)} طالباً · ${AR(C.length)} فصلاً</span></div>
+        ${!C.length ? `<div class="su-st bad" style="margin-top:8px">لا فصول في هذا القسم — أنشئها من خطوة «الفصول» أولاً.</div>` : ''}
+        <textarea class="in" id="uP" rows="5" style="margin-top:8px" placeholder="اسم الطالب	رقم الطالب	الهوية	الفصل	جوال ولي الأمر">${esc(rows.map(r => r.join('\t')).join('\n'))}</textarea>
+        ${L.length ? `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><span class="su-st new">جديد ${AR(add.length)}</span><span class="su-st old">موجود ${AR(L.filter(x => x.old).length)}</span><span class="su-st bad">يحتاج مراجعة ${AR(L.filter(x => x.bad).length)}</span></div>
+          <div class="scroll" style="max-height:46vh;margin-top:6px"><table class="tbl"><thead><tr><th>الطالب</th><th>الرقم</th><th>الفصل</th><th>جوال ولي الأمر</th><th>الحالة</th></tr></thead><tbody>${L.slice(0, 500).map(x => `<tr><td>${esc(x.name)}</td><td dir="ltr">${esc(x.no)}</td><td class="small">${esc(x.cls ? (C.find(c => c.id === x.cls) || {}).name : x.clsTxt)}</td><td dir="ltr">${esc(x.phone)}</td><td>${x.bad ? `<span class="su-st bad">${x.bad}</span>` : x.old ? '<span class="su-st old">موجود</span>' : '<span class="su-st new">جديد</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        <div class="acts" style="justify-content:flex-start"><button class="btn" id="uGo" ${add.length ? '' : 'disabled'}>إضافة ${AR(add.length)} طالباً</button><button class="btn ghost" id="uNx">التالي: الانطلاق ←</button></div>`;
+      $('#uS', box).onchange = e => { sec = e.target.value; A.LS.set('su_ssec', sec); fixCls = ''; draw(); };
+      $('#uC', box).onchange = e => { fixCls = e.target.value; draw(); };
+      $('#uP', box).onchange = e => { rows = parseRows(e.target.value); draw(); };
+      $('#uF', box).onchange = e => { const f = e.target.files[0]; if (f) A.run(null, async () => { rows = await readFile(f); draw(); }); };
+      const g = $('#uGo', box); if (g) g.onclick = ev => A.run(ev.currentTarget, async () => { const recs = add.map(x => ({ school_id: S.school.id, section_id: sec, class_id: x.cls, full_name: x.name, student_no: x.no || null, national_id: x.nid || null, guardian_phone: x.phone || null, guardian_name: x.gname || null, active: true })); for (let i = 0; i < recs.length; i += 200) await api.ins('students', recs.slice(i, i + 200)); A.toast(`أُضيف ${AR(recs.length)} طالباً`, 'ok'); rows = []; draw(); });
+      $('#uNx', box).onclick = () => next('go');
+    };
+    draw();
+  }
+
+  // ----- ٦ الانطلاق -----
+  async function sGo(box, next, counts, root) {
+    const st = (S.school.settings || {}).setup || {};
+    box.innerHTML = `<div class="su-kp"><div class="${(S.school.settings || {}).brand ? 'ok' : ''}"><span>الهوية</span><b>${(S.school.settings || {}).brand ? '✓' : '—'}</b></div><div class="ok"><span>الأقسام</span><b>${AR(S.sections.length)}</b></div><div class="${counts.cls ? 'ok' : 'no'}"><span>الفصول</span><b>${AR(counts.cls)}</b></div>
+      <div class="${counts.staff > 1 ? 'ok' : 'no'}"><span>الموظفون</span><b>${AR(counts.staff)}</b></div><div><span>فعّلوا حساباتهم</span><b>${AR(counts.acc)}</b></div><div class="${counts.stu ? 'ok' : 'no'}"><span>الطلاب</span><b>${AR(counts.stu)}</b></div></div>
+      <div id="goJ" style="margin-top:12px"></div>
+      <div class="sec-box" style="margin-top:12px"><b>بعد التجهيز</b><ul class="small" style="margin:6px 0 0;padding-inline-start:18px;line-height:1.9"><li>اليوم الدراسي والجرس: من «استوديو الجداول ← اليوم الدراسي والجدول الزمني».</li><li>المواد والنصاب والجدول: «استوديو الجداول».</li><li>الميزات الظاهرة للمعلمين: «تخصيص صفحة المعلم».</li><li>حسابات أولياء الأمور: «حسابات الطلاب».</li></ul></div>
+      <div class="acts" style="justify-content:flex-start">${st.done === false || !st.doneAt ? '<button class="btn ok" id="goDone">✓ اكتمل التجهيز</button>' : `<span class="su-st new">اكتمل التجهيز ${esc(A.fmtDT ? A.fmtDT(st.doneAt) : '')}</span>`}</div>`;
+    if (V._joinPanel) try { await V._joinPanel($('#goJ', box)); } catch (_) { }
+    const d = $('#goDone', box); if (d) d.onclick = ev => A.run(ev.currentTarget, async () => { await saveSettings({ setup: Object.assign({}, st, { done: true, doneAt: new Date().toISOString() }) }); A.toast('اكتمل التجهيز — بالتوفيق', 'ok'); V.setup(root); });
+  }
+
+  // =============== (٣) المدارس والاشتراكات (مدير المنصة) ===============
+  A.schoolsList = async function (root) {
+    if (!own() || !A.isPlatformAdmin()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let L = []; try { L = await api.rpc('platform_schools', {}); } catch (e) { root.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=';
+    const plan = x => x.plan || {};
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">المدارس والاشتراكات</h2><p class="sub" style="margin:2px 0 0">لك وحدك بصفتك مالك المنصة. كل مدرسة معزولة ببياناتها وهويتها وحساباتها، ويصلها أي تحديث تنشره للمنصة.</p></div><button class="btn" id="scNew">${A.I.plus || '+'} مدرسة جديدة</button></div>
+      <div class="sc-cards">${L.map(x => { const o = (x.owners || [])[0] || {}, p = plan(x), code = (x.codes || [])[0]; return `<div class="sc-card"><div class="row" style="justify-content:space-between;gap:6px"><h4>${esc(x.name)}</h4>${x.mine ? '<span class="su-st new">مدرستك</span>' : ''}</div>
+        <div class="small muted">${AR(x.sections)} أقسام · ${AR(x.classes)} فصلاً · ${AR(x.staff)} موظفاً (${AR(x.accounts)} مفعّل) · ${AR(x.students)} طالباً</div>
+        <div class="small" style="margin-top:4px">المدير: ${esc(o.name || '—')} <span dir="ltr">${esc(o.email || '')}</span> ${o.email ? (o.joined ? '<span class="su-st new">فعّل حسابه</span>' : '<span class="su-st bad">لم يفعّل</span>') : ''}</div>
+        <div class="small" style="margin-top:2px">التجهيز: ${x.setup && x.setup.done === false ? '<span class="su-st bad">لم يكتمل</span>' : '<span class="su-st old">مكتمل/قديم</span>'} · الاشتراك: <b>${esc(p.kind || '—')}</b>${p.until ? ' حتى ' + esc(p.until) : ''}</div>
+        ${code && !o.joined ? `<div class="row" style="gap:4px;margin-top:6px;flex-wrap:nowrap"><input class="in" readonly dir="ltr" value="${esc(base + code)}" style="min-height:34px;padding:4px 8px;font-size:12px"><button class="btn ghost sm" data-cp="${esc(base + code)}">نسخ</button></div>` : ''}
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap" data-acts="${x.id}"><button class="btn ghost sm" data-pl="${x.id}">الاشتراك والملاحظات</button></div></div>`; }).join('')}</div></div>`;
+    $$('[data-cp]', root).forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.cp).then(() => A.toast('نُسخ رابط التفعيل', 'ok')));
+    $$('[data-pl]', root).forEach(b => b.onclick = () => { const x = L.find(s => s.id === b.dataset.pl), p = plan(x);
+      const m = A.modal(`<h3>الاشتراك — ${esc(x.name)}</h3><div class="grid g2"><div class="field"><label for="pK">نوع الاشتراك</label><select class="in" id="pK">${['تجريبي', 'شهري', 'فصلي', 'سنوي', 'مجاني', 'موقوف'].map(k => `<option ${p.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="field"><label for="pU">ينتهي في</label><input class="in" id="pU" type="date" value="${esc(p.until || '')}"></div><div class="field"><label for="pP">المبلغ</label><input class="in" id="pP" value="${esc(p.price || '')}"></div><div class="field"><label for="pC">جهة التواصل</label><input class="in" id="pC" value="${esc(p.contact || '')}"></div></div><div class="field"><label for="pN">ملاحظات</label><textarea class="in" id="pN" rows="3">${esc(p.note || '')}</textarea></div><div class="acts"><button class="btn" id="pGo">حفظ</button></div>`);
+      m.el.querySelector('#pGo').onclick = ev => A.run(ev.currentTarget, async () => { await api.rpc('platform_school_plan', { p_school: x.id, p_plan: { kind: m.el.querySelector('#pK').value, until: m.el.querySelector('#pU').value, price: m.el.querySelector('#pP').value.trim(), contact: m.el.querySelector('#pC').value.trim(), note: m.el.querySelector('#pN').value.trim() } }); m.close(); A.toast('حُفظ', 'ok'); A.schoolsRefresh(); }); });
+    $('#scNew', root).onclick = () => newSchool(root, base);
+    if (A.schoolCardActs) A.schoolCardActs(root, L);
+  };
+  function newSchool(root, base) {
+    let secs = [{ name: 'قسم البنين', short_name: 'البنين' }, { name: 'قسم البنات', short_name: 'البنات' }];
+    const m = A.modal(`<h3>تجهيز مدرسة جديدة</h3><p class="sub">تُنشأ المدرسة بأقسامها وملف مديرها، ويصلك رابط تفعيل ترسله للمدير ليضع كلمة مروره بنفسه. بعد دخوله يفتح له «تجهيز المدرسة» تلقائياً.</p>
+      <div class="grid g2"><div class="field"><label for="nN">اسم المدرسة</label><input class="in" id="nN" placeholder="مثال: مدارس النخبة الأهلية"></div><div class="field"><label for="nS">الاسم المختصر</label><input class="in" id="nS" placeholder="النخبة"></div>
+        <div class="field"><label for="nE">الاسم بالإنجليزية (اختياري)</label><input class="in" id="nE" dir="ltr"></div><div class="field"><label for="nT">الفصل الدراسي</label><input class="in" id="nT" value="${esc(S.school.term_label || 'الفصل الدراسي الأول')}"></div></div>
+      <div class="sec-box"><div class="row" style="justify-content:space-between"><b>الأقسام / الفروع</b><div class="row" style="gap:4px"><button class="btn ghost sm" type="button" data-ps="1">قسم واحد</button><button class="btn ghost sm" type="button" data-ps="2">بنين وبنات</button><button class="btn ghost sm" type="button" id="nAdd">+ قسم</button></div></div><div id="nSecs" style="margin-top:6px"></div></div>
+      <div class="grid g2"><div class="field"><label for="oN">اسم مدير المدرسة</label><input class="in" id="oN"></div><div class="field"><label for="oE">بريده (للدخول)</label><input class="in" id="oE" dir="ltr" type="email"></div><div class="field"><label for="oT">المسمى</label><input class="in" id="oT" value="مدير المدرسة"></div>
+        <div class="field"><label for="pK2">الاشتراك</label><select class="in" id="pK2">${['تجريبي', 'شهري', 'فصلي', 'سنوي', 'مجاني'].map(k => `<option>${k}</option>`).join('')}</select></div></div>
+      <div class="acts"><button class="btn" id="nGo">إنشاء المدرسة</button></div>`, { cls: 'wide' });
+    const drawS = () => { m.el.querySelector('#nSecs').innerHTML = secs.map((s, i) => `<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:nowrap"><input class="in" data-sn="${i}" value="${esc(s.name)}" aria-label="اسم القسم"><input class="in" data-ss="${i}" value="${esc(s.short_name || '')}" aria-label="المختصر" style="max-width:130px">${secs.length > 1 ? `<button class="btn bad sm" type="button" data-sx="${i}" aria-label="حذف">×</button>` : ''}</div>`).join('');
+      $$('[data-sn]', m.el).forEach(i => i.oninput = () => secs[+i.dataset.sn].name = i.value); $$('[data-ss]', m.el).forEach(i => i.oninput = () => secs[+i.dataset.ss].short_name = i.value); $$('[data-sx]', m.el).forEach(b => b.onclick = () => { secs.splice(+b.dataset.sx, 1); drawS(); }); };
+    m.el.querySelector('#nAdd').onclick = () => { secs.push({ name: 'قسم ' + AR(secs.length + 1), short_name: '' }); drawS(); };
+    $$('[data-ps]', m.el).forEach(b => b.onclick = () => { secs = b.dataset.ps === '1' ? [{ name: 'المدرسة', short_name: '' }] : [{ name: 'قسم البنين', short_name: 'البنين' }, { name: 'قسم البنات', short_name: 'البنات' }]; drawS(); });
+    drawS();
+    m.el.querySelector('#nGo').onclick = ev => A.run(ev.currentTarget, async () => {
+      const v = id => m.el.querySelector(id).value.trim(), em = v('#oE');
+      const r = await api.rpc('school_provision', { p: { name: v('#nN'), short: v('#nS'), nameEn: v('#nE'), term_label: v('#nT'), sections: secs.filter(s => s.name.trim()), owner: { name: v('#oN'), email: v('#oE'), title: v('#oT') }, plan: { kind: m.el.querySelector('#pK2').value, since: new Date().toISOString().slice(0, 10) } } });
+      const link = base + r.code; m.el.innerHTML = `<h3>✓ أُنشئت المدرسة</h3><p>أرسل هذا الرابط لمدير المدرسة ليفعّل حسابه بكلمة مروره (البريد: <b dir="ltr">${esc(em)}</b>):</p><input class="in" readonly dir="ltr" value="${esc(link)}" onfocus="this.select()"><div class="acts"><button class="btn" id="cp">نسخ الرابط</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('رابط تفعيل حسابك في المنصة:\n' + link)}">واتساب</a></div>`;
+      m.el.querySelector('#cp').onclick = () => navigator.clipboard.writeText(link).then(() => A.toast('نُسخ', 'ok'));
+      A.schoolsRefresh();
+    });
+  }
+  A.schoolsRefresh = () => V.schools && A._scRoot ? V.schools(A._scRoot) : null;
+  V.schools = root => { A._scRoot = root; return A.schoolsList(root); };
+})();
+}catch(e){console.error('[dina] src/core/school-setup.js',e)}
+
+/* ==== src/core/platform-console.js ==== */
+;try{
+/* منصة دينا — لوحة مالك المنصة (للمنصة الأم؛ sql/114) — يغلّف V.schools بتبويبات:
+   نظرة عامة (مؤشرات + تنبيهات)، المدارس (من school-setup.js + الحالة والميزات ورابط تفعيل جديد)، المستخدمون، المشكلات (أخطاء تلقائية + بلاغات)، التقارير.
+   + تسجيل الأخطاء تلقائياً (log_error؛ يتوقف بصمت إن لم تكن الدالة في القاعدة)
+   + «الدعم الفني» V.support لكل موظف (مفتاح support) لإرسال بلاغ بصورة ومتابعة الرد
+   + فرض حالة المدرسة: settings.platform {status: suspended, msg, features{مفتاح:false}} */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A) return;
+  const { S, api, $, $$, esc } = A;
+  const AR = A.AR || (n => String(n));
+  const own = () => !!(S.me && S.me.is_owner);
+  const PA = () => !!(A.isPlatformAdmin && A.isPlatformAdmin());
+  const fmt = d => d ? (A.fmtDT ? A.fmtDT(d) : String(d).slice(0, 16)) : '—';
+  const daysAgo = d => d ? Math.floor((Date.now() - new Date(d)) / 864e5) : null;
+  const iso = d => d.toISOString().slice(0, 10);
+  // التبويبات قابلة للإضافة من وحدات لاحقة: A.PC_TABS.push([مفتاح، اسم]) و A.PC_VIEWS[مفتاح] = async (box, root) => …
+  const TABS = A.PC_TABS = [['ov', 'نظرة عامة'], ['sc', 'المدارس'], ['us', 'المستخدمون'], ['pr', 'المشكلات'], ['rp', 'التقارير']];
+  A.PC_VIEWS = A.PC_VIEWS || {};
+  const MET = [['active_users', 'مستخدمون نشطون'], ['actions', 'عمليات'], ['plans', 'حصص خطط'], ['attendance', 'رصد حضور'], ['behaviors', 'سلوك'], ['quizzes', 'اختبارات إلكترونية'], ['questions', 'أسئلة'], ['forms', 'نماذج'], ['preps', 'تحضير'], ['exams', 'اختبارات ورقية'], ['errors', 'أخطاء'], ['reports', 'بلاغات']];
+
+  // ---------- تسجيل الأخطاء تلقائياً ----------
+  let errOn = true, sent = 0; const seen = new Set();
+  const report = (msg, stack, where) => {
+    if (!errOn || !S.me || sent >= 25 || A.DEMO) return; const k = String(msg).slice(0, 200) + '|' + location.hash; if (seen.has(k)) return; seen.add(k); sent++;
+    api.rpc('log_error', { p: { msg: String(msg || '').slice(0, 1000), stack: String(stack || '').slice(0, 4000), where: String(where || ''), page: location.hash.split('?')[0] || '#/', ua: navigator.userAgent, url: location.href.split('#')[0], ver: window.DINA_V || '' } })
+      .catch(e => { if (/function|not find|404|PGRST202/i.test(String(e && (e.message || e.code)))) errOn = false; });
+  };
+  window.addEventListener('error', e => { if (!e || (e.message || '').includes('ResizeObserver')) return; report(e.message, e.error && e.error.stack, (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.addEventListener('unhandledrejection', e => { const r = e && e.reason; const m = r && (r.message || String(r)); if (!m || /Failed to fetch|NetworkError|aborted/i.test(m)) return; report(m, r && r.stack, 'promise'); });
+
+  // ---------- حالة المدرسة: الإيقاف والميزات ----------
+  const plat = () => ((S.school || {}).settings || {}).platform || {};
+  if (A.NAV) A.NAV.forEach(n => { const f = n[2]; if (typeof f === 'function' && !f.__pc) { const g = () => { const off = (plat().features || {})[n[0]] === false; return off && !PA() ? false : f(); }; g.__pc = 1; n[2] = g; } });
+  let blocked = false;
+  setInterval(() => {
+    if (!S.school || !S.me) return; const p = plat();
+    if ((p.status === 'suspended' || p.status === 'archived') && !PA()) { if (!blocked) { blocked = true; const d = document.createElement('div'); d.id = 'pcBlock'; d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(8,43,90,.92);display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center'; d.innerHTML = `<div style="max-width:440px"><div style="font-size:42px">⏸️</div><h2 style="color:#fff">الحساب موقوف مؤقتاً</h2><p style="line-height:1.9">${esc(p.msg || 'يُرجى التواصل مع إدارة المنصة لتجديد الاشتراك. بياناتكم محفوظة كما هي.')}</p></div>`; document.body.appendChild(d); } }
+    else if (blocked) { blocked = false; const d = document.getElementById('pcBlock'); if (d) d.remove(); }
+  }, 1500);
+
+  // ---------- الدعم الفني (لكل موظف) ----------
+  A.I.support = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/></svg>';
+  const canSup = () => own() || !!(A.tfeat && A.tfeat('support'));
+  if (A.NAV && !A.NAV.some(n => n[0] === 'support')) A.NAV.push(['support', 'الدعم الفني والبلاغات', () => canSup()]);
+  V.support = async function (root) {
+    if (!canSup()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let mine = []; try { mine = await api.list('support_reports', { staff_id: S.me.id }, { order: 'created_at', desc: true }); } catch (_) { }
+    const ST = { open: ['جديد', 'st-submitted'], working: ['قيد المعالجة', 'st-draft'], done: ['تمت المعالجة', 'st-approved'] };
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">الدعم الفني والبلاغات</h2><p class="sub" style="margin:2px 0 0">صف المشكلة أو الاقتراح، وأرفق صورة للشاشة إن أمكن. يصلك الرد هنا.</p></div></div>
+      <div class="field"><label for="spB">وصف المشكلة</label><textarea class="in" id="spB" rows="4" placeholder="ماذا كنت تفعل؟ وماذا ظهر لك؟"></textarea></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="btn ghost sm" style="cursor:pointer">📷 إرفاق صورة<input type="file" id="spF" accept="image/*" hidden></label><span class="small muted" id="spFn"></span><div class="grow"></div><button class="btn" id="spGo">إرسال البلاغ</button></div></div>
+      <div class="card"><b>بلاغاتي</b>${mine.length ? mine.map(r => `<div class="sec-box" style="margin-top:8px"><div class="row" style="justify-content:space-between;gap:6px"><span class="small muted">${fmt(r.created_at)}</span><span class="pill ${(ST[r.status] || [])[1] || ''}">${(ST[r.status] || [r.status])[0]}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(r.body)}</div>${r.reply ? `<div style="margin-top:6px;background:#E5F4EA;border-radius:10px;padding:8px"><b>رد الدعم:</b> ${esc(r.reply)}</div>` : ''}</div>`).join('') : A.emptyBox('لا بلاغات بعد')}</div>`;
+    let shot = null;
+    $('#spF', root).onchange = async e => { const f = e.target.files[0]; if (!f) return; shot = await new Promise(res => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.7)); URL.revokeObjectURL(img.src); }; img.onerror = () => res(null); img.src = URL.createObjectURL(f); }); $('#spFn', root).textContent = shot ? '✓ ' + f.name : 'تعذّرت قراءة الصورة'; };
+    $('#spGo', root).onclick = ev => A.run(ev.currentTarget, async () => { const body = $('#spB', root).value.trim(); if (body.length < 5) throw new Error('اكتب وصفاً للمشكلة'); await api.rpc('support_report', { p: { body, shot, page: A.LS.get('pc_last_page') || '', ua: navigator.userAgent } }); A.toast('وصل بلاغك — شكراً لك', 'ok'); V.support(root); });
+  };
+  window.addEventListener('hashchange', e => { const o = (e.oldURL || '').split('#')[1]; if (o && !/^\/support/.test(o)) A.LS.set('pc_last_page', '#' + o); });
+
+  // ---------- لوحة مالك المنصة ----------
+  if (!document.getElementById('pc-css')) { const s = document.createElement('style'); s.id = 'pc-css'; s.textContent = `
+  .pc-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--pale);margin:4px 0 14px}
+  .pc-tabs button{border:0;background:none;padding:10px 12px;font:inherit;font-weight:800;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+  .pc-tabs button.on,.pc-tabs button[aria-selected=true]{background:var(--navy)!important;color:#fff!important;border-color:var(--sky);border-radius:12px 12px 0 0}.pc-tabs button:focus-visible{outline:3px solid var(--sky);border-radius:8px}
+  .pc-tabs .bd{display:inline-block;min-width:20px;border-radius:10px;background:#E0675A;color:#fff;font-size:11px;padding:0 6px;margin-inline-start:4px}
+  .pc-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+  .pc-kp div{background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 12px;box-shadow:var(--sh1)}.pc-kp b{display:block;font-size:26px;color:var(--navy);line-height:1.2}.pc-kp span{font-size:12px;color:var(--muted);font-weight:700}
+  .pc-kp .bad b{color:#B3261E}.pc-kp .ok b{color:#23704A}
+  .pc-al{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:12px;margin-bottom:6px;font-size:14px}
+  .pc-al.w{background:#FFF4DC;color:#6B4510}.pc-al.e{background:#FDE7E4;color:#8C1D18}.pc-al.i{background:#E8F5FB;color:#0B3F6B}
+  .pc-err{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff}
+  .pc-err.res{opacity:.6}.pc-err code{font-size:12px;direction:ltr;display:block;white-space:pre-wrap;max-height:120px;overflow:auto;background:#F4F7FB;border-radius:8px;padding:6px;margin-top:6px}
+  .pc-shot{max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--border);margin-top:6px}
+  .pc-num{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:2px 4px;border-radius:6px;text-decoration:underline dotted 1px;text-underline-offset:3px}
+  .pc-num:hover,.pc-num:focus-visible{background:#E8F5FB;color:var(--blue);outline:none}
+  .pc-kp button{all:unset;display:block;cursor:pointer;width:100%}.pc-kp button:focus-visible{outline:3px solid var(--sky);border-radius:10px}
+  .pc-kp div:has(button):hover{border-color:var(--sky);transform:translateY(-1px)}
+  .pc-ch{width:100%;height:auto;display:block;margin-top:8px}.pc-ch .pcb{fill:var(--sky)}.pc-ch .pcb:hover{fill:var(--blue)}.pc-ch text{font:11px inherit;fill:#5A6B82}
+  .pc-mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin-top:10px}
+  .pc-mini button{all:unset;cursor:pointer;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px}.pc-mini button:hover,.pc-mini button:focus-visible,.pc-mini button.on{border-color:var(--blue);box-shadow:0 0 0 2px rgba(58,177,219,.35)}
+  .pc-mini b{display:block;font-size:18px;color:var(--navy)}.pc-mini span{font-size:11.5px;color:var(--muted)}.pc-mini button{padding:6px 8px}
+  .sc-card.pc-arch{opacity:.62}.pc-hidearch .sc-card.pc-arch{display:none}
+  @media (prefers-reduced-motion:reduce){.pc-kp div{transition:none!important;transform:none!important}}
+  `; document.head.appendChild(s); }
+
+  const prevSchools = V.schools;
+  V.schools = async function (root) {
+    if (!own() || !PA()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    A._scRoot = root; const t = A.LS.get('pc_t') || 'ov';
+    root.innerHTML = `<div class="card" style="padding-bottom:6px"><div class="head" style="margin-bottom:0"><div class="grow"><h2 style="margin:0">لوحة مالك المنصة</h2><p class="sub" style="margin:2px 0 0">كل المدارس ومستخدموها ومشكلاتها وتقاريرها في مكان واحد — لك وحدك. كل إجراء دعم يُسجَّل ويراه مالك المدرسة.</p></div><a class="btn ghost sm" href="index.html?demo=1" target="_blank" rel="noopener" title="نسخة كاملة ببيانات تجريبية تعمل داخل المتصفح فقط — لا تستهلك القاعدة ولا تحفظ شيئاً">🧪 العرض التجريبي</a></div>
+      <div class="pc-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" aria-selected="${k === t}" class="${k === t ? 'on' : ''}" data-t="${k}">${n}<span class="bd" data-bd="${k}" hidden></span></button>`).join('')}</div></div><div id="pcB"></div>`;
+    $$('[data-t]', root).forEach(b => b.onclick = () => { A.LS.set('pc_t', b.dataset.t); V.schools(root); });
+    const box = $('#pcB', root);
+    badges(root);
+    if (t === 'sc') return A.schoolsList ? A.schoolsList(box) : (prevSchools && prevSchools(box));
+    return (A.PC_VIEWS[t] || { ov, us, pr, rp }[t] || ov)(box, root);
+  };
+  async function badges(root) { try { const [e, r] = await Promise.all([api.rpc('platform_errors_list', { p_days: 30 }), api.rpc('platform_reports_list', { p_status: null })]); const n = (e || []).filter(x => !x.resolved).length + (r || []).filter(x => x.status !== 'done').length; const b = root.querySelector('[data-bd="pr"]'); if (b && n) { b.hidden = false; b.textContent = AR(n); } } catch (_) { } }
+
+  // أزرار إضافية على بطاقة كل مدرسة
+  A.schoolCardActs = (root, L) => {
+    $$('[data-acts]', root).forEach(row => { const id = row.dataset.acts, x = L.find(s => s.id === id); if (!x) return;
+      const ps = (x.platform || {}).status || 'active', card = row.closest('.sc-card');
+      if (card && ps === 'archived') card.classList.add('pc-arch');
+      row.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" data-dd="${id}" data-m="">📈 الإحصاءات</button><button class="btn ghost sm" data-us="${id}">المستخدمون</button><button class="btn ghost sm" data-st="${id}">الحالة والميزات</button><button class="btn ghost sm" data-ol="${id}">رابط تفعيل جديد للمدير</button>
+        ${x.mine ? '' : ps === 'archived' ? `<button class="btn ghost sm" data-qs="${id}" data-v="active">↩ استعادة من الأرشيف</button>` : `<button class="btn ${ps === 'suspended' ? 'ok' : 'ghost'} sm" data-qs="${id}" data-v="${ps === 'suspended' ? 'active' : 'suspended'}">${ps === 'suspended' ? '▶ تشغيل' : '⏸ إيقاف'}</button><button class="btn ghost sm" data-qs="${id}" data-v="archived">🗄 أرشفة</button>`}
+        ${ps === 'suspended' ? '<span class="su-st bad">موقوفة</span>' : ps === 'archived' ? '<span class="su-st bad">مؤرشفة</span>' : ''}`);
+    });
+    const nArch = L.filter(x => (x.platform || {}).status === 'archived').length, cards = root.querySelector('.sc-cards');
+    if (cards && !root.querySelector('#pcArchT')) { const sh = A.LS.get('pc_arch') === 1; cards.classList.toggle('pc-hidearch', !sh); cards.insertAdjacentHTML('beforebegin', `<div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center"><span class="small muted">${AR(L.length - nArch)} مدرسة فعّالة/موقوفة${nArch ? ` · ${AR(nArch)} مؤرشفة` : ''}</span>${nArch ? `<label class="chk small"><input type="checkbox" id="pcArchT" ${sh ? 'checked' : ''}> إظهار المؤرشفة</label>` : ''}</div>`); const t = root.querySelector('#pcArchT'); if (t) t.onchange = () => { A.LS.set('pc_arch', t.checked ? 1 : 0); cards.classList.toggle('pc-hidearch', !t.checked); }; }
+    bindDrill(root, L, iso(new Date(Date.now() - 29 * 864e5)), iso(new Date()));
+    $$('[data-qs]', root).forEach(b => b.onclick = () => A.run(b, async () => { const x = L.find(s => s.id === b.dataset.qs), v = b.dataset.v;
+      const MSG = { suspended: `إيقاف «${esc(x.name)}»؟ تظهر لكل مستخدميها رسالة الإيقاف ولا يستطيعون العمل، وتبقى بياناتهم محفوظة كما هي.`, archived: `أرشفة «${esc(x.name)}»؟ تُوقف وتختفي من القائمة (مع إمكانية الاستعادة في أي وقت). البيانات لا تُحذف.`, active: `تشغيل «${esc(x.name)}» من جديد؟` };
+      if (!(await A.confirmBox(MSG[v], v === 'active' ? 'تشغيل' : v === 'archived' ? 'أرشفة' : 'إيقاف'))) return;
+      await api.rpc('platform_school_set', { p_school: x.id, p_platform: { status: v } }); A.toast(v === 'active' ? 'عادت المدرسة للعمل' : v === 'archived' ? 'أُرشفت المدرسة' : 'أُوقفت المدرسة', 'ok'); A.schoolsRefresh(); }));
+    $$('[data-us]', root).forEach(b => b.onclick = () => { A.LS.set('pc_t', 'us'); A.LS.set('pc_us', b.dataset.us); V.schools(A._scRoot); });
+    $$('[data-st]', root).forEach(b => b.onclick = () => stateDlg(L.find(s => s.id === b.dataset.st)));
+    $$('[data-ol]', root).forEach(b => b.onclick = () => A.run(b, async () => { if (!(await A.confirmBox('إنشاء رابط تفعيل جديد لمدير هذه المدرسة؟ يتوقف الرابط السابق.', 'إنشاء'))) return; const c = await api.rpc('platform_owner_link', { p_school: b.dataset.ol }); const link = location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + c; await navigator.clipboard.writeText(link).catch(() => { }); A.modal(`<h3>رابط التفعيل الجديد</h3><input class="in" readonly dir="ltr" value="${esc(link)}" onfocus="this.select()"><p class="small muted">نُسخ الرابط. أرسله لمدير المدرسة.</p>`); }));
+  };
+  function stateDlg(x) {
+    const p = Object.assign({ status: 'active', features: {} }, (x.platform || x.plat || {})); // الحفظ يدمج مع الموجود (sql/119) فلا تضيع علامة البيانات التجريبية
+    const items = (A.NAV || []).filter(n => !['home', 'schools', 'setup', 'support'].includes(n[0]));
+    const m = A.modal(`<h3>الحالة والميزات — ${esc(x.name)}</h3>
+      <div class="field"><label>حالة المدرسة</label><div class="row" style="gap:12px"><label class="chk"><input type="radio" name="pst" value="active" ${!['suspended', 'archived'].includes(p.status) ? 'checked' : ''}> فعّالة</label><label class="chk"><input type="radio" name="pst" value="suspended" ${p.status === 'suspended' ? 'checked' : ''}> موقوفة (تظهر لهم رسالة، والبيانات محفوظة)</label>${x.mine ? '' : `<label class="chk"><input type="radio" name="pst" value="archived" ${p.status === 'archived' ? 'checked' : ''}> مؤرشفة (موقوفة ومخفية من القائمة)</label>`}</div></div>
+      <div class="field"><label for="pMsg">رسالة الإيقاف</label><input class="in" id="pMsg" value="${esc(p.msg || '')}" placeholder="يُرجى التواصل مع إدارة المنصة لتجديد الاشتراك."></div>
+      <b>الأقسام الظاهرة في منصتهم</b><p class="small muted" style="margin:2px 0 6px">أزل العلامة لإخفاء القسم عن كل حسابات هذه المدرسة (حسب باقة الاشتراك مثلاً).</p>
+      <div class="perm-grid" style="max-height:40vh;overflow:auto">${items.map(n => `<label class="chk small"><input type="checkbox" data-f="${n[0]}" ${(p.features || {})[n[0]] === false ? '' : 'checked'}> ${esc(n[1])}</label>`).join('')}</div>
+      <div class="acts"><button class="btn" id="pGo">حفظ</button></div>`, { cls: 'wide' });
+    m.el.querySelector('#pGo').onclick = ev => A.run(ev.currentTarget, async () => { const f = {}; $$('[data-f]', m.el).forEach(i => { if (!i.checked) f[i.dataset.f] = false; }); await api.rpc('platform_school_set', { p_school: x.id, p_platform: { status: m.el.querySelector('[name=pst]:checked').value, msg: m.el.querySelector('#pMsg').value.trim(), features: f } }); m.close(); A.toast('حُفظت حالة المدرسة', 'ok'); A.schoolsRefresh(); });
+  }
+
+  // ----- نظرة عامة -----
+  async function ov(box) {
+    box.innerHTML = `<div class="card">${A.emptyBox('جارٍ التحميل…')}</div>`;
+    const to = new Date(), from = new Date(Date.now() - 6 * 864e5);
+    let L = [], U = [], E = [], R = [];
+    try { [L, U, E, R] = await Promise.all([api.rpc('platform_schools', {}), api.rpc('platform_usage', { p_from: iso(from), p_to: iso(to) }).catch(() => []), api.rpc('platform_errors_list', { p_days: 7 }).catch(() => []), api.rpc('platform_reports_list', { p_status: null }).catch(() => [])]); } catch (e) { box.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+    const sum = k => L.reduce((a, x) => a + (+x[k] || 0), 0), act = U.reduce((a, x) => a + (+x.active_users || 0), 0);
+    const al = [];
+    L.forEach(x => { const o = (x.owners || [])[0]; const p = x.plan || {};
+      if (o && !o.joined) al.push(['w', `«${x.name}»: مدير المدرسة لم يفعّل حسابه بعد`]);
+      if (x.setup && x.setup.done === false) al.push(['i', `«${x.name}»: التجهيز لم يكتمل (${AR(x.classes)} فصلاً، ${AR(x.students)} طالباً)`]);
+      if (p.until) { const d = Math.ceil((new Date(p.until) - Date.now()) / 864e5); if (d < 0) al.push(['e', `«${x.name}»: انتهى الاشتراك منذ ${AR(-d)} يوماً`]); else if (d <= 14) al.push(['w', `«${x.name}»: ينتهي الاشتراك بعد ${AR(d)} يوماً`]); }
+      if (((x.platform || {}).status) === 'suspended') al.push(['e', `«${x.name}»: موقوفة`]); });
+    const eo = E.filter(e => !e.resolved), ro = R.filter(r => r.status !== 'done');
+    if (eo.length) al.push(['e', `${AR(eo.length)} خطأ غير معالج خلال ٧ أيام (تكرر ${AR(eo.reduce((a, e) => a + e.n, 0))} مرة)`]);
+    if (ro.length) al.push(['w', `${AR(ro.length)} بلاغ من المستخدمين بانتظار الرد`]);
+    const kb = (go, t, v, c) => `<div class="${c || ''}"><button data-go="${go}" title="عرض التفاصيل"><span>${t}</span><b>${AR(v)}</b></button></div>`;
+    box.innerHTML = `<div class="pc-kp">${kb('sc', 'المدارس', L.filter(x => (x.platform || {}).status !== 'archived').length)}${kb('us', 'الموظفون', sum('staff'))}${kb('us:never', 'فعّلوا حساباتهم', sum('accounts'))}${kb('sc', 'الطلاب', sum('students'))}${kb('rp', 'نشطون هذا الأسبوع', act, act ? 'ok' : '')}${kb('pr:err', 'أخطاء مفتوحة', eo.length, eo.length ? 'bad' : 'ok')}${kb('pr:rep', 'بلاغات مفتوحة', ro.length, ro.length ? 'bad' : 'ok')}</div>
+      <div class="card" style="margin-top:0"><b>تنبيهات تحتاج انتباهك</b><div style="margin-top:8px">${al.map(([c, t]) => `<div class="pc-al ${c}">${c === 'e' ? '⛔' : c === 'w' ? '⚠️' : 'ℹ️'} <span>${esc(t)}</span></div>`).join('') || '<div class="pc-al i">✓ لا تنبيهات — كل شيء على ما يرام</div>'}</div></div>
+      <div class="card"><b>الاستخدام في آخر ٧ أيام</b><div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>المدرسة</th>${MET.map(m => `<th>${m[1]}</th>`).join('')}</tr></thead><tbody>${U.map(u => `<tr><td><button class="pc-num" data-dd="${u.id}" data-m=""><b>${esc(u.name)}</b></button></td>${MET.map(m => `<td style="${m[0] === 'errors' && u.errors ? 'color:#B3261E;font-weight:800' : ''}"><button class="pc-num" data-dd="${u.id}" data-m="${m[0]}">${AR(u[m[0]] || 0)}</button></td>`).join('')}</tr>`).join('') || `<tr><td colspan="${MET.length + 1}">${A.emptyBox('لا بيانات')}</td></tr>`}</tbody></table></div><p class="small muted" style="margin:6px 0 0">اضغط أي رقم أو اسم مدرسة لعرض المنحنى اليومي والتفاصيل.</p></div>`;
+    $$('[data-go]', box).forEach(b => b.onclick = () => { const [t, s2] = b.dataset.go.split(':'); if (t === 'pr' && s2) A.LS.set('pc_pr', s2); if (t === 'us') A.LS.set('pc_uf', s2 || 'all'); A.LS.set('pc_t', t); V.schools(A._scRoot); });
+    bindDrill(box, U, iso(from), iso(to));
+  }
+
+  // ----- التفاصيل التفاعلية: منحنى يومي لمدرسة (كل المؤشرات أو مؤشر واحد) -----
+  function bindDrill(box, U, from, to) { $$('[data-dd]', box).forEach(b => b.onclick = () => drill((U.find(u => u.id === b.dataset.dd) || {}), b.dataset.m, from, to)); }
+  A.pcDrill = drill;
+  async function drill(u, metric, from, to) {
+    const m = A.modal(`<h3>${esc(u.name || '')}</h3><div id="ddB">${A.emptyBox('جارٍ التحميل…')}</div>`, { cls: 'wide' });
+    let D = [], cur = metric || 'actions', F = from, T = to;
+    const load = async () => { try { D = await api.rpc('platform_usage_daily', { p_school: u.id, p_from: F, p_to: T }); } catch (e) { m.el.querySelector('#ddB').innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return false; } return true; };
+    const chart = k => { const vals = D.map(d => +d[k] || 0), mx = Math.max(1, ...vals), n = vals.length, W = 640, H = 200, pb = 24, bw = Math.max(2, (W - 40) / n - 2);
+      return `<svg class="pc-ch" direction="ltr" style="direction:ltr" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc((MET.find(x => x[0] === k) || [])[1] || k)} يومياً">${[0, .5, 1].map(f => `<line x1="32" x2="${W}" y1="${(H - pb) * (1 - f) + 2}" y2="${(H - pb) * (1 - f) + 2}" stroke="#E6ECF3"/><text x="2" y="${(H - pb) * (1 - f) + 12}" text-anchor="start">${AR(Math.round(mx * f))}</text>`).join('')}
+        ${vals.map((v, i) => { const h = (H - pb - 4) * v / mx, x = W - 6 - (i + 1) * (bw + 2); return `<rect class="pcb" x="${x}" y="${H - pb - h + 2}" width="${bw}" height="${Math.max(h, v ? 2 : 0)}" rx="2"><title>${D[i].d}: ${v}</title></rect>${n <= 31 && (i % Math.ceil(n / 10) === 0) ? `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${AR(+D[i].d.slice(8))}/${AR(+D[i].d.slice(5, 7))}</text>` : ''}`; }).join('')}</svg>`; };
+    const draw = () => { const tot = k => D.reduce((a, d) => a + (+d[k] || 0), 0), days = D.length, k = cur, t = tot(k), peak = D.reduce((a, d) => (+d[k] || 0) > (+a[k] || 0) ? d : a, D[0] || {});
+      m.el.querySelector('#ddB').innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><div class="chip-filter" style="margin:0">${[[7, 'أسبوع'], [30, 'شهر'], [90, 'فصل']].map(([d, nm]) => `<button data-dq="${d}" class="${days === d ? 'on' : ''}">${nm}</button>`).join('')}</div><span class="small muted">${esc(F)} ← ${esc(T)}</span></div>
+        <h4 style="margin:12px 0 0">${esc((MET.find(x => x[0] === k) || [])[1] || k)} يوماً بيوم</h4>
+        <div class="small muted">المجموع ${AR(t)} · المتوسط ${AR(Math.round(t / Math.max(1, days) * 10) / 10)} يومياً${t ? ` · الأعلى ${AR(+peak[k] || 0)} في ${esc(peak.d || '')}` : ''}</div>${chart(k)}
+        <div class="small muted" style="margin-top:10px">اختر مؤشراً لعرض منحناه:</div><div class="pc-mini" style="margin-top:4px">${MET.map(([mk, nm]) => `<button data-mk="${mk}" class="${mk === k ? 'on' : ''}" aria-pressed="${mk === k}"><b>${AR(tot(mk))}</b><span>${nm}</span></button>`).join('')}</div>
+        <div class="acts"><button class="btn ghost sm" id="ddX">Excel</button>${u.id ? `<button class="btn ghost sm" id="ddU">مستخدمو المدرسة</button>` : ''}</div>`;
+      $$('[data-mk]', m.el).forEach(b => b.onclick = () => { cur = b.dataset.mk; draw(); });
+      $$('[data-dq]', m.el).forEach(b => b.onclick = async () => { T = iso(new Date()); F = iso(new Date(Date.now() - (+b.dataset.dq - 1) * 864e5)); if (await load()) draw(); });
+      m.el.querySelector('#ddX').onclick = () => { if (!window.XLSX) return; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['اليوم', ...MET.map(x => x[1])], ...D.map(d => [d.d, ...MET.map(x => +d[x[0]] || 0)])]), 'يومي'); wb.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(wb, `${u.name || 'مدرسة'} يومي ${F} - ${T}.xlsx`); };
+      const us2 = m.el.querySelector('#ddU'); if (us2) us2.onclick = () => { m.close(); A.LS.set('pc_t', 'us'); A.LS.set('pc_us', u.id); V.schools(A._scRoot); };
+    };
+    if (await load()) draw();
+  }
+
+  // ----- المستخدمون -----
+  async function us(box) {
+    let L = []; try { L = await api.rpc('platform_schools', {}); } catch (_) { }
+    let sid = A.LS.get('pc_us') || ((L.find(x => x.mine) || L[0]) || {}).id, flt = A.LS.get('pc_uf') || 'all', q = '';
+    const draw = async () => {
+      let U = []; try { U = await api.rpc('platform_users', { p_school: sid }); } catch (e) { box.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+      const F = { all: () => true, never: u => !u.joined, idle: u => u.joined && (daysAgo(u.last_in) == null || daysAgo(u.last_in) > 14), week: u => daysAgo(u.last_in) != null && daysAgo(u.last_in) <= 7, off: u => !u.active };
+      const V2 = U.filter(F[flt] || F.all).filter(u => !q || (A.normKey(u.name + ' ' + (u.email || ''))).includes(A.normKey(q)));
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="uS">المدرسة</label><select class="in" id="uS">${L.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        <div class="field" style="margin:0"><label for="uF">عرض</label><select class="in" id="uF">${[['all', 'الكل'], ['week', 'نشط هذا الأسبوع'], ['idle', 'لم يدخل منذ ١٤ يوماً'], ['never', 'لم يفعّل حسابه'], ['off', 'موقوف']].map(([k, n]) => `<option value="${k}" ${flt === k ? 'selected' : ''}>${n} (${AR(U.filter(F[k]).length)})</option>`).join('')}</select></div>
+        <input class="in" id="uQ" placeholder="بحث بالاسم أو البريد" style="max-width:220px" value="${esc(q)}"><div class="grow"></div><button class="btn ghost sm" id="uX">Excel</button></div>
+        <div class="scroll" style="max-height:64vh;margin-top:10px"><table class="tbl"><thead><tr><th>الاسم</th><th>البريد</th><th>الأدوار</th><th>الحساب</th><th>آخر دخول</th><th>عمليات ٣٠ يوماً</th></tr></thead><tbody>${V2.map(u => `<tr><td>${esc(u.name)}${u.owner ? ' <span class="su-st new">مالك</span>' : ''}${u.active === false ? ' <span class="su-st bad">موقوف</span>' : ''}</td><td dir="ltr" class="small">${esc(u.email || '')}</td><td class="small">${esc((u.roles || []).join('، '))}</td><td>${u.joined ? '<span class="su-st new">مفعّل</span>' : '<span class="su-st bad">لم يفعّل</span>'}</td><td class="small">${u.last_in ? fmt(u.last_in) + ` <span class="muted">(${AR(daysAgo(u.last_in))} ي)</span>` : '—'}</td><td>${AR(u.acts30 || 0)}</td></tr>`).join('') || `<tr><td colspan="6">${A.emptyBox('لا أحد')}</td></tr>`}</tbody></table></div></div>`;
+      $('#uS', box).onchange = e => { sid = e.target.value; A.LS.set('pc_us', sid); draw(); };
+      $('#uF', box).onchange = e => { flt = e.target.value; A.LS.set('pc_uf', flt); draw(); };
+      $('#uQ', box).onchange = e => { q = e.target.value.trim(); draw(); };
+      $('#uX', box).onclick = () => { if (!window.XLSX) return; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['الاسم', 'البريد', 'الأدوار', 'مفعّل', 'آخر دخول', 'عمليات ٣٠ يوماً'], ...V2.map(u => [u.name, u.email || '', (u.roles || []).join('، '), u.joined ? 'نعم' : 'لا', u.last_in || '', u.acts30 || 0])]), 'المستخدمون'); wb.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(wb, `مستخدمو ${(L.find(x => x.id === sid) || {}).name || ''}.xlsx`); };
+    };
+    draw();
+  }
+
+  // ----- المشكلات -----
+  async function pr(box) {
+    let sub = A.LS.get('pc_pr') || 'err', days = +(A.LS.get('pc_prd') || 30), showRes = false;
+    const draw = async () => {
+      let E = [], R = []; try { [E, R] = await Promise.all([api.rpc('platform_errors_list', { p_days: days }), api.rpc('platform_reports_list', { p_status: null })]); } catch (e) { box.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+      const RS = { open: 'جديد', working: 'قيد المعالجة', done: 'تمت' };
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><div class="chip-filter" style="margin:0"><button data-sb="err" class="${sub === 'err' ? 'on' : ''}">أخطاء تلقائية (${AR(E.filter(e => !e.resolved).length)})</button><button data-sb="rep" class="${sub === 'rep' ? 'on' : ''}">بلاغات المستخدمين (${AR(R.filter(r => r.status !== 'done').length)})</button></div><div class="grow"></div>
+        ${sub === 'err' ? `<select class="in" id="pD" style="width:auto;min-height:36px;padding:4px 8px">${[7, 30, 90].map(d => `<option value="${d}" ${days === d ? 'selected' : ''}>آخر ${AR(d)} يوماً</option>`).join('')}</select><label class="chk small"><input type="checkbox" id="pRs" ${showRes ? 'checked' : ''}> إظهار المعالَجة</label>` : ''}</div>
+        <div style="margin-top:10px">${sub === 'err' ? (E.filter(e => showRes || !e.resolved).map(e => `<div class="pc-err ${e.resolved ? 'res' : ''}"><div class="row" style="justify-content:space-between;gap:6px;flex-wrap:wrap"><b style="color:#8C1D18">${esc(e.msg || '')}</b><span class="su-st ${e.n > 5 ? 'bad' : 'old'}">تكرر ${AR(e.n)} مرة</span></div>
+          <div class="small muted">${esc(e.school || 'صفحة عامة')} · الصفحة ${esc(e.page || '')} · آخر مرة ${fmt(e.last_at)}${e.who ? ' · ' + esc(e.who) : ''} · الإصدار ${esc(e.ver || '—')}</div>
+          ${e.stack ? `<details><summary class="small">التفاصيل التقنية</summary><code>${esc(e.stack)}\n${esc(e.ua || '')}</code></details>` : ''}
+          <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input class="in" data-en="${e.id}" value="${esc(e.note || '')}" placeholder="ملاحظة" style="max-width:280px;min-height:34px;padding:4px 8px"><button class="btn ${e.resolved ? 'ghost' : 'ok'} sm" data-er="${e.id}" data-v="${e.resolved ? 0 : 1}">${e.resolved ? 'إعادة فتح' : '✓ عولج'}</button></div></div>`).join('') || A.emptyBox('لا أخطاء — ممتاز')) :
+          (R.map(r => `<div class="pc-err"><div class="row" style="justify-content:space-between;gap:6px;flex-wrap:wrap"><b>${esc(r.who || '')} — ${esc(r.school || '')}</b><span class="su-st ${r.status === 'done' ? 'new' : 'bad'}">${RS[r.status] || r.status}</span></div><div class="small muted">${fmt(r.created_at)} · الصفحة ${esc(r.page || '')}</div><div style="white-space:pre-line;margin-top:4px">${esc(r.body)}</div>${r.shot ? `<img class="pc-shot" src="${esc(r.shot)}" alt="صورة البلاغ">` : ''}
+            <div class="field" style="margin-top:6px"><textarea class="in" data-rr="${r.id}" rows="2" placeholder="الرد على المستخدم">${esc(r.reply || '')}</textarea></div><div class="row" style="gap:6px">${['working', 'done'].map(s => `<button class="btn ${s === 'done' ? 'ok' : 'ghost'} sm" data-rs="${r.id}" data-s="${s}">${s === 'done' ? '✓ تمت المعالجة' : 'قيد المعالجة'}</button>`).join('')}</div></div>`).join('') || A.emptyBox('لا بلاغات'))}</div></div>`;
+      $$('[data-sb]', box).forEach(b => b.onclick = () => { sub = b.dataset.sb; A.LS.set('pc_pr', sub); draw(); });
+      const d = $('#pD', box); if (d) d.onchange = () => { days = +d.value; A.LS.set('pc_prd', days); draw(); };
+      const rs = $('#pRs', box); if (rs) rs.onchange = () => { showRes = rs.checked; draw(); };
+      $$('[data-er]', box).forEach(b => b.onclick = () => A.run(b, async () => { const n = box.querySelector(`[data-en="${b.dataset.er}"]`); await api.rpc('platform_error_set', { p_id: +b.dataset.er, p_resolved: b.dataset.v === '1', p_note: n ? n.value.trim() : '' }); draw(); }));
+      $$('[data-rs]', box).forEach(b => b.onclick = () => A.run(b, async () => { const t = box.querySelector(`[data-rr="${b.dataset.rs}"]`); await api.rpc('platform_report_set', { p_id: b.dataset.rs, p_status: b.dataset.s, p_reply: t ? t.value.trim() : '' }); A.toast('حُفظ — يظهر الرد للمستخدم', 'ok'); draw(); }));
+    };
+    draw();
+  }
+
+  // ----- التقارير -----
+  function rp(box) {
+    const def = A.LS.get('pc_rp') || {}; let from = def.from || iso(new Date(Date.now() - 29 * 864e5)), to = def.to || iso(new Date());
+    const draw = async () => {
+      let U = []; try { U = await api.rpc('platform_usage', { p_from: from, p_to: to }); } catch (e) { box.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+      const tot = k => U.reduce((a, u) => a + (+u[k] || 0), 0), mx = k => Math.max(1, ...U.map(u => +u[k] || 0));
+      const table = `<table><tr><th>المدرسة</th>${MET.map(m => `<th>${m[1]}</th>`).join('')}</tr>${U.map(u => `<tr><td style="text-align:right"><b>${esc(u.name)}</b></td>${MET.map(m => `<td>${AR(u[m[0]] || 0)}</td>`).join('')}</tr>`).join('')}<tr><th>المجموع</th>${MET.map(m => `<th>${AR(tot(m[0]))}</th>`).join('')}</tr></table>`;
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="rF">من</label><input class="in" type="date" id="rF" value="${from}"></div><div class="field" style="margin:0"><label for="rT">إلى</label><input class="in" type="date" id="rT" value="${to}"></div>
+        <div class="chip-filter" style="margin:0">${[[7, 'أسبوع'], [30, 'شهر'], [90, 'فصل']].map(([d, n]) => `<button data-q="${d}">${n}</button>`).join('')}</div><div class="grow"></div><button class="btn ghost sm" id="rPr">طباعة</button><button class="btn ghost sm" id="rX">Excel</button></div>
+        <div class="scroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>المدرسة</th>${MET.map(m => `<th>${m[1]}</th>`).join('')}</tr></thead><tbody>${U.map(u => `<tr><td><button class="pc-num" data-dd="${u.id}" data-m=""><b>${esc(u.name)}</b></button></td>${MET.map(m => `<td><div style="display:flex;align-items:center;gap:6px"><button class="pc-num" data-dd="${u.id}" data-m="${m[0]}" style="min-width:28px">${AR(u[m[0]] || 0)}</button><span style="flex:1;min-width:30px;height:6px;border-radius:4px;background:#EEF2F8"><i style="display:block;height:100%;border-radius:4px;width:${Math.round((+u[m[0]] || 0) / mx(m[0]) * 100)}%;background:${m[0] === 'errors' ? '#E0675A' : 'var(--sky)'}"></i></span></div></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>المجموع</th>${MET.map(m => `<th>${AR(tot(m[0]))}</th>`).join('')}</tr></tfoot></table></div></div>`;
+      bindDrill(box, U, from, to);
+      const set = () => { A.LS.set('pc_rp', { from, to }); draw(); };
+      $('#rF', box).onchange = e => { from = e.target.value; set(); }; $('#rT', box).onchange = e => { to = e.target.value; set(); };
+      $$('[data-q]', box).forEach(b => b.onclick = () => { to = iso(new Date()); from = iso(new Date(Date.now() - (+b.dataset.q - 1) * 864e5)); set(); });
+      $('#rPr', box).onclick = () => A.printDoc('تقرير استخدام المنصة', `من ${from} إلى ${to}`, table, true);
+      $('#rX', box).onclick = () => { if (!window.XLSX) return; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['المدرسة', ...MET.map(m => m[1])], ...U.map(u => [u.name, ...MET.map(m => u[m[0]] || 0)])]), 'الاستخدام'); wb.Workbook = { Views: [{ RTL: true }] }; XLSX.writeFile(wb, `تقرير الاستخدام ${from} - ${to}.xlsx`); };
+    };
+    draw();
+  }
+})();
+}catch(e){console.error('[dina] src/core/platform-console.js',e)}
+
+/* ==== src/core/platform-links.js ==== */
+;try{
+/* منصة دينا — امتداد لوحة مالك المنصة (للمنصة الأم فقط):
+   (١) «البيانات التجريبية» لكل مدرسة: توليد بيانات شبيهة بدينا ومسحها (RPC platform_demo_seed / platform_demo_clear — sql/118).
+   (٢) تبويب «المنصات التابعة»: الاطلاع على منصة مستقلة (دينا أو غيرها) بقاعدتها الخاصة — قراءة فقط.
+       يدخل المالك بحسابه في تلك المنصة مرة واحدة (جلسة منفصلة على هذا الجهاز)، فتُقرأ المؤشرات بصلاحياته هناك
+       بعدّ الصفوف فقط (بلا تنزيل بيانات) — لا يُكتب شيء في قاعدتها ولا تُضاف لها أي دالة.
+   الإعدادات: schools.settings.platform_links = [{id, name, url, db_url, db_key}] في مدرسة المالك (المنصة الأم). */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !A.PC_TABS) return;
+  const { S, api, $, $$, esc } = A;
+  const AR = A.AR || (n => String(n));
+  const PA = () => !!(S.me && S.me.is_owner && A.isPlatformAdmin && A.isPlatformAdmin());
+  const iso = d => d.toISOString().slice(0, 10);
+
+  if (!document.getElementById('pl-css')) { const s = document.createElement('style'); s.id = 'pl-css'; s.textContent = `
+  .pl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+  .pl-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:var(--sh1)}
+  .pl-card h4{margin:0;color:var(--navy);font-size:18px}
+  .pl-st{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}
+  .pl-st.on{background:#E5F4EA;color:#1D5E3B}.pl-st.off{background:#FFF4DC;color:#6B4510}
+  .pl-bar{height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:4px}.pl-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--sky))}
+  .pl-card .pc-kp{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.pl-card .pc-kp div{padding:8px}.pl-card .pc-kp b{font-size:20px}
+  .pl-sc{overflow-x:auto;-webkit-overflow-scrolling:touch}.pl-sc .pl-tbl{min-width:520px}
+  .pl-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.pl-tbl th,.pl-tbl td{border-bottom:1px solid var(--pale);padding:6px;text-align:start}.pl-tbl th{color:var(--muted);font-weight:800}
+  .dm-opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .dm-cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+  .dm-cnt div{background:#F4F7FB;border-radius:12px;padding:8px;text-align:center}.dm-cnt b{display:block;font-size:22px;color:var(--navy)}.dm-cnt span{font-size:12px;color:var(--muted)}
+  `; document.head.appendChild(s); }
+
+  // =============== (١) البيانات التجريبية ===============
+  const CNT = [['classes', 'فصلاً'], ['teachers', 'معلماً'], ['students', 'طالباً'], ['weeks', 'أسبوعاً'], ['slots', 'حصة في الجدول'], ['entries', 'حصة في الخطط'], ['attendance', 'رصد حضور'], ['behaviors', 'سلوكاً']];
+  const cntHtml = c => `<div class="dm-cnt">${CNT.filter(([k]) => c && c[k] != null).map(([k, n]) => `<div><b>${AR(c[k])}</b><span>${n}</span></div>`).join('')}</div>`;
+  const prevActs = A.schoolCardActs;
+  A.schoolCardActs = (root, L) => {
+    if (prevActs) prevActs(root, L);
+    $$('[data-acts]', root).forEach(row => { const x = L.find(s => s.id === row.dataset.acts); if (!x) return;
+      const on = !!(((x.platform || {}).demo || {}).on);
+      row.insertAdjacentHTML('beforeend', `<button class="btn ghost sm" data-dm="${x.id}">🧪 بيانات تجريبية${on ? ' <span class="su-st new">مفعّلة</span>' : ''}</button>`); });
+    $$('[data-dm]', root).forEach(b => b.onclick = () => demoDlg(L.find(s => s.id === b.dataset.dm)));
+  };
+  A.demoDlg = demoDlg;
+  function demoDlg(x) {
+    const dm = (x.platform || {}).demo || {};
+    if (dm.on) {
+      const m = A.modal(`<h3>البيانات التجريبية — ${esc(x.name)}</h3><p class="sub">أُنشئت ${esc(A.fmtDT ? A.fmtDT(dm.at) : String(dm.at || '').slice(0, 16))}. تظهر في المنصة كأنها بيانات مدرسة حقيقية (فصول، معلمون بلا حسابات، طلاب، جدول معتمد، خطط، حضور، سلوك).</p>${cntHtml(dm.counts)}
+        <div class="pc-al i">المسح يحذف ما أنشأته البيانات التجريبية فقط. أي شيء أضفته بنفسك يبقى كما هو (مادة أو فصل دراسي مستخدَم في بياناتك لا يُحذف).</div>
+        <div class="acts"><button class="btn bad" id="dmClr">مسح البيانات التجريبية</button></div>`);
+      m.el.querySelector('#dmClr').onclick = ev => A.run(ev.currentTarget, async () => {
+        if (!(await A.confirmBox(`مسح كل البيانات التجريبية من «${esc(x.name)}»؟ المسح مباشر ولا رجعة فيه (لا تمر بسلة المحذوفات).`, 'مسح'))) return;
+        const r = await api.rpc('platform_demo_clear', { p_school: x.id }); m.close();
+        A.toast(`مُسحت: ${AR(r.classes || 0)} فصلاً، ${AR(r.teachers || 0)} معلماً، ${AR(r.students || 0)} طالباً`, 'ok'); afterChange(x);
+      });
+      return;
+    }
+    const real = (+x.students || 0) > 0 || (+x.classes || 0) > 0;
+    const m = A.modal(`<h3>توليد بيانات تجريبية — ${esc(x.name)}</h3>
+      <p class="sub">تملأ المدرسة ببيانات تجريبية واقعية لتجربة المنصة كاملة أو عرضها على العملاء (أسماء رباعية، أولياء أمور، حضور بأنماط مختلفة، سلوك بملاحظات): فصول من الرابع الابتدائي إلى الثالث الثانوي لكل قسم، معلمون بتخصصاتهم (بلا حسابات دخول)، طلاب، جدول دراسي معتمد بلا تعارض، خطط أسابيع سابقة وحالية وقادمة بحالات مختلفة، حضور يومي وسلوك. يمكن مسحها كلها بزر واحد.</p>
+      ${real ? '<div class="pc-al w">⚠️ في هذه المدرسة بيانات حالية. ستُضاف البيانات التجريبية بجانبها ولن تُمس بياناتك، لكن يُفضّل استخدامها في المدارس التجريبية فقط.</div>' : ''}
+      <div class="dm-opt">
+        <div class="field"><label for="dmK">فصول لكل صف</label><select class="in" id="dmK"><option value="1">فصل واحد</option><option value="2">فصلان (أ، ب)</option><option value="3">ثلاثة فصول</option></select></div>
+        <div class="field"><label for="dmS">طلاب لكل فصل</label><select class="in" id="dmS">${[10, 15, 18, 20, 25, 30].map(n => `<option value="${n}" ${n === 18 ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
+        <div class="field"><label for="dmW">أسابيع سابقة بخطط</label><select class="in" id="dmW">${[0, 1, 2, 3, 4, 6, 8].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
+        <div class="field"><label for="dmA">أيام حضور سابقة</label><select class="in" id="dmA">${[0, 5, 10, 15, 20].map(n => `<option value="${n}" ${n === 10 ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
+      </div>
+      <p class="small muted" id="dmEst"></p>
+      <div class="acts"><button class="btn" id="dmGo">توليد البيانات</button></div>`, { cls: 'wide' });
+    const v = id => +m.el.querySelector(id).value;
+    const est = () => { const sec = Math.max(1, +x.sections || 1), c = 9 * v('#dmK') * sec; m.el.querySelector('#dmEst').textContent = `تقريباً: ${AR(c)} فصلاً، ${AR(c * v('#dmS'))} طالباً في ${AR(sec)} ${sec > 1 ? 'أقسام' : 'قسم'}. الحجم صغير جداً ولا يؤثر على حصة القاعدة.`; };
+    $$('select', m.el).forEach(s => s.onchange = est); est();
+    m.el.querySelector('#dmGo').onclick = ev => A.run(ev.currentTarget, async () => {
+      const c = await api.rpc('platform_demo_seed', { p_school: x.id, p_opts: { classes_per_grade: v('#dmK'), students: v('#dmS'), weeks_back: v('#dmW'), attendance_days: v('#dmA') } });
+      m.el.innerHTML = `<h3>✓ أُنشئت البيانات التجريبية</h3>${cntHtml(c)}${c.no_teacher ? `<div class="pc-al w">${AR(c.no_teacher)} حصة بلا معلم (يمكن إسنادها من استوديو الجداول).</div>` : ''}<p class="small muted">${x.mine ? 'أعد تحميل الصفحة لتظهر البيانات في منصتك.' : 'تظهر لمستخدمي هذه المدرسة عند دخولهم.'}</p><div class="acts">${x.mine ? '<button class="btn" id="dmRl">إعادة تحميل المنصة</button>' : '<button class="btn" id="dmOk">تم</button>'}</div>`;
+      const rl = m.el.querySelector('#dmRl'); if (rl) rl.onclick = () => location.reload();
+      const ok = m.el.querySelector('#dmOk'); if (ok) ok.onclick = () => m.close();
+      afterChange(x, true);
+    });
+  }
+  function afterChange(x, keepOpen) { if (A.schoolsRefresh) A.schoolsRefresh(); if (x.mine && !keepOpen) setTimeout(() => location.reload(), 600); }
+
+  // =============== (٢) المنصات التابعة ===============
+  A.PC_TABS.push(['lk', 'المنصات التابعة']);
+  // دينا مرتبطة دائماً كمنصة تابعة (من config.js — قاعدتها مستقلة)
+  const PRESET = () => { const DBS = window.APP_DBS || {}; return DBS.dina ? [{ id: 'dina', name: 'مدارس دينا العالمية', url: 'https://ahmedabdelazem1460-ux.github.io/dina-tools/', db_url: DBS.dina.supabaseUrl, db_key: DBS.dina.supabaseKey, preset: true }] : []; };
+  const links = () => { const own = ((S.school || {}).settings || {}).platform_links || []; const ids = new Set(own.map(l => l.id)); return PRESET().filter(p => !ids.has(p.id)).concat(own); };
+  const saveLinks = async L => { const st = Object.assign({}, (S.school || {}).settings || {}, { platform_links: L.filter(l => !l.preset) }); await api.updateSchool(S.school.id, { settings: st }); S.school.settings = st; };
+  const CL = {};
+  const client = l => {
+    if (CL[l.id]) return CL[l.id];
+    if (!window.supabase || !l.db_url || !l.db_key) return null;
+    if (l.db_url === (window.APP_CONFIG || {}).supabaseUrl) return null; // نفس قاعدة المنصة الحالية
+    return (CL[l.id] = window.supabase.createClient(l.db_url, l.db_key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dwp_link_' + l.id, detectSessionInUrl: false } }));
+  };
+
+  A.PC_VIEWS.lk = async function (box) {
+    if (!PA()) { box.innerHTML = ''; return; }
+    const L = links();
+    // nobrand: أسماء المنصات التابعة تبقى كما هي (لا يستبدل brand.js «دينا» باسم مدرسة المنصة الأم)
+    box.innerHTML = `<div class="card nobrand"><div class="head"><div class="grow"><h3 style="margin:0">المنصات التابعة</h3><p class="sub" style="margin:2px 0 0">منصات مستقلة بقاعدة بيانات خاصة بها (مثل منصة دينا). تظهر مؤشراتها وتقاريرها هنا عبر وسيط آمن (مفتاح قراءة محفوظ سراً في Cloudflare) دون حساب لك فيها — <b>قراءة فقط</b>، ولا يُكتب أو يُضاف أي شيء في قاعدتها. وإن لم يُضبط مفتاح منصة بعد، يمكنك الدخول بحسابك فيها.</p></div><button class="btn ghost sm" id="plAdd">+ ربط منصة</button></div>
+      <div class="pl-cards">${L.map(l => `<div class="pl-card" data-l="${esc(l.id)}"><div class="row" style="justify-content:space-between;gap:6px;align-items:center"><h4>${esc(l.name)}</h4><span class="pl-st off" data-ls>…</span></div><div class="small muted" dir="ltr" style="text-align:start">${esc((l.url || '').replace(/^https?:\/\//, ''))}</div><div data-lb style="margin-top:10px">${A.emptyBox('جارٍ التحقق…')}</div></div>`).join('') || A.emptyBox('لا منصات مرتبطة')}</div></div>`;
+    $('#plAdd', box).onclick = () => addDlg(box);
+    L.forEach(l => card(box.querySelector(`[data-l="${CSS.escape(l.id)}"]`), l, box));
+  };
+
+  // (أ) الاطلاع الكامل عبر الوسيط الآمن على Cloudflare (/api/link/<id>/overview) — بلا حساب في المنصة التابعة
+  async function viaServer(l, fresh) {
+    let ses = null; try { ses = await api.session(); } catch (_) { }
+    if (!ses || !ses.access_token) return { ok: false, code: 0 };
+    try {
+      const r = await fetch(`api/link/${encodeURIComponent(l.id)}/overview${fresh ? '?fresh=1' : ''}`, { headers: { authorization: 'Bearer ' + ses.access_token } });
+      const ct = r.headers.get('content-type') || ''; if (!/json/.test(ct)) return { ok: false, code: 404 };
+      const j = await r.json(); return r.ok ? { ok: true, data: j } : { ok: false, code: r.status, err: j && j.error };
+    } catch (_) { return { ok: false, code: 0 }; }
+  }
+  const pctOf = (a, b) => b ? Math.round(100 * a / b) : 0;
+  function fullHtml(o) {
+    const k = (v, t, c) => `<div class="${c || ''}"><b>${v == null ? '—' : AR(v)}</b><span>${t}</span></div>`;
+    return (o.schools || []).map(s => `<div class="sec-box" style="margin-top:8px"><b style="color:var(--navy)">${esc(s.name)}</b>
+      <div class="pc-kp" style="margin-top:8px">${k(s.staff, 'موظفاً')}${k(s.accounts, 'حساباً مفعّلاً')}${k(s.students, 'طالباً')}${k(s.logins, 'دخولاً (٣٠ يوماً)')}${k(s.att, 'رصد حضور اليوم')}${k(s.absent, 'غائباً اليوم', s.absent ? 'bad' : '')}${k(s.late, 'متأخراً اليوم')}${k(s.beh, 'سلوكاً (٧ أيام)')}${k(s.behNeg, 'سلوكاً سلبياً (٧ أيام)', s.behNeg ? 'bad' : '')}${k(s.quizzes, 'اختباراً إلكترونياً (٣٠ يوماً)')}${k(s.preps, 'تحضيراً (٣٠ يوماً)')}${k(s.forms, 'نموذجاً (٣٠ يوماً)')}${k(s.questions, 'سؤالاً في البنك')}</div>
+      <div class="pl-sc"><table class="pl-tbl"><thead><tr><th>القسم</th><th>الفصول</th><th>الأسبوع الحالي</th><th>إنجاز الخطط</th><th>معتمد</th><th>نُفّذ</th></tr></thead><tbody>${(s.sections || []).map(x => { const w = x.week; return `<tr><td>${esc(x.name)}</td><td>${AR(x.classes || 0)}</td><td>${w ? 'الأسبوع ' + esc(w.word) : '—'}</td><td>${w ? `${AR(pctOf(w.sent, w.total))}٪ <span class="small muted">(${AR(w.sent)} من ${AR(w.total)})</span><div class="pl-bar"><i style="width:${pctOf(w.sent, w.total)}%"></i></div>` : '—'}</td><td>${w ? AR(pctOf(w.approved, w.total)) + '٪' : '—'}</td><td>${w ? AR(pctOf(w.done, w.total)) + '٪' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+      ${(s.top || []).length ? `<table class="pl-tbl"><thead><tr><th>الأكثر إرسالاً للخطط (٧ أيام)</th><th>حصص</th></tr></thead><tbody>${s.top.map(t => `<tr><td>${esc(t.name)}</td><td>${AR(t.n)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`).join('') +
+      `<div class="small muted" style="margin-top:6px">آخر تحديث ${esc(A.fmtDT ? A.fmtDT(o.at) : o.at)}${o.cached ? ' (محفوظ مؤقتاً — يتجدد كل ٥ دقائق)' : ''}</div>`;
+  }
+
+  async function card(el, l, box, fresh) {
+    const sb = client(l), st = el.querySelector('[data-ls]'), b = el.querySelector('[data-lb]');
+    el.querySelectorAll('[data-lnote]').forEach(n => n.remove());
+    const sv = await viaServer(l, fresh);
+    if (sv.ok) {
+      st.textContent = 'اطلاع كامل — قراءة فقط'; st.className = 'pl-st on';
+      b.innerHTML = fullHtml(sv.data) + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${l.url ? `<a class="btn ghost sm" href="${esc(l.url)}" target="_blank" rel="noopener">↗ فتح المنصة</a>` : ''}<button class="btn ghost sm" data-lfr>↻ تحديث الآن</button></div>`;
+      b.querySelector('[data-lfr]').onclick = ev => A.run(ev.currentTarget, () => card(el, l, box, true));
+      return;
+    }
+    const note = sv.code === 501 ? `<div class="pc-al w">الاطلاع الكامل بلا حساب جاهز، لكن مفتاح القراءة لهذه المنصة لم يُضف بعد في Cloudflare (<span dir="ltr">LINK_KEY_${esc(l.id)}</span>). حتى إضافته يمكنك الدخول بحسابك أدناه.</div>` : sv.code === 403 ? '<div class="pc-al e">الوسيط رفض الطلب: حسابك ليس مدير المنصة الأم.</div>' : sv.code === 502 ? '<div class="pc-al e">تعذّرت القراءة من قاعدة المنصة التابعة (تحقق من صحة المفتاح).</div>' : '';
+    if (note) el.querySelector('[data-lb]').insertAdjacentHTML('beforebegin', `<div data-lnote>${note}</div>`);
+    const tools = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${l.url ? `<a class="btn ghost sm" href="${esc(l.url)}" target="_blank" rel="noopener">↗ فتح المنصة</a>` : ''}${!l.preset ? '<button class="btn ghost sm" data-ldel>إزالة الربط</button>' : ''}</div>`;
+    if (!sb) { st.textContent = 'غير متاح'; b.innerHTML = A.emptyBox('بيانات الاتصال غير مكتملة أو هي نفس هذه المنصة') + tools; bindTools(); return; }
+    let ses = null; try { ses = (await sb.auth.getSession()).data.session; } catch (_) { }
+    if (!ses) {
+      st.textContent = 'لم تدخل بعد'; st.className = 'pl-st off';
+      b.innerHTML = `<p class="small" style="margin:0 0 6px">ادخل بحسابك في «${esc(l.name)}» (نفس بريد وكلمة مرور تلك المنصة). تُحفظ الجلسة على هذا الجهاز فقط.</p>
+        <form class="grid g2" data-lf autocomplete="on"><div class="field"><label>البريد</label><input class="in" name="e" type="email" dir="ltr" autocomplete="username" required></div><div class="field"><label>كلمة المرور</label><input class="in" name="p" type="password" dir="ltr" autocomplete="current-password" required></div><div><button class="btn sm" type="submit">دخول للاطلاع</button></div></form>` + tools;
+      b.querySelector('[data-lf]').onsubmit = ev => { ev.preventDefault(); const f = ev.currentTarget, btn = f.querySelector('button'); A.run(btn, async () => { const { error } = await sb.auth.signInWithPassword({ email: f.e.value.trim().toLowerCase(), password: f.p.value }); f.p.value = ''; if (error) throw new Error(/invalid/i.test(error.message) ? 'البريد أو كلمة المرور غير صحيحة' : error.message); card(el, l, box); }); };
+      bindTools(); return;
+    }
+    st.textContent = 'متصل — قراءة فقط'; st.className = 'pl-st on';
+    b.innerHTML = A.emptyBox('جارٍ جمع المؤشرات…');
+    try { b.innerHTML = await overview(sb, l) + tools + `<div class="row" style="gap:6px;margin-top:6px"><span class="small muted">الحساب: <span dir="ltr">${esc(ses.user.email || '')}</span></span><button class="btn ghost sm" data-lout>خروج من هذه المنصة</button></div>`; }
+    catch (e) { b.innerHTML = A.emptyBox('تعذّر جمع المؤشرات', esc(e.message || String(e))) + tools; }
+    const out = b.querySelector('[data-lout]'); if (out) out.onclick = async () => { try { await sb.auth.signOut({ scope: 'local' }); } catch (_) { } card(el, l, box); };
+    bindTools();
+    function bindTools() { const d = el.querySelector('[data-ldel]'); if (d) d.onclick = () => A.run(d, async () => { if (!(await A.confirmBox(`إزالة ربط «${esc(l.name)}»؟ لا يتأثر شيء في تلك المنصة.`, 'إزالة'))) return; try { await client(l) && client(l).auth.signOut({ scope: 'local' }); } catch (_) { } await saveLinks(links().filter(x => x.id !== l.id)); A.PC_VIEWS.lk(box); }); }
+  }
+
+  // مؤشرات منصة تابعة بعدّ الصفوف فقط (head + count) — بصلاحيات حساب المالك فيها
+  async function overview(sb, l) {
+    const n = async (t, f) => { try { let q = sb.from(t).select('*', { count: 'exact', head: true }); if (f) q = f(q); const { count, error } = await q; return error ? null : count; } catch (_) { return null; } };
+    const today = iso(new Date()), w7 = iso(new Date(Date.now() - 6 * 864e5)), d30 = new Date(Date.now() - 29 * 864e5).toISOString();
+    const [{ data: me }, { data: sc }] = await Promise.all([sb.from('staff').select('full_name,is_owner,school_id').eq('user_id', (await sb.auth.getUser()).data.user.id).maybeSingle(), sb.from('schools').select('id,name').limit(5)]);
+    if (!me) throw new Error('حسابك غير مرتبط بموظف في هذه المنصة');
+    const { data: secs } = await sb.from('sections').select('id,name').order('sort');
+    // الأسبوع الحالي لكل قسم
+    const { data: wks } = await sb.from('weeks').select('id,section_id,word,start_date').lte('start_date', today).order('start_date', { ascending: false }).limit(20);
+    const cur = {}; (wks || []).forEach(w => { if (!cur[w.section_id]) cur[w.section_id] = w; });
+    const wIds = Object.values(cur).map(w => w.id);
+    const [staff, accts, students, classes, logins, att, absent, beh, quizzes, questions, forms, plans, done] = await Promise.all([
+      n('staff', q => q.eq('active', true)), n('staff', q => q.eq('active', true).not('user_id', 'is', null)), n('students', q => q.eq('active', true)), n('classes', q => q.eq('active', true)),
+      n('login_events', q => q.gte('at', d30)), n('attendance', q => q.eq('day', today)), n('attendance', q => q.eq('day', today).eq('status', 'absent')), n('behaviors', q => q.gte('day', w7)),
+      n('quizzes', q => q.gte('created_at', d30)), n('questions'), n('form_tasks', q => q.gte('created_at', d30)),
+      wIds.length ? n('plan_entries', q => q.in('week_id', wIds)) : 0, wIds.length ? n('plan_entries', q => q.in('week_id', wIds).in('status', ['submitted', 'approved'])) : 0]);
+    const pct = plans ? Math.round(100 * done / plans) : 0;
+    const k = (v, t) => `<div><b>${v == null ? '—' : AR(v)}</b><span>${t}</span></div>`;
+    let top = '';
+    if (me.is_owner) { try {
+      // staff_work يعيد [{s: الموظف، c: النوع، d: اليوم، n: العدد}] — والأسماء من جدول الموظفين
+      const [{ data }, { data: ppl }] = await Promise.all([sb.rpc('staff_work', { p_from: w7, p_to: today }), sb.from('staff').select('id,full_name').eq('active', true)]);
+      const nm = {}; (ppl || []).forEach(p => nm[p.id] = p.full_name); const by = {};
+      (data || []).forEach(r => { if (!r.s) return; by[r.s] = (by[r.s] || 0) + (+r.n || 0); });
+      const T = Object.entries(by).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      if (T.length) top = `<table class="pl-tbl"><thead><tr><th>الأكثر إنجازاً (٧ أيام)</th><th>أعمال</th></tr></thead><tbody>${T.map(([id, c]) => `<tr><td>${esc(nm[id] || '—')}</td><td>${AR(c)}</td></tr>`).join('')}</tbody></table>`;
+    } catch (_) { } }
+    return `<div class="small muted">${esc((sc || []).map(s => s.name).join('، '))} · ${esc((secs || []).map(s => s.name).join('، '))} · دخلت باسم ${esc(me.full_name)}${me.is_owner ? ' (مالك)' : ''}</div>
+      <div class="pc-kp" style="margin-top:8px">${k(staff, 'موظفاً')}${k(accts, 'حساباً مفعّلاً')}${k(students, 'طالباً')}${k(classes, 'فصلاً')}${k(logins, 'دخولاً (٣٠ يوماً)')}${k(att, 'رصد حضور اليوم')}${k(absent, 'غائباً اليوم')}${k(beh, 'سلوكاً (٧ أيام)')}${k(quizzes, 'اختباراً إلكترونياً (٣٠ يوماً)')}${k(questions, 'سؤالاً في البنك')}${k(forms, 'نموذجاً (٣٠ يوماً)')}</div>
+      <div class="small"><b>خطط الأسبوع الحالي</b> (${esc(Object.values(cur).map(w => 'الأسبوع ' + w.word).filter((v, i, a) => a.indexOf(v) === i).join('، ') || '—')}): ${AR(done)} من ${AR(plans)} حصة مُرسلة أو معتمدة (${AR(pct)}٪)</div><div class="pl-bar"><i style="width:${pct}%"></i></div>${top}`;
+  }
+
+  function addDlg(box) {
+    const m = A.modal(`<h3>ربط منصة تابعة</h3><p class="sub">لمنصة مستقلة بقاعدة بيانات خاصة. تحتاج رابط المنصة وبيانات الاتصال العامة لقاعدتها (من config.js الخاص بها). المفتاح العام آمن، والحماية في صلاحيات تلك القاعدة.</p>
+      <div class="field"><label for="lN">اسم المنصة</label><input class="in" id="lN"></div><div class="field"><label for="lU">رابط المنصة</label><input class="in" id="lU" dir="ltr" placeholder="https://"></div>
+      <div class="grid g2"><div class="field"><label for="lD">رابط القاعدة (supabaseUrl)</label><input class="in" id="lD" dir="ltr" placeholder="https://xxxx.supabase.co"></div><div class="field"><label for="lK">المفتاح العام (supabaseKey)</label><input class="in" id="lK" dir="ltr" placeholder="sb_publishable_…"></div></div>
+      <div class="acts"><button class="btn" id="lGo">ربط</button></div>`, { cls: 'wide' });
+    m.el.querySelector('#lGo').onclick = ev => A.run(ev.currentTarget, async () => {
+      const v = id => m.el.querySelector(id).value.trim(), l = { id: 'l' + Date.now().toString(36), name: v('#lN'), url: v('#lU'), db_url: v('#lD').replace(/\/+$/, ''), db_key: v('#lK') };
+      if (!l.name) throw new Error('اكتب اسم المنصة'); if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(l.db_url)) throw new Error('رابط القاعدة غير صحيح'); if (!/^(sb_publishable_|eyJ)/.test(l.db_key)) throw new Error('المفتاح العام غير صحيح (لا تضع المفتاح السري أبداً)');
+      await saveLinks(links().concat([l])); m.close(); A.toast('رُبطت المنصة', 'ok'); A.PC_VIEWS.lk(box);
+    });
+  }
+})();
+}catch(e){console.error('[dina] src/core/platform-links.js',e)}
+
 /* ==== src/attendance/student360.js ==== */
 ;try{
 /* ملف الطالب الشامل (٣٦٠) — A.student360(id) وصفحة V.s360
@@ -24905,6 +25708,346 @@ ${S.me.full_name}`;
   };
 })();
 }catch(e){console.error('[dina] src/attendance/student360.js',e)}
+
+/* ==== src/core/nav-groups.js ==== */
+;try{
+/* منصة دينا / مدارسيرا — القائمة الجانبية المنظَّمة (أقسام قابلة للطي) + «إدارة النظام» صفحة واحدة
+   - لا تحذف أي صفحة ولا تغيّر أي رابط: الأساسي (core.renderNav) يرسم البنود كما هي، وهذه الوحدة تعيد ترتيبها في أقسام.
+   - بنود الإدارة (الإدارة، المسميات والصلاحيات، تخصيص صفحة المعلم، التجهيز، النشاط، الأرشيف، المحذوفات، المطوّر، المعلم التجريبي، الدعم)
+     تُجمع في بند واحد «إدارة النظام» (V.sysadmin) بصفحة بطاقات، وكل صفحة منها تُظهر شريط تنقّل للعودة والتبديل.
+   - مرنة: المالك يعيد تسمية الأقسام وترتيبها وينقل البنود بينها (schools.settings.nav)، وكل مستخدم يحتفظ بما فتحه/طواه على جهازه.
+   - الشكل: انتقالات ناعمة للأقسام والصفحات، ويحترم «بدون حركة» وprefers-reduced-motion. */
+(function () {
+  const A = window.APP, V = window.VIEWS;
+  if (!A || !V) return;
+  const { S, $, $$, esc, AR, api } = A;
+  const own = () => !!(S.me && S.me.is_owner);
+  // على المنصة الأم دائماً؛ على المنصات التابعة (دينا) للمالك، ولغيره بعد تفعيل «navgroups» من «تخصيص صفحة المعلم»
+  const ON = () => (window.APP_CONFIG || {}).db === 'core' || own() || !!(A.tfeat && A.tfeat('navgroups'));
+  A.navOn = ON;
+
+  // ---------- الأقسام الافتراضية ----------
+  const SVG = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const GI = {
+    today: SVG('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M9 15l2 2 4-4"/>'),
+    teach: SVG('<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h5"/>'),
+    assess: SVG('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'),
+    students: SVG('<path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
+    comm: SVG('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
+    tt: SVG('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>'),
+    quality: SVG('<path d="M12 2l3 6.5 7 .9-5 4.9 1.2 7L12 18l-6.2 3.3L7 14.3 2 9.4l7-.9z"/>'),
+    platform: SVG('<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>'),
+    other: SVG('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
+    sys: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    chev: SVG('<path d="M6 9l6 6 6-6"/>')
+  };
+  // لكل قسم لونان (فاتح/داكن) يشترك فيهما الشريط الجانبي والصفحة الرئيسية
+  const DEF_GROUPS = [
+    { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
+    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
+    { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
+    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['s360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
+    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'posts', 'pitems', 'pview'] },
+    { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
+    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
+    { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }
+  ];
+  const TOP = ['home'];                       // تبقى بلا قسم أعلى القائمة
+  // بنود «إدارة النظام» ووصف كل بطاقة
+  const HUB = [
+    ['admin', 'المستخدمون والهيكل', 'الأقسام والفصول والمعلمون والأسابيع والفصول الدراسية'],
+    ['roles', 'المسميات والصلاحيات', 'الأدوار وما يراه كل مسمّى وما يستطيع فعله'],
+    ['tui', 'تخصيص صفحة المعلم', 'الميزات الظاهرة للمعلمين وصفحتهم الرئيسية'],
+    ['setup', 'تجهيز المدرسة والهوية', 'الاسم والشعار والألوان واستيراد المعلمين والطلاب'],
+    ['activity', 'النشاط والدخول', 'سجل العمليات وآخر دخول لكل مستخدم'],
+    ['archive', 'الأرشيف', 'الأسابيع والخطط المؤرشفة'],
+    ['trash', 'المحذوفات', 'استعادة ما حُذف خلال فترة الحفظ'],
+    ['support', 'الدعم الفني والبلاغات', 'إرسال بلاغ أو اقتراح ومتابعة الرد'],
+    ['testt', 'المعلم التجريبي', 'تجربة المنصة كما يراها المعلم'],
+    ['dev', 'لوحة المطوّر', 'التصفح بحساب مستخدم آخر والأدوات التقنية']
+  ];
+  const HUB_KEYS = HUB.map(h => h[0]);
+
+  // ---------- الإعدادات: للمدرسة (المالك) + لكل مستخدم ----------
+  const cfg = () => ((S.school || {}).settings || {}).nav || {};
+  const LSK = 'ng_open';
+  const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(LSK) || '[]')); } catch (_) { return new Set(); } };
+  const saveOpen = s => { try { localStorage.setItem(LSK, JSON.stringify([...s])); } catch (_) { } };
+  const mode = () => cfg().mode || 'multi'; // multi: عدة أقسام مفتوحة | one: قسم واحد
+
+  function groups() {
+    const c = cfg(), lab = c.labels || {}, hid = c.hidden || [], mv = c.move || {};
+    let gs = DEF_GROUPS.map(g => ({ ...g, label: lab[g.k] || g.label, keys: g.keys.filter(k => k[0] === '|' || !mv[k]) }));
+    Object.entries(mv).forEach(([k, gk]) => { const g = gs.find(x => x.k === gk); if (g && !g.keys.includes(k)) g.keys.push(k); });
+    if (Array.isArray(c.order)) gs.sort((a, b) => { const i = c.order.indexOf(a.k), j = c.order.indexOf(b.k); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    return gs.filter(g => !hid.includes(g.k));
+  }
+  const visibleNav = () => (A.NAV || []).filter(n => { try { return A.navOK(n); } catch (_) { return false; } });
+  const hubVisible = () => { const ok = visibleNav().map(n => n[0]); return HUB.filter(h => ok.includes(h[0])); };
+  const hubOn = () => hubVisible().length >= 2;
+
+  // ---------- بند «إدارة النظام» ----------
+  if (A.I && !A.I.sysadmin) A.I.sysadmin = GI.sys;
+  if (A.NAV && !A.NAV.some(n => n[0] === 'sysadmin')) A.NAV.push(['sysadmin', 'إدارة النظام', () => ON() && hubOn()]);
+
+  // ---------- الأنماط ----------
+  const css = document.createElement('style'); css.id = 'ng-css';
+  css.textContent = `
+  .nav .ng-g{display:flex;flex-direction:column}
+  .nav .ng-h{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;font-weight:800;color:var(--muted);padding:10px 12px;border-radius:12px;cursor:pointer;text-align:start;letter-spacing:.1px;transition:background .18s,color .18s}
+  .nav .ng-h:hover{background:var(--pale);color:var(--navy)}
+  .nav .ng-h:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+  .nav .ng-h svg{width:20px;height:20px;flex:none}
+  .nav .ng-h>svg:first-child{color:var(--gc,currentColor)}
+  body[data-th]:not([data-th=classic]) .nav .ng-g[style] .ng-in>a:not(.on) svg{--ic1:var(--gca);--ic2:var(--gc)}
+  body[data-th]:not([data-th=classic]) .nav .ng-g[style] .ng-in>a:not(.on):hover svg{box-shadow:0 8px 14px -6px var(--gc)}
+  .nav .ng-g.has-on>.ng-in,.nav .ng-g.has-on .ng-in{border-inline-start-color:var(--gc,var(--border))}
+  .nav .ng-h .ng-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nav .ng-h .ng-c{margin-inline-start:auto;width:18px;height:18px;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  .nav .ng-g.open>.ng-h .ng-c{transform:rotate(180deg)}
+  .nav .ng-g.has-on>.ng-h{color:var(--navy)}
+  .nav .ng-h .ng-n{background:#C4321F;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;display:none;place-items:center;padding:0 5px}
+  .nav .ng-g:not(.open)>.ng-h .ng-n:not(:empty){display:grid}
+  .nav .ng-b{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s cubic-bezier(.2,.8,.2,1)}
+  .nav .ng-g.open>.ng-b{grid-template-rows:1fr}
+  .nav .ng-b>.ng-in{overflow:hidden;min-height:0;display:flex;flex-direction:column;gap:2px;padding-inline-start:10px;margin-inline-start:12px;border-inline-start:2px solid var(--border)}
+  .nav .ng-g.open>.ng-b>.ng-in{padding-block:2px 6px}
+  .nav .ng-in>a{opacity:0;transform:translateX(6px);transition:opacity .22s,transform .22s,background .18s}
+  [dir=rtl] .nav .ng-in>a{transform:translateX(-6px)}
+  .nav .ng-g.open .ng-in>a{opacity:1;transform:none}
+  .nav .ng-sub{font-size:11px;font-weight:800;color:var(--muted);opacity:.85;padding:8px 12px 2px;letter-spacing:.2px}
+  .nav .ng-sep{height:1px;background:var(--border);margin:6px 8px}
+  body.ui-side .nav{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  body.ui-side.side-icons .nav .ng-h,body.ui-side.side-auto:not(:has(.nav:hover)):not(:has(.nav:focus-within)) .nav .ng-h,body.ui-side.side-icons .nav .ng-sub,body.ui-side.side-auto:not(:has(.nav:hover)):not(:has(.nav:focus-within)) .nav .ng-sub{display:none}
+  body.ui-side.side-icons .nav .ng-b,body.ui-side.side-auto:not(:has(.nav:hover)):not(:has(.nav:focus-within)) .nav .ng-b{grid-template-rows:1fr}
+  body.ui-side.side-icons .nav .ng-in,body.ui-side.side-auto:not(:has(.nav:hover)):not(:has(.nav:focus-within)) .nav .ng-in{border:0;margin:0;padding:0}
+  body.ui-side.side-icons .nav .ng-in>a,body.ui-side.side-auto:not(:has(.nav:hover)):not(:has(.nav:focus-within)) .nav .ng-in>a{opacity:1;transform:none}
+  body:not(.ui-side) .nav .ng-g{position:relative}
+  body:not(.ui-side) .nav .ng-h{white-space:nowrap;padding:10px 12px;border:1px solid var(--border);background:rgba(255,255,255,.6)}
+  body:not(.ui-side) .nav .ng-b{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:40;min-width:240px;background:var(--card,#fff);border-radius:14px;box-shadow:0 18px 40px -18px rgba(8,43,90,.45);border:1px solid var(--border)}
+  body:not(.ui-side) .nav .ng-g:not(.open)>.ng-b{visibility:hidden}
+  body:not(.ui-side) .nav .ng-b>.ng-in{border:0;margin:0;padding:6px}
+  .ng-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:8px 10px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--border);animation:ngIn .3s ease both}
+  .ng-crumb .ng-back{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--navy);text-decoration:none;padding:6px 10px;border-radius:10px;background:var(--pale)}
+  .ng-crumb .ng-back svg{width:16px;height:16px}
+  .ng-crumb .ng-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .ng-crumb .ng-chips a{font-size:13px;font-weight:700;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:999px;border:1px solid var(--border);transition:background .18s,color .18s}
+  .ng-crumb .ng-chips a:hover{background:var(--pale);color:var(--navy)}
+  .ng-crumb .ng-chips a.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .ng-crumb a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+  .sa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .sa-card{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;background:var(--card,#fff);border:1px solid var(--border);text-decoration:none;color:var(--ink);transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s,border-color .22s;animation:ngIn .35s ease both}
+  .sa-card:hover{transform:translateY(-3px);box-shadow:0 18px 34px -20px rgba(8,43,90,.5);border-color:var(--sky)}
+  .sa-card:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+  .sa-card .sa-i{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--sky),var(--blue));box-shadow:0 8px 16px -10px rgba(8,43,90,.8)}
+  .sa-card .sa-i svg{width:22px;height:22px}
+  .sa-card b{display:block;font-size:15px;margin-bottom:3px}.sa-card span{font-size:13px;color:var(--muted);line-height:1.6}
+  .sa-card.sa-x .sa-i{background:linear-gradient(145deg,#F2C66D,#C98A12)}
+  .ng-ed .ng-er{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
+  .ng-ed .ng-er:last-child{border:0}
+  .ng-ed .ng-mv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:4px 0}
+  @media (min-width:1181px) and (max-width:1600px){.top .ttl{min-width:0;flex:0 1 auto;overflow:hidden}.top .ttl,.top .ttl small{text-overflow:ellipsis;overflow:hidden}.top .pick{min-width:0;flex:0 1 auto}.top .pick select{min-width:0;max-width:170px}.top #ub{min-width:0;flex:0 1 auto}.top #ub .small{max-width:90px!important}}
+  @media (min-width:1181px) and (max-width:1440px){.top .pick label{display:none}.top .ttl small{display:none}}
+  @keyframes ngIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  main.ng-enter>*{animation:ngIn .32s cubic-bezier(.2,.8,.2,1) both}
+  main.ng-enter>*:nth-child(2){animation-delay:.04s}main.ng-enter>*:nth-child(3){animation-delay:.08s}main.ng-enter>*:nth-child(n+4){animation-delay:.11s}
+  .sa-grid .sa-card:nth-child(2){animation-delay:.03s}.sa-grid .sa-card:nth-child(3){animation-delay:.06s}.sa-grid .sa-card:nth-child(4){animation-delay:.09s}.sa-grid .sa-card:nth-child(n+5){animation-delay:.12s}
+  body.no-motion .nav .ng-b,body.no-motion .nav .ng-in>a,body.no-motion .nav .ng-c,body.no-motion main.ng-enter>*,body.no-motion .sa-card,body.no-motion .ng-crumb{transition:none!important;animation:none!important}
+  @media (prefers-reduced-motion:reduce){.nav .ng-b,.nav .ng-in>a,.nav .ng-c,main.ng-enter>*,.sa-card,.ng-crumb{transition:none!important;animation:none!important}}
+  .sheet .ng-sh{grid-column:1/-1;font-size:12px;font-weight:800;color:var(--muted);padding:10px 4px 2px;border-top:1px solid var(--border);margin-top:4px}
+  .sheet .ng-sh:first-child{border:0;margin:0}`;
+  document.head.appendChild(css);
+
+  // ---------- بناء القائمة ----------
+  let busy = false;
+  function regroup() {
+    const nav = $('#nav'); if (!nav || busy || !ON()) return;
+    const flat = [...nav.children].filter(e => e.tagName === 'A' && !e.dataset.ngd && /^#\//.test(e.getAttribute('href') || ''));
+    if (!flat.length) return;                       // سبق التنظيم ولم يُعد الأساسي الرسم
+    busy = true;
+    try {
+      const byKey = {}; flat.forEach(a => { byKey[a.getAttribute('href').slice(2)] = a; });
+      const used = new Set(), hub = hubOn(), cur = S.view;
+      const frag = document.createDocumentFragment();
+      const placed = new Set();
+      const take = k => { const a = byKey[k]; if (a && !used.has(k)) { used.add(k); placed.add(a); return a; } return null; };
+      TOP.forEach(k => { const a = take(k); if (a) frag.appendChild(a); });
+      if (hub) HUB_KEYS.forEach(k => used.add(k));
+      const isOn = k => k === cur || (k === 'sysadmin' && hub && HUB_KEYS.includes(cur));
+      const op = openSet(), first = !localStorage.getItem(LSK);
+      const build = (g, items, icon) => {
+        const wrap = document.createElement('div'); wrap.className = 'ng-g'; wrap.dataset.g = g.k;
+        const onHere = items.some(x => x.tagName === 'A' && isOn(x.getAttribute('href').slice(2)));
+        const open = onHere || op.has(g.k) || (first && g.k === 'today');
+        wrap.classList.toggle('open', open); wrap.classList.toggle('has-on', onHere);
+        const cnt = items.reduce((s, x) => s + (x.querySelector && x.querySelector('.cnt') ? (+(x.querySelector('.cnt').textContent.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0) : 0), 0);
+        const id = 'ngb-' + g.k;
+        if (g.cb) { wrap.style.setProperty('--gc', g.cb); wrap.style.setProperty('--gca', g.ca || g.cb); }
+        wrap.innerHTML = `<button type="button" class="ng-h" aria-expanded="${open}" aria-controls="${id}" title="${esc(g.label)}">${icon || GI[g.k] || GI.other}<span class="ng-l">${esc(g.label)}</span><span class="ng-n" aria-label="عناصر تحتاج إجراء">${cnt ? AR(cnt) : ''}</span><span class="ng-c">${GI.chev}</span></button><div class="ng-b" id="${id}" role="group" aria-label="${esc(g.label)}"><div class="ng-in"></div></div>`;
+        const inn = wrap.querySelector('.ng-in'); items.forEach(x => inn.appendChild(x));
+        if (!open) items.forEach(x => x.tagName === 'A' && x.setAttribute('tabindex', '-1'));
+        return wrap;
+      };
+      groups().forEach(g => {
+        const items = []; let pendSub = null;
+        g.keys.forEach(k => {
+          if (k[0] === '|') { pendSub = k.slice(1); return; }
+          const a = take(k); if (!a) return;
+          if (pendSub) { const s = document.createElement('div'); s.className = 'ng-sub'; s.textContent = pendSub; items.push(s); pendSub = null; }
+          items.push(a);
+        });
+        const links = items.filter(x => x.tagName === 'A');
+        if (!links.length) return;
+        if (links.length === 1 && g.k !== 'platform') { frag.appendChild(links[0]); return; } // قسم ببند واحد: يظهر البند مباشرة
+        frag.appendChild(build(g, items));
+      });
+      // ما لم يُصنَّف (ميزات جديدة لاحقاً) — لا يضيع أي بند
+      const rest = flat.filter(a => { const k = a.getAttribute('href').slice(2); return !used.has(k) && k !== 'sysadmin'; });
+      if (rest.length) { rest.forEach(a => { used.add(a.getAttribute('href').slice(2)); placed.add(a); }); if (rest.length === 1) frag.appendChild(rest[0]); else frag.appendChild(build({ k: 'other', label: 'أخرى' }, rest)); }
+      // إدارة النظام في الأسفل
+      const sa = byKey.sysadmin;
+      if (sa) { const sep = document.createElement('div'); sep.className = 'ng-sep'; frag.appendChild(sep); placed.add(sa); if (HUB_KEYS.includes(cur)) { sa.classList.add('on'); sa.setAttribute('aria-current', 'page'); } frag.appendChild(sa); }
+      else if (!hub) HUB_KEYS.forEach(k => { const a = byKey[k]; if (a && !used.has(k)) { used.add(k); placed.add(a); frag.appendChild(a); } });
+      // أبقِ ما أضافته الوحدات الأخرى (البحث أعلى القائمة، أزرار المظهر أسفلها) في مكانه
+      const gs = nav.querySelector('#gsSide'), sf = nav.querySelector('.sfoot');
+      flat.forEach(a => { if (placed.has(a)) a.dataset.ngd = 1; else a.remove(); });
+      if (gs && gs.nextSibling) gs.after(frag); else if (sf) nav.insertBefore(frag, sf); else nav.appendChild(frag);
+      if (sf) nav.appendChild(sf);
+      nav.setAttribute('aria-label', 'القائمة الرئيسية');
+    } finally { busy = false; }
+  }
+
+  // فتح/طي الأقسام (بالفأرة ولوحة المفاتيح)
+  document.addEventListener('click', e => {
+    const h = e.target.closest('#nav .ng-h'); if (!h) return;
+    const g = h.parentElement, k = g.dataset.g, s = openSet(), willOpen = !g.classList.contains('open');
+    if (willOpen && mode() === 'one') $$('#nav .ng-g.open').forEach(o => { if (o !== g) { o.classList.remove('open'); o.querySelector('.ng-h').setAttribute('aria-expanded', 'false'); s.delete(o.dataset.g); $$('.ng-in>a', o).forEach(a => a.setAttribute('tabindex', '-1')); } });
+    g.classList.toggle('open', willOpen); h.setAttribute('aria-expanded', willOpen);
+    $$('.ng-in>a', g).forEach(a => willOpen ? a.removeAttribute('tabindex') : a.setAttribute('tabindex', '-1'));
+    willOpen ? s.add(k) : s.delete(k); if (!s.size) s.add('_'); saveOpen(s);
+  });
+  // في القائمة العلوية: يُغلق القسم المفتوح عند الضغط خارجه
+  document.addEventListener('click', e => { if (document.body.classList.contains('ui-side') || e.target.closest('#nav .ng-g')) return; $$('#nav .ng-g.open').forEach(o => { if (!o.classList.contains('has-on')) { o.classList.remove('open'); o.querySelector('.ng-h').setAttribute('aria-expanded', 'false'); } }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.body.classList.contains('ui-side')) $$('#nav .ng-g.open').forEach(o => o.classList.remove('open')); });
+
+  // ---------- شريط التنقّل داخل صفحات «إدارة النظام» + انتقال الصفحات ----------
+  const BACK = SVG('<path d="M9 18l6-6-6-6"/>');
+  function crumb() {
+    const main = $('#main'); if (!main) return;
+    const want = hubOn() && HUB_KEYS.includes(S.view);
+    const old = main.querySelector(':scope > .ng-crumb');
+    if (!want) { if (old) old.remove(); return; }
+    if (old && old.dataset.v === S.view) return; // موجود: لا نتسابق مع وحدات أخرى على أول مكان
+    if (old) old.remove();
+    const items = hubVisible();
+    const d = document.createElement('nav'); d.className = 'ng-crumb'; d.dataset.v = S.view; d.setAttribute('aria-label', 'صفحات إدارة النظام');
+    d.innerHTML = `<a class="ng-back" href="#/sysadmin">${BACK}إدارة النظام</a><div class="ng-chips">${items.map(([k, l]) => `<a href="#/${k}" class="${k === S.view ? 'on' : ''}" ${k === S.view ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</div>`;
+    main.prepend(d);
+  }
+  let lastView = null;
+  function enter() {
+    const main = $('#main'); if (!main || S.view === lastView) return; lastView = S.view;
+    main.classList.remove('ng-enter'); void main.offsetWidth; main.classList.add('ng-enter');
+    clearTimeout(enter.t); enter.t = setTimeout(() => main.classList.remove('ng-enter'), 700);
+  }
+
+  // ---------- القائمة السفلية في الجوال: «المزيد» مقسّم بالأقسام ----------
+  function groupSheet(sh) {
+    if (sh.dataset.ng) return; sh.dataset.ng = 1;
+    const links = [...sh.querySelectorAll(':scope > a')]; if (!links.length) return;
+    const byKey = {}; links.forEach(a => { byKey[a.getAttribute('href').slice(2)] = a; });
+    const hub = hubOn(), used = new Set(); if (hub) HUB_KEYS.forEach(k => used.add(k));
+    const out = [];
+    const add = (label, ks) => { const ls = ks.filter(k => byKey[k] && !used.has(k)); if (!ls.length) return; if (label) { const h = document.createElement('div'); h.className = 'ng-sh'; h.textContent = label; out.push(h); } ls.forEach(k => { used.add(k); out.push(byKey[k]); }); };
+    add('', TOP);
+    groups().forEach(g => add(g.label, g.keys.filter(k => k[0] !== '|')));
+    add('أخرى', links.map(a => a.getAttribute('href').slice(2)).filter(k => k !== 'sysadmin'));
+    if (byKey.sysadmin) add('', ['sysadmin']); else if (!hub) add('', HUB_KEYS);
+    links.forEach(a => { if (!out.includes(a)) a.remove(); });
+    out.forEach(x => sh.appendChild(x));
+  }
+
+  // ---------- صفحة «إدارة النظام» ----------
+  V.sysadmin = function (root) {
+    if (!hubOn()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    const items = hubVisible();
+    const ic = k => (A.I && A.I[k]) || GI.sys;
+    root.innerHTML = `<div class="ph"><div><h2>إدارة النظام</h2><p class="muted" style="margin:4px 0 0">كل إعدادات المدرسة وأدواتها في مكان واحد.</p></div></div>
+      <div class="sa-grid">${items.map(([k, l, d]) => `<a class="sa-card" href="#/${k}"><span class="sa-i">${ic(k)}</span><span><b>${esc((A.NAV.find(n => n[0] === k) || [])[1] || l)}</b><span>${esc(d)}</span></span></a>`).join('')}
+      ${own() ? `<a class="sa-card sa-x" href="#" id="ngEdit" role="button"><span class="sa-i">${GI.other}</span><span><b>ترتيب القائمة الجانبية</b><span>إعادة تسمية الأقسام وترتيبها ونقل البنود بينها لكل المدرسة</span></span></a>` : ''}</div>`;
+    const ed = $('#ngEdit', root); if (ed) ed.onclick = e => { e.preventDefault(); editor(); };
+  };
+
+  // ---------- محرّر ترتيب القائمة (للمالك، يُحفظ للمدرسة كلها) ----------
+  function editor() {
+    const c = JSON.parse(JSON.stringify(cfg()));
+    c.labels = c.labels || {}; c.hidden = c.hidden || []; c.move = c.move || {};
+    let order = (Array.isArray(c.order) ? c.order : []).filter(k => DEF_GROUPS.some(g => g.k === k));
+    DEF_GROUPS.forEach(g => { if (!order.includes(g.k)) order.push(g.k); });
+    const navName = k => ((A.NAV || []).find(n => n[0] === k) || [])[1] || k;
+    const allKeys = [...new Set(DEF_GROUPS.flatMap(g => g.keys).filter(k => k[0] !== '|'))].filter(k => (A.NAV || []).some(n => n[0] === k));
+    const homeOf = k => c.move[k] || (DEF_GROUPS.find(g => g.keys.includes(k)) || {}).k;
+    const gName = k => c.labels[k] || (DEF_GROUPS.find(g => g.k === k) || {}).label;
+    const m = A.modal(`<h3>ترتيب القائمة الجانبية</h3><p class="small muted" style="margin-top:-4px">يُطبَّق على كل مستخدمي المدرسة. كل مستخدم يرى من الأقسام ما يخصّه فقط، ولا تُحذف أي صفحة.</p>
+      <div class="ng-ed"><div class="field"><label>الأقسام</label><div id="ngL"></div></div>
+      <div class="field"><label>فتح الأقسام</label><select class="in" id="ngM"><option value="multi">يمكن فتح أكثر من قسم</option><option value="one">قسم واحد في كل مرة</option></select></div>
+      <details class="field"><summary style="cursor:pointer;font-weight:800">نقل البنود بين الأقسام</summary><div id="ngV" style="margin-top:8px"></div></details></div>
+      <div class="acts"><button class="btn ghost" id="ngR">استعادة الافتراضي</button><button class="btn" id="ngS">حفظ</button></div>`, { cls: 'wide' });
+    const L = $('#ngL', m.el), Vv = $('#ngV', m.el);
+    $('#ngM', m.el).value = c.mode || 'multi';
+    const draw = () => {
+      L.innerHTML = order.map((k, i) => `<div class="ng-er" data-k="${k}"><span style="width:22px;height:22px;color:var(--navy)">${GI[k] || GI.other}</span><input class="in" value="${esc(gName(k))}" aria-label="اسم القسم"><button class="btn ghost sm" data-up ${i ? '' : 'disabled'} aria-label="أعلى">▲</button><button class="btn ghost sm" data-dn ${i < order.length - 1 ? '' : 'disabled'} aria-label="أسفل">▼</button><label class="small" style="display:flex;gap:4px;align-items:center;white-space:nowrap"><input type="checkbox" data-hd ${c.hidden.includes(k) ? '' : 'checked'}> ظاهر</label></div>`).join('');
+      Vv.innerHTML = allKeys.map(k => `<div class="ng-mv"><span>${esc(navName(k))}</span><select class="in" data-mv="${k}">${order.map(g => `<option value="${g}" ${homeOf(k) === g ? 'selected' : ''}>${esc(gName(g))}</option>`).join('')}</select></div>`).join('');
+    };
+    draw();
+    L.addEventListener('input', e => { const r = e.target.closest('.ng-er'); if (r && e.target.matches('input.in')) c.labels[r.dataset.k] = e.target.value.trim(); });
+    L.addEventListener('click', e => {
+      const r = e.target.closest('.ng-er'); if (!r) return; const i = order.indexOf(r.dataset.k);
+      if (e.target.closest('[data-up]') && i > 0) { [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); }
+      if (e.target.closest('[data-dn]') && i < order.length - 1) { [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); }
+      if (e.target.matches('[data-hd]')) { const k = r.dataset.k; c.hidden = e.target.checked ? c.hidden.filter(x => x !== k) : [...new Set([...c.hidden, k])]; }
+    });
+    Vv.addEventListener('change', e => { const k = e.target.dataset.mv; if (!k) return; const def = (DEF_GROUPS.find(g => g.keys.includes(k)) || {}).k; if (e.target.value === def) delete c.move[k]; else c.move[k] = e.target.value; });
+    const save = async v => {
+      const settings = { ...(S.school.settings || {}) };
+      if (v) settings.nav = v; else delete settings.nav;
+      const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings;
+      m.close(); A.renderNav && A.renderNav(); A.toast('حُفظ ترتيب القائمة', 'ok');
+    };
+    $('#ngR', m.el).onclick = e => A.run(e.currentTarget, () => save(null));
+    $('#ngS', m.el).onclick = e => A.run(e.currentTarget, () => {
+      Object.keys(c.labels).forEach(k => { const d = (DEF_GROUPS.find(g => g.k === k) || {}).label; if (!c.labels[k] || c.labels[k] === d) delete c.labels[k]; });
+      return save({ labels: c.labels, order, hidden: c.hidden, move: c.move, mode: $('#ngM', m.el).value });
+    });
+  }
+  A.navEditor = editor;
+  A.navGroups = groups;
+  A.NAV_HUB = HUB_KEYS;
+  A.NAV_GI = GI;
+  A.navHubOn = hubOn;
+  // الأكثر استخداماً (لكل مستخدم على جهازه) — تعرضه الصفحة الرئيسية
+  const FK = () => 'ng_freq_' + ((S.realMe || S.me || {}).id || '');
+  A.navFreq = () => { try { return JSON.parse(localStorage.getItem(FK()) || '{}'); } catch (_) { return {}; } };
+  const bump = () => { const k = S.view; if (!S.me || S.realMe || !k || k === 'home' || k === 'sysadmin') return; const f = A.navFreq(); f[k] = (f[k] || 0) + 1; const ks = Object.keys(f); if (ks.length > 60) ks.sort((a, b) => f[a] - f[b]).slice(0, ks.length - 60).forEach(x => delete f[x]); try { localStorage.setItem(FK(), JSON.stringify(f)); } catch (_) { } };
+  let lastBump = null;
+  window.addEventListener('hashchange', () => setTimeout(() => { if (S.view !== lastBump) { lastBump = S.view; bump(); } }, 60));
+
+  // ---------- الربط ----------
+  const navObs = new MutationObserver(() => { regroup(); crumb(); });
+  const mainObs = new MutationObserver(() => { crumb(); enter(); });
+  const bodyObs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('ovl')) { const sh = n.querySelector('.sheet[aria-label="المزيد"]'); if (sh && ON()) groupSheet(sh); } })));
+  function hook() {
+    const nav = $('#nav'); if (nav && !nav.dataset.ng) { nav.dataset.ng = 1; navObs.observe(nav, { childList: true }); }
+    const main = $('#main'); if (main && !main.dataset.ng) { main.dataset.ng = 1; mainObs.observe(main, { childList: true }); }
+    regroup(); crumb();
+  }
+  bodyObs.observe(document.body, { childList: true });
+  const after0 = window.APP_AFTER_SHELL;
+  window.APP_AFTER_SHELL = () => { if (after0) after0(); hook(); };
+  window.addEventListener('hashchange', () => setTimeout(crumb, 0));
+  if ($('#nav')) hook();
+})();
+}catch(e){console.error('[dina] src/core/nav-groups.js',e)}
 
 /* ==== src/core/ui-pro.js ==== */
 ;try{

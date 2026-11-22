@@ -136,16 +136,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{header.top,nav,.bnav,.noprint,footer{display:none!important}body{background:#fff}.card{box-shadow:none;border:0}}
 </style>
-<script src="digits.js?v=1795310640"></script>
+<script src="digits.js?v=1795313202"></script>
 </head>
 <body>
 <header class="top"><div class="hin"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">بوابة ولي الأمر</div><div class="s" id="hs">مدارس دينا العالمية</div></div><div id="hb" class="row"></div></div></header>
 <main id="m"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></main>
 <nav class="bnav" id="bn" aria-label="الأقسام" hidden></nav>
 <footer>مدارس دينا العالمية · بياناتك ورسائلك خاصة ولا يطّلع عليها غير المختصين</footer>
-<script src="config.js?v=1795310640"></script>
-<script src="live.js?v=1795310640"></script>
-<script src="pitems.js?v=1795310640"></script>
+<script src="config.js?v=1795313202"></script>
+<script src="brand.js?v=1795313202"></script>
+<script src="live.js?v=1795313202"></script>
+<script src="pitems.js?v=1795313202"></script>
 <script>
 (function () {
   'use strict';
@@ -593,7 +594,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
   let pkTimer = null, pkPrev = null;
   const PKMSG = { approved: n => `✅ اعتُمد استئذان ${n} — فعّل التتبع عند التحرك`, rejected: n => `لم يُعتمد استئذان ${n}`, called: n => `📣 تم النداء على ${n} — يُجهَّز للخروج`, released: n => `🚶 خرج ${n} من الفصل ويتجه للبوابة`, handed: n => `🤝 سُلّم ${n} — أكّد الاستلام`, cancelled: n => `أُلغي استئذان ${n}` };
   function pkAlert(t) { toast(t); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (_) { } try { const x = new (window.AudioContext || window.webkitAudioContext)(), o = x.createOscillator(), g = x.createGain(); o.connect(g); g.connect(x.destination); o.frequency.value = 988; g.gain.setValueAtTime(.18, x.currentTime); g.gain.exponentialRampToValueAtTime(.001, x.currentTime + .7); o.start(); o.stop(x.currentTime + .7); } catch (_) { }
-    try { if ('Notification' in window && Notification.permission === 'granted') { const o = { body: t, icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'dina-pickup', renotify: true, lang: 'ar', dir: 'rtl' }; navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('بوابة ولي الأمر', o) : new Notification('بوابة ولي الأمر', o)).catch(() => new Notification('بوابة ولي الأمر', o)) : new Notification('بوابة ولي الأمر', o); } } catch (_) { } }
+    try { if ('Notification' in window && Notification.permission === 'granted') { const ic = window.DinaBrand && DinaBrand.icon ? DinaBrand.icon() : 'assets/icon-192.png'; const o = { body: t, icon: ic, badge: ic, tag: 'dina-pickup', renotify: true, lang: 'ar', dir: 'rtl' }; navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('بوابة ولي الأمر', o) : new Notification('بوابة ولي الأمر', o)).catch(() => new Notification('بوابة ولي الأمر', o)) : new Notification('بوابة ولي الأمر', o); } } catch (_) { } }
   function pkBanner() { const el = document.getElementById('pkb'); if (!el || !P) return; const cf = P.cfg && P.cfg.confirm !== false, need = (P.calls || []).filter(c => ['called', 'released', 'handed'].includes(c.status));
     el.innerHTML = need.length && view !== 'pick' ? `<button class="card" data-go3="pick" style="display:flex;width:100%;align-items:center;gap:10px;border-color:${need.some(c => c.status === 'handed') ? '#f3d9a4' : '#9fd9b6'};background:${need.some(c => c.status === 'handed') ? '#fff8e8' : '#e3f5ea'};cursor:pointer;text-align:start;font:inherit;color:inherit"><span style="font-size:26px" aria-hidden="true">${need.some(c => c.status === 'handed') ? '🤝' : '📣'}</span><span style="flex:1"><b>${need.map(c => esc(first(c.name))).join('، ')}: ${need.some(c => c.status === 'handed') ? 'سُلّم — أكّد الاستلام' : 'تم النداء'}</b>${cf ? '<br><span class="small">اضغط لتأكيد الاستلام</span>' : ''}</span></button>` : '';
     el.querySelectorAll('[data-go3]').forEach(b => b.onclick = () => go('pick')); }

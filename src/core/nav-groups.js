@@ -9,6 +9,9 @@
   if (!A || !V) return;
   const { S, $, $$, esc, AR, api } = A;
   const own = () => !!(S.me && S.me.is_owner);
+  // على المنصة الأم دائماً؛ على المنصات التابعة (دينا) للمالك، ولغيره بعد تفعيل «navgroups» من «تخصيص صفحة المعلم»
+  const ON = () => (window.APP_CONFIG || {}).db === 'core' || own() || !!(A.tfeat && A.tfeat('navgroups'));
+  A.navOn = ON;
 
   // ---------- الأقسام الافتراضية ----------
   const SVG = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -72,7 +75,7 @@
 
   // ---------- بند «إدارة النظام» ----------
   if (A.I && !A.I.sysadmin) A.I.sysadmin = GI.sys;
-  if (A.NAV && !A.NAV.some(n => n[0] === 'sysadmin')) A.NAV.push(['sysadmin', 'إدارة النظام', () => hubOn()]);
+  if (A.NAV && !A.NAV.some(n => n[0] === 'sysadmin')) A.NAV.push(['sysadmin', 'إدارة النظام', () => ON() && hubOn()]);
 
   // ---------- الأنماط ----------
   const css = document.createElement('style'); css.id = 'ng-css';
@@ -145,7 +148,7 @@
   // ---------- بناء القائمة ----------
   let busy = false;
   function regroup() {
-    const nav = $('#nav'); if (!nav || busy) return;
+    const nav = $('#nav'); if (!nav || busy || !ON()) return;
     const flat = [...nav.children].filter(e => e.tagName === 'A' && !e.dataset.ngd && /^#\//.test(e.getAttribute('href') || ''));
     if (!flat.length) return;                       // سبق التنظيم ولم يُعد الأساسي الرسم
     busy = true;
@@ -319,7 +322,7 @@
   // ---------- الربط ----------
   const navObs = new MutationObserver(() => { regroup(); crumb(); });
   const mainObs = new MutationObserver(() => { crumb(); enter(); });
-  const bodyObs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('ovl')) { const sh = n.querySelector('.sheet[aria-label="المزيد"]'); if (sh) groupSheet(sh); } })));
+  const bodyObs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('ovl')) { const sh = n.querySelector('.sheet[aria-label="المزيد"]'); if (sh && ON()) groupSheet(sh); } })));
   function hook() {
     const nav = $('#nav'); if (nav && !nav.dataset.ng) { nav.dataset.ng = 1; navObs.observe(nav, { childList: true }); }
     const main = $('#main'); if (main && !main.dataset.ng) { main.dataset.ng = 1; mainObs.observe(main, { childList: true }); }

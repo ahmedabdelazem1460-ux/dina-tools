@@ -9251,7 +9251,7 @@ ${S.me.full_name}`;
       ['الرسائل', AR(unread), unread ? 'غير مقروءة' : 'لا جديد', 'inbox'],
     ].filter(Boolean);
     // الأقسام نفسها في الشريط الجانبي (بأسمائها وألوانها وترتيبها الذي يحدده المالك) — وإلا المجموعات القديمة
-    const src = A.navGroups ? (() => {
+    const src = (A.navGroups && (!A.navOn || A.navOn())) ? (() => {
       const gs = A.navGroups().map(g => [g.label, g.keys.filter(k => k[0] !== '|'), g.ca || '#3AB1DB', g.cb || '#005499', (A.NAV_GI && A.NAV_GI[g.k]) || '✨']);
       const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app'];
       if (A.NAV_HUB) gs.push(['إدارة النظام', A.NAV_HUB, '#9AA9BC', '#40526A', (A.NAV_GI && A.NAV_GI.sys) || '⚙️']);
@@ -21557,6 +21557,7 @@ ${S.me.full_name}`;
     ['games2', 'قوالب الألعاب الجديدة', 'ترتيب الحروف، فرقعة البالونات، الفرز، سباق الفريقين — ضمن طرق اللعب عند إنشاء لعبة.', '🎮', 'tch'],
     ['models3d', 'المجسمات التفاعلية', 'المجسمات الهندسية ونموذج الذرة والمجموعة الشمسية داخل المعامل الافتراضية.', '🧪', 'tch'],
     ['gifted', 'رعاية الموهوبين', 'الدليل المرجعي ونماذج الكشف والترشيح؛ يرى المعلم ترشيحاته فقط، والملفات كاملة للمالك ومن يُمنح «gifted» أو «counselor».', '⭐', 'adm'],
+    ['navgroups', 'القائمة المنظَّمة بالأقسام', 'القائمة الجانبية والرئيسية مقسّمة في أقسام ملوّنة قابلة للطي («اليوم الدراسي»، «التخطيط والتدريس»…) بدل القائمة الطويلة.', '🗂️', 'com'],
     ['home2', 'واجهة المعلم الجديدة', 'لوحة أعلى صفحة المعلم: الأسبوع الحالي وأيامه ونسبة الإنجاز وأيقونات تفاعلية للوصول السريع.', '🏠', 'com'],
     ['pcodes', 'حسابات أولياء الأمور والتصدير الشامل', 'تبويبات «أولياء الأمور» و«التصدير الشامل» في «حسابات الطلاب» لمن لديه صلاحية الحضور أو الإشراف: رمز لكل عائلة، وتصدير رموز المدرسة Excel وبطاقات.', '👨‍👩‍👧', 'adm'],
     ['pmsg', 'أولياء الأمور (رسائل وتقارير وتدريب)', 'صفحة «أولياء الأمور»: مراسلة خاصة مع أولياء الأمور، إرسال التقارير (تُعتمد من الإدارة إن فُعّل)، ونشر التدريبات من بنك الأسئلة لبوابة ولي الأمر.', '💬', 'com'],
@@ -24714,7 +24715,9 @@ ${S.me.full_name}`;
     if (!setupPushed && own() && st && st.done === false && !/^#\/setup/.test(location.hash)) { setupPushed = true; location.hash = '#/setup'; }
   }, 700);
   // مدير المنصة
-  let PA = null; A.isPlatformAdmin = () => PA === true;
+  // إدارة المنصة (المدارس والاشتراكات، لوحة المالك) على المنصة الأم وحدها؛ في وضع التجربة تبقى للاختبار
+  const CORE = () => (window.APP_CONFIG || {}).db === 'core' || /[?&]demo=1/.test(location.search);
+  let PA = null; A.isPlatformAdmin = () => PA === true && CORE();
   const checkPA = async () => { if (PA !== null || !S.me) return; PA = false; try { PA = !!(await api.rpc('is_platform_admin', {})); } catch (_) { PA = false; } if (PA && A.renderNav) try { A.renderNav(); } catch (_) { } };
   setInterval(() => { if (S.me && PA === null) checkPA(); }, 1500);
 
@@ -25719,6 +25722,9 @@ ${S.me.full_name}`;
   if (!A || !V) return;
   const { S, $, $$, esc, AR, api } = A;
   const own = () => !!(S.me && S.me.is_owner);
+  // على المنصة الأم دائماً؛ على المنصات التابعة (دينا) للمالك، ولغيره بعد تفعيل «navgroups» من «تخصيص صفحة المعلم»
+  const ON = () => (window.APP_CONFIG || {}).db === 'core' || own() || !!(A.tfeat && A.tfeat('navgroups'));
+  A.navOn = ON;
 
   // ---------- الأقسام الافتراضية ----------
   const SVG = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -25782,7 +25788,7 @@ ${S.me.full_name}`;
 
   // ---------- بند «إدارة النظام» ----------
   if (A.I && !A.I.sysadmin) A.I.sysadmin = GI.sys;
-  if (A.NAV && !A.NAV.some(n => n[0] === 'sysadmin')) A.NAV.push(['sysadmin', 'إدارة النظام', () => hubOn()]);
+  if (A.NAV && !A.NAV.some(n => n[0] === 'sysadmin')) A.NAV.push(['sysadmin', 'إدارة النظام', () => ON() && hubOn()]);
 
   // ---------- الأنماط ----------
   const css = document.createElement('style'); css.id = 'ng-css';
@@ -25855,7 +25861,7 @@ ${S.me.full_name}`;
   // ---------- بناء القائمة ----------
   let busy = false;
   function regroup() {
-    const nav = $('#nav'); if (!nav || busy) return;
+    const nav = $('#nav'); if (!nav || busy || !ON()) return;
     const flat = [...nav.children].filter(e => e.tagName === 'A' && !e.dataset.ngd && /^#\//.test(e.getAttribute('href') || ''));
     if (!flat.length) return;                       // سبق التنظيم ولم يُعد الأساسي الرسم
     busy = true;
@@ -26029,7 +26035,7 @@ ${S.me.full_name}`;
   // ---------- الربط ----------
   const navObs = new MutationObserver(() => { regroup(); crumb(); });
   const mainObs = new MutationObserver(() => { crumb(); enter(); });
-  const bodyObs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('ovl')) { const sh = n.querySelector('.sheet[aria-label="المزيد"]'); if (sh) groupSheet(sh); } })));
+  const bodyObs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('ovl')) { const sh = n.querySelector('.sheet[aria-label="المزيد"]'); if (sh && ON()) groupSheet(sh); } })));
   function hook() {
     const nav = $('#nav'); if (nav && !nav.dataset.ng) { nav.dataset.ng = 1; navObs.observe(nav, { childList: true }); }
     const main = $('#main'); if (main && !main.dataset.ng) { main.dataset.ng = 1; mainObs.observe(main, { childList: true }); }

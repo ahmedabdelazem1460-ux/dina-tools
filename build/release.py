@@ -129,6 +129,8 @@ def build_and_check(test):
     cfg = open('config.js', encoding='utf-8').read()
     if not re.search(r"dina", cfg): sys.exit('✗ config.js لا يشير إلى قاعدة دينا — أوقفتُ النقل.')
     if test:
+        srv = subprocess.Popen(['python3', '-m', 'http.server', '8766'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        import time, atexit; atexit.register(srv.terminate); time.sleep(1.5)
         for t in ('t70.js', 't173.js'):
             print(f'· اختبار {t}…'); r = subprocess.run(['node', f'tests/{t}'], capture_output=True, text=True)
             print('  ' + ('✓ نجح' if r.returncode == 0 else '✗ فشل:\n' + (r.stdout + r.stderr)[-1500:]))

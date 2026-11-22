@@ -168,7 +168,10 @@ def transfer(R, args, whole):
                     sys.exit(f'✗ تعارض حقيقي عند {s} في: {", ".join(real)}\n  غالباً يعتمد على إيداع سابق لم يُنقل — شغّل الأداة بلا أوامر وانقله معه.')
                 if git('diff', '--cached', '--name-only'): git('-c', 'core.editor=true', 'cherry-pick', '--continue')
                 else: git('cherry-pick', '--skip')
-    build_and_check('--test' in sys.argv)
+    try: build_and_check('--test' in sys.argv)
+    except SystemExit:
+        git('reset', '--hard', check=False); git('checkout', back, check=False)
+        print('✗ أُلغي النقل وأُعيدت الفروع كما كانت.'); raise
     if git('status', '--porcelain', '--untracked-files=no'): git('commit', '-am', 'بناء الحزمة بعد النقل إلى دينا')
     print('\n✓ main جاهز محلياً:'); print('  ' + git('log', '--oneline', '-1'))
     git('checkout', back)

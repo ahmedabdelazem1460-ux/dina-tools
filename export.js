@@ -123,7 +123,10 @@ body.ink .topbar{background:#fff;border-bottom:3px solid #3AB1DB}
   };
   const txt = s => { s = clean(s); return !s ? '' : hasAr(s) ? withLinks(s, x => esc(AR(x))) : `<span class="en" dir="ltr">${withLinks(s, esc)}</span>`; };
   const LOGO = () => (window.DinaBrand && !window.DinaBrand.isDina()) ? window.DinaBrand.logoOf('logo') : 'assets/logo.svg';
-  const footer = t => `<div class="footline"></div><div class="foot"><div class="r">${t}</div>` +
+  let STY = '';
+  const VALS = [['مبتكر • قائد • مسؤول', 'نحو مستقبل واعد'], ['مجتمع تعليمي', 'ملهم وآمن'], ['تعليم عالمي', 'بهوية وطنية'], ['قيم راسخة', 'لمستقبل مشرق'], ['تعلّم اليوم', 'لنقود الغد']];
+  const valsStrip = () => (window.DinaBrand && !window.DinaBrand.isDina()) ? '' : '<div class="vals">' + VALS.map(([a, b]) => `<div><i></i><b>${a}</b><span>${b}</span></div>`).join('') + '</div>';
+  const footer = t => (STY === 'booklet' ? valsStrip() : '') + `<div class="footline"></div><div class="foot"><div class="r">${t}</div>` +
     `<div class="l">${(window.DinaBrand && !window.DinaBrand.isDina()) ? esc(window.DinaBrand.contactLine() || '') : `<span style="letter-spacing:3px">Dinaaedu</span>&#160;&#160;&#160;&#160;${TPL.PHONE} <span style="letter-spacing:1px">920035881</span>`}</div></div>`;
   const header = (week, info, land) => `<div class="topbar"></div><div class="hd1">الخطة الأسبوعية</div>` +
     `<div class="hd2">الأسبوع ${esc(week.word)} · ${esc(info.name)}</div>` +
@@ -188,6 +191,53 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     const flds = [['الأسبوع', `${esc(week.word)}&#160;&#160;<span style="font-size:16px;font-weight:500">${iso(week.dates[0])} : ${iso(week.dates[week.dates.length - 1])}</span>`], ['المرحلة', esc(info.stage || '')], ['الصف', esc(info.grade_word || '')], ['الفصل', esc(info.class_label || info.name || '')]];
     p.push(`<div class="flds" style="top:${y.f}px;width:${fw}px">` + flds.map(([l, v]) => `<div class="pf"><div class="pl">${l}</div><div class="pv">${v}</div></div>`).join('') + '</div>');
     p.push(`<div class="bb"></div></div>`);
+    return p.join('');
+  }
+
+  // ---------- هوية «كراسة دينا» (مستوحاة من كراسة الخطة الأسبوعية المصمَّمة): منحنى أزرق أعلى الصفحة، حقول مؤطَّرة، شريط القيم وشريط التواصل ----------
+  const swooshURI = acc => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 150' preserveAspectRatio='none'><path d='M0 0H420C330 6 250 30 190 70C130 110 60 135 0 148Z' fill='#082B5A'/><path d='M0 0H300C240 8 180 30 130 62C80 94 40 112 0 122Z' fill='#005499'/><path d='M0 0H190C150 8 110 26 70 52C40 72 20 84 0 92Z' fill='${acc}'/></svg>`);
+  const BKL_CSS = (acc, pale) => `
+body.bkl .page{background:#fff}
+body.bkl .topbar{height:128px;width:430px;right:auto;left:0;background:url("${swooshURI(acc)}") no-repeat left top/100% 100%;border:0}
+body.bkl .hd1{top:30px;right:50px;left:auto;font-size:25px;color:#082B5A}body.bkl .hd2{top:70px;right:50px;left:auto;color:#005499;font-size:15px}
+body.bkl .rule{top:118px;left:auto;right:50px;width:360px;height:2px;background:linear-gradient(90deg,transparent,${acc})}
+body.bkl .banner{top:140px;border:2px solid #CFE0F2;background:#fff;box-shadow:none}body.bkl .banner .dn{color:#082B5A}body.bkl .banner .dl{color:#005499}
+body.bkl .chip{background:#fff;border:1.5px solid ${acc}}
+body.bkl .body{top:226px}
+body.bkl .page.day>svg{display:none}
+body.bkl .page .abs[src*="logo"]:not(.kcv *){top:22px!important;left:450px!important;width:130px!important}
+body.bkl table.plan th,body.bkl table.tasks th,body.bkl table.wk th{background:#082B5A;color:#fff;border-left:1px solid #1d4b86}
+body.bkl table.plan td.per{background:#fff!important;border-left:2px solid #CFE0F2}
+body.bkl table.plan td.per .n{display:flex!important;width:30px;height:30px;border-radius:50%;background:#082B5A;color:#fff;align-items:center;justify-content:center;font-size:15px}
+body.bkl td.per .n{margin:0 auto}body.bkl .land td.per .w{display:none}
+body.bkl tr.alt td{background:${pale}!important}
+body.bkl .tw,body.bkl .wkwrap{border:1.5px solid #CFE0F2;border-radius:16px}
+body.bkl .footline{display:none}
+body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
+.vals{position:absolute;left:0;right:0;bottom:46px;height:84px;display:flex;direction:rtl;background:#fff;border-top:1.5px solid #CFE0F2}
+.vals div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-inline-start:1px solid #CFE0F2;padding:4px;line-height:1.4}
+.vals div:first-child{border-inline-start:0}.vals i{width:22px;height:22px;border-radius:50%;border:2px solid ${acc};margin-bottom:3px;background:radial-gradient(circle,#082B5A 0 3px,transparent 4px)}
+.vals b{font-size:12px;color:#082B5A;font-weight:800}.vals span{font-size:11px;color:#005499;font-weight:500}
+.kcv{background:#fff}.kcv .sw{position:absolute;top:0;left:0;width:56%;height:19%;background:url("${swooshURI(acc)}") no-repeat left top/100% 100%}
+.kcv .yr{position:absolute;text-align:center;color:#082B5A;font-size:15px;font-weight:700;line-height:1.5}.kcv .yr em{font-style:normal;color:${acc}}
+.kcv .t1{position:absolute;left:0;right:0;text-align:center;font-size:64px;font-weight:800;color:#082B5A;line-height:1.05}
+.kcv .t1 span{color:${acc}}.kcv .t2{position:absolute;left:0;right:0;text-align:center;font-size:20px;letter-spacing:8px;color:#005499;font-weight:700;direction:ltr}
+.kcv .kf{position:absolute;left:0;right:0;margin:auto;border:2px solid #CFE0F2;border-radius:22px;padding:14px 22px;background:#fff;box-shadow:0 10px 24px -16px rgba(8,43,90,.5)}
+.kcv .kr{display:flex;align-items:center;direction:rtl;border-bottom:1.5px dotted #9DB7D6;padding:12px 0;font-size:20px;color:#082B5A;font-weight:800}
+.kcv .kr:last-child{border-bottom:0}.kcv .kr i{width:34px;height:34px;border-radius:10px;background:${pale};border:1.5px solid ${acc};margin-inline-end:12px}
+.kcv .kr span{color:#005499;font-weight:600;margin-inline-start:12px;font-size:18px}
+`;
+  function bookletCover(info, week, land, acc) {
+    const W = land ? 1123 : 794, p = [], fw = land ? 600 : 520;
+    const y = land ? { logo: 70, t: 240, t2: 320, f: 372 } : { logo: 120, t: 360, t2: 440, f: 500 };
+    p.push(`<div class="page cover kcv ${land ? 'land' : ''}"><div class="sw"></div>`);
+    p.push(`<div class="yr" style="top:${land ? 40 : 56}px;right:${land ? 60 : 56}px">${/العام الدراسي/.test(week.term || '') ? 'العام الدراسي<br><em>' + esc((week.term || '').replace(/العام الدراسي\s*/, '')) + '</em>' : esc(week.term || '')}</div>`);
+    p.push(`<img class="abs" src="${LOGO()}" style="top:${y.logo}px;left:${(W - 260) / 2}px;width:260px">`);
+    p.push(`<div class="t1" style="top:${y.t}px">الخطة <span>الأسبوعية</span></div><div class="t2" style="top:${y.t2}px">WEEKLY PLAN</div>`);
+    const d0 = iso(week.dates[0]), d1 = iso(week.dates[week.dates.length - 1]);
+    const rows = [['المرحلة', esc(info.stage || '')], ['الصف', esc(info.grade_word || '')], ['الفصل', esc(info.class_label || '')], ['الأسبوع', `${esc(week.word)} <span>${d0} : ${d1}</span>`]];
+    p.push(`<div class="kf" style="top:${y.f}px;width:${fw}px">` + rows.map(([l, v]) => `<div class="kr"><i></i>${l}: <span>${v}</span></div>`).join('') + '</div>');
+    p.push(valsStrip() + `<div class="foot"><div class="r">${(window.DinaBrand && !window.DinaBrand.isDina()) ? '' : TPL.PIN + ' جدة - حي الفلاح - شارع عبدالله الخزرجي'}</div><div class="l">${(window.DinaBrand && !window.DinaBrand.isDina()) ? esc(window.DinaBrand.contactLine() || '') : `<span style="letter-spacing:3px">Dinaaedu</span>&#160;&#160;&#160;&#160;${TPL.PHONE} <span style="letter-spacing:1px">920035881</span>`}</div></div></div>`);
     return p.join('');
   }
 
@@ -293,7 +343,8 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     const xp = o.extras ? (doc.extraPages || []) : [];
     let h = '';
     const acc = (THEMES[o.theme] || {})['#3AB1DB'] || SKY;
-    if (o.cover) h += o.style === 'band' ? bandCover(doc.info, doc.week, land, acc) : coverPage(doc.info, doc.week, land);
+    STY = o.style || '';
+    if (o.cover) h += o.style === 'band' ? bandCover(doc.info, doc.week, land, acc) : o.style === 'booklet' ? bookletCover(doc.info, doc.week, land, acc) : coverPage(doc.info, doc.week, land);
     xp.filter(x => x.position === 'after_cover').forEach(x => h += extraPageHTML(doc, x, land));
     const dn = o.notes ? doc.dayNotes : doc.days.map(() => []);
     if (o.layout === 'overview') h += overviewPage({ ...doc, dayNotes: dn }, OV[ovfit || 0]);
@@ -327,7 +378,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     const add = (land ? '' : pin('position:absolute;top:150px;right:46px;width:40px;height:40px;opacity:.9')) + star('position:absolute;bottom:150px;left:52px;width:22px;height:22px', SKY, NAVY, 2.4) + flower('position:absolute;top:150px;left:-46px;width:120px;height:120px', SKY, 1.1, 0.5);
     return html.replace(/<div class="page day([^"]*)"([^>]*)>/g, (m) => m + add);
   }
-  const shell = (r, title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${location.href.replace(/[^/]*$/, '')}"><title>${esc(title || '')}</title><style>${themed(BASE + (r.rich ? RICH : ''), { name: r.theme })}${BAND_CSS((THEMES[r.theme] || {})['#3AB1DB'] || SKY, PALE[r.theme] || PALE.dina)}@page{size:A4 ${r.land ? 'landscape' : 'portrait'};margin:0}.cimg{position:absolute;left:50%;transform:translateX(-50%);border-radius:18px;object-fit:cover;box-shadow:0 12px 26px -12px rgba(8,43,90,.5)}</style></head><body class="${r.ink ? 'ink' : ''} ${r.rich ? 'rich' : ''} ${r.style === 'band' ? 'band' : ''}">${r.html}</body></html>`;
+  const shell = (r, title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${location.href.replace(/[^/]*$/, '')}"><title>${esc(title || '')}</title><style>${themed(BASE + (r.rich ? RICH : ''), { name: r.theme })}${BAND_CSS((THEMES[r.theme] || {})['#3AB1DB'] || SKY, PALE[r.theme] || PALE.dina)}${BKL_CSS((THEMES[r.theme] || {})['#3AB1DB'] || SKY, PALE[r.theme] || PALE.dina)}@page{size:A4 ${r.land ? 'landscape' : 'portrait'};margin:0}.cimg{position:absolute;left:50%;transform:translateX(-50%);border-radius:18px;object-fit:cover;box-shadow:0 12px 26px -12px rgba(8,43,90,.5)}</style></head><body class="${r.ink ? 'ink' : ''} ${r.rich ? 'rich' : ''} ${r.style === 'band' ? 'band' : ''} ${r.style === 'booklet' ? 'bkl' : ''}">${r.html}</body></html>`;
 
   async function renderInto(frame, doc, title) {
     const fits = doc.days.map(() => 0); let ov = 0; let r;
@@ -338,7 +389,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
       await Promise.all([...frame.contentDocument.images].map(i => i.complete ? 0 : new Promise(x => { i.onload = i.onerror = x; })));
     };
     await write();
-    const H = r.land ? 794 : 1123, limit = H - (r.style === 'band' ? 112 : 83);
+    const H = r.land ? 794 : 1123, limit = H - (r.style === 'band' ? 112 : r.style === 'booklet' ? 142 : 83);
     for (let pass = 0; pass < 10; pass++) {
       let changed = false;
       frame.contentDocument.querySelectorAll('.page[data-fit]').forEach(pg => {

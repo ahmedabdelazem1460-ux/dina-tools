@@ -162,7 +162,10 @@ body.ink .topbar{background:#fff;border-bottom:3px solid #3AB1DB}
   };
   const txt = s => { s = clean(s); return !s ? '' : hasAr(s) ? withLinks(s, x => esc(AR(x))) : `<span class="en" dir="ltr">${withLinks(s, esc)}</span>`; };
   const LOGO = () => (window.DinaBrand && !window.DinaBrand.isDina()) ? window.DinaBrand.logoOf('logo') : 'assets/logo.svg';
-  const footer = t => `<div class="footline"></div><div class="foot"><div class="r">${t}</div>` +
+  let STY = '';
+  const VALS = [['مبتكر • قائد • مسؤول', 'نحو مستقبل واعد'], ['مجتمع تعليمي', 'ملهم وآمن'], ['تعليم عالمي', 'بهوية وطنية'], ['قيم راسخة', 'لمستقبل مشرق'], ['تعلّم اليوم', 'لنقود الغد']];
+  const valsStrip = () => (window.DinaBrand && !window.DinaBrand.isDina()) ? '' : '<div class="vals">' + VALS.map(([a, b]) => `<div><i></i><b>${a}</b><span>${b}</span></div>`).join('') + '</div>';
+  const footer = t => (STY === 'booklet' ? valsStrip() : '') + `<div class="footline"></div><div class="foot"><div class="r">${t}</div>` +
     `<div class="l">${(window.DinaBrand && !window.DinaBrand.isDina()) ? esc(window.DinaBrand.contactLine() || '') : `<span style="letter-spacing:3px">Dinaaedu</span>&#160;&#160;&#160;&#160;${TPL.PHONE} <span style="letter-spacing:1px">920035881</span>`}</div></div>`;
   const header = (week, info, land) => `<div class="topbar"></div><div class="hd1">الخطة الأسبوعية</div>` +
     `<div class="hd2">الأسبوع ${esc(week.word)} · ${esc(info.name)}</div>` +
@@ -227,6 +230,53 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     const flds = [['الأسبوع', `${esc(week.word)}&#160;&#160;<span style="font-size:16px;font-weight:500">${iso(week.dates[0])} : ${iso(week.dates[week.dates.length - 1])}</span>`], ['المرحلة', esc(info.stage || '')], ['الصف', esc(info.grade_word || '')], ['الفصل', esc(info.class_label || info.name || '')]];
     p.push(`<div class="flds" style="top:${y.f}px;width:${fw}px">` + flds.map(([l, v]) => `<div class="pf"><div class="pl">${l}</div><div class="pv">${v}</div></div>`).join('') + '</div>');
     p.push(`<div class="bb"></div></div>`);
+    return p.join('');
+  }
+
+  // ---------- هوية «كراسة دينا» (مستوحاة من كراسة الخطة الأسبوعية المصمَّمة): منحنى أزرق أعلى الصفحة، حقول مؤطَّرة، شريط القيم وشريط التواصل ----------
+  const swooshURI = acc => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 150' preserveAspectRatio='none'><path d='M0 0H420C330 6 250 30 190 70C130 110 60 135 0 148Z' fill='#082B5A'/><path d='M0 0H300C240 8 180 30 130 62C80 94 40 112 0 122Z' fill='#005499'/><path d='M0 0H190C150 8 110 26 70 52C40 72 20 84 0 92Z' fill='${acc}'/></svg>`);
+  const BKL_CSS = (acc, pale) => `
+body.bkl .page{background:#fff}
+body.bkl .topbar{height:128px;width:430px;right:auto;left:0;background:url("${swooshURI(acc)}") no-repeat left top/100% 100%;border:0}
+body.bkl .hd1{top:30px;right:50px;left:auto;font-size:25px;color:#082B5A}body.bkl .hd2{top:70px;right:50px;left:auto;color:#005499;font-size:15px}
+body.bkl .rule{top:118px;left:auto;right:50px;width:360px;height:2px;background:linear-gradient(90deg,transparent,${acc})}
+body.bkl .banner{top:140px;border:2px solid #CFE0F2;background:#fff;box-shadow:none}body.bkl .banner .dn{color:#082B5A}body.bkl .banner .dl{color:#005499}
+body.bkl .chip{background:#fff;border:1.5px solid ${acc}}
+body.bkl .body{top:226px}
+body.bkl .page.day>svg{display:none}
+body.bkl .page .abs[src*="logo"]:not(.kcv *){top:22px!important;left:450px!important;width:130px!important}
+body.bkl table.plan th,body.bkl table.tasks th,body.bkl table.wk th{background:#082B5A;color:#fff;border-left:1px solid #1d4b86}
+body.bkl table.plan td.per{background:#fff!important;border-left:2px solid #CFE0F2}
+body.bkl table.plan td.per .n{display:flex!important;width:30px;height:30px;border-radius:50%;background:#082B5A;color:#fff;align-items:center;justify-content:center;font-size:15px}
+body.bkl td.per .n{margin:0 auto}body.bkl .land td.per .w{display:none}
+body.bkl tr.alt td{background:${pale}!important}
+body.bkl .tw,body.bkl .wkwrap{border:1.5px solid #CFE0F2;border-radius:16px}
+body.bkl .footline{display:none}
+body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
+.vals{position:absolute;left:0;right:0;bottom:46px;height:84px;display:flex;direction:rtl;background:#fff;border-top:1.5px solid #CFE0F2}
+.vals div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-inline-start:1px solid #CFE0F2;padding:4px;line-height:1.4}
+.vals div:first-child{border-inline-start:0}.vals i{width:22px;height:22px;border-radius:50%;border:2px solid ${acc};margin-bottom:3px;background:radial-gradient(circle,#082B5A 0 3px,transparent 4px)}
+.vals b{font-size:12px;color:#082B5A;font-weight:800}.vals span{font-size:11px;color:#005499;font-weight:500}
+.kcv{background:#fff}.kcv .sw{position:absolute;top:0;left:0;width:56%;height:19%;background:url("${swooshURI(acc)}") no-repeat left top/100% 100%}
+.kcv .yr{position:absolute;text-align:center;color:#082B5A;font-size:15px;font-weight:700;line-height:1.5}.kcv .yr em{font-style:normal;color:${acc}}
+.kcv .t1{position:absolute;left:0;right:0;text-align:center;font-size:64px;font-weight:800;color:#082B5A;line-height:1.05}
+.kcv .t1 span{color:${acc}}.kcv .t2{position:absolute;left:0;right:0;text-align:center;font-size:20px;letter-spacing:8px;color:#005499;font-weight:700;direction:ltr}
+.kcv .kf{position:absolute;left:0;right:0;margin:auto;border:2px solid #CFE0F2;border-radius:22px;padding:14px 22px;background:#fff;box-shadow:0 10px 24px -16px rgba(8,43,90,.5)}
+.kcv .kr{display:flex;align-items:center;direction:rtl;border-bottom:1.5px dotted #9DB7D6;padding:12px 0;font-size:20px;color:#082B5A;font-weight:800}
+.kcv .kr:last-child{border-bottom:0}.kcv .kr i{width:34px;height:34px;border-radius:10px;background:${pale};border:1.5px solid ${acc};margin-inline-end:12px}
+.kcv .kr span{color:#005499;font-weight:600;margin-inline-start:12px;font-size:18px}
+`;
+  function bookletCover(info, week, land, acc) {
+    const W = land ? 1123 : 794, p = [], fw = land ? 600 : 520;
+    const y = land ? { logo: 70, t: 240, t2: 320, f: 372 } : { logo: 120, t: 360, t2: 440, f: 500 };
+    p.push(`<div class="page cover kcv ${land ? 'land' : ''}"><div class="sw"></div>`);
+    p.push(`<div class="yr" style="top:${land ? 40 : 56}px;right:${land ? 60 : 56}px">${/العام الدراسي/.test(week.term || '') ? 'العام الدراسي<br><em>' + esc((week.term || '').replace(/العام الدراسي\s*/, '')) + '</em>' : esc(week.term || '')}</div>`);
+    p.push(`<img class="abs" src="${LOGO()}" style="top:${y.logo}px;left:${(W - 260) / 2}px;width:260px">`);
+    p.push(`<div class="t1" style="top:${y.t}px">الخطة <span>الأسبوعية</span></div><div class="t2" style="top:${y.t2}px">WEEKLY PLAN</div>`);
+    const d0 = iso(week.dates[0]), d1 = iso(week.dates[week.dates.length - 1]);
+    const rows = [['المرحلة', esc(info.stage || '')], ['الصف', esc(info.grade_word || '')], ['الفصل', esc(info.class_label || '')], ['الأسبوع', `${esc(week.word)} <span>${d0} : ${d1}</span>`]];
+    p.push(`<div class="kf" style="top:${y.f}px;width:${fw}px">` + rows.map(([l, v]) => `<div class="kr"><i></i>${l}: <span>${v}</span></div>`).join('') + '</div>');
+    p.push(valsStrip() + `<div class="foot"><div class="r">${(window.DinaBrand && !window.DinaBrand.isDina()) ? '' : TPL.PIN + ' جدة - حي الفلاح - شارع عبدالله الخزرجي'}</div><div class="l">${(window.DinaBrand && !window.DinaBrand.isDina()) ? esc(window.DinaBrand.contactLine() || '') : `<span style="letter-spacing:3px">Dinaaedu</span>&#160;&#160;&#160;&#160;${TPL.PHONE} <span style="letter-spacing:1px">920035881</span>`}</div></div></div>`);
     return p.join('');
   }
 
@@ -332,7 +382,8 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     const xp = o.extras ? (doc.extraPages || []) : [];
     let h = '';
     const acc = (THEMES[o.theme] || {})['#3AB1DB'] || SKY;
-    if (o.cover) h += o.style === 'band' ? bandCover(doc.info, doc.week, land, acc) : coverPage(doc.info, doc.week, land);
+    STY = o.style || '';
+    if (o.cover) h += o.style === 'band' ? bandCover(doc.info, doc.week, land, acc) : o.style === 'booklet' ? bookletCover(doc.info, doc.week, land, acc) : coverPage(doc.info, doc.week, land);
     xp.filter(x => x.position === 'after_cover').forEach(x => h += extraPageHTML(doc, x, land));
     const dn = o.notes ? doc.dayNotes : doc.days.map(() => []);
     if (o.layout === 'overview') h += overviewPage({ ...doc, dayNotes: dn }, OV[ovfit || 0]);
@@ -366,7 +417,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     const add = (land ? '' : pin('position:absolute;top:150px;right:46px;width:40px;height:40px;opacity:.9')) + star('position:absolute;bottom:150px;left:52px;width:22px;height:22px', SKY, NAVY, 2.4) + flower('position:absolute;top:150px;left:-46px;width:120px;height:120px', SKY, 1.1, 0.5);
     return html.replace(/<div class="page day([^"]*)"([^>]*)>/g, (m) => m + add);
   }
-  const shell = (r, title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${location.href.replace(/[^/]*$/, '')}"><title>${esc(title || '')}</title><style>${themed(BASE + (r.rich ? RICH : ''), { name: r.theme })}${BAND_CSS((THEMES[r.theme] || {})['#3AB1DB'] || SKY, PALE[r.theme] || PALE.dina)}@page{size:A4 ${r.land ? 'landscape' : 'portrait'};margin:0}.cimg{position:absolute;left:50%;transform:translateX(-50%);border-radius:18px;object-fit:cover;box-shadow:0 12px 26px -12px rgba(8,43,90,.5)}</style></head><body class="${r.ink ? 'ink' : ''} ${r.rich ? 'rich' : ''} ${r.style === 'band' ? 'band' : ''}">${r.html}</body></html>`;
+  const shell = (r, title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${location.href.replace(/[^/]*$/, '')}"><title>${esc(title || '')}</title><style>${themed(BASE + (r.rich ? RICH : ''), { name: r.theme })}${BAND_CSS((THEMES[r.theme] || {})['#3AB1DB'] || SKY, PALE[r.theme] || PALE.dina)}${BKL_CSS((THEMES[r.theme] || {})['#3AB1DB'] || SKY, PALE[r.theme] || PALE.dina)}@page{size:A4 ${r.land ? 'landscape' : 'portrait'};margin:0}.cimg{position:absolute;left:50%;transform:translateX(-50%);border-radius:18px;object-fit:cover;box-shadow:0 12px 26px -12px rgba(8,43,90,.5)}</style></head><body class="${r.ink ? 'ink' : ''} ${r.rich ? 'rich' : ''} ${r.style === 'band' ? 'band' : ''} ${r.style === 'booklet' ? 'bkl' : ''}">${r.html}</body></html>`;
 
   async function renderInto(frame, doc, title) {
     const fits = doc.days.map(() => 0); let ov = 0; let r;
@@ -377,7 +428,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
       await Promise.all([...frame.contentDocument.images].map(i => i.complete ? 0 : new Promise(x => { i.onload = i.onerror = x; })));
     };
     await write();
-    const H = r.land ? 794 : 1123, limit = H - (r.style === 'band' ? 112 : 83);
+    const H = r.land ? 794 : 1123, limit = H - (r.style === 'band' ? 112 : r.style === 'booklet' ? 142 : 83);
     for (let pass = 0; pass < 10; pass++) {
       let changed = false;
       frame.contentDocument.querySelectorAll('.page[data-fit]').forEach(pg => {
@@ -2050,6 +2101,8 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     ['classic-land', 'هوية دينا — عرضي', 'نفس التصميم بصفحات أفقية', { layout: 'daily', orientation: 'landscape' }, '<i style="inset:18px 12% 18px 12%;background:#fff"></i><i style="top:24px;left:16%;right:16%;height:8px;background:#082B5A"></i><i style="top:36px;left:16%;right:16%;height:30px;background:#3AB1DB;opacity:.5"></i>'],
     ['band', 'الشريط المزخرف — طولي', 'شريط كحلي بزخرفة الزهرة وغلاف بحقول كبسولية', { layout: 'daily', orientation: 'portrait', style: 'band' }, '<i style="inset:8px 30% 8px 30%;background:#fff"></i><i style="top:8px;left:30%;right:30%;height:12px;background:#082B5A"></i><i style="bottom:8px;left:30%;right:30%;height:12px;background:#082B5A"></i><i style="top:40px;left:38%;right:44%;height:8px;background:#2E7FC9;border-radius:6px"></i><i style="top:40px;left:44%;right:36%;height:8px;background:#3AB1DB;opacity:.5;border-radius:6px"></i><i style="top:54px;left:38%;right:44%;height:8px;background:#2E7FC9;border-radius:6px"></i><i style="top:54px;left:44%;right:36%;height:8px;background:#3AB1DB;opacity:.5;border-radius:6px"></i>'],
     ['band-land', 'الشريط المزخرف — عرضي', 'نفس الهوية بصفحات أفقية', { layout: 'daily', orientation: 'landscape', style: 'band' }, '<i style="inset:18px 12% 18px 12%;background:#fff"></i><i style="top:18px;left:12%;right:12%;height:10px;background:#082B5A"></i><i style="bottom:18px;left:12%;right:12%;height:10px;background:#082B5A"></i><i style="top:40px;left:30%;right:46%;height:8px;background:#2E7FC9;border-radius:6px"></i><i style="top:40px;left:46%;right:30%;height:8px;background:#3AB1DB;opacity:.5;border-radius:6px"></i>'],
+    ['booklet', 'كراسة دينا — طولي', 'منحنى أزرق وحقول مؤطَّرة وشريط القيم (مستوحى من كراسة الخطة)', { layout: 'daily', orientation: 'portrait', style: 'booklet' }, '<i style="inset:8px 30% 8px 30%;background:#fff"></i><i style="top:8px;left:30%;width:22%;height:16px;background:#005499;border-radius:0 0 40px 0"></i><i style="top:34px;left:36%;right:36%;height:34px;border:2px solid #CFE0F2;background:#fff"></i><i style="bottom:8px;left:30%;right:30%;height:10px;background:#082B5A"></i>'],
+    ['booklet-land', 'كراسة دينا — عرضي', 'نفس الهوية بصفحات أفقية', { layout: 'daily', orientation: 'landscape', style: 'booklet' }, '<i style="inset:18px 12% 18px 12%;background:#fff"></i><i style="top:18px;left:12%;width:16%;height:12px;background:#005499"></i><i style="bottom:18px;left:12%;right:12%;height:8px;background:#082B5A"></i>'],
     ['overview', 'نظرة أسبوعية', 'الأسبوع كاملاً في صفحة عرضية واحدة', { layout: 'overview', orientation: 'landscape' }, '<i style="inset:18px 12% 18px 12%;background:#fff"></i><i style="top:24px;left:16%;width:10%;bottom:24px;right:auto;background:#082B5A"></i>' + [0, 1, 2, 3].map(k => `<i style="top:${26 + k * 11}px;left:28%;right:16%;height:7px;background:${k % 2 ? '#E4EBF5' : '#84B7E3'}"></i>`).join('')],
   ];
   function expOpts() { let o = {}; try { o = JSON.parse(A.LS.get('expopts') || '{}'); } catch (e) { } const t = TEMPLATES.find(x => x[0] === (o.tpl || 'classic')) || TEMPLATES[0]; const sec = A.section() || {}; const st = (S.school && S.school.settings) || {};
@@ -18807,7 +18860,7 @@ ${S.me.full_name}`;
   const A = window.APP; if (!A) return;
   const { S, api, esc } = A;
   const LSK = 'dina-print-style';
-  const THEMES = [['classic', 'الكلاسيكي', 'ترويسة نيلية متدرجة وجداول بعناوين داكنة'], ['modern', 'العصري', 'خفيف وواسع بلمسات سماوية'], ['ink', 'الرسمي الموفّر للحبر', 'خطوط رفيعة دون تعبئة، مثالي للأبيض والأسود'], ['premium', 'المميز', 'أمواج دينا وأشرطة عناوين ونجمة الهوية']];
+  const THEMES = [['classic', 'الكلاسيكي', 'ترويسة نيلية متدرجة وجداول بعناوين داكنة'], ['modern', 'العصري', 'خفيف وواسع بلمسات سماوية'], ['ink', 'الرسمي الموفّر للحبر', 'خطوط رفيعة دون تعبئة، مثالي للأبيض والأسود'], ['premium', 'المميز', 'أمواج دينا وأشرطة عناوين ونجمة الهوية'], ['booklet', 'كراسة دينا', 'منحنى أزرق في الرأس وعناوين كحلية وإطارات ناعمة (من كراسة الخطة)']];
   const ACC = [['#082B5A', 'نيلي'], ['#005499', 'أزرق'], ['#0E7FB0', 'سماوي'], ['#2E8B57', 'أخضر']];
   const DEF = { theme: 'classic', accent: '#082B5A', font: 'm', density: 'n', land: null, wm: true, foot: true, hero: 'full', sig: false, fit: true };
   const read = () => { let u = {}; try { u = JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (_) { } return Object.assign({}, DEF, ((S.school || {}).settings || {}).printStyle || {}, u); };
@@ -18913,6 +18966,18 @@ ${S.me.full_name}`;
       .rs-sum{border:1px solid #9FB3CC;border-radius:6px}
       .kpi,.kpi.navy{border:1px solid #9FB3CC;border-radius:6px;background:#fff}.kpi.navy .v{color:var(--ink)}.kpi.navy .k,.kpi.navy .d{color:#5B7090!important}
       .rs-foot{color:#40546F;border-top:1px solid #9FB3CC;border-radius:0}.rs-wm{display:none}`,
+      booklet: `
+      .hero{position:relative;overflow:hidden;border-radius:20px;background:#fff;border:2px solid #CFE0F2;padding:16px 22px 16px 22px;display:flex;align-items:center;gap:18px;margin-bottom:16px;min-height:96px}
+      .hero:before{content:'';position:absolute;top:0;left:0;width:210px;height:74px;background:url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 150' preserveAspectRatio='none'><path d='M0 0H420C330 6 250 30 190 70C130 110 60 135 0 148Z' fill='#082B5A'/><path d='M0 0H300C240 8 180 30 130 62C80 94 40 112 0 122Z' fill='#005499'/><path d='M0 0H190C150 8 110 26 70 52C40 72 20 84 0 92Z' fill='#3AB1DB'/></svg>")}") no-repeat left top/100% 100%}
+      .hero .t{flex:1;position:relative;padding-inline-start:0}.hero h1{margin:0;font-size:calc(var(--fs) + 12px);color:var(--a)}.hero p{margin:4px 0 0;color:#005499}
+      .hero .meta span{background:#fff;color:var(--b);border:1.5px solid var(--s)}.hero img{height:58px;position:relative;order:-1}.hero .t{padding-inline-end:120px}
+      .tw{border:1.5px solid #CFE0F2;border-radius:16px}
+      th{background:var(--a);color:#fff}tbody th{background:#EAF3FC;color:var(--ink)}tbody tr:nth-child(even) td{background:#EFF8FC}
+      h3,.rp-h{font-size:calc(var(--fs) + 2px);margin:16px 0 8px;display:flex;align-items:center;gap:8px;color:var(--a)}
+      h3:before,.rp-h:before{content:'';width:12px;height:12px;border-radius:50%;border:3px solid var(--s)}
+      .k,.kpi{border:1.5px solid #CFE0F2;box-shadow:0 8px 18px -14px rgba(8,43,90,.5);background:#fff}.kpi.navy{background:var(--a)}
+      .rs-sum{background:#fff;border:1.5px solid #CFE0F2;border-inline-start:6px solid var(--s)}
+      .rs-foot{color:#fff;background:var(--a)}`,
       premium: `
       .hero{position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(120deg,var(--a) 0%,#0B4C8C 50%,#0E7FB0 100%);color:#fff;padding:20px 26px 34px;display:flex;align-items:center;gap:18px;margin-bottom:18px}
       .hero .wv{position:absolute;inset:auto 0 -2px 0;height:34px}
@@ -18954,7 +19019,7 @@ ${S.me.full_name}`;
   function build(st) {
     const o = st.o, dt = new Date().toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long', year: 'numeric' });
     const by = (S.me && S.me.full_name) || '', school = (S.school && S.school.name) || 'مدارس دينا العالمية';
-    const logo = o.theme === 'ink' || o.theme === 'modern' ? 'assets/logo.svg' : 'assets/logo_white.svg';
+    const logo = o.theme === 'ink' || o.theme === 'modern' || o.theme === 'booklet' ? 'assets/logo.svg' : 'assets/logo_white.svg';
     const hero = `<div class="hero ${o.hero === 'slim' ? 'slim' : ''}">${o.theme === 'classic' ? '<span class="dots"></span>' : ''}${o.theme === 'premium' ? WAVES + STAR : ''}<div class="t"><h1>${esc(st.title)}</h1>${st.sub ? `<p>${esc(st.sub)}</p>` : ''}<div class="meta"><span>${esc(dt)}</span>${by ? `<span>أعدّه: ${esc(by)}</span>` : ''}<span>منصة دينا للتخطيط الدراسي</span></div></div><img src="${logo}" alt="مدارس دينا العالمية"></div>`;
     const sum = st.summary.trim() ? `<div class="rs-sum"><b>الملخص التنفيذي</b>${esc(st.summary.trim())}</div>` : '';
     const body = st.secs.filter(s => s.on).map(s => `<section class="rs-s">${s.html}</section>`).join('');
@@ -18990,7 +19055,7 @@ ${S.me.full_name}`;
   .rs-x{width:38px;height:38px;border-radius:50%;border:0;background:#EEF3F9;font-size:20px;cursor:pointer;color:#082B5A}
   @media(max-width:860px){.rs-ov{padding:0}.rs-box{grid-template-columns:1fr;grid-template-rows:auto 1fr;border-radius:0}.rs-pan{max-height:42vh;padding-bottom:16px}.rs-act{position:static;margin:12px 0 0;padding:0;border:0}}`;
   if (!document.getElementById('app59css')) { const s = document.createElement('style'); s.id = 'app59css'; s.textContent = UI; document.head.appendChild(s); }
-  const thumb = { classic: 'linear-gradient(135deg,#082B5A,#005499)', modern: 'linear-gradient(90deg,#3AB1DB 6px,#fff 6px)', ink: 'linear-gradient(#fff,#fff)', premium: 'linear-gradient(120deg,#082B5A,#0E7FB0)' };
+  const thumb = { classic: 'linear-gradient(135deg,#082B5A,#005499)', modern: 'linear-gradient(90deg,#3AB1DB 6px,#fff 6px)', ink: 'linear-gradient(#fff,#fff)', premium: 'linear-gradient(120deg,#082B5A,#0E7FB0)', booklet: 'linear-gradient(135deg,#3AB1DB 0 25%,#005499 25% 50%,#082B5A 50% 70%,#fff 70%)' };
 
   function studio(title, sub, bodyHtml, land) {
     const o = read(); if (o.land == null) o.land = !!land; else if (land) o.land = true;

@@ -19,7 +19,7 @@
   const INNER = [['mix', 'تناوب الفصول داخل اللجنة'], ['grades', 'تناوب الصفوف داخل اللجنة'], ['alpha', 'أبجدي داخل اللجنة'], ['class', 'حسب الفصل ثم أبجدي'], ['number', 'حسب رقم الطالب'], ['keep', 'كما وُزّعوا']];
   const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)']];
   const MARKS = [['gate', '🚪', 'البوابة'], ['stairs', '🪜', 'الدرج'], ['wc', '🚻', 'دورات المياه'], ['office', '🏢', 'الإدارة'], ['mosque', '🕌', 'المصلى'], ['clinic', '⛑️', 'العيادة'], ['lift', '🛗', 'المصعد'], ['other', '📍', 'موقع']];
-  const TABS = [['cls', '١ الطلاب والفصول'], ['rooms', '٢ اللجان والأعداد'], ['seat', '٣ التوزيع والمقاعد'], ['map', '٤ الكروكي ثلاثي الأبعاد'], ['sched', '٥ جدول الاختبارات'], ['print', '٦ الطباعة والكشوف'], ['share', '٧ رابط أولياء الأمور']];
+  const TABS = [['cls', '١ الطلاب والفصول'], ['rooms', '٢ اللجان والأعداد'], ['seat', '٣ التوزيع والمقاعد'], ['map', '٤ الكروكي ثلاثي الأبعاد'], ['sched', '٥ جدول الاختبارات'], ['obs', '٦ الملاحظون'], ['print', '٧ الطباعة والكشوف'], ['share', '٨ رابط أولياء الأمور']];
   const RDEF = { capacity: 20, w: 4, d: 3, x: 0, y: 0, f: 0, b: 0, door: 'r', board: 'near', rows: 5, cols: 4, from: 'door', snake: false };
   const SDEF = { mode: 'mix', inner: 'mix', num: 'cont', start: 1, prefix: '', pad: 0, by: 'grade', status: 'draft', sched: [], map: { blds: ['المبنى الرئيسي'], marks: [], floorNames: {} }, share: { on: false, lookup: 'id', photos: true, classes: true, proctors: false, msg: '' } };
 
@@ -225,7 +225,7 @@
     const un = $('#ljUn', root); if (un) un.onclick = ev => A.run(ev.currentTarget, async () => { st.status = 'draft'; await save('أُلغي الاعتماد — التوزيع مسودة قابلة للتعديل'); editor(root); });
     $$('[data-tb]', root).forEach(b => b.onclick = () => { A.LS.set('lj_tab', b.dataset.tb); editor(root); });
     kpis(); const box = $('#ljB', root);
-    ({ cls: tCls, rooms: tRooms, seat: tSeat, map: tMap, sched: tSched, print: tPrint, share: tShare }[t] || tCls)(box, root);
+    ({ cls: tCls, rooms: tRooms, seat: tSeat, map: tMap, sched: tSched, obs: tObs, print: tPrint, share: tShare }[t] || tCls)(box, root);
   }
   function kpis() {
     const el = document.getElementById('ljKp'); if (!el) return;
@@ -424,28 +424,12 @@
     draw();
   }
 
-  // ---------- ٥ جدول الاختبارات ----------
-  function tSched(box) {
-    const st = ST(); st.sched = st.sched || [];
-    const draw = () => {
-      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول الاختبارات</b><span class="small muted">يظهر في رابط أولياء الأمور وفي بطاقات الطلاب والكشوف.</span><div class="grow"></div><button class="btn ghost sm" id="hAdd">+ يوم/مادة</button><button class="btn ghost sm" id="hSort">ترتيب بالتاريخ</button><button class="btn ghost sm" id="hPr">طباعة الجدول</button></div>
-        <div class="scroll" style="margin-top:10px"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف/الفترة</th><th>ملاحظة</th><th></th></tr></thead><tbody>${st.sched.map((x, i) => `<tr>
-          <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ"></td><td class="small">${esc(dayOf(x.d))}</td>
-          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px"></td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px"></td>
-          <td><input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj || '')}" aria-label="المادة" list="hSubj"></td><td><input class="in" data-i="${i}" data-k="grades" value="${esc(x.grades || '')}" aria-label="الصفوف" placeholder="كل الصفوف"></td>
-          <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة"></td>
-          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار">⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف">×</button></td></tr>`).join('') || `<tr><td colspan="8">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table>
-          <datalist id="hSubj">${(S.subjects || []).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist></div></div>`;
-      $$('[data-k]', box).forEach(i => i.onchange = () => { st.sched[+i.dataset.i][i.dataset.k] = i.value; dirty(); if (i.dataset.k === 'd') draw(); });
-      $$('[data-dup]', box).forEach(b => b.onclick = () => { const x = Object.assign({}, st.sched[+b.dataset.dup]); if (x.d) { const d = new Date(x.d + 'T12:00:00'); do d.setDate(d.getDate() + 1); while ([5, 6].includes(d.getDay())); x.d = d.toISOString().slice(0, 10); } x.subj = ''; st.sched.splice(+b.dataset.dup + 1, 0, x); dirty(); draw(); });
-      $$('[data-del]', box).forEach(b => b.onclick = () => { st.sched.splice(+b.dataset.del, 1); dirty(); draw(); });
-      $('#hAdd', box).onclick = () => { const last = st.sched[st.sched.length - 1] || {}; st.sched.push({ d: '', from: last.from || '07:30', to: last.to || '09:00', subj: '', grades: last.grades || '', note: '' }); dirty(); draw(); };
-      $('#hSort', box).onclick = () => { st.sched.sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))); dirty(); draw(); };
-      $('#hPr', box).onclick = () => A.printDoc(E.row.title, 'جدول الاختبارات', schedHtml());
-    };
-    draw();
-  }
-  const schedHtml = () => { const s = ST().sched || []; return s.length ? `<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الصفوف</th><th>الوقت</th><th>ملاحظة</th></tr>${s.map((x, i) => `<tr><td>${AR(i + 1)}</td><td>${esc(dayOf(x.d))}</td><td>${esc(fmtD(x.d))}</td><td><b>${esc(x.subj)}</b></td><td>${esc(x.grades || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>` : '<p>لم يُدخل جدول الاختبارات بعد.</p>'; };
+  // ---------- ٥ جدول الاختبارات والملاحظون (exam-plan-pro.js) ----------
+  const DEP = () => window.DinaExamPlan;
+  const xctx = () => ({ E: () => E, ST, R, dirty, locked, clsOf, gKey, gName, stageName, cmpC, dayOf, fmtD, pn });
+  function tSched(box) { if (!DEP()) return void (box.innerHTML = `<div class="card">${A.emptyBox('تعذّر تحميل وحدة جدول الاختبارات — أعد تحميل الصفحة')}</div>`); DEP().sched(box, xctx()); }
+  function tObs(box) { if (!DEP()) return void (box.innerHTML = `<div class="card">${A.emptyBox('تعذّر تحميل وحدة الملاحظين — أعد تحميل الصفحة')}</div>`); DEP().obs(box, xctx()); }
+  const schedHtml = () => DEP().schedHtml(xctx(), {});
 
   // ---------- ٦ الطباعة ----------
   const REPORTS = [
@@ -458,7 +442,7 @@
     ['matrix', 'كشاف الأعداد والتوزيع', 'مصفوفة اللجان × الصفوف/الفصول بالمجاميع ومدى الأرقام'],
     ['map', 'الكروكي ثلاثي الأبعاد', 'خريطة المباني والأدوار ثم مخطط كل لجنة بمقاعدها وبابها وصورتها'],
     ['proctors', 'توزيع الملاحظين', 'كل لجنة وملاحظوها وعدد طلابها وموقعها مع خانة التوقيع'],
-    ['sched', 'جدول الاختبارات', 'الأيام والمواد والأوقات']];
+    ['sched', 'جدول الاختبارات', 'الأيام والمواد والأوقات']].concat(window.DinaExamPlan ? window.DinaExamPlan.REPORTS : []);
   function tPrint(box) {
     const has = E.row.seating.length;
     box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>الطباعة والكشوف</b><span class="small muted">كل التقارير بهوية المدرسة عبر استوديو التقارير (تصميم، توقيعات، PDF).</span><div class="grow"></div><button class="btn ghost sm" id="pX">⬇ Excel شامل</button></div>
@@ -494,6 +478,7 @@
     else if (k === 'map') { land = true; const mp = ST().map || {}, sb = RS.map((x, i) => { const X = seatsOf(i); return X.length ? `${AR(X.length)} · ${X[0].label}–${X[X.length - 1].label}` : ''; }); html = (mp.blds || ['']).map((b, bi) => { const sv = L3().map(RS, { building: bi, sub: sb, marks: mp.marks || [], floorName: f => (mp.floorNames || {})[f] || (f === 0 ? 'الدور الأرضي' : 'الدور ' + AR(f)), scale: 20 }); return sv ? `<div ${brk(0, !bi)}><h3>${esc(b)}</h3><div style="text-align:center">${sv.replace(/width="\d+" height="\d+"/, 'style="max-width:100%;max-height:165mm"')}</div></div>` : ''; }).join('') + rooms.map(i => { const x = RS[i], X = seatsOf(i); return `<div style="page-break-before:always"><h3>${esc(x.name)} <small>— ${esc(fl(x))} · ${AR(X.length)} طالباً · الباب: اللجنة ${x.door === 'l' ? 'يسار' : 'يمين'} الداخل</small></h3><div style="display:grid;grid-template-columns:${o.photo && x.photo ? '1.4fr 1fr' : '1fr'};gap:5mm;align-items:center"><div style="text-align:center">${L3().room(x, { labels: X.map(s => s.label), count: X.length || x.rows * x.cols, scale: 30, id: 'p' + i, title: false }).replace(/width="\d+" height="\d+"/, 'style="max-width:100%;max-height:150mm"')}</div>${o.photo && x.photo ? `<img src="${esc(x.photo)}" style="max-width:100%;border-radius:3mm">` : ''}</div>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div>`; }).join(''); }
     else if (k === 'proctors') html = `<table><tr><th>م</th><th>اللجنة</th><th>الموقع</th><th>عدد الطلاب</th><th>الملاحظ الأول</th><th>التوقيع</th><th>الملاحظ الثاني</th><th>التوقيع</th></tr>${rooms.map((i, j) => { const x = RS[i]; return `<tr><td>${AR(j + 1)}</td><td><b>${esc(x.name)}</b></td><td class="small">${esc(fl(x))}</td><td>${AR(seatsOf(i).length)}</td><td>${esc(pn(x.proctor))}</td><td style="width:13%"></td><td>${esc(pn(x.proctor2))}</td><td style="width:13%"></td></tr>`; }).join('')}</table>`;
     else if (k === 'sched') html = schedHtml();
+    else if (DEP() && DEP().KEYS.includes(k)) { const x = DEP().html(k, xctx(), o); html = x.html; land = !!x.land; if (x.sub) sub = x.sub; }
     if (!html.replace(/<[^>]+>/g, '').trim() && k !== 'map') return A.toast('لا توجد بيانات لهذا التقرير بعد', 'warn');
     A.printDoc(T, sub, html, land);
   }

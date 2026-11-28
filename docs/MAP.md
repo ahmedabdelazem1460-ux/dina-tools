@@ -18,7 +18,7 @@
 | 10 | `src/plan/extra-pages-join.js` | app4.js | 23 | الصفحات الإضافية في الخطة + روابط انضمام المعلمين | — | — |
 | 11 | `lang.js` | — | 25 | التدقيق اللغوي للخطة | — | — |
 | 12 | `src/core/messages-sync.js` | app5.js | 27 | الرسائل الداخلية، الإسناد، التصفح كموظف، المزامنة اللحظية | — | EX _exRe assignDialog compose exPill inbox viewAs |
-| 13 | `src/core/reports-archive-staff.js` | app6.js | 54 | التقارير، الأرشيف، استيراد الموظفين، هوية كل قسم | archive reports | printDoc |
+| 13 | `src/core/reports-archive-staff.js` | app6.js | 55 | التقارير، الأرشيف، استيراد الموظفين، هوية كل قسم | archive reports | printDoc |
 | 14 | `src/plan/sheets-sync.js` | app7.js | 20 | مزامنة Google Sheets | classes dash dev weeks | _dashReq pullFromSheet syncLabel |
 | 15 | `src/core/sidebar-appearance.js` | app8.js | 17 | القائمة الجانبية، المظهر، من يعمل الآن | — | uiSettings |
 | 16 | `src/core/notifications.js` | — | 40 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog notice noticeMsgBox notifIssue notifMarkRead notifPanel tfeat |

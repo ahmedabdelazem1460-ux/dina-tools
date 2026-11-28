@@ -296,7 +296,7 @@
     };
     const draw = () => {
       if (tab === 'forms') {
-        box.innerHTML = `<div class="row" style="margin:10px 0;gap:8px"><span class="small muted">كل نماذج «خطة ونماذج الإشراف ١٤٤٨هـ» (${'الخطط والجداول، النماذج واللقاءات، بطاقات التقويم والزيارات، التقارير والقرارات، التعاميم والتكليفات والمساءلات، التطوير المهني'}) بهوية دينا، قابلة للتعديل والإضافة والحذف، وتُحفظ في قاعدة بيانات المنصة. المعلمون يُضافون تلقائياً من حسابات المنصة.</span><div class="grow"></div><a class="btn ghost sm" href="tools/supervision.html" target="_blank" rel="noopener">صفحة كاملة</a></div>
+        box.innerHTML = `<div class="row" style="margin:10px 0;gap:8px"><span class="small muted">كل نماذج «خطة ونماذج الإشراف ١٤٤٨هـ» (${'الخطط والجداول، النماذج واللقاءات، بطاقات التقويم والزيارات، التقارير والقرارات، التعاميم والتكليفات والمساءلات، التطوير المهني'}) بهوية المدرسة، قابلة للتعديل والإضافة والحذف، وتُحفظ في قاعدة بيانات المنصة. المعلمون يُضافون تلقائياً من حسابات المنصة.</span><div class="grow"></div><a class="btn ghost sm" href="tools/supervision.html" target="_blank" rel="noopener">صفحة كاملة</a></div>
           <iframe class="sup-frame" src="tools/supervision.html?v=${Date.now().toString(36).slice(0, 5)}" title="نماذج الإشراف التربوي"></iframe>`;
         return;
       }

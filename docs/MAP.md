@@ -31,7 +31,7 @@
 | 23 | `src/core/drive-folders.js` | app13.js | 5 | مجلدات Google Drive لكل معلم | roles | driveDialog |
 | 24 | `src/assess/records.js` | app14.js | 10 | سجل المتابعة (سجلات برو) داخل المنصة | records | — |
 | 25 | `src/schedule/tt-engine.js` | — | 34 | محرك الجداول الموحّد DinaTT: قيود إلزامية وتفضيلية بمستوى ووزن، مشتركة ومتوازية، سعة القاعات، توليد جزئي، بدائل التعديل وأثره | — | — |
-| 26 | `src/schedule/distribution.js` | app15.js | 95 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan |
+| 26 | `src/schedule/distribution.js` | app15.js | 103 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan |
 | 27 | `omr.js` | — | 32 | محرك ورقة التظليل والقراءة الآلية | — | — |
 | 28 | `src/assess/paper-exams.js` | app16.js | 127 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | — |
 | 29 | `lijan3d.js` | — | 18 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |

@@ -143,16 +143,16 @@ html[data-qt=kids] .q.slide .n{width:46px;height:46px;border-radius:50%;font-siz
 html[data-qt=kids] .qz-seg{height:12px}html[data-qt=kids] .qz-seg i.a{background:#2E8B57}html[data-qt=kids] .qz-top{background:rgba(238,248,253,.96)}
 html[data-qt=kids] input,html[data-qt=kids] select,html[data-qt=kids] textarea{border-radius:18px;border-width:2px;padding:10px 14px;min-height:58px;line-height:1.6}
 </style>
-<script src="i18n_en.js?v=1795882357"></script>
-<script src="i18n.js?v=1795882357"></script>
-<script src="digits.js?v=1795882357"></script>
+<script src="i18n_en.js?v=1795882500"></script>
+<script src="i18n.js?v=1795882500"></script>
+<script src="digits.js?v=1795882500"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div><div class="t" id="ht">بوابة الطالب</div><div class="s" id="hs">مدارس دينا العالمية</div></div></header>
 <main id="m"><div class="card">جارٍ التحميل…</div></main>
 <footer>مدارس دينا العالمية · Dinaaedu · 920035881</footer>
-<script src="config.js?v=1795882357"></script>
-<script src="brand.js?v=1795882357"></script>
+<script src="config.js?v=1795882500"></script>
+<script src="brand.js?v=1795882500"></script>
 <script>
 (function () {
   const C = window.APP_CONFIG, m = document.getElementById('m');
@@ -254,6 +254,26 @@ html[data-qt=kids] input,html[data-qt=kids] select,html[data-qt=kids] textarea{b
     };
     if (st.time) { const end = Date.now() + st.time * 60000, tot = st.time * 60, C = 144.5; const tick = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)); document.getElementById('tm').textContent = AR(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); document.getElementById('rgc').setAttribute('stroke-dashoffset', String(C * (1 - s / tot))); document.getElementById('rg').classList.toggle('low', s <= 60); if (!s) { clearInterval(timer); submit(true); } }; tick(); timer = setInterval(tick, 1000); }
     show(0, false);
+    // حماية المحتوى (يفعّلها المعلم من إعدادات التكليف): ردع النسخ العادي ومراقبة مغادرة الصفحة
+    const pr = st.protect || {};
+    if (pr.copy || (pr.leave && pr.leave !== 'off')) {
+      const inF = t => { const el = t && t.nodeType === 3 ? t.parentElement : t; return !!(el && el.closest && el.closest('input,textarea,select')); };
+      const stop = e => { if (!done && !inF(e.target)) e.preventDefault(); };
+      if (pr.copy) {
+        const sty = document.createElement('style'); sty.textContent = '.qz-wrap,.q,#app,main{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}@media print{body{display:none!important}}'; document.head.appendChild(sty);
+        ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach(ev => document.addEventListener(ev, stop));
+        document.addEventListener('keydown', e => { if (done) return; const k = (e.key || '').toLowerCase();
+          if (((e.ctrlKey || e.metaKey) && ['c', 'x', 'p', 's', 'u', 'a'].includes(k) && !inF(e.target)) || e.key === 'F12' || e.key === 'PrintScreen') { e.preventDefault(); if (e.key === 'PrintScreen') { try { navigator.clipboard.writeText(''); } catch (_) { } } } });
+      }
+      if (pr.leave && pr.leave !== 'off') {
+        let n = 0, last = 0; const max = Math.max(1, +pr.max || 3);
+        const gone = () => { if (done || Date.now() - last < 800) return; last = Date.now(); n++;
+          const left = max - n;
+          if (pr.leave === 'submit' && n >= max) { alert('غادرت صفحة الاختبار أكثر من المسموح، وسيُسلَّم اختبارك الآن.'); submit(true); return; }
+          alert(pr.leave === 'submit' ? `تنبيه: غادرت صفحة الاختبار (${AR(n)}). المتبقي ${AR(Math.max(left, 0))} قبل التسليم التلقائي.` : 'تنبيه: ابقَ في صفحة الاختبار حتى تنتهي.'); };
+        document.addEventListener('visibilitychange', () => { if (document.hidden) gone(); });
+      }
+    }
   }
   function blankHTML(q, v) { let a = []; try { a = JSON.parse(v || '[]'); } catch (_) { } const n = q.blanks || 1; let k = 0; const RE = /\.{3,}|…+|_{3,}/g;
     const inp = i => `<input class="bl" data-bl="${q.id}|${i}" data-n="${n}" value="${esc(a[i] || '')}" aria-label="الفراغ ${AR(i + 1)}">`;

@@ -105,7 +105,10 @@
     logoOf: k => isDina ? DINA[k] : logoOf(k),
     // أيقونة الإشعارات (صورة PNG): دينا ← أيقونتها، مدارسيرا ← أيقونتها، مدرسة رفعت شعاراً ← شعارها المصغّر
     icon: () => { const core = (window.APP_CONFIG || {}).db === 'core'; if (isDina && !core) return 'assets/icon-192.png'; const m = B.mark || ''; if (m && !/^(\.\/)?assets\//.test(m)) return m; return core ? 'assets/madarisera/icon-192.png' : 'assets/icon-192.png'; },
-    appName: () => B.app || DINA.app
+    appName: () => B.app || DINA.app,
+    // شعار المدرسة وبيانات تواصلها في الطباعة والتذييل: لدينا شعارها وتواصلها فقط، ولغيرها ما تضبطه هي (فارغ افتراضياً)
+    slogan: () => isDina ? 'رحلتهم الكبرى… تبدأ من هنا' : (B.slogan || ''),
+    contactLine: () => isDina ? 'Dinaaedu · 920035881' : (B.contact || '')
   };
   apply();
 })();

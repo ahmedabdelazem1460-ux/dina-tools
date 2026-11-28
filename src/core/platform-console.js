@@ -115,16 +115,29 @@
     $$('[data-st]', root).forEach(b => b.onclick = () => stateDlg(L.find(s => s.id === b.dataset.st)));
     $$('[data-ol]', root).forEach(b => b.onclick = () => A.run(b, async () => { if (!(await A.confirmBox('إنشاء رابط تفعيل جديد لمدير هذه المدرسة؟ يتوقف الرابط السابق.', 'إنشاء'))) return; const c = await api.rpc('platform_owner_link', { p_school: b.dataset.ol }); const link = location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + c; await navigator.clipboard.writeText(link).catch(() => { }); A.modal(`<h3>رابط التفعيل الجديد</h3><input class="in" readonly dir="ltr" value="${esc(link)}" onfocus="this.select()"><p class="small muted">نُسخ الرابط. أرسله لمدير المدرسة.</p>`); }));
   };
+  // باقات الاشتراك (خاصة بمدارسيرا: هذه اللوحة لا تظهر إلا لمدير المنصة). الباقة = مجموعة أقسام؛ تُطبَّق بنقرة ثم يُعدَّل عليها يدوياً إن لزم
+  const PKG = {
+    core: ['الأساسية', 'الخطط والجداول والتصدير والحضور', ['my', 'dash', 'hwf', 'classes', 'export', 'studio', 'timetable', 'ttviews', 'standby', 'weeks', 'nisab', 'plan', 'builder', 'admin', 'reports', 'posts', 'pview', 'attendance', 'duty', 'board', 'notify', 'roles', 'archive', 'trash', 'tui', 'activity', 'forms', 'myforms', 'myreports']],
+    plus: ['المتقدمة', 'الأساسية + الاختبارات والتحضير والسجلات والإرشاد وأولياء الأمور', ['prep', 'assess', 'qbank', 'records', 'resources', 'analysis', 'noor', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'stucodes', 'pmsg', 'pcall', 'preq', 'pitems', 'staffwork', 'poll', 'slides', 'lijan']],
+    full: ['المتكاملة', 'كل الأقسام بما فيها الذكاء والمعامل والإشراف والموارد', null]
+  };
+  const pkgKeys = k => { if (k === 'full') return null; const o = []; Object.keys(PKG).forEach(n => { if (n === 'full') return; o.push(...PKG[n][2]); if (n === k) o.push('__stop'); }); const i = o.indexOf('__stop'); return i < 0 ? o : o.slice(0, i); };
   function stateDlg(x) {
     const p = Object.assign({ status: 'active', features: {} }, (x.platform || x.plat || {})); // الحفظ يدمج مع الموجود (sql/119) فلا تضيع علامة البيانات التجريبية
     const items = (A.NAV || []).filter(n => !['home', 'schools', 'setup', 'support'].includes(n[0]));
     const m = A.modal(`<h3>الحالة والميزات — ${esc(x.name)}</h3>
       <div class="field"><label>حالة المدرسة</label><div class="row" style="gap:12px"><label class="chk"><input type="radio" name="pst" value="active" ${!['suspended', 'archived'].includes(p.status) ? 'checked' : ''}> فعّالة</label><label class="chk"><input type="radio" name="pst" value="suspended" ${p.status === 'suspended' ? 'checked' : ''}> موقوفة (تظهر لهم رسالة، والبيانات محفوظة)</label>${x.mine ? '' : `<label class="chk"><input type="radio" name="pst" value="archived" ${p.status === 'archived' ? 'checked' : ''}> مؤرشفة (موقوفة ومخفية من القائمة)</label>`}</div></div>
       <div class="field"><label for="pMsg">رسالة الإيقاف</label><input class="in" id="pMsg" value="${esc(p.msg || '')}" placeholder="يُرجى التواصل مع إدارة المنصة لتجديد الاشتراك."></div>
+      <div class="field"><label>باقة الاشتراك (تضبط الأقسام الظاهرة بنقرة، ويمكنك تعديلها بعدها)</label><div class="row" style="gap:8px;flex-wrap:wrap">${Object.keys(PKG).map(k => `<button type="button" class="btn ${p.pkg === k ? '' : 'ghost'} sm" data-pk="${k}" title="${esc(PKG[k][1])}">${PKG[k][0]}</button>`).join('')}<span class="small muted" id="pkNote">${p.pkg && PKG[p.pkg] ? esc(PKG[p.pkg][1]) : 'مخصّصة'}</span></div></div>
       <b>الأقسام الظاهرة في منصتهم</b><p class="small muted" style="margin:2px 0 6px">أزل العلامة لإخفاء القسم عن كل حسابات هذه المدرسة (حسب باقة الاشتراك مثلاً).</p>
       <div class="perm-grid" style="max-height:40vh;overflow:auto">${items.map(n => `<label class="chk small"><input type="checkbox" data-f="${n[0]}" ${(p.features || {})[n[0]] === false ? '' : 'checked'}> ${esc(n[1])}</label>`).join('')}</div>
       <div class="acts"><button class="btn" id="pGo">حفظ</button></div>`, { cls: 'wide' });
-    m.el.querySelector('#pGo').onclick = ev => A.run(ev.currentTarget, async () => { const f = {}; $$('[data-f]', m.el).forEach(i => { if (!i.checked) f[i.dataset.f] = false; }); await api.rpc('platform_school_set', { p_school: x.id, p_platform: { status: m.el.querySelector('[name=pst]:checked').value, msg: m.el.querySelector('#pMsg').value.trim(), features: f } }); m.close(); A.toast('حُفظت حالة المدرسة', 'ok'); A.schoolsRefresh(); });
+    let pkgSel = p.pkg || '';
+    $$('[data-pk]', m.el).forEach(b => b.onclick = () => { const k = b.dataset.pk, ks = pkgKeys(k); pkgSel = k;
+      $$('[data-f]', m.el).forEach(i => { i.checked = ks === null ? true : ks.includes(i.dataset.f); });
+      $$('[data-pk]', m.el).forEach(z => z.classList.toggle('ghost', z !== b)); m.el.querySelector('#pkNote').textContent = PKG[k][1]; });
+    $$('[data-f]', m.el).forEach(i => i.addEventListener('change', () => { pkgSel = ''; $$('[data-pk]', m.el).forEach(z => z.classList.add('ghost')); m.el.querySelector('#pkNote').textContent = 'مخصّصة'; }));
+    m.el.querySelector('#pGo').onclick = ev => A.run(ev.currentTarget, async () => { const f = {}; $$('[data-f]', m.el).forEach(i => { if (!i.checked) f[i.dataset.f] = false; }); await api.rpc('platform_school_set', { p_school: x.id, p_platform: { status: m.el.querySelector('[name=pst]:checked').value, msg: m.el.querySelector('#pMsg').value.trim(), features: f, pkg: pkgSel } }); m.close(); A.toast('حُفظت حالة المدرسة', 'ok'); A.schoolsRefresh(); });
   }
 
   // ----- نظرة عامة -----

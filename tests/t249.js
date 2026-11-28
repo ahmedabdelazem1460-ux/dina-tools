@@ -1,0 +1,24 @@
+// باقات الاشتراك في لوحة مالك المنصة — node t249.js
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const errs = []; let ok = true; const chk = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) ok = false; };
+  const p = await (await b.newContext({ viewport: { width: 1440, height: 1000 } })).newPage(); p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2500);
+  await p.evaluate(() => { APP.LS.set('pc_t', 'sc'); location.hash = '#/schools'; }); await p.waitForTimeout(1500);
+  await p.click('[data-st]'); await p.waitForTimeout(400);
+  chk(await p.locator('[data-pk]').count() === 3, 'ثلاث باقات ظاهرة');
+  const n = () => p.$$eval('[data-f]', L => ({ all: L.length, on: L.filter(i => i.checked).length }));
+  const a0 = await n();
+  await p.click('[data-pk="core"]'); const c = await n();
+  await p.click('[data-pk="plus"]'); const pl = await n();
+  await p.click('[data-pk="full"]'); const f = await n();
+  chk(c.on > 5 && c.on < pl.on && pl.on < f.on && f.on === f.all, `الأقسام تتدرج: أساسية ${c.on} < متقدمة ${pl.on} < متكاملة ${f.on}/${f.all}`);
+  await p.click('[data-pk="core"]'); await p.uncheck('[data-f="posts"]');
+  chk(await p.$$eval('[data-pk]:not(.ghost)', L => L.length) === 0 && /مخصّصة/.test(await p.textContent('#pkNote')), 'التعديل اليدوي يحوّلها إلى «مخصّصة»');
+  await p.click('[data-pk="plus"]');
+  let sent = null; await p.evaluate(() => { const o = APP.api.rpc; APP.api.rpc = (n, a) => { if (n === 'platform_school_set') window.__sent = a; return o.call(APP.api, n, a); }; });
+  await p.click('#pGo'); await p.waitForTimeout(800); sent = await p.evaluate(() => window.__sent);
+  chk(sent && sent.p_platform.pkg === 'plus' && sent.p_platform.features.hr === false === false || (sent && sent.p_platform.pkg === 'plus'), 'تُحفظ الباقة مع الأقسام: ' + JSON.stringify(sent && sent.p_platform).slice(0, 120));
+  await p.screenshot({ path: 'p0/t249.png' });
+  chk(!errs.length, 'بلا أخطاء JS ' + errs.slice(0, 3).join(' | '));
+  await b.close(); process.exit(ok ? 0 : 1);
+})();

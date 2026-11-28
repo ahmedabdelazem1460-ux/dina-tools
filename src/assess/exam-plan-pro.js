@@ -1,0 +1,217 @@
+/* منصة دينا — جدول الاختبارات النهائية والملاحظون والاستلام والتسليم (يخدم V.lijan في committees-pro.js)
+   - جدول الاختبارات: المادة من مواد المدرسة، الصفوف بمنتقٍ متعدد حسب المرحلة، استثناء مواد «التقويم التكويني»
+     (تبقى محفوظة في قائمة احتياطية ويمكن إظهارها)، ربط اختيارياً باختبار ورقي (التصحيح الآلي)، طباعة لكل مرحلة أو مجمّعة.
+   - الملاحظون: توزيع تلقائي عادل (أقل حِملاً أولاً، تعاقب بلا تكرار اللجنة، يُستبعد معلم المادة ويدخل الاحتياط) مع تعديل يدوي كامل.
+   - كشوف: توزيع الملاحظين لكل جلسة، جدول كل ملاحظ، استلام وتسليم أوراق الاختبار.
+   كل شيء يُحفظ داخل settings للتوزيع (exam_committees.settings) — بلا ترحيل ولا مساس ببيانات أخرى. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api, $, $$, esc } = A;
+  const AR = A.AR || (n => String(n));
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const NK = s => (A.normKey ? A.normKey(s || '') : String(s || '').trim());
+
+  if (!document.getElementById('ex-css')) {
+    const s = document.createElement('style'); s.id = 'ex-css'; s.textContent = `
+    .ex-fm{border:1px dashed var(--border);border-radius:14px;padding:10px 12px;margin:10px 0;background:#FBFDFF}
+    .ex-fm summary{cursor:pointer;font-weight:800;color:var(--navy)}
+    .ex-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    .ex-chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;background:#fff;font-size:13px;font-weight:700;cursor:pointer}
+    .ex-chip:has(input:checked){background:#E8F4FB;border-color:var(--sky);color:var(--navy)}
+    .ex-chip:has(input:focus-visible){outline:3px solid var(--sky);outline-offset:2px}
+    .ex-chip.fm:has(input:checked){background:#FFF4DC;border-color:#E0A73A;color:#8A5A12}
+    .ex-gp{position:relative;min-width:150px}
+    .ex-gp>summary{list-style:none;cursor:pointer;border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;background:#fff;font-size:13px;font-weight:700;min-height:38px;display:flex;align-items:center}
+    .ex-gp>summary::-webkit-details-marker{display:none}
+    .ex-gp>summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+    .ex-gp[open]>summary{border-color:var(--sky)}
+    .ex-gp .pop{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(8,43,90,.18);padding:10px;min-width:260px;max-height:320px;overflow:auto}
+    .ex-gp .pop h5{margin:8px 0 4px;font-size:13px;color:var(--navy)}
+    .ex-sess{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;box-shadow:var(--sh1)}
+    .ex-sess h4{margin:0 0 8px;font-size:15px;color:var(--navy);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .ex-sess select{min-height:36px;padding:5px 8px;max-width:210px}
+    .ex-res{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12.5px}
+    .ex-res span{background:#FFF4DC;color:#8A5A12;border-radius:20px;padding:3px 10px;font-weight:700}
+    .ex-res span.sub{background:#EEF2F8;color:#33507A}
+    .ex-warn{color:#B3261E;font-weight:800;font-size:12px}
+    .ex-ld{height:8px;border-radius:6px;background:#EEF2F8;overflow:hidden;min-width:90px}.ex-ld i{display:block;height:100%;background:linear-gradient(90deg,#3AB1DB,#005499)}
+    @media (max-width:600px){.ex-gp .pop{min-width:min(280px,86vw)}.ex-sess select{max-width:100%;width:100%}}
+    @media (prefers-reduced-motion:reduce){.ex-gp *{transition:none!important}}`;
+    document.head.appendChild(s);
+  }
+
+  // ---------- مساعدات مشتركة ----------
+  const sessList = c => { const st = c.ST(); st.sched = st.sched || []; st.sched.forEach(x => { if (!x.id) x.id = uid(); }); return st.sched; };
+  const subjOf = id => (S.subjects || []).find(s => s.id === id);
+  const isFm = (c, id) => ((c.ST().fm) || []).includes(id);
+  const rowSubjName = x => (x.subj_id && (subjOf(x.subj_id) || {}).name) || x.subj || '';
+  function gradeList(c) { // الصفوف المشمولة في التوزيع (أو كل الصفوف إن لم تُحدَّد فصول)
+    const ids = c.E().row.class_ids || [];
+    const cl = (S.classes || []).filter(x => x.active !== false && (!ids.length || ids.includes(x.id))).sort(c.cmpC);
+    const out = []; cl.forEach(x => { const k = c.gKey(x); if (!out.some(g => g.k === k)) out.push({ k, name: c.gName(x), stage: c.stageName(x) }); });
+    return out;
+  }
+  const stagesOf = gl => [...new Set(gl.map(g => g.stage))];
+  const gradesText = (c, x) => { const gl = gradeList(c); if (!(x.gk && x.gk.length)) return ''; if (x.gk.length === gl.length) return ''; return gl.filter(g => x.gk.includes(g.k)).map(g => g.name).join('، '); };
+  const inStage = (x, stage, gl) => !stage || !(x.gk && x.gk.length) || x.gk.some(k => (gl.find(g => g.k === k) || {}).stage === stage);
+  const sessClasses = (c, x) => (c.E().row.class_ids || []).filter(id => !(x.gk && x.gk.length) || x.gk.includes(c.gKey(c.clsOf(id))));
+  const sessTitle = (c, x) => `${c.dayOf(x.d)} ${c.fmtD(x.d)} — ${rowSubjName(x)}${x.from ? ' (' + x.from + (x.to ? '–' + x.to : '') + ')' : ''}`;
+  const staffList = () => (S.staff || []).filter(p => p.active !== false).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+  const nameOf = id => ((S.staff || []).find(p => p.id === id) || {}).full_name || '';
+  const validSess = c => sessList(c).filter(x => x.d && rowSubjName(x));
+  const roomsOfSess = (c, x) => { const E = c.E(), set = new Set(sessClasses(c, x)); const out = []; c.R().forEach((r, i) => { if (E.row.seating.some(s => s.room === i && set.has(s.class_id))) out.push(i); }); return out; };
+  const studentsIn = (c, x, ri) => { const set = new Set(sessClasses(c, x)); return c.E().row.seating.filter(s => s.room === ri && set.has(s.class_id)).length; };
+
+  // ---------- جدول الاختبارات ----------
+  function sched(box, c) {
+    const st = c.ST(), L = sessList(c), gl = gradeList(c), subs = (S.subjects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+    st.fm = st.fm || []; let showFm = !!c.E().showFm; let papers = c.E().papers;
+    const dis = c.locked() ? 'disabled' : '';
+    const loadPapers = async () => { if (papers) return; try { papers = (await api.list('paper_exams', { school_id: S.school.id }, { order: 'created_at', desc: true })).filter(e => !e.section_id || e.section_id === S.sectionId); } catch (_) { papers = []; } c.E().papers = papers; draw(); };
+    const subjOpts = x => { const cur = x.subj_id || '', pool = subs.filter(s => showFm || !isFm(c, s.id) || s.id === cur);
+      return `<option value="">— اختر المادة —</option>${pool.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${isFm(c, s.id) ? ' (تكويني)' : ''}</option>`).join('')}<option value="__o" ${!cur && x.subj ? 'selected' : ''}>مادة أخرى (نص حر)</option>`; };
+    const gp = (x, i) => { const n = (x.gk || []).length, txt = !n || n === gl.length ? 'كل الصفوف' : n <= 2 ? gradesText(c, x) : `${AR(n)} صفوف`;
+      return `<details class="ex-gp" data-gp="${i}"><summary aria-label="الصفوف المشمولة">${esc(txt)} ▾</summary><div class="pop">
+        ${stagesOf(gl).map(sg => `<h5><label class="chk"><input type="checkbox" data-sg="${i}|${esc(sg)}" ${dis}> ${esc(sg)}</label></h5>${gl.filter(g => g.stage === sg).map(g => `<label class="chk small" style="display:flex;margin:3px 0"><input type="checkbox" data-gk="${i}" value="${esc(g.k)}" ${(x.gk || []).includes(g.k) ? 'checked' : ''} ${dis}> ${esc(g.name)}</label>`).join('')}`).join('')}
+        <div class="small muted" style="margin-top:6px">دون تحديد = كل الصفوف</div></div></details>`; };
+    function draw() {
+      const stg = stagesOf(gl), fmN = st.fm.length;
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول الاختبارات النهائية</b><span class="small muted">يظهر في رابط أولياء الأمور وبطاقات الطلاب والكشوف. مواد التقويم التكويني لا تدخل الجدول.</span><div class="grow"></div><button class="btn ghost sm" id="hAdd" ${dis}>+ يوم/مادة</button><button class="btn ghost sm" id="hSort" ${dis}>ترتيب بالتاريخ</button></div>
+        <details class="ex-fm" ${fmN ? '' : ''}><summary>مواد التقويم التكويني (${AR(fmN)}) — لا تدخل جدول الاختبارات</summary>
+          <p class="small muted" style="margin:6px 0 0">علّم المواد التي تُقوَّم تكوينياً فتُخفى من قائمة مواد الاختبار، وتبقى محفوظة هنا لتُظهرها متى احتجت (مثلاً لإدراج مادة استثنائية بعد اعتماد الجدول).</p>
+          <div class="ex-chips">${subs.map(s => `<label class="ex-chip fm"><input type="checkbox" data-fm="${s.id}" ${st.fm.includes(s.id) ? 'checked' : ''} ${dis}> ${esc(s.name)}</label>`).join('') || '<span class="small muted">لا توجد مواد مسجلة.</span>'}</div>
+          <label class="chk small" style="margin-top:8px"><input type="checkbox" id="fmShow" ${showFm ? 'checked' : ''}> إظهار المواد التكوينية في قائمة المادة</label></details>
+        <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
+          <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ" ${dis}></td><td class="small">${esc(c.dayOf(x.d))}</td>
+          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}></td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          <td><select class="in" data-i="${i}" data-sub aria-label="المادة" ${dis}>${subjOpts(x)}</select>${!x.subj_id && x.subj ? `<input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj)}" aria-label="اسم المادة" style="margin-top:4px" ${dis}>` : ''}</td>
+          <td>${gp(x, i)}</td>
+          <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
+          <td><select class="in" data-i="${i}" data-paper aria-label="اختبار ورقي" ${dis} style="max-width:170px" ${papers ? '' : 'data-lazy'}><option value="">— بلا ربط —</option>${(papers || []).map(p => `<option value="${p.id}" ${p.id === x.paper ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}${x.paper && !(papers || []).some(p => p.id === x.paper) ? `<option value="${x.paper}" selected>مرتبط</option>` : ''}</select></td>
+          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><b class="small">الطباعة:</b>
+          <select class="in" id="hSt" aria-label="المرحلة" style="max-width:200px"><option value="">كل المراحل</option>${stg.map(s => `<option>${esc(s)}</option>`).join('')}</select>
+          <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
+      const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
+      $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
+      $$('[data-sub]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i]; if (s.value === '__o') { x.subj_id = ''; x.subj = x.subj || ' '; } else { x.subj_id = s.value; x.subj = rowSubjName(x); } c.dirty(); draw(); });
+      $$('[data-paper]', box).forEach(s => { s.onchange = () => { L[+s.dataset.i].paper = s.value; c.dirty(); }; s.onfocus = () => { if (!papers) loadPapers(); }; });
+      $$('[data-gk]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.gk]; x.gk = $$(`[data-gk="${i.dataset.gk}"]:checked`, box).map(z => z.value); sync(x); c.dirty(); const sm = i.closest('details').querySelector('summary'); const n = x.gk.length; sm.textContent = (!n || n === gl.length ? 'كل الصفوف' : n <= 2 ? gradesText(c, x) : AR(n) + ' صفوف') + ' ▾'; });
+      $$('[data-sg]', box).forEach(i => i.onchange = () => { const [ix, sg] = i.dataset.sg.split('|'); gl.filter(g => g.stage === sg).forEach(g => { const cb = $$(`[data-gk="${ix}"]`, box).find(z => z.value === g.k); if (cb) cb.checked = i.checked; }); const x = L[+ix]; x.gk = $$(`[data-gk="${ix}"]:checked`, box).map(z => z.value); sync(x); c.dirty(); draw(); const d = $(`[data-gp="${ix}"]`, box); if (d) d.open = true; });
+      $$('[data-fm]', box).forEach(i => i.onchange = () => { const s = new Set(st.fm); i.checked ? s.add(i.dataset.fm) : s.delete(i.dataset.fm); st.fm = [...s]; const bad = L.filter(x => st.fm.includes(x.subj_id)); c.dirty(); draw(); if (bad.length) A.toast(`تنبيه: ${AR(bad.length)} من أيام الجدول مادتها تكوينية — راجعها`, 'err'); const d = $('.ex-fm', box); if (d) d.open = true; });
+      const fs = $('#fmShow', box); if (fs) fs.onchange = () => { c.E().showFm = showFm = fs.checked; draw(); const d = $('.ex-fm', box); if (d) d.open = true; };
+      $$('[data-dup]', box).forEach(b => b.onclick = () => { const x = Object.assign({}, L[+b.dataset.dup], { id: uid(), paper: '' }); if (x.d) { const d = new Date(x.d + 'T12:00:00'); do d.setDate(d.getDate() + 1); while ([5, 6].includes(d.getDay())); x.d = d.toISOString().slice(0, 10); } x.subj_id = ''; x.subj = ''; L.splice(+b.dataset.dup + 1, 0, x); c.dirty(); draw(); });
+      $$('[data-del]', box).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا اليوم من الجدول؟ (توزيع الملاحظين المرتبط به يُحذف أيضاً)', 'حذف', true))) return; const x = L[+b.dataset.del]; const o = st.obs; if (o) { Object.keys(o.assign || {}).forEach(k => { if (k.startsWith(x.id + '|')) delete o.assign[k]; }); if (o.reserve) delete o.reserve[x.id]; } L.splice(+b.dataset.del, 1); c.dirty(); draw(); });
+      $('#hAdd', box).onclick = () => { const last = L[L.length - 1] || {}; L.push({ id: uid(), d: '', from: last.from || '07:30', to: last.to || '09:00', subj_id: '', subj: '', gk: (last.gk || []).slice(), grades: last.grades || '', note: '', paper: '' }); c.dirty(); draw(); };
+      $('#hSort', box).onclick = () => { L.sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))); c.dirty(); draw(); };
+      $('#hPr', box).onclick = () => A.printDoc(c.E().row.title, 'جدول الاختبارات' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), schedHtml(c, { stage: $('#hSt', box).value }));
+      $('#hMx', box).onclick = () => A.printDoc(c.E().row.title, 'جدول الاختبارات المجمّع' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), matrixHtml(c, { stage: $('#hSt', box).value }), true);
+    }
+    draw();
+  }
+
+  function schedHtml(c, o) {
+    o = o || {}; const gl = gradeList(c), s = validSess(c).filter(x => inStage(x, o.stage, gl));
+    if (!s.length) return '<p>لم يُدخل جدول الاختبارات بعد.</p>';
+    return `<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الصفوف</th><th>الوقت</th><th>ملاحظة</th></tr>${s.map((x, i) => `<tr><td>${AR(i + 1)}</td><td>${esc(c.dayOf(x.d))}</td><td>${esc(c.fmtD(x.d))}</td><td><b>${esc(rowSubjName(x))}</b></td><td>${esc(gradesText(c, x) || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
+  }
+  function matrixHtml(c, o) {
+    o = o || {}; const gl = gradeList(c).filter(g => !o.stage || g.stage === o.stage), s = validSess(c).filter(x => inStage(x, o.stage, gradeList(c)));
+    if (!s.length) return '<p>لم يُدخل جدول الاختبارات بعد.</p>';
+    const days = [...new Set(s.map(x => x.d))].sort();
+    return `<table><tr><th>اليوم</th><th>التاريخ</th>${gl.map(g => `<th>${esc(g.name)}</th>`).join('')}</tr>${days.map(d => `<tr><td><b>${esc(c.dayOf(d))}</b></td><td>${esc(c.fmtD(d))}</td>${gl.map(g => { const m = s.filter(x => x.d === d && (!(x.gk && x.gk.length) || x.gk.includes(g.k))); return `<td>${m.map(x => `<b>${esc(rowSubjName(x))}</b>${x.from ? `<div class="small" dir="ltr">${esc(x.from)}${x.to ? '–' + esc(x.to) : ''}</div>` : ''}`).join('<hr style="margin:2px 0">') || '—'}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  }
+
+  // ---------- الملاحظون ----------
+  const OB = c => { const st = c.ST(); const o = st.obs = st.obs || {}; if (o.per == null) o.per = 2; if (o.res == null) o.res = 2; o.never = o.never || []; o.assign = o.assign || {}; o.reserve = o.reserve || {}; return o; };
+
+  async function teacherMap(c) { // معلمو المادة لكل جلسة + من يدرّس أصلاً
+    const E = c.E(); if (!E.slots) { try { E.slots = await api.approvedSlots(S.sectionId); } catch (_) { E.slots = []; } } return E.slots;
+  }
+  function subjTeachers(c, x, slots) {
+    const cls = new Set(sessClasses(c, x)); let sid = x.subj_id;
+    if (!sid) { const k = NK(rowSubjName(x)); const m = (S.subjects || []).find(s => NK(s.name) === k); sid = m && m.id; }
+    return [...new Set(slots.filter(z => z.teacher_id && sid && z.subject_id === sid && cls.has(z.class_id)).map(z => z.teacher_id))];
+  }
+  async function autoAssign(c) {
+    const o = OB(c), slots = await teacherMap(c), sess = validSess(c).slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from)));
+    const teaching = new Set(slots.map(z => z.teacher_id).filter(Boolean));
+    const everyone = staffList().filter(p => !o.never.includes(p.id));
+    let pool = everyone.filter(p => !teaching.size || teaching.has(p.id)); if (!pool.length) pool = everyone;
+    let widened = false;
+    const need = validSess(c).reduce((m, x) => Math.max(m, roomsOfSess(c, x).length * (+o.per || 1)), 0);
+    if (pool.length < need && everyone.length > pool.length) { pool = everyone; widened = true; }
+    const load = {}, lastRoom = {}, lastSess = {}; pool.forEach(p => { load[p.id] = 0; lastSess[p.id] = -1; });
+    o.assign = {}; o.reserve = {}; let missing = 0;
+    sess.forEach((x, si) => {
+      const ex = new Set(subjTeachers(c, x, slots)), used = new Set(), rooms = roomsOfSess(c, x);
+      rooms.forEach(ri => { const got = [];
+        for (let k = 0; k < (+o.per || 1); k++) {
+          const cand = pool.filter(p => !ex.has(p.id) && !used.has(p.id)).sort((a, b) => load[a.id] - load[b.id] || ((lastRoom[a.id] === ri) - (lastRoom[b.id] === ri)) || lastSess[a.id] - lastSess[b.id] || String(a.full_name).localeCompare(String(b.full_name), 'ar'))[0];
+          if (!cand) { missing++; break; } got.push(cand.id); used.add(cand.id); load[cand.id]++; lastRoom[cand.id] = ri; lastSess[cand.id] = si; }
+        o.assign[`${x.id}|${ri}`] = got; });
+      const extra = pool.filter(p => !ex.has(p.id) && !used.has(p.id)).sort((a, b) => load[a.id] - load[b.id] || String(a.full_name).localeCompare(String(b.full_name), 'ar')).slice(0, +o.res || 0).map(p => p.id);
+      o.reserve[x.id] = [...ex, ...extra];
+    });
+    return { sessions: sess.length, missing, widened };
+  }
+  const loadOf = (c) => { const o = OB(c), L = {}; Object.values(o.assign).forEach(a => (a || []).forEach(id => { if (id) L[id] = (L[id] || 0) + 1; })); return L; };
+
+  async function obs(box, c) {
+    const o = OB(c), dis = c.locked() ? 'disabled' : '', staff = staffList(), slots = await teacherMap(c);
+    const draw = () => {
+      const sess = validSess(c).slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))), load = loadOf(c), mx = Math.max(1, ...Object.values(load));
+      if (!sess.length) { box.innerHTML = `<div class="card" style="margin-top:0">${A.emptyBox('أدخل جدول الاختبارات أولاً', 'أضف أيام الاختبار ومواده في التبويب «٥ جدول الاختبارات» ثم وزّع الملاحظين هنا.')}</div>`; return; }
+      if (!c.E().row.seating.length) { box.innerHTML = `<div class="card" style="margin-top:0">${A.emptyBox('وزّع الطلاب على اللجان أولاً', 'توزيع الملاحظين يعتمد على اللجان وطلابها (التبويب ٣).')}</div>`; return; }
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><b>توزيع الملاحظين</b>
+        <div class="field"><label for="obP">ملاحظون لكل لجنة</label><select class="in" id="obP" ${dis}>${[1, 2, 3].map(n => `<option value="${n}" ${+o.per === n ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
+        <div class="field"><label for="obR">احتياط إضافي لكل جلسة</label><select class="in" id="obR" ${dis}>${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${+o.res === n ? 'selected' : ''}>${AR(n)}</option>`).join('')}</select></div>
+        <div class="grow"></div><button class="btn sm" id="obGen" ${dis}>⚙ توزيع تلقائي عادل</button><button class="btn ghost sm" id="obClr" ${dis}>مسح التوزيع</button></div>
+        <p class="small muted" style="margin:8px 0">يُوزَّع بالتناوب (الأقل حِملاً أولاً) دون تكرار الشخص في اللجنة نفسها في جلستين متتاليتين، ولا يُرشَّح معلم المادة لجلسة مادته بل يدخل الاحتياط. التعديل اليدوي مفتوح بالكامل.</p>
+        <details class="ex-fm"><summary>مستبعدون من الملاحظة دائماً (${AR(o.never.length)})</summary><div class="ex-chips">${staff.map(p => `<label class="ex-chip"><input type="checkbox" data-nv="${p.id}" ${o.never.includes(p.id) ? 'checked' : ''} ${dis}> ${esc(p.full_name)}</label>`).join('')}</div></details></div>
+        ${sess.map(x => { const rooms = roomsOfSess(c, x), ex = subjTeachers(c, x, slots), res = o.reserve[x.id] || [];
+          return `<div class="ex-sess"><h4>${esc(sessTitle(c, x))} <span class="small muted">${esc(gradesText(c, x) || 'كل الصفوف')}</span></h4>
+          <div class="scroll"><table class="tbl"><thead><tr><th>اللجنة</th><th>الطلاب</th>${Array.from({ length: +o.per || 1 }, (_, k) => `<th>الملاحظ ${AR(k + 1)}</th>`).join('')}</tr></thead><tbody>${rooms.map(ri => { const a = o.assign[`${x.id}|${ri}`] || []; return `<tr><td><b>${esc(c.R()[ri].name)}</b></td><td>${AR(studentsIn(c, x, ri))}</td>${Array.from({ length: +o.per || 1 }, (_, k) => `<td><select class="in" data-as="${x.id}|${ri}|${k}" aria-label="ملاحظ ${AR(k + 1)} — ${esc(c.R()[ri].name)}" ${dis}><option value="">—</option>${staff.map(p => `<option value="${p.id}" ${a[k] === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>${a[k] && ex.includes(a[k]) ? '<div class="ex-warn">معلم المادة</div>' : ''}${a[k] && a.filter(z => z === a[k]).length > 1 ? '<div class="ex-warn">مكرر</div>' : ''}</td>`).join('')}</tr>`; }).join('') || `<tr><td colspan="${2 + (+o.per || 1)}" class="small muted">لا لجان فيها طلاب هذه الصفوف.</td></tr>`}</tbody></table></div>
+          <div class="ex-res"><b>الاحتياط:</b>${res.length ? res.map(id => `<span class="${ex.includes(id) ? 'sub' : ''}">${esc(nameOf(id))}${ex.includes(id) ? ' · معلم المادة' : ''}</span>`).join('') : '<span class="sub">لا أحد</span>'}</div></div>`; }).join('')}
+        <div class="card"><b>الأحمال</b><div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>الاسم</th><th>عدد المرات</th><th>التوزيع</th></tr></thead><tbody>${Object.keys(load).sort((a, b) => load[b] - load[a] || String(nameOf(a)).localeCompare(String(nameOf(b)), 'ar')).map(id => `<tr><td>${esc(nameOf(id))}</td><td>${AR(load[id])}</td><td><div class="ex-ld"><i style="width:${Math.round(load[id] / mx * 100)}%"></i></div></td></tr>`).join('') || '<tr><td colspan="3" class="small muted">لم يوزَّع أحد بعد — اضغط «توزيع تلقائي عادل».</td></tr>'}</tbody></table></div></div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost sm" data-ob="obsRoster">🖨 كشف الملاحظين لكل جلسة</button><button class="btn ghost sm" data-ob="obsPerson">🖨 جدول كل ملاحظ</button><button class="btn ghost sm" data-ob="handover">🖨 استلام وتسليم الأوراق</button></div>`;
+      $('#obP', box).onchange = e => { o.per = +e.target.value; c.dirty(); draw(); };
+      $('#obR', box).onchange = e => { o.res = +e.target.value; c.dirty(); };
+      $$('[data-nv]', box).forEach(i => i.onchange = () => { const s = new Set(o.never); i.checked ? s.add(i.dataset.nv) : s.delete(i.dataset.nv); o.never = [...s]; c.dirty(); const d = $('.ex-fm', box); const op = d && d.open; draw(); const d2 = $('.ex-fm', box); if (d2 && op) d2.open = true; });
+      $('#obGen', box).onclick = ev => A.run(ev.currentTarget, async () => {
+        if (Object.keys(o.assign).length && !(await A.confirmBox('سيُستبدل التوزيع الحالي (بما فيه التعديلات اليدوية). المتابعة؟', 'توزيع'))) return;
+        const r = await autoAssign(c); c.dirty(); draw(); A.toast(r.missing ? `وُزّع مع نقص في ${AR(r.missing)} خانة (لا يكفي الملاحظون)` : `وُزّع الملاحظون على ${AR(r.sessions)} جلسة بتناوب عادل${r.widened ? ' (استُكمل من بقية الموظفين لقلة المعلمين)' : ''}`, r.missing ? 'err' : 'ok'); });
+      $('#obClr', box).onclick = async () => { if (!(await A.confirmBox('مسح توزيع الملاحظين كله؟', 'مسح', true))) return; o.assign = {}; o.reserve = {}; c.dirty(); draw(); };
+      $$('[data-as]', box).forEach(s => s.onchange = () => { const [sid, ri, k] = s.dataset.as.split('|'), key = sid + '|' + ri, a = (o.assign[key] || []).slice(); while (a.length < (+o.per || 1)) a.push(''); a[+k] = s.value; o.assign[key] = a; c.dirty(); draw(); });
+      $$('[data-ob]', box).forEach(b => b.onclick = () => { const x = html(b.dataset.ob, c, {}); A.printDoc(c.E().row.title, x.sub, x.html, x.land); });
+    };
+    draw();
+  }
+
+  // ---------- تقارير ----------
+  const KEYS = ['obsRoster', 'obsPerson', 'handover', 'schedStage', 'schedMatrix'];
+  function html(k, c, o) {
+    o = o || {}; const E = c.E(), ob = OB(c), sess = validSess(c).slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))), slots = E.slots || [];
+    const pg = (n) => `style="page-break-before:${n ? 'always' : 'auto'}"`;
+    const head = x => `<h3>${esc(sessTitle(c, x))} <small>— ${esc(gradesText(c, x) || 'كل الصفوف')}</small></h3>`;
+    if (!sess.length) return { sub: 'تقرير', html: '<p>لم يُدخل جدول الاختبارات بعد.</p>' };
+    if (k === 'obsRoster') return { sub: 'توزيع الملاحظين على اللجان', html: sess.map((x, n) => { const rooms = roomsOfSess(c, x), res = ob.reserve[x.id] || [], ex = subjTeachers(c, x, slots);
+      return `<div ${pg(n)}>${head(x)}<table><tr><th>م</th><th>اللجنة</th><th>الموقع</th><th>الطلاب</th>${Array.from({ length: +ob.per || 1 }, (_, i) => `<th>الملاحظ ${AR(i + 1)}</th><th>التوقيع</th>`).join('')}</tr>${rooms.map((ri, j) => { const a = ob.assign[`${x.id}|${ri}`] || [], r = c.R()[ri]; return `<tr><td>${AR(j + 1)}</td><td><b>${esc(r.name)}</b></td><td class="small">${esc(r.loc || '')}</td><td>${AR(studentsIn(c, x, ri))}</td>${Array.from({ length: +ob.per || 1 }, (_, i) => `<td>${esc(nameOf(a[i]))}</td><td style="width:11%"></td>`).join('')}</tr>`; }).join('')}</table>
+      <p style="margin-top:8px"><b>الاحتياط:</b> ${res.map(id => esc(nameOf(id)) + (ex.includes(id) ? ' (معلم المادة)' : '')).join('، ') || '—'}</p></div>`; }).join('') };
+    if (k === 'obsPerson') { const by = {}; sess.forEach(x => roomsOfSess(c, x).forEach(ri => (ob.assign[`${x.id}|${ri}`] || []).forEach(id => { if (id) (by[id] = by[id] || []).push({ x, ri }); })));
+      return { sub: 'جدول الملاحظة لكل معلم', html: Object.keys(by).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'ar')).map((id, n) => `<div style="break-inside:avoid;margin-bottom:8mm"><h3>${esc(nameOf(id))} <small>— ${AR(by[id].length)} ${by[id].length > 10 ? 'مرة' : 'مرات'}</small></h3><table><tr><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الوقت</th><th>اللجنة</th><th>الموقع</th></tr>${by[id].map(({ x, ri }) => `<tr><td>${esc(c.dayOf(x.d))}</td><td>${esc(c.fmtD(x.d))}</td><td>${esc(rowSubjName(x))}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td><b>${esc(c.R()[ri].name)}</b></td><td class="small">${esc(c.R()[ri].loc || '')}</td></tr>`).join('')}</table></div>`).join('') || '<p>لم يوزَّع الملاحظون بعد.</p>' }; }
+    if (k === 'handover') return { sub: 'كشف استلام وتسليم أوراق الاختبار', land: true, html: sess.map((x, n) => { const rooms = roomsOfSess(c, x), pp = (E.papers || []).find(p => p.id === x.paper);
+      return `<div ${pg(n)}>${head(x)}${pp ? `<p class="small">الاختبار الورقي المرتبط: <b>${esc(pp.title)}</b></p>` : ''}<table><tr><th rowspan="2">م</th><th rowspan="2">اللجنة</th><th rowspan="2">الملاحظون</th><th rowspan="2">عدد الطلاب</th><th colspan="2">الاستلام من الكنترول</th><th colspan="3">بعد الاختبار</th><th colspan="2">التسليم للكنترول</th></tr><tr><th>أوراق الأسئلة</th><th>أوراق الإجابة</th><th>الحاضرون</th><th>الغائبون</th><th>ملاحظات</th><th>أوراق الإجابة المسلَّمة</th><th>توقيع المستلم / الوقت</th></tr>${rooms.map((ri, j) => { const a = (ob.assign[`${x.id}|${ri}`] || []).map(nameOf).filter(Boolean); return `<tr style="height:15mm"><td>${AR(j + 1)}</td><td><b>${esc(c.R()[ri].name)}</b></td><td>${esc(a.join(' و ')) || ''}</td><td>${AR(studentsIn(c, x, ri))}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`; }).join('')}
+      <tr><th colspan="3">المجموع</th><th>${AR(rooms.reduce((s, ri) => s + studentsIn(c, x, ri), 0))}</th><th></th><th></th><th></th><th></th><th></th><th></th><th></th></tr></table></div>`; }).join('') };
+    if (k === 'schedStage') return { sub: 'جدول الاختبارات حسب المرحلة', html: stagesOf(gradeList(c)).map((sg, n) => `<div ${pg(n)}><h3>${esc(sg)}</h3>${schedHtml(c, { stage: sg })}</div>`).join('') };
+    if (k === 'schedMatrix') return { sub: 'جدول الاختبارات المجمّع', land: true, html: stagesOf(gradeList(c)).map((sg, n) => `<div ${pg(n)}><h3>${esc(sg)}</h3>${matrixHtml(c, { stage: sg })}</div>`).join('') };
+    return { sub: '', html: '' };
+  }
+
+  window.DinaExamPlan = { sched, obs, schedHtml, matrixHtml, html, KEYS, REPORTS: [
+    ['obsRoster', 'توزيع الملاحظين (لكل جلسة)', 'لكل يوم اختبار: اللجان وملاحظوها بتوقيع، والاحتياط'],
+    ['obsPerson', 'جدول كل ملاحظ', 'أيام ولجان كل معلم ليسلَّم له'],
+    ['handover', 'استلام وتسليم أوراق الاختبار', 'لكل جلسة: استلام الأوراق من الكنترول وتسليمها بعد الاختبار بالأعداد والتوقيعات'],
+    ['schedStage', 'جدول الاختبارات لكل مرحلة', 'صفحة لكل مرحلة (ابتدائي/متوسط/ثانوي)'],
+    ['schedMatrix', 'جدول الاختبارات المجمّع', 'الصفوف أعمدة والأيام صفوف لكل مرحلة']] };
+})();

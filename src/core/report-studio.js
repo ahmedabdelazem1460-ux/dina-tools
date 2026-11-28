@@ -10,7 +10,7 @@
   const A = window.APP; if (!A) return;
   const { S, api, esc } = A;
   const LSK = 'dina-print-style';
-  const THEMES = [['classic', 'الكلاسيكي', 'ترويسة نيلية متدرجة وجداول بعناوين داكنة'], ['modern', 'العصري', 'خفيف وواسع بلمسات سماوية'], ['ink', 'الرسمي الموفّر للحبر', 'خطوط رفيعة دون تعبئة، مثالي للأبيض والأسود'], ['premium', 'المميز', 'أمواج دينا وأشرطة عناوين ونجمة الهوية']];
+  const THEMES = [['classic', 'الكلاسيكي', 'ترويسة نيلية متدرجة وجداول بعناوين داكنة'], ['modern', 'العصري', 'خفيف وواسع بلمسات سماوية'], ['ink', 'الرسمي الموفّر للحبر', 'خطوط رفيعة دون تعبئة، مثالي للأبيض والأسود'], ['premium', 'المميز', 'أمواج دينا وأشرطة عناوين ونجمة الهوية'], ['booklet', 'كراسة دينا', 'منحنى أزرق في الرأس وعناوين كحلية وإطارات ناعمة (من كراسة الخطة)']];
   const ACC = [['#082B5A', 'نيلي'], ['#005499', 'أزرق'], ['#0E7FB0', 'سماوي'], ['#2E8B57', 'أخضر']];
   const DEF = { theme: 'classic', accent: '#082B5A', font: 'm', density: 'n', land: null, wm: true, foot: true, hero: 'full', sig: false, fit: true };
   const read = () => { let u = {}; try { u = JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (_) { } return Object.assign({}, DEF, ((S.school || {}).settings || {}).printStyle || {}, u); };
@@ -44,7 +44,7 @@
       @font-face{font-family:'GE SS Two';font-weight:300;src:url(fonts/gess-two-light.woff2)}@font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2)}@font-face{font-family:'GE SS Two';font-weight:600 900;src:url(fonts/gess-two-bold.woff2)}
       @font-face{font-family:'Dina Latin';src:url(fonts/myriad-pro-regular.woff2);unicode-range:U+0041-005A,U+0061-007A}
       :root{--a:${a};--b:#005499;--s:#3AB1DB;--g:#2E8B57;--lg:#BADF93;--ink:#082B5A;--line:#CFE0F2;--fs:${fs}px;--pad:${pad}px}
-      @page{size:A4 ${o.land ? 'landscape' : 'portrait'};margin:11mm 10mm ${o.foot ? '16mm' : '11mm'}${o.foot ? `;@bottom-right{content:'${esc(((S.school || {}).name || 'مدارس دينا العالمية').replace(/'/g, ''))} · رحلتهم الكبرى… تبدأ من هنا';font-family:'GE SS Two';font-size:8.5pt;color:${o.theme === 'ink' ? '#40546F' : '#005499'};border-top:${o.theme === 'ink' ? '1px solid #9FB3CC' : '2px solid #3AB1DB'};vertical-align:middle}@bottom-left{content:'Dinaaedu · 920035881   |   ' counter(page) ' / ' counter(pages);font-family:'GE SS Two';font-size:8.5pt;color:${o.theme === 'ink' ? '#40546F' : a};border-top:${o.theme === 'ink' ? '1px solid #9FB3CC' : '2px solid #3AB1DB'};vertical-align:middle;direction:ltr}` : ''}}
+      @page{size:A4 ${o.land ? 'landscape' : 'portrait'};margin:11mm 10mm ${o.foot ? '16mm' : '11mm'}${o.foot ? `;@bottom-right{content:'${esc(((S.school || {}).name || 'مدارس دينا العالمية').replace(/'/g, ''))}${(window.DinaBrand && DinaBrand.slogan()) ? ' · ' + DinaBrand.slogan() : ''}';font-family:'GE SS Two';font-size:8.5pt;color:${o.theme === 'ink' ? '#40546F' : '#005499'};border-top:${o.theme === 'ink' ? '1px solid #9FB3CC' : '2px solid #3AB1DB'};vertical-align:middle}@bottom-left{content:'${window.DinaBrand ? DinaBrand.contactLine() : 'Dinaaedu · 920035881'}   |   ' counter(page) ' / ' counter(pages);font-family:'GE SS Two';font-size:8.5pt;color:${o.theme === 'ink' ? '#40546F' : a};border-top:${o.theme === 'ink' ? '1px solid #9FB3CC' : '2px solid #3AB1DB'};vertical-align:middle;direction:ltr}` : ''}}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}
       html{background:#E9EEF6}body{font-family:'GE SS Two','Dina Latin','Myriad Pro',sans-serif;color:var(--ink);margin:0;font-size:var(--fs);line-height:1.65}
       .pg{background:#fff;width:${o.land ? 297 : 210}mm;min-height:${o.land ? 210 : 297}mm;margin:14px auto;padding:11mm 10mm 14mm;box-shadow:0 10px 30px rgba(8,43,90,.18);border-radius:4px;position:relative;overflow:hidden}
@@ -116,6 +116,18 @@
       .rs-sum{border:1px solid #9FB3CC;border-radius:6px}
       .kpi,.kpi.navy{border:1px solid #9FB3CC;border-radius:6px;background:#fff}.kpi.navy .v{color:var(--ink)}.kpi.navy .k,.kpi.navy .d{color:#5B7090!important}
       .rs-foot{color:#40546F;border-top:1px solid #9FB3CC;border-radius:0}.rs-wm{display:none}`,
+      booklet: `
+      .hero{position:relative;overflow:hidden;border-radius:20px;background:#fff;border:2px solid #CFE0F2;padding:16px 22px 16px 22px;display:flex;align-items:center;gap:18px;margin-bottom:16px;min-height:96px}
+      .hero:before{content:'';position:absolute;top:0;left:0;width:210px;height:74px;background:url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 150' preserveAspectRatio='none'><path d='M0 0H420C330 6 250 30 190 70C130 110 60 135 0 148Z' fill='#082B5A'/><path d='M0 0H300C240 8 180 30 130 62C80 94 40 112 0 122Z' fill='#005499'/><path d='M0 0H190C150 8 110 26 70 52C40 72 20 84 0 92Z' fill='#3AB1DB'/></svg>")}") no-repeat left top/100% 100%}
+      .hero .t{flex:1;position:relative;padding-inline-start:0}.hero h1{margin:0;font-size:calc(var(--fs) + 12px);color:var(--a)}.hero p{margin:4px 0 0;color:#005499}
+      .hero .meta span{background:#fff;color:var(--b);border:1.5px solid var(--s)}.hero img{height:58px;position:relative;order:-1}.hero .t{padding-inline-end:120px}
+      .tw{border:1.5px solid #CFE0F2;border-radius:16px}
+      th{background:var(--a);color:#fff}tbody th{background:#EAF3FC;color:var(--ink)}tbody tr:nth-child(even) td{background:#EFF8FC}
+      h3,.rp-h{font-size:calc(var(--fs) + 2px);margin:16px 0 8px;display:flex;align-items:center;gap:8px;color:var(--a)}
+      h3:before,.rp-h:before{content:'';width:12px;height:12px;border-radius:50%;border:3px solid var(--s)}
+      .k,.kpi{border:1.5px solid #CFE0F2;box-shadow:0 8px 18px -14px rgba(8,43,90,.5);background:#fff}.kpi.navy{background:var(--a)}
+      .rs-sum{background:#fff;border:1.5px solid #CFE0F2;border-inline-start:6px solid var(--s)}
+      .rs-foot{color:#fff;background:var(--a)}`,
       premium: `
       .hero{position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(120deg,var(--a) 0%,#0B4C8C 50%,#0E7FB0 100%);color:#fff;padding:20px 26px 34px;display:flex;align-items:center;gap:18px;margin-bottom:18px}
       .hero .wv{position:absolute;inset:auto 0 -2px 0;height:34px}
@@ -157,12 +169,12 @@
   function build(st) {
     const o = st.o, dt = new Date().toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long', year: 'numeric' });
     const by = (S.me && S.me.full_name) || '', school = (S.school && S.school.name) || 'مدارس دينا العالمية';
-    const logo = o.theme === 'ink' || o.theme === 'modern' ? 'assets/logo.svg' : 'assets/logo_white.svg';
+    const logo = o.theme === 'ink' || o.theme === 'modern' || o.theme === 'booklet' ? 'assets/logo.svg' : 'assets/logo_white.svg';
     const hero = `<div class="hero ${o.hero === 'slim' ? 'slim' : ''}">${o.theme === 'classic' ? '<span class="dots"></span>' : ''}${o.theme === 'premium' ? WAVES + STAR : ''}<div class="t"><h1>${esc(st.title)}</h1>${st.sub ? `<p>${esc(st.sub)}</p>` : ''}<div class="meta"><span>${esc(dt)}</span>${by ? `<span>أعدّه: ${esc(by)}</span>` : ''}<span>منصة دينا للتخطيط الدراسي</span></div></div><img src="${logo}" alt="مدارس دينا العالمية"></div>`;
     const sum = st.summary.trim() ? `<div class="rs-sum"><b>الملخص التنفيذي</b>${esc(st.summary.trim())}</div>` : '';
     const body = st.secs.filter(s => s.on).map(s => `<section class="rs-s">${s.html}</section>`).join('');
     const sig = o.sig ? `<div class="rs-sig"><div><b>المعدّ</b>${esc(by)}${st.mySig ? `<br><img src="${st.mySig}" alt="توقيع المعدّ">` : ''}</div><div><b>المدير الأكاديمي</b></div><div><b>مدير المدرسة</b></div></div>` : '';
-    const foot = o.foot ? `<div class="rs-foot"><span>${esc(school)} · رحلتهم الكبرى… تبدأ من هنا</span><span dir="ltr">Dinaaedu · 920035881</span></div>` : '';
+    const foot = o.foot ? `<div class="rs-foot"><span>${esc(school)}${(window.DinaBrand && DinaBrand.slogan()) ? ' · ' + DinaBrand.slogan() : ''}</span><span dir="ltr">${window.DinaBrand ? DinaBrand.contactLine() : 'Dinaaedu · 920035881'}</span></div>` : '';
     const base = location.href.replace(/[^/]*$/, '').split('#')[0];
     return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${base}"><title>${esc(st.title)}</title><style>${css(o)}</style></head>
       <body data-fit="${o.fit ? 1 : 0}"><div class="pg">${o.wm && o.theme !== 'ink' ? '<img class="rs-wm" src="assets/mark.svg" alt="">' : ''}${hero}${sum}${body}${sig}${foot}</div><script>${FIT}<\/script></body></html>`;
@@ -193,7 +205,7 @@
   .rs-x{width:38px;height:38px;border-radius:50%;border:0;background:#EEF3F9;font-size:20px;cursor:pointer;color:#082B5A}
   @media(max-width:860px){.rs-ov{padding:0}.rs-box{grid-template-columns:1fr;grid-template-rows:auto 1fr;border-radius:0}.rs-pan{max-height:42vh;padding-bottom:16px}.rs-act{position:static;margin:12px 0 0;padding:0;border:0}}`;
   if (!document.getElementById('app59css')) { const s = document.createElement('style'); s.id = 'app59css'; s.textContent = UI; document.head.appendChild(s); }
-  const thumb = { classic: 'linear-gradient(135deg,#082B5A,#005499)', modern: 'linear-gradient(90deg,#3AB1DB 6px,#fff 6px)', ink: 'linear-gradient(#fff,#fff)', premium: 'linear-gradient(120deg,#082B5A,#0E7FB0)' };
+  const thumb = { classic: 'linear-gradient(135deg,#082B5A,#005499)', modern: 'linear-gradient(90deg,#3AB1DB 6px,#fff 6px)', ink: 'linear-gradient(#fff,#fff)', premium: 'linear-gradient(120deg,#082B5A,#0E7FB0)', booklet: 'linear-gradient(135deg,#3AB1DB 0 25%,#005499 25% 50%,#082B5A 50% 70%,#fff 70%)' };
 
   function studio(title, sub, bodyHtml, land) {
     const o = read(); if (o.land == null) o.land = !!land; else if (land) o.land = true;

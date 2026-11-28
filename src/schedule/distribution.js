@@ -70,6 +70,56 @@
   const H = (c, s) => +((P.hours[c] || {})[s]) || 0;
   const T = (c, s) => (P.teachers[c] || {})[s] || '';
 
+
+  // ---------- نسخ توزيع/إسناد فصل إلى فصل واقتراح التطبيق على فصول الصف نفسه ----------
+  const sibsOf = cid => { const c = secClasses().find(x => x.id === cid); return c ? secClasses().filter(x => x.id !== cid && x.grade_word && x.grade_word === c.grade_word && (x.stage || '') === (c.stage || '')) : []; };
+  const cloneO = o => JSON.parse(JSON.stringify(o || {}));
+  const copyClassDialog = (redraw, srcId) => {
+    const cls = secClasses(); if (cls.length < 2) return A.toast('يلزم فصلان على الأقل', 'err');
+    const staff = S.staff.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
+    const src0 = srcId || cls[0].id;
+    const m = A.modal(`<h3>نسخ توزيع فصل إلى فصل آخر</h3>
+      <p class="small muted">ينسخ حصص المواد والمعلمين من فصل إلى فصل أو أكثر (يستبدل توزيع الفصل الهدف). مفيد مثلاً لنسخ أول ابتدائي أ إلى أول ابتدائي ب مع تغيير المعلمين.</p>
+      <div class="field"><label for="ccS">من الفصل</label><select class="in" id="ccS">${cls.map(c => `<option value="${c.id}" ${c.id === src0 ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>إلى الفصول</label><div class="row" style="gap:6px;margin-bottom:6px"><button class="btn ghost sm" id="ccSib">فصول الصف نفسه</button><button class="btn ghost sm" id="ccN">إلغاء التحديد</button></div><div class="perm-grid" id="ccT" style="max-height:30vh;overflow:auto"></div></div>
+      <div class="field"><label>ماذا يُنسخ؟</label><label class="chk small"><input type="checkbox" id="ccH" checked> حصص المواد</label> <label class="chk small"><input type="checkbox" id="ccTe" checked> المعلمون</label></div>
+      <div class="field" id="ccM"><label for="ccMode">المعلمون في الفصول الهدف</label><select class="in" id="ccMode"><option value="same">كما هم (نفس المعلمين)</option><option value="none">فارغون (أُسند لاحقاً)</option><option value="map">أبدّل معلماً بآخر…</option></select><div id="ccMap" class="small" style="margin-top:6px"></div></div>
+      <div class="acts"><button class="btn" id="ccGo">نسخ</button></div>`);
+    const el = m.el, $q = x => el.querySelector(x);
+    const drawT = () => { const sid = $q('#ccS').value; $q('#ccT').innerHTML = cls.filter(c => c.id !== sid).map(c => `<label class="chk small"><input type="checkbox" value="${c.id}"> ${esc(c.name)}</label>`).join(''); drawMap(); };
+    const srcTeachers = () => { const sid = $q('#ccS').value; return [...new Set(Object.values(P.teachers[sid] || {}).filter(Boolean))]; };
+    const drawMap = () => { $q('#ccM').style.display = $q('#ccTe').checked ? '' : 'none'; const map = $q('#ccMode').value === 'map'; $q('#ccMap').innerHTML = map ? srcTeachers().map(t => `<div class="row" style="gap:6px;margin:3px 0;align-items:center"><span style="min-width:150px">${esc(A.personName(t))}</span><span>←</span><select class="in" data-mt="${t}" style="max-width:220px"><option value="${t}">نفسه</option><option value="">— فارغ —</option>${staff.filter(p => p.id !== t).map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select></div>`).join('') || '<span class="muted">لا معلمين مُسندين في الفصل المصدر</span>' : ''; };
+    $q('#ccS').onchange = () => { drawT(); $q('#ccSib').click(); }; $q('#ccMode').onchange = drawMap; $q('#ccTe').onchange = drawMap;
+    $q('#ccSib').onclick = () => { const ids = new Set(sibsOf($q('#ccS').value).map(c => c.id)); el.querySelectorAll('#ccT input').forEach(i => i.checked = ids.has(i.value)); };
+    $q('#ccN').onclick = () => el.querySelectorAll('#ccT input').forEach(i => i.checked = false);
+    drawT(); $q('#ccSib').click();
+    $q('#ccGo').onclick = async () => {
+      const sid = $q('#ccS').value, ids = [...el.querySelectorAll('#ccT input:checked')].map(i => i.value);
+      if (!ids.length) return A.toast('اختر فصلاً هدفاً', 'err');
+      const doH = $q('#ccH').checked, doT = $q('#ccTe').checked; if (!doH && !doT) return A.toast('اختر ما يُنسخ', 'err');
+      const mode = $q('#ccMode').value, mp = {}; el.querySelectorAll('[data-mt]').forEach(x => mp[x.dataset.mt] = x.value);
+      const names = ids.map(i => (cls.find(c => c.id === i) || {}).name).join('، ');
+      if (!(await A.confirmBox(`سيُستبدل ${doH ? 'توزيع الحصص' : ''}${doH && doT ? ' و' : ''}${doT ? 'إسناد المعلمين' : ''} في: <b>${esc(names)}</b>.`, 'نسخ', true))) return;
+      ids.forEach(t => {
+        if (doH) P.hours[t] = cloneO(P.hours[sid]);
+        if (doT) { const base = cloneO(P.teachers[sid]); const out = {}; Object.entries(base).forEach(([sub, tid]) => { if (doH ? !H(t, sub) : false) return; const v = mode === 'none' ? '' : mode === 'map' ? (tid in mp ? mp[tid] : tid) : tid; if (v) out[sub] = v; }); P.teachers[t] = out; }
+      });
+      m.close(); touch(); A.toast(`نُسخ التوزيع إلى ${AR(ids.length)} فصل`, 'ok'); redraw();
+    };
+  };
+  const copyBar = (redraw) => `<div class="row" style="gap:8px;margin:10px 0;align-items:center;flex-wrap:wrap"><button class="btn ghost sm" id="plCc">نسخ توزيع فصل إلى فصل</button><label class="chk small" title="عند تعديل حصص فصل تُقترح عليك الفصول الأخرى من الصف نفسه"><input type="checkbox" id="plSug" ${A.LS.get('pl_sug') === '0' ? '' : 'checked'}> اقترح تطبيق تعديلي على فصول الصف نفسه</label></div>`;
+  const bindCopyBar = (box, redraw) => { const b = $('#plCc', box); if (b) b.onclick = () => copyClassDialog(redraw); const g = $('#plSug', box); if (g) g.onchange = () => A.LS.set('pl_sug', g.checked ? '1' : '0'); };
+  const suggestSame = (box, i, redraw) => {
+    if (A.LS.get('pl_sug') === '0') return;
+    const c = i.dataset.c, sub = i.dataset.s, n = H(c, sub), sibs = sibsOf(c).filter(x => H(x.id, sub) !== n && (n ? true : H(x.id, sub) > 0));
+    const old = $('#plSugBar', box); if (old) old.remove(); if (!sibs.length) return;
+    const bar = document.createElement('div'); bar.id = 'plSugBar'; bar.className = 'sec-box'; bar.setAttribute('role', 'status'); bar.style.cssText = 'margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+    bar.innerHTML = `<span>غيّرت <b>${esc(sName(sub))}</b> في ${esc((secClasses().find(x => x.id === c) || {}).name)} إلى ${AR(n)}. تطبيق نفس التعديل على: <b>${sibs.map(x => esc(x.name)).join('، ')}</b>؟</span><button class="btn ok sm" id="sgY">طبّق</button><button class="btn ghost sm" id="sgN">تجاهل</button>`;
+    box.insertBefore(bar, box.firstChild);
+    $('#sgN', bar).onclick = () => bar.remove();
+    $('#sgY', bar).onclick = () => { sibs.forEach(x => { (P.hours[x.id] = P.hours[x.id] || {})[sub] = n; if (!n) delete P.hours[x.id][sub]; }); touch(); A.toast(`طُبّق على ${AR(sibs.length)} فصل`, 'ok'); redraw(); };
+  };
+
   async function load() {
     const r = (await api.list('section_plans', { section_id: S.sectionId }))[0];
     P = Object.assign(blank(), r ? r.data : {}); PSEC = S.sectionId; dirty = false; lastGen = null;
@@ -122,7 +172,7 @@
   function tHours(box, root) {
     const cls = secClasses(), subs = allSubs(), c0 = cap();
     if (!subs.length) { box.innerHTML = A.emptyBox('لا توجد مواد في التوزيع بعد', 'أضف مادة، أو الصق جدولاً من Excel، أو استورد توزيع القسم العالمي الجاهز.'); return; }
-    box.innerHTML = `<div class="scroll pl-wrap"><table class="tbl pl-t"><thead>${head()}</thead><tbody>
+    box.innerHTML = copyBar() + `<div class="scroll pl-wrap"><table class="tbl pl-t"><thead>${head()}</thead><tbody>
       ${cls.map(c => { const t = rowTot(c.id); return `<tr><th class="pl-c">${esc(c.name)}</th>${P.groups.filter(g => g.subs.length).flatMap(g => g.subs.map(s => `<td><input class="pl-in" inputmode="numeric" data-c="${c.id}" data-s="${s}" value="${H(c.id, s) || ''}" aria-label="${esc(c.name)} — ${esc(sName(s))}"></td>`)).join('')}<td class="pl-tot ${t === c0 ? 'ok' : t > c0 ? 'bad' : 'warn'}" data-rt="${c.id}">${AR(t)}</td></tr>`; }).join('')}
       <tr class="pl-sum"><th class="pl-c">المجموع</th>${P.groups.filter(g => g.subs.length).flatMap(g => g.subs.map(s => `<td data-ct="${s}">${AR(colTot(s))}</td>`)).join('')}<td>${AR(cls.reduce((a, c) => a + rowTot(c.id), 0))}</td></tr></tbody></table></div>
       <p class="small muted" style="margin-top:8px">الأخضر = مكتمل (${AR(c0)})، البرتقالي = أقل (تبقى حصص فارغة)، الأحمر = أكثر من سعة الأسبوع. التعديلات تُحفظ تلقائياً.</p>`;
@@ -132,6 +182,8 @@
       const t = rowTot(i.dataset.c), td = $(`[data-rt="${i.dataset.c}"]`, box); td.textContent = AR(t); td.className = 'pl-tot ' + (t === c0 ? 'ok' : t > c0 ? 'bad' : 'warn');
       const ct = $(`[data-ct="${i.dataset.s}"]`, box); if (ct) ct.textContent = AR(colTot(i.dataset.s)); touch();
     });
+    bindCopyBar(box, () => tHours(box, root));
+    $$('.pl-in', box).forEach(i => i.onchange = () => suggestSame(box, i, () => tHours(box, root)));
     $$('.pl-in', box).forEach(i => i.onkeydown = e => { if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return; e.preventDefault(); const L = $$(`.pl-in[data-s="${i.dataset.s}"]`, box), k = L.indexOf(i) + (e.key === 'ArrowUp' ? -1 : 1); if (L[k]) L[k].focus(); });
     bindHead(box, root);
   }
@@ -246,11 +298,12 @@
     if (!G.length) { box.innerHTML = A.emptyBox('أضف المواد والحصص أولاً'); return; }
     const staff = S.staff.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
     const opts = sel => `<option value="">—</option>` + staff.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('');
-    box.innerHTML = `<div class="row" style="gap:8px;margin:10px 0"><span class="small muted">اختر معلماً لكل مادة في كل فصل. لتعيين معلم لمادة في كل الفصول دفعة واحدة:</span>
+    box.innerHTML = copyBar() + `<div class="row" style="gap:8px;margin:10px 0"><span class="small muted">اختر معلماً لكل مادة في كل فصل. لتعيين معلم لمادة في كل الفصول دفعة واحدة:</span>
         <select class="in" id="bS" style="max-width:200px">${allSubs().map(s => `<option value="${s}">${esc(sName(s))}</option>`).join('')}</select><select class="in" id="bT" style="max-width:220px">${opts('')}</select><button class="btn ghost sm" id="bGo">تعيين للكل</button></div>
       <div class="scroll pl-wrap"><table class="tbl pl-t pl-tt"><thead>${head()}</thead><tbody>
       ${cls.map(c => `<tr><th class="pl-c">${esc(c.name)}</th>${G.flatMap(g => g.subs.map(s => H(c.id, s) ? `<td><select class="pl-sel ${T(c.id, s) ? '' : 'empty'}" data-c="${c.id}" data-s="${s}" aria-label="${esc(c.name)} — ${esc(sName(s))}">${opts(T(c.id, s))}</select><span class="pl-h">${AR(H(c.id, s))}</span></td>` : '<td class="faint">·</td>')).join('')}<td></td></tr>`).join('')}</tbody></table></div>`;
     $$('.pl-sel', box).forEach(x => x.onchange = () => { (P.teachers[x.dataset.c] = P.teachers[x.dataset.c] || {})[x.dataset.s] = x.value; if (!x.value) delete P.teachers[x.dataset.c][x.dataset.s]; x.classList.toggle('empty', !x.value); touch(); });
+    bindCopyBar(box, () => tTeach(box, root));
     $('#bGo', box).onclick = () => { const s = $('#bS', box).value, t = $('#bT', box).value; cls.forEach(c => { if (H(c.id, s)) { (P.teachers[c.id] = P.teachers[c.id] || {})[s] = t; if (!t) delete P.teachers[c.id][s]; } }); touch(); V.plan(root); };
     bindHead(box, root);
   }

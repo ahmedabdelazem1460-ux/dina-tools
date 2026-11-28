@@ -58,7 +58,7 @@ const W = [375, 768, 1440];
   // جدول الاختبارات
   await p.click('[data-tb="sched"]'); await p.waitForTimeout(300);
   await p.click('#hAdd'); await p.waitForTimeout(200); await p.fill('[data-i="0"][data-k="d"]', '2026-12-06'); await p.press('[data-i="0"][data-k="d"]', 'Tab'); await p.waitForTimeout(200);
-  await p.fill('[data-i="0"][data-k="subj"]', 'الرياضيات'); await p.press('[data-i="0"][data-k="subj"]', 'Tab');
+  await p.selectOption('[data-i="0"][data-sub]', { index: 1 }); await p.waitForTimeout(150);
   await p.click('[data-dup="0"]'); await p.waitForTimeout(200); ok('schedRows', await p.$$eval('[data-del]', L => L.length)); ok('dayName', await p.$eval('.lj-sched tbody tr td:nth-child(2)', x => x.textContent));
   // رابط أولياء الأمور + حفظ
   await p.click('[data-tb="share"]'); await p.waitForTimeout(300);

@@ -114,7 +114,7 @@
   V.slides = async function (root) {
     root.innerHTML = '<div class="card"><div class="spinner"></div></div>';
     const all = await decks(); const me = S.me.id; const mine = all.filter(d => d.owner === me || (DEMO && !d.owner)), sh = all.filter(d => !mine.includes(d) && d.shared);
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>العروض التقديمية</h2><p class="sub" style="margin:2px 0 0">حوّل بنك الأسئلة أو أي درس/ملف إلى عرض احترافي بهوية مشتقة من دينا، واعرضه بملء الشاشة مع السؤال اللحظي، أو صدّره PowerPoint وPDF.</p></div><button class="btn" id="slNew">${A.I.plus || '+'} عرض جديد</button></div>
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>العروض التقديمية</h2><p class="sub" style="margin:2px 0 0">حوّل بنك الأسئلة أو أي درس/ملف إلى عرض احترافي بهوية المدرسة، واعرضه بملء الشاشة مع السؤال اللحظي، أو صدّره PowerPoint وPDF.</p></div><button class="btn" id="slNew">${A.I.plus || '+'} عرض جديد</button></div>
       <div class="sl-grid">${mine.map(d => card(d)).join('') || A.emptyBox('لا عروض بعد', 'ابدأ بـ«عرض جديد» من بنك الأسئلة أو من نص أو ملف.')}</div>
       ${sh.length ? `<h3 style="margin-top:16px">مشاركة من الزملاء</h3><div class="sl-grid">${sh.map(d => card(d, true)).join('')}</div>` : ''}</div>`;
     const reload = () => V.slides(root);

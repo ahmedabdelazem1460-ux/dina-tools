@@ -25,7 +25,7 @@
   };
   const mxTable = (M, f) => `<div class="scroll" style="margin-top:6px"><table class="tbl bl-mx" style="font-size:13px"><thead><tr><th>الحصة</th>${M.cols.map((c, k) => `<th class="cat">الفئة ${AR(k + 1)}<div class="small" style="font-weight:400;opacity:.85">${esc(shortCls(c.classes))}</div></th>`).join('')}</tr></thead><tbody>${M.rows.map(r => `<tr${r.k === 'b' ? ' style="background:#EEF7E6"' : ''}><th style="white-space:nowrap">${r.k === 'p' ? 'الحصة ' + (PER[r.i] || AR(r.i + 1)) : `${brIco(r)} ${esc(r.label.trim())}`}</th>${r.cells.map(c => `<td style="white-space:nowrap;text-align:center">${c ? rng(c, f) : '<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}<tr style="font-weight:800"><th>✓ نهاية اليوم</th>${M.cols.map(c => `<td style="text-align:center">${f(c.end)}</td>`).join('')}</tr></tbody></table></div>`;
   const dayView = (pl, f) => { const M = dayMx(pl); return M ? mxTable(M, f) : stripOne(pl.items, f); };
-  const DEF_FOOT = 'رحلتهم الكبرى... تبدأ من هنا', DEF_TITLE = 'الجدول الزمني لليوم الدراسي';
+  const DEF_FOOT = (window.DinaBrand ? DinaBrand.slogan() : 'رحلتهم الكبرى... تبدأ من هنا'), DEF_TITLE = 'الجدول الزمني لليوم الدراسي';
   const defSched = (name) => ({ id: uid(), name: name || 'الجدول الأساسي', tag: '', title: DEF_TITLE, foot: DEF_FOOT, start: '07:00', dur: 45, pass: 0, show: true, h24: false, perDur: {}, breaks: [{ id: uid(), after: 3, dur: 20, label: 'الفسحة', classes: [] }] });
   const norm = raw => {
     const b = JSON.parse(JSON.stringify(raw || {}));

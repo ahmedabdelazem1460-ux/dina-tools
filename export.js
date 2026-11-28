@@ -122,11 +122,12 @@ body.ink .topbar{background:#fff;border-bottom:3px solid #3AB1DB}
     return `<td class="en ${cls}" dir="ltr" ${st}>${withLinks(s, esc)}</td>`;
   };
   const txt = s => { s = clean(s); return !s ? '' : hasAr(s) ? withLinks(s, x => esc(AR(x))) : `<span class="en" dir="ltr">${withLinks(s, esc)}</span>`; };
+  const LOGO = () => (window.DinaBrand && !window.DinaBrand.isDina()) ? window.DinaBrand.logoOf('logo') : 'assets/logo.svg';
   const footer = t => `<div class="footline"></div><div class="foot"><div class="r">${t}</div>` +
-    `<div class="l"><span style="letter-spacing:3px">Dinaaedu</span>&#160;&#160;&#160;&#160;${TPL.PHONE} <span style="letter-spacing:1px">920035881</span></div></div>`;
+    `<div class="l">${(window.DinaBrand && !window.DinaBrand.isDina()) ? esc(window.DinaBrand.contactLine() || '') : `<span style="letter-spacing:3px">Dinaaedu</span>&#160;&#160;&#160;&#160;${TPL.PHONE} <span style="letter-spacing:1px">920035881</span>`}</div></div>`;
   const header = (week, info, land) => `<div class="topbar"></div><div class="hd1">الخطة الأسبوعية</div>` +
     `<div class="hd2">الأسبوع ${esc(week.word)} · ${esc(info.name)}</div>` +
-    `<img class="abs" src="assets/logo.svg" style="top:${land ? 20 : 26}px;left:40px;width:${land ? 130 : 150}px">` +
+    `<img class="abs" src="${LOGO()}" style="top:${land ? 20 : 26}px;left:40px;width:${land ? 130 : 150}px">` +
     `<div class="rule"></div>`;
   const pageFooter = (week, land) => (land ? '' : quad('position:absolute;bottom:92px;left:46px;width:30px;height:30px') +
     pin('position:absolute;bottom:86px;right:44px;width:44px;height:44px') + dots('position:absolute;bottom:96px;left:90px;width:33px;height:23px')) +
@@ -141,7 +142,7 @@ body.ink .topbar{background:#fff;border-bottom:3px solid #3AB1DB}
     p.push(star('position:absolute;top:150px;left:150px;width:28px;height:28px'));
     p.push(quad('position:absolute;top:58px;right:62px;width:34px;height:34px'));
     p.push(dots('position:absolute;top:112px;right:54px;width:44px;height:30px'));
-    p.push(`<img class="abs" src="assets/logo.svg" style="top:${y.logo}px;left:${(W - 270) / 2}px;width:270px">`);
+    p.push(`<img class="abs" src="${LOGO()}" style="top:${y.logo}px;left:${(W - 270) / 2}px;width:270px">`);
     p.push(`<div class="ctitle" style="top:${y.title}px">الخطة الأسبوعية</div>`);
     p.push(`<div class="cdiv" style="top:${y.div}px"><span></span>&#160;&#160;` + star('width:16px;height:16px;vertical-align:middle', SKY, SKY, 0) + '&#160;&#160;<span></span></div>');
     p.push(`<div class="csub" style="top:${y.sub}px">${esc(week.term)}</div>`);
@@ -182,7 +183,7 @@ body.band .foot{background:#082B5A;color:#fff;border-top:0;height:56px}
     p.push(pin(`position:absolute;top:${land ? 250 : 300}px;right:${land ? 120 : 80}px;width:46px;height:46px`));
     p.push(star(`position:absolute;bottom:${land ? 100 : 150}px;left:${land ? 60 : 30}px;width:${land ? 110 : 130}px;height:${land ? 110 : 130}px`, '#ffffff', NAVY, 1.4));
     p.push(quad(`position:absolute;top:${land ? 110 : 120}px;left:${land ? 90 : 70}px;width:34px;height:34px`));
-    p.push(`<img class="abs" src="assets/logo.svg" style="top:${y.logo}px;left:${(W - 250) / 2}px;width:250px">`);
+    p.push(`<img class="abs" src="${LOGO()}" style="top:${y.logo}px;left:${(W - 250) / 2}px;width:250px">`);
     p.push(`<div class="ttl" style="top:${y.title}px">الخطة الأسبوعية</div><div class="sub" style="top:${y.sub}px">${esc(week.term)}</div>`);
     const flds = [['الأسبوع', `${esc(week.word)}&#160;&#160;<span style="font-size:16px;font-weight:500">${iso(week.dates[0])} : ${iso(week.dates[week.dates.length - 1])}</span>`], ['المرحلة', esc(info.stage || '')], ['الصف', esc(info.grade_word || '')], ['الفصل', esc(info.class_label || info.name || '')]];
     p.push(`<div class="flds" style="top:${y.f}px;width:${fw}px">` + flds.map(([l, v]) => `<div class="pf"><div class="pl">${l}</div><div class="pv">${v}</div></div>`).join('') + '</div>');

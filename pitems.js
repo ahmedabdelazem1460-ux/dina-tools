@@ -20,7 +20,8 @@
       { k: 'events', n: 'فعاليات ومناسبات', ic: '📅', c: '#3AB1DB', on: true },
     ],
   };
-  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; return o; };
+  const ENCCAT = { k: 'enc', n: 'موسوعة دينا', ic: '🎓', c: '#082B5A', on: true };
+  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; return o; };
   const catOf = (cfg, k) => cfg.cats.find(x => x.k === k) || { k, n: 'أخرى', ic: '📌', c: '#4D6A8F', on: true };
   const ext = n => (String(n || '').split('?')[0].split('.').pop() || '').toLowerCase();
   const FI = { pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙', zip: '🗜️', mp3: '🎧', m4a: '🎧', mp4: '🎬' };
@@ -57,6 +58,11 @@
 .pi-btn.pri{background:#082B5A;border-color:#082B5A;color:#fff}.pi-btn.ok{background:#2E8B57;border-color:#2E8B57;color:#fff}
 .pi-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .pi-imgs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid #E1E9F4;cursor:zoom-in;background:#EEF3FA}
+.pi-enc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.pi-ec{border-radius:18px;background:linear-gradient(165deg,#EAF5FC,#fff 60%);border:1px solid #CFE3F3;box-shadow:0 10px 22px -16px rgba(8,43,90,.6);overflow:hidden;display:flex;flex-direction:column}
+.pi-ec .e{font-size:34px;padding:12px 12px 0}.pi-ec b{display:block;padding:2px 12px 8px;color:#082B5A;font-size:15px;line-height:1.5}
+.pi-ec a{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:auto;background:#082B5A;color:#fff;font-weight:800;font-size:13px;text-decoration:none;padding:6px 8px;text-align:center}
+.pi-ec a+a{background:#005499;margin-top:0}.pi-ec a:focus-visible{outline:3px solid #3AB1DB;outline-offset:-3px}
 .pi-vid{position:relative;border-radius:12px;overflow:hidden;background:#0b1f3a;aspect-ratio:16/9}
 .pi-vid iframe,.pi-vid video{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pi-vid button{position:absolute;inset:0;border:0;background:#0b1f3a center/cover;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;display:grid;place-items:center}
@@ -128,6 +134,10 @@
     if (isImg) return `<div class="pi-imgs"><img src="${esc(u)}" alt="${esc(a.name || '')}" loading="lazy" data-lb="${esc(u)}"></div>`;
     return `<div class="pi-a"><span class="pi-fi">${FI[e] || '📄'}</span><span class="pi-n">${esc(a.name || 'ملف')}<small>${esc([e.toUpperCase(), size(a.size)].filter(Boolean).join(' · '))}</small></span><a class="pi-btn pri" href="${esc(u)}" target="_blank" rel="noopener">عرض</a>${dl ? `<a class="pi-btn" href="${esc(u)}" download="${esc(a.name || '')}" target="_blank" rel="noopener">تنزيل</a>` : ''}</div>`;
   }
+  function encCard(it) { const a = (it.att || []).filter(x => safe(x.url)); return `<div class="pi-ec" data-pi="${esc(it.id)}"><div class="e" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><b>${esc(it.title)}</b>${a.map(x => `<a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.name || 'فتح')}</a>`).join('')}</div>`; }
+  // يجمع بنود الموسوعة المتتالية في شبكة بطاقات ويعرض البقية بالشكل المعتاد
+  function listHtml(arr, cfg, n0) { let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
+    arr.forEach(it => { if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
   function itemHtml(it, cfg, open) {
     const c = catOf(cfg, it.cat), att = it.att || [];
     const meta = [it.pinned ? '<span class="pi-pin">مثبّت</span>' : '', cfg.subject && it.subject ? `<span>${esc(it.subject)}</span>` : '', it.week ? `<span>الأسبوع ${esc(it.week)}</span>` : '',
@@ -147,8 +157,8 @@
     const sel = o.cat && used.some(c => c.k === o.cat) ? o.cat : 'all';
     let n = 0; const one = c => items.filter(i => c.k === '__' ? !cfg.cats.some(x => x.k === i.cat) : i.cat === c.k);
     const body = cfg.layout === 'tabs'
-      ? (sel === 'all' ? items : one(used.find(c => c.k === sel))).map(it => itemHtml(it, cfg, n++ < (+cfg.openN || 0))).join('')
-      : used.map(c => `<div class="pi-cat" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)} <span style="font-weight:500;color:#5F7896">(${AR(one(c).length)})</span></div>${one(c).map(it => itemHtml(it, cfg, n++ < (+cfg.openN || 0))).join('')}`).join('');
+      ? listHtml(sel === 'all' ? items : one(used.find(c => c.k === sel)), cfg)
+      : used.map(c => `<div class="pi-cat" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)} <span style="font-weight:500;color:#5F7896">(${AR(one(c).length)})</span></div>${listHtml(one(c), cfg)}`).join('');
     return `<section class="pi-wrap" aria-label="${esc(cfg.title)}"><div class="pi-hd"><h3>${esc(cfg.title)} <span style="font-weight:500;font-size:14px;color:#5F7896">(${AR(items.length)})</span></h3></div>
       ${cfg.layout === 'tabs' && used.length > 1 ? `<div class="pi-chips" role="group" aria-label="تصفية حسب النوع"><button type="button" data-pc="all" aria-pressed="${sel === 'all'}">الكل</button>${used.map(c => `<button type="button" data-pc="${esc(c.k)}" aria-pressed="${sel === c.k}" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)}</button>`).join('')}</div>` : ''}${body}</section>`;
   }

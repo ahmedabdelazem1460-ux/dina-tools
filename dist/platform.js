@@ -4875,7 +4875,8 @@ ${S.me.full_name}`;
       { k: 'events', n: 'فعاليات ومناسبات', ic: '📅', c: '#3AB1DB', on: true },
     ],
   };
-  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; return o; };
+  const ENCCAT = { k: 'enc', n: 'موسوعة دينا', ic: '🎓', c: '#082B5A', on: true };
+  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; return o; };
   const catOf = (cfg, k) => cfg.cats.find(x => x.k === k) || { k, n: 'أخرى', ic: '📌', c: '#4D6A8F', on: true };
   const ext = n => (String(n || '').split('?')[0].split('.').pop() || '').toLowerCase();
   const FI = { pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙', zip: '🗜️', mp3: '🎧', m4a: '🎧', mp4: '🎬' };
@@ -4912,6 +4913,11 @@ ${S.me.full_name}`;
 .pi-btn.pri{background:#082B5A;border-color:#082B5A;color:#fff}.pi-btn.ok{background:#2E8B57;border-color:#2E8B57;color:#fff}
 .pi-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .pi-imgs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid #E1E9F4;cursor:zoom-in;background:#EEF3FA}
+.pi-enc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.pi-ec{border-radius:18px;background:linear-gradient(165deg,#EAF5FC,#fff 60%);border:1px solid #CFE3F3;box-shadow:0 10px 22px -16px rgba(8,43,90,.6);overflow:hidden;display:flex;flex-direction:column}
+.pi-ec .e{font-size:34px;padding:12px 12px 0}.pi-ec b{display:block;padding:2px 12px 8px;color:#082B5A;font-size:15px;line-height:1.5}
+.pi-ec a{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:auto;background:#082B5A;color:#fff;font-weight:800;font-size:13px;text-decoration:none;padding:6px 8px;text-align:center}
+.pi-ec a+a{background:#005499;margin-top:0}.pi-ec a:focus-visible{outline:3px solid #3AB1DB;outline-offset:-3px}
 .pi-vid{position:relative;border-radius:12px;overflow:hidden;background:#0b1f3a;aspect-ratio:16/9}
 .pi-vid iframe,.pi-vid video{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pi-vid button{position:absolute;inset:0;border:0;background:#0b1f3a center/cover;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;display:grid;place-items:center}
@@ -4983,6 +4989,10 @@ ${S.me.full_name}`;
     if (isImg) return `<div class="pi-imgs"><img src="${esc(u)}" alt="${esc(a.name || '')}" loading="lazy" data-lb="${esc(u)}"></div>`;
     return `<div class="pi-a"><span class="pi-fi">${FI[e] || '📄'}</span><span class="pi-n">${esc(a.name || 'ملف')}<small>${esc([e.toUpperCase(), size(a.size)].filter(Boolean).join(' · '))}</small></span><a class="pi-btn pri" href="${esc(u)}" target="_blank" rel="noopener">عرض</a>${dl ? `<a class="pi-btn" href="${esc(u)}" download="${esc(a.name || '')}" target="_blank" rel="noopener">تنزيل</a>` : ''}</div>`;
   }
+  function encCard(it) { const a = (it.att || []).filter(x => safe(x.url)); return `<div class="pi-ec" data-pi="${esc(it.id)}"><div class="e" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><b>${esc(it.title)}</b>${a.map(x => `<a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.name || 'فتح')}</a>`).join('')}</div>`; }
+  // يجمع بنود الموسوعة المتتالية في شبكة بطاقات ويعرض البقية بالشكل المعتاد
+  function listHtml(arr, cfg, n0) { let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
+    arr.forEach(it => { if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
   function itemHtml(it, cfg, open) {
     const c = catOf(cfg, it.cat), att = it.att || [];
     const meta = [it.pinned ? '<span class="pi-pin">مثبّت</span>' : '', cfg.subject && it.subject ? `<span>${esc(it.subject)}</span>` : '', it.week ? `<span>الأسبوع ${esc(it.week)}</span>` : '',
@@ -5002,8 +5012,8 @@ ${S.me.full_name}`;
     const sel = o.cat && used.some(c => c.k === o.cat) ? o.cat : 'all';
     let n = 0; const one = c => items.filter(i => c.k === '__' ? !cfg.cats.some(x => x.k === i.cat) : i.cat === c.k);
     const body = cfg.layout === 'tabs'
-      ? (sel === 'all' ? items : one(used.find(c => c.k === sel))).map(it => itemHtml(it, cfg, n++ < (+cfg.openN || 0))).join('')
-      : used.map(c => `<div class="pi-cat" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)} <span style="font-weight:500;color:#5F7896">(${AR(one(c).length)})</span></div>${one(c).map(it => itemHtml(it, cfg, n++ < (+cfg.openN || 0))).join('')}`).join('');
+      ? listHtml(sel === 'all' ? items : one(used.find(c => c.k === sel)), cfg)
+      : used.map(c => `<div class="pi-cat" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)} <span style="font-weight:500;color:#5F7896">(${AR(one(c).length)})</span></div>${listHtml(one(c), cfg)}`).join('');
     return `<section class="pi-wrap" aria-label="${esc(cfg.title)}"><div class="pi-hd"><h3>${esc(cfg.title)} <span style="font-weight:500;font-size:14px;color:#5F7896">(${AR(items.length)})</span></h3></div>
       ${cfg.layout === 'tabs' && used.length > 1 ? `<div class="pi-chips" role="group" aria-label="تصفية حسب النوع"><button type="button" data-pc="all" aria-pressed="${sel === 'all'}">الكل</button>${used.map(c => `<button type="button" data-pc="${esc(c.k)}" aria-pressed="${sel === c.k}" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)}</button>`).join('')}</div>` : ''}${body}</section>`;
   }
@@ -5378,6 +5388,79 @@ ${S.me.full_name}`;
   };
 })();
 }catch(e){console.error('[dina] src/plan/parent-items.js',e)}
+
+/* ==== src/plan/encyclopedia.js ==== */
+;try{
+/* منصة دينا — «موسوعة دينا التعليمية»: بنوك أسئلة ومراجعات محلولة وغير محلولة لكل صف ومادة (روابط مجلدات Google Drive).
+   لا رفع ملفات ولا استهلاك: تُخزَّن الروابط فقط كبنود في parent_items (الفئة enc) فتظهر لأولياء الأمور في «خطط أبنائي» وبوابة ولي الأمر
+   بتصميم البطاقات (pitems.js). الإدارة: المالك أو من مُنح «بنود أولياء الأمور» (pitems). الصفحة V.enc: استيراد من الملف الأصلي، تعديل الروابط، إخفاء، حذف، إضافة. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, api, $, $$, esc } = A; const AR = A.AR || (n => String(n));
+  const own = () => !!(S.me && S.me.is_owner);
+  const can = () => own() || (A.hasModule && A.hasModule('pitems') && !!(A.tfeat && A.tfeat('pitems')));
+  const NK = s => (A.normKey ? A.normKey(s || '') : String(s || '').trim());
+  const DR = id => 'https://drive.google.com/drive/folders/' + id;
+  const DATA = [{"gw": "الرابع", "st": "ابتدائ", "g": "الرابع الابتدائي", "s": [["اللغة الإنجليزية", "1X1TzN6jChcEYTyxtRALfdEm0uRJzh2HU"], ["العلوم", "1wpuPcKyyKZAN_1WUKQLCP458oRnwVBoy"], ["لغتي", "1GvPN_DsPxxMmTothkHaGfMzX-o-jbgbx"], ["الرياضيات", "1GpbA5r0lB5xOtVoCv35M18pKo-EMQmwE"], ["المهارات الحياتية", "1nAlUUAdQxcHVHCburrMn8nY6C9puPAFk"], ["المهارات الرقمية", "1V0OMXutVuUglcGzWgVzKBDV1ldba3O-h"], ["الدراسات الإسلامية", "1_reZFydgC2oYqroLRVB80aieogNQSfCt"], ["الدراسات الاجتماعية", "1k1WPldhsljhwKOYpDT_tfm3GIAi_Qd-C"]]}, {"gw": "الخامس", "st": "ابتدائ", "g": "الخامس الابتدائي", "s": [["اللغة الإنجليزية", "1NjYc9SxDSgnMBArjmw51wp6UFy0vnFAZ"], ["العلوم", "1m7Vzniw-8SwEVlemMB_CxiFbVFavvMkG"], ["لغتي", "1GAhtgWoym0pmCeLK2D0nOWFt99gIok4D"], ["الرياضيات", "15DVusDEZpReSDh7eOaYTLl-I4WhvQ4wC"], ["المهارات الحياتية", "1K6I9ihibGZ_y1WEnV6n-elmCOWdn3sPX"], ["المهارات الرقمية", "1RIK1lxDHMjFxFL5iF6a_UJ2223iPolxg"], ["الدراسات الإسلامية", "1gh4FHi_IIc2sMpT67w27Oxm03lkSdQ-l"], ["الدراسات الاجتماعية", "1MNJh1jNGYa3ga0t3GTz2dTN9K__VqJWk"]]}, {"gw": "السادس", "st": "ابتدائ", "g": "السادس الابتدائي", "s": [["اللغة الإنجليزية", "1b-resf-Irs-L3RNH5nEaMToKZOEgApeO"], ["العلوم", "11s7cqcnRgXcBWLb8rcihCgi3kVjl9zf7"], ["لغتي", "1YQzDK8Oy3RPrEaGGDU3jhN_k0OUcVQXY"], ["الرياضيات", "1X1Qfb1SM4FwQGcnhHeO97iSSmNAiBx2e"], ["المهارات الحياتية", "1i3Qi4K4RNFzg17qnvIUxDganjWH2q90y"], ["المهارات الرقمية", "1mqGi7bEn85NH7y2NrMHfgccnu7m5NfO3"], ["الدراسات الإسلامية", "1fsjH4NPzI_mB2rb7vd4aJEBsIDR4l_QI"], ["الدراسات الاجتماعية", "1LjdD2W4Odkhm-OVg1oECvvzuAqSh8Qtk"]]}, {"gw": "الأول", "st": "متوسط", "g": "الأول المتوسط", "s": [["اللغة الإنجليزية", "10Dxh7ZP8ml4v0rhC9X3iSnPVlvTXZehU"], ["العلوم", "1G_cs6IZ9yolIIJe6hbIGrUBp-f2FtTIT"], ["لغتي", "1Ztm8fpqm4S0xnSFNavVTXHVn5LbuppyW"], ["الرياضيات", "1MaZ1ozAbkRuXlv7EeMHBzkjuwxaUvgWO"], ["المهارات الحياتية", "11mo5ROs-iB2gLp1vn8lRbvdjbsPO6Spo"], ["المهارات الرقمية", "1vUIjVZh3BDLVeQjk5WVzf6szvpeM5yDc"], ["الدراسات الإسلامية", "1bkxVRMYgrRKXiNLNHB3X8TjPdxSPMQ4c"], ["الدراسات الاجتماعية", "19BMzOOjZ0aJvxi_egstks3YnaWDqWv2F"]]}, {"gw": "الثاني", "st": "متوسط", "g": "الثاني المتوسط", "s": [["اللغة الإنجليزية", "1k5V_l4K2rDgeuSpm1yG2ujXWwl1HjvAk"], ["العلوم", "1fL5z1QcXZVb5jMO0ca6EqyvTtaXiK1qH"], ["لغتي", "1YAxbpsTS0AjchqHW_Yj_popFMt-6xgV5"], ["الرياضيات", "11lPv33bJg7MrUZFPowtjFr0kdB18Bh0x"], ["المهارات الحياتية", "1eWlKT438eBmMkg1u6ek5tztsa3ErnVaX"], ["المهارات الرقمية", "1s-CiM2_c4sapNfjWCZVMp9MYlcx0xfXf"], ["الدراسات الإسلامية", "1L-jVg7Qy96n22Nsr-_liQ1fNmI_sLSzB"], ["الدراسات الاجتماعية", "1nA9wSWyyoPZa5ZA1a86JtIO_-VQ2_rNq"]]}, {"gw": "الأول", "st": "ثانو", "g": "الأول الثانوي", "s": [["اللغة الإنجليزية", "1d3bVC9NrAq04C4BieHVCxI_Hz2LBycwz"], ["الأحياء", "1LUdWwn8n8nRwQx2B3CXhOODqQUWoQaJ5"], ["الكفايات اللغوية", "1PMC4uIYPG4h1GtdAD-SePpB2866f10oV"], ["الرياضيات", "1JCdmt0c1Xkvx6FkZOUsdMHcLrvpj2R1g"], ["التفكير الناقد", "1dMD3pATvnrK4QtiplaoBbzwhZwdMSoZa"], ["التقنية الرقمية", "1RykpoWGjxQ4Jfff1aTsuoM66kocAJsW-"], ["الدراسات الإسلامية", "1h02XDor2RkFgyZMWVB7AE_0oHLByd6Vj"], ["الكيمياء", "1rhF2zW4rvSjfSUEBKFp4VPAJUNIByVDs"]]}, {"gw": "الثاني", "st": "ثانو", "g": "الثاني الثانوي", "s": [["اللغة الإنجليزية", "15VzFmN_2j8GKRVeJ-ug14260s3SKJ56g"], ["الأحياء", "1-eAFkNpSuoJgWs-h398E3wGCSsSoXKVV"], ["الكفايات اللغوية", "1gRYdi3VKv8DF-uAYumLMhvwlN9KNI2Km"], ["الرياضيات", "1iDPNbxCEEhbdNn7U5p-00ubi6a6NstI_"], ["التاريخ", "1J-pmB0EpQ54L_hz_KQTXLvrxHdBuU67i"], ["الفيزياء", "11zZbw4lDGt6ljW5eyx6ioCeQZoB4jtmU"], ["الكيمياء", "1gy-kJGzIyci6RrjD5Z8i9iYTUMfc3xhX"]]}, {"gw": "الثالث", "st": "ثانو", "g": "الثالث الثانوي", "s": [["اللغة الإنجليزية", "1IPyc4TLkqz9JdIVgX4EnbZ0w7WP9OYeQ"], ["علم الأرض والفضاء", "1JHuvq2mf6rpD9rZRfztw-i5Aaeg6wUX8"], ["البحث ومصادر المعلومات", "1pENzkk8bkfUqMBvjldhOtA9vd9ni-jac"], ["الرياضيات", "14EOT-RCIw8Cl6k_t6qzr3QB6lFr1zSkS"], ["المهارات الإدارية", "1JJnsRWZo1WdqRwzxOGlXtR5zli0maKvi"], ["التقنية الرقمية", "1ON_QLquErZvn8prW3fbLVARKxHT501Zc"], ["الفيزياء", "17LnqpDdnPg57VznyFiI9vXNoh9vn4Bhk"], ["الكيمياء", "1SBwUx9AjzdjH9Ny8rRUwYwJ1Uq1sawqE"]]}];
+  const IC = { 'اللغة الإنجليزية': '🇬🇧', 'العلوم': '🔬', 'لغتي': '✍️', 'الرياضيات': '🧮', 'المهارات الحياتية': '💡', 'المهارات الرقمية': '💻', 'الدراسات الإسلامية': '🕌', 'الدراسات الاجتماعية': '🧭', 'الأحياء': '🧬', 'الكفايات اللغوية': '📖', 'التفكير الناقد': '🧩', 'التقنية الرقمية': '🖥️', 'الكيمياء': '⚗️', 'التاريخ': '🏛️', 'الفيزياء': '⚛️', 'علم الأرض والفضاء': '🪐', 'البحث ومصادر المعلومات': '🔎', 'المهارات الإدارية': '📊' };
+  A.I.enc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-5.5"/></svg>';
+  if (A.NAV && !A.NAV.some(n => n[0] === 'enc')) { const i = A.NAV.findIndex(n => n[0] === 'pitems'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['enc', 'موسوعة دينا', () => can()]); }
+  if (!document.getElementById('enc-css')) { const s = document.createElement('style'); s.id = 'enc-css'; s.textContent = `
+    .enc-g{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.enc-g button{border:2px solid #DCE7F3;background:#fff;border-radius:999px;padding:7px 14px;min-height:42px;font:inherit;font-weight:800;cursor:pointer;color:#40526a}
+    .enc-g button[aria-pressed="true"]{background:#082B5A;border-color:#082B5A;color:#fff}.enc-g button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+    .enc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:6px}
+    .enc-c{border-radius:18px;background:linear-gradient(160deg,#E8F4FB,#fff);border:1px solid #CFE3F3;box-shadow:0 6px 18px rgba(8,43,90,.1);overflow:hidden;display:flex;flex-direction:column}
+    .enc-c.off{opacity:.55}.enc-c .ic{font-size:34px;padding:14px 14px 0}.enc-c h4{margin:4px 14px 8px;color:#082B5A;font-size:16px}
+    .enc-c .ls{padding:0 14px;display:grid;gap:6px}.enc-c .ls a{background:#005499;color:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;text-decoration:none;display:block}
+    .enc-c .bar{margin-top:auto;display:flex;gap:6px;padding:10px 12px;background:#082B5A}.enc-c .bar button{flex:1;min-height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+    .enc-c .bar button:focus-visible{outline:3px solid #3AB1DB}@media (prefers-reduced-motion:reduce){.enc-c *{transition:none!important}}`; document.head.appendChild(s); }
+
+  const gradeOf = c => DATA.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
+  const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
+  const subjId = n => { const k = NK(n); const s = (S.subjects || []).find(x => NK(x.name) === k) || (S.subjects || []).find(x => NK(x.name).includes(k) || k.includes(NK(x.name))); return s ? s.id : null; };
+
+  V.enc = async function (root) {
+    if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let items = []; try { items = (await api.list('parent_items', { school_id: S.school.id, cat: 'enc' }, { order: 'sort' })).filter(x => !x.section_id || x.section_id === S.sectionId); } catch (e) { items = []; }
+    const have = DATA.filter(g => classesOf(g).length); let sel = A.LS.get('enc_g') || ''; if (!have.some(g => g.g === sel)) sel = (have[0] || DATA[0]).g;
+    const G = DATA.find(g => g.g === sel), ids = new Set(classesOf(G)), mine = items.filter(it => (it.class_ids || []).some(c => ids.has(c)) || ((it.opts || {}).enc || '').startsWith(G.g + '|'));
+    root.innerHTML = `<div class="head"><div class="grow"><h2 style="margin:0">موسوعة دينا التعليمية</h2><p class="sub" style="margin:2px 0 0">بنوك أسئلة ومراجعات محلولة وغير محلولة لكل صف ومادة. تظهر لأولياء الأمور في «خطط أبنائي» وبوابتهم، وتبقى الملفات على Google Drive بلا أي استهلاك.</p></div>
+      <button class="btn" id="eImp">📥 استيراد من الملف الأصلي</button><button class="btn ghost" id="eAdd">+ مادة/رابط</button></div>
+      <div class="enc-g" role="group" aria-label="الصف">${DATA.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
+      ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — تُحفظ البنود لكنها لن تظهر لأحد حتى تُضاف فصوله.</div>`}
+      <div class="enc-grid">${mine.map(it => { const a = (it.att || []).filter(x => x.url), off = it.status !== 'published'; return `<div class="enc-c ${off ? 'off' : ''}"><div class="ic" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><h4>${esc(it.title)}${off ? ' <small>(' + (it.status === 'pending' ? 'بانتظار الاعتماد' : 'مخفي') + ')</small>' : ''}</h4>
+        <div class="ls">${a.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name || 'فتح المجلد')}</a>`).join('') || '<span class="small muted">لا رابط</span>'}</div>
+        <div class="bar"><button data-ed="${it.id}">✎ تعديل</button><button data-vi="${it.id}">${off ? '👁 إظهار' : '🙈 إخفاء'}</button><button data-dl="${it.id}" aria-label="حذف ${esc(it.title)}">🗑</button></div></div>`; }).join('') || A.emptyBox('لا بنود لهذا الصف بعد', 'اضغط «استيراد من الملف الأصلي» أو «+ مادة/رابط».')}</div>`;
+    const re = () => V.enc(root);
+    $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('enc_g', b.dataset.g); re(); });
+    $('#eImp', root).onclick = () => A.run($('#eImp', root), async () => {
+      const exist = new Set(items.map(i => (i.opts || {}).enc).filter(Boolean)); const rows = []; let skipped = 0;
+      DATA.forEach(g => { const cl = classesOf(g); if (!cl.length) { skipped += g.s.length; return; } g.s.forEach(([n, id], k) => { const key = g.g + '|' + n; if (exist.has(key)) return;
+        rows.push({ school_id: S.school.id, section_id: S.sectionId, class_ids: cl, cat: 'enc', title: n, body: '', subject_id: subjId(n), sort: k, status: 'published', att: [{ t: 'link', name: 'فتح مجلد ' + n + ' (محلول وغير محلول)', url: DR(id) }], opts: { enc: key, ic: IC[n] || '📚' } }); }); });
+      if (!rows.length) return A.toast('كل البنود موجودة مسبقاً' + (skipped ? ' (تُخطّي ' + AR(skipped) + ' لعدم وجود فصول صفوفها)' : ''), 'ok');
+      if (!(await A.confirmBox(`سيُضاف ${AR(rows.length)} بنداً (بطاقة لكل مادة) لأولياء الأمور في الصفوف الموجودة في هذا القسم، ولا يُحذف أو يُعدَّل شيء قائم. متابعة؟`, 'استيراد'))) return;
+      for (let i = 0; i < rows.length; i += 25) await api.ins('parent_items', rows.slice(i, i + 25)); A.toast(`أُضيف ${AR(rows.length)} بنداً`, 'ok'); re();
+    });
+    const form = (it) => { const isNew = !it, d = it || { title: '', att: [{ t: 'link', name: 'فتح المجلد', url: '' }], opts: {}, status: 'published' }; const L = JSON.parse(JSON.stringify(d.att || []));
+      const m = A.modal(`<h3>${isNew ? 'مادة/رابط جديد' : 'تعديل البطاقة'}</h3><div class="field"><label for="fT">اسم المادة أو البنك</label><input class="in" id="fT" value="${esc(d.title)}"></div>
+        <div class="field"><label for="fI">أيقونة (إيموجي)</label><input class="in" id="fI" maxlength="4" value="${esc((d.opts || {}).ic || '📚')}" style="max-width:100px"></div>
+        <div class="field"><label>الروابط (مجلد، محلول، غير محلول، مراجعة…)</label><div id="fL"></div><button class="btn ghost sm" id="fA">+ رابط</button></div>
+        <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="fN">إلغاء</button><button class="btn" id="fG">حفظ</button></div>`);
+      const dr = () => { $('#fL').innerHTML = L.map((x, i) => `<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><input class="in" data-n="${i}" value="${esc(x.name || '')}" placeholder="اسم الزر (مثال: بنك محلول)" style="flex:1;min-width:140px" aria-label="اسم الرابط"><input class="in" data-u="${i}" value="${esc(x.url || '')}" dir="ltr" placeholder="https://drive.google.com/…" style="flex:2;min-width:180px" aria-label="الرابط"><button class="btn bad sm" data-x="${i}" aria-label="حذف الرابط">×</button></div>`).join(''); $$('[data-x]', m.el || document).forEach(b => b.onclick = () => { rd(); L.splice(+b.dataset.x, 1); dr(); }); };
+      const rd = () => { $$('[data-n]').forEach(i => L[+i.dataset.n].name = i.value.trim()); $$('[data-u]').forEach(i => L[+i.dataset.u].url = i.value.trim()); };
+      dr(); $('#fA').onclick = () => { rd(); L.push({ t: 'link', name: '', url: '' }); dr(); }; $('#fN').onclick = () => m.close();
+      $('#fG').onclick = ev => A.run(ev.currentTarget, async () => { rd(); const t = $('#fT').value.trim(); if (!t) throw new Error('اكتب الاسم'); const att = L.filter(x => /^https?:\/\//i.test(x.url)).map(x => ({ t: 'link', name: x.name || 'فتح الرابط', url: x.url })); if (!att.length) throw new Error('أضف رابطاً صحيحاً يبدأ بـ https://');
+        const opts = { ...(d.opts || {}), ic: $('#fI').value.trim() || '📚' };
+        if (isNew) { opts.enc = G.g + '|' + t; await api.ins('parent_items', [{ school_id: S.school.id, section_id: S.sectionId, class_ids: classesOf(G), cat: 'enc', title: t, body: '', subject_id: subjId(t), sort: mine.length, status: 'published', att, opts }]); }
+        else await api.upd('parent_items', it.id, { title: t, att, opts });
+        m.close(); re(); }); };
+    $('#eAdd', root).onclick = () => form(null);
+    $$('[data-ed]', root).forEach(b => b.onclick = () => form(items.find(x => x.id === b.dataset.ed)));
+    $$('[data-vi]', root).forEach(b => b.onclick = () => A.run(b, async () => { const it = items.find(x => x.id === b.dataset.vi); await api.upd('parent_items', it.id, { status: it.status === 'published' ? 'hidden' : 'published' }); re(); }));
+    $$('[data-dl]', root).forEach(b => b.onclick = async () => { const it = items.find(x => x.id === b.dataset.dl); if (!(await A.confirmBox(`حذف بطاقة «${esc(it.title)}» نهائياً؟ (الملفات على Drive لا تتأثر)`, 'حذف', true))) return; await api.del('parent_items', it.id); re(); });
+  };
+})();
+}catch(e){console.error('[dina] src/plan/encyclopedia.js',e)}
 
 /* ==== src/core/resources-analysis-roles.js ==== */
 ;try{
@@ -9590,7 +9673,7 @@ ${S.me.full_name}`;
     ['داخل الصف', ['slides', 'poll', 'wboard', 'games', 'labs', 'resources'], '#5BC48A', '#2E8B57', '🍎'],
     ['الاختبارات والتقويم', ['assess', 'qbank', 'paper', 'lijan', 'analysis', 'noor'], '#C2AEEB', '#7E62C2', '✅'],
     ['الطلاب والرعاية', ['refer', 'attendance', 'compass', 'gifted', 'counsel', 'bhadmin', 'clarify', 'deputy', 'stucodes'], '#F2C66D', '#C98A12', '🧑‍🎓'],
-    ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
+    ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'enc', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
     ['المتابعة والتخطيط', ['dash', 'classes', 'export', 'weeks', 'reports'], '#5E9BD3', '#082B5A', '📈'],
     ['الجداول والأنصبة', ['studio', 'timetable', 'ttviews', 'standby', 'nisab', 'plan', 'builder'], '#3AB1DB', '#0B3F8A', '🧩'],
     ['الإشراف والموارد البشرية', ['supervision', 'visits', 'forms', 'duty', 'hr'], '#F09A8E', '#D0564A', '📋'],
@@ -26278,7 +26361,7 @@ ${S.me.full_name}`;
     { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
     { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
     { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['s360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
-    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'pview'] },
+    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'pview'] },
     { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
     { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
     { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }

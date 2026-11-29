@@ -10,6 +10,8 @@
   };
   // نطاقات المنصة الأم (تُضاف هنا عند ربط النطاق أو Cloudflare Pages)
   var CORE_HOSTS = [/almenasa/i, /madarisera/i];
+  // نطاقات منصة دينا على بنية المنصة الأم (مثل dina.madarisera.com): تستخدم قاعدة دينا دائماً مهما كان المحفوظ على الجهاز
+  var DINA_HOSTS = [/^dina\./i, /^dinaschool/i];
   var db = 'dina', h = (location.hostname || '');
   try {
     var q = new URLSearchParams(location.search).get('db');
@@ -17,7 +19,8 @@
     var saved = localStorage.getItem('dwp_db');
     if (saved === 'core' || saved === 'dina') db = saved;
   } catch (e) {}
-  if (CORE_HOSTS.some(function (r) { return r.test(h); })) {
+  if (DINA_HOSTS.some(function (r) { return r.test(h); })) { db = 'dina'; try { localStorage.setItem('dwp_db', 'dina'); } catch (e) {} }
+  else if (CORE_HOSTS.some(function (r) { return r.test(h); })) {
     try { if (localStorage.getItem('dwp_db') !== 'dina') db = 'core'; } catch (e) { db = 'core'; }
   }
   window.APP_CONFIG = { supabaseUrl: DBS[db].supabaseUrl, supabaseKey: DBS[db].supabaseKey, db: db };

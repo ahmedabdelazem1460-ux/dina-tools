@@ -22,9 +22,11 @@
   const isEn = e => specOf(e).lang === 'en';
   const lab = (e, q, k) => k >= 0 ? ((QS(e)[q] || {}).lab || [])[k] || '?' : k === -2 ? '⚠' : '—';
   const keyOf = (e, r) => (e.models.find(m => m.name === (r && r.model)) || e.models[0] || { answers: [] }).answers;
-  const W = (e, q) => +(e.weights[q] ?? 1);
+  // السؤال الملغى: «full» = تُمنح درجته كاملة للجميع، «skip» = يُستبعد من الدرجة الكلية
+  const VD = (e, q) => (e.voids || {})[q] || '';
+  const W = (e, q) => VD(e, q) === 'skip' ? 0 : +(e.weights[q] ?? 1);
   // درجة السؤال للطالب: المقالي = قيمة الدائرة التي ظللها المعلم، والموضوعي = الدرجة كاملة إن طابق المفتاح
-  const markQ = (e, qs, key, ans, marks, q) => { const w = W(e, q), Q = qs[q] || {}; if (marks && marks[q] != null && marks[q] !== '') return Math.min(w, Math.max(0, +marks[q] || 0)); const a = ans ? ans[q] : undefined; if (a === undefined || a < 0) return 0; if (Q.teacher) return Math.min(w, (Q.vals || [])[a] || 0); return a === key[q] ? w : 0; };
+  const markQ = (e, qs, key, ans, marks, q) => { const w = W(e, q), Q = qs[q] || {}; if (VD(e, q) === 'full') return w; if (marks && marks[q] != null && marks[q] !== '') return Math.min(w, Math.max(0, +marks[q] || 0)); const a = ans ? ans[q] : undefined; if (a === undefined || a < 0) return 0; if (Q.teacher) return Math.min(w, (Q.vals || [])[a] || 0); return a === key[q] ? w : 0; };
   const scoreOf = (e, model, ans, marks) => { const key = (e.models.find(m => m.name === model) || e.models[0] || { answers: [] }).answers, qs = QS(e); let s = 0, mx = 0; for (let q = 0; q < e.n_questions; q++) { mx += W(e, q); s += markQ(e, qs, key, ans, marks, q); } return [Math.round(s * 100) / 100, mx]; };
   const markOf = (e, r, q) => markQ(e, QS(e), keyOf(e, r), r.answers, r.marks, q);
   const okQ = (e, r, q) => { const Q = QS(e)[q] || {}; if (r.marks || Q.teacher) return markOf(e, r, q) >= W(e, q) / 2; return r.answers[q] >= 0 && r.answers[q] === keyOf(e, r)[q]; };
@@ -36,6 +38,14 @@
   const CACHE = new Map(), cget = (k, fn) => { if (!CACHE.has(k)) CACHE.set(k, fn().catch(e => { CACHE.delete(k); throw e; })); return CACHE.get(k); }, cdel = pre => [...CACHE.keys()].forEach(k => k.startsWith(pre) && CACHE.delete(k));
   const resOf = e => cget('re:' + e.id, () => api.list('paper_results', { exam_id: e.id })).then(l => l.map(x => ({ ...x })));
   let GEN = 0; const upsRes = async (e, rows) => { const r = await api.ups('paper_results', rows, 'exam_id,skey'); GEN++; cdel('re:' + e.id); return r; };
+  // إعادة احتساب كل النتائج بعد تعديل المفتاح أو الدرجات أو إلغاء سؤال، مع تسجيل كل تغيّر في السجل
+  const logRows = async (e, rows, reason) => { if (!rows.length) return; const by = A.personName ? A.personName(S.me.id) : ''; try { await api.ins('paper_score_log', rows.map(x => ({ school_id: e.school_id || S.school.id, exam_id: e.id, reason, by_name: by, ...x }))); cdel('lg:' + e.id); } catch (_) {} };
+  async function rescore(e, reason) {
+    cdel('re:' + e.id); const L = await resOf(e), rows = [], logs = [];
+    L.forEach(r => { const sc = r.absent ? [0, scoreOf(e, r.model, [])[1]] : scoreOf(e, r.model, r.answers || [], r.marks);
+      if (+r.score !== sc[0] || +r.max_score !== sc[1]) { rows.push({ ...r, score: sc[0], max_score: sc[1], updated_at: new Date().toISOString() }); logs.push({ skey: r.skey, student_name: r.student_name, old_score: r.score, new_score: sc[0], old_max: r.max_score, new_max: sc[1] }); } });
+    if (!rows.length) return 0; await upsRes(e, rows); await logRows(e, logs, reason); return rows.length;
+  }
   async function roster(e) { const ids = e.class_ids || []; if (!ids.length) return []; let l = []; try { l = await cget('ro:' + ids.join(','), () => api.list('students', { class_id: ids, active: true })); } catch (_) {} return l.slice().sort((a, b) => clsName(a.class_id).localeCompare(clsName(b.class_id), 'ar') || a.full_name.localeCompare(b.full_name, 'ar')); }
   // تحويل حرف/كلمة إجابة إلى رقم البديل حسب نوع السؤال (يقبل العربية والإنجليزية والأرقام)
   const TF_WORDS = { 'ص': 0, 'صح': 0, 'صواب': 0, 't': 0, 'true': 0, '√': 0, '✓': 0, 'خ': 1, 'خطأ': 1, 'خطا': 1, 'f': 1, 'false': 1, '×': 1, 'x': 1 };
@@ -165,12 +175,12 @@
   // ===================== صفحة الاختبار =====================
   async function examView(root) {
     const e = st.exam, ed = canEdit(e);
-    const tabs = [['key', 'نماذج الإجابة'], ['sheets', 'طباعة الأوراق'], ['grade', 'التصحيح والاستيراد'], ['results', 'النتائج'], ['items', 'تحليل الأسئلة'], ['skills', 'تحليل المهارات'], ['report', 'التقرير والإرسال'], ['share', 'أولياء الأمور']];
+    const tabs = [['key', 'نماذج الإجابة'], ['sheets', 'طباعة الأوراق'], ['grade', 'التصحيح والاستيراد'], ['results', 'النتائج'], ['items', 'تحليل الأسئلة'], ['skills', 'تحليل المهارات'], ['report', 'التقرير والإرسال'], ['share', 'أولياء الأمور']].concat(A.tfeat('examvoid') ? [['log', 'سجل الدرجات']] : []);
     root.innerHTML = `<div class="pp-wrap"><div class="head" style="margin-top:6px"><div class="grow"><button class="btn ghost sm" id="peBack">→ كل الاختبارات</button><h2 style="margin:8px 0 0">${esc(e.title)}</h2><p class="sub" style="margin:2px 0 0">${esc(A.subjName(e.subject_id) || '')} · ${KINDS[e.kind] || ''} · ${AR(e.n_questions)} سؤالاً (${esc(specOf(e).parts.map(p => `${QT[p.type || 'mcq']} ${AR(p.count)}`).join('، '))})${isEn(e) ? ' · English' : ''} · ${esc(e.class_ids.map(clsName).join('، '))}${e.exam_date ? ' · ' + AR(e.exam_date) : ''}</p></div>${ed ? '<button class="btn ghost sm" id="peEd">تعديل البيانات والأقسام والمعلمين</button>' : ''}</div>
       <div class="tabs" id="peTabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="peB"><div class="spinner"></div></div></div>`;
     $('#peBack', root).onclick = () => { st = { view: 'list' }; V.paper(root); };
     const eb = $('#peEd', root); if (eb) eb.onclick = () => editExam(e, root);
-    const box = $('#peB', root), body = () => { const t = st.tab, tok = (body.n = (body.n || 0) + 1); box.innerHTML = '<div class="spinner"></div>'; const fn = ({ key: tKey, sheets: tSheets, grade: tGrade, results: tResults, items: tItems, skills: tSkills, report: tReport, share: tShare })[t]; Promise.resolve(fn(box, e, root)).catch(err => { if (tok === body.n) box.innerHTML = A.emptyBox('تعذّر التحميل', esc(err.message)); }); };
+    const box = $('#peB', root), body = () => { const t = st.tab, tok = (body.n = (body.n || 0) + 1); box.innerHTML = '<div class="spinner"></div>'; const fn = ({ key: tKey, sheets: tSheets, grade: tGrade, results: tResults, items: tItems, skills: tSkills, report: tReport, share: tShare, log: tLog })[t]; Promise.resolve(fn(box, e, root)).catch(err => { if (tok === body.n) box.innerHTML = A.emptyBox('تعذّر التحميل', esc(err.message)); }); };
     $$('#peTabs button', root).forEach(b => b.onclick = () => { if (st.tab === b.dataset.t) return; st.tab = b.dataset.t; $$('#peTabs button', root).forEach(x => x.classList.toggle('on', x === b)); body(); });
     body();
     // تحميل مسبق في الخلفية لتكون التبويبات فورية
@@ -184,7 +194,7 @@
     const gk = (() => { const c = A.cls(e.class_ids[0]) || {}; return c.stage + '|' + c.grade_word; })();
     let lessons = []; try { lessons = await cget('le:' + e.subject_id + gk, () => api.list('curriculum', { school_id: S.school.id, subject_id: e.subject_id, grade_key: gk }, { order: 'sort' })); } catch (_) {}
     const draw = () => {
-      const m = e.models[mi], tot = e.weights.reduce((a, w) => a + (+w || 0), 0), filled = m.answers.filter(x => x >= 0).length;
+      const m = e.models[mi], tot = e.weights.reduce((a, w, i) => a + W(e, i), 0), filled = m.answers.filter(x => x >= 0).length;
       let q0 = 0;
       box.innerHTML = `<div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><div class="chip-filter" id="kM" style="margin:0">${e.models.map((x, i) => `<button data-i="${i}" class="${i === mi ? 'on' : ''}">نموذج ${x.name}</button>`).join('')}</div>
           <span class="pill st-approved">إجمالي الدرجات: ${AR(tot)}</span><span class="small muted">${AR(filled)} من ${AR(qs.filter(Q => !Q.teacher).length)} مُدخلة${qs.some(Q => Q.teacher) ? ` · ${AR(qs.filter(Q => Q.teacher).length)} مقالي يُصحَّح يدوياً` : ''}</span><div class="grow"></div>
@@ -192,12 +202,14 @@
         ${parts.map((p, pi) => { const a = q0; q0 += +p.count || 0; return `<div class="sec-box pk-sec"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>القسم ${AR(pi + 1)}: ${QT[p.type || 'mcq']} <span class="small muted">— الأسئلة ${AR(a + 1)}–${AR(q0)}</span></b>${ed && p.type !== 'essay' ? `<span class="row" style="gap:4px"><label class="small">درجة كل سؤال <input class="in" type="number" step="0.25" min="0" data-pw="${pi}" style="width:76px"></label><button class="btn ghost sm" data-pwa="${pi}" data-a="${a}" data-b="${q0}">تطبيق</button></span>` : ''}</div>
           <div class="pk-grid">${Array.from({ length: q0 - a }, (_, j) => { const q = a + j, Q = qs[q]; return `<div class="pk-row ${Q.teacher ? 'pk-essay' : ''}"><b class="pk-n">${qN(e, q)}</b>${Q.teacher ? `<div class="pk-opts"><span class="small">تصحيح يدوي · من ${AR(Q.max)}</span></div>` : `<div class="pk-opts ${Q.n > 6 ? 'many' : ''}">${Q.lab.map((L, k) => `<button class="pk-o ${m.answers[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" ${ed ? '' : 'disabled'} aria-pressed="${m.answers[q] === k}" aria-label="سؤال ${qNum(e, q)} ${L}">${L}</button>`).join('')}</div>`}
             <input class="in pk-w" type="number" step="0.25" min="0" data-w="${q}" value="${e.weights[q] ?? 1}" ${ed && !Q.teacher ? '' : 'disabled'} aria-label="درجة السؤال ${qNum(e, q)}">
+            ${A.tfeat('examvoid') ? `<select class="in pk-v" data-v="${q}" ${ed ? '' : 'disabled'} aria-label="حالة السؤال ${qNum(e, q)}" title="إلغاء السؤال"><option value="">معتمد</option><option value="full" ${VD(e, q) === 'full' ? 'selected' : ''}>ملغى — درجة كاملة للجميع</option><option value="skip" ${VD(e, q) === 'skip' ? 'selected' : ''}>ملغى — يُستبعد من المجموع</option></select>` : ''}
             <select class="in pk-s" data-s="${q}" ${ed ? '' : 'disabled'} aria-label="مهارة السؤال ${qNum(e, q)}"><option value="">— المهارة / الدرس —</option>${lessons.map(l => `<option value="${l.id}" ${((e.skills[q] || {}).lesson_id === l.id) ? 'selected' : ''}>${esc(l.lesson)}</option>`).join('')}<option value="__t" ${(e.skills[q] && !e.skills[q].lesson_id && e.skills[q].name) ? 'selected' : ''}>${e.skills[q] && !e.skills[q].lesson_id && e.skills[q].name ? esc(e.skills[q].name) : 'مهارة بنص حر…'}</option></select></div>`; }).join('')}</div></div>`; }).join('')}
         <p class="small muted">التعديلات تُحفظ تلقائياً. ${lessons.length ? '' : 'لربط الأسئلة بدروس المنهج أدخل الدروس من «الاختبارات ← المنهج والدروس»، أو اختر «مهارة بنص حر».'}</p>`;
       $$('#kM button', box).forEach(b => b.onclick = () => { mi = +b.dataset.i; draw(); });
-      let t; const save = () => { clearTimeout(t); t = setTimeout(() => saveExam(e, { models: e.models, weights: e.weights, skills: e.skills }).catch(err => A.toast(err.message, 'bad')), 600); };
+      let t; const save = () => { clearTimeout(t); t = setTimeout(async () => { try { await saveExam(e, { models: e.models, weights: e.weights, skills: e.skills, voids: e.voids || {} }); const n = await rescore(e, 'تعديل المفتاح أو الدرجات أو إلغاء سؤال'); if (n) A.toast(`أُعيد احتساب درجات ${AR(n)} طالباً وسُجّل التغيير`, 'ok'); } catch (err) { A.toast(err.message, 'bad'); } }, 600); };
       $$('.pk-o', box).forEach(b => b.onclick = () => { const q = +b.dataset.q, k = +b.dataset.k; m.answers[q] = m.answers[q] === k ? -1 : k; $$(`.pk-o[data-q="${q}"]`, box).forEach(x => { x.classList.toggle('on', +x.dataset.k === m.answers[q]); x.setAttribute('aria-pressed', +x.dataset.k === m.answers[q]); }); save(); });
       $$('[data-w]', box).forEach(i => i.onchange = () => { e.weights[+i.dataset.w] = Math.max(0, +i.value || 0); save(); setTimeout(draw); });
+      $$('[data-v]', box).forEach(i => i.onchange = () => { const q = +i.dataset.v; e.voids = { ...(e.voids || {}) }; if (i.value) e.voids[q] = i.value; else delete e.voids[q]; save(); setTimeout(draw); });
       $$('[data-s]', box).forEach(s => s.onchange = () => { const q = +s.dataset.s; if (s.value === '__t') { const n = prompt('اسم المهارة', (e.skills[q] || {}).name || ''); e.skills[q] = n ? { name: n.trim() } : null; } else e.skills[q] = s.value ? { lesson_id: s.value, name: (lessons.find(l => l.id === s.value) || {}).lesson } : null; save(); draw(); });
       $$('[data-pwa]', box).forEach(b => b.onclick = () => { const v = +$(`[data-pw="${b.dataset.pwa}"]`, box).value; if (!(v >= 0)) return; for (let q = +b.dataset.a; q < +b.dataset.b; q++) e.weights[q] = v; save(); draw(); });
       const cp = $('#kCp', box); if (cp) cp.onclick = () => { m.answers = e.models[0].answers.slice(); save(); draw(); };
@@ -459,7 +471,7 @@
 
   // ---------- النتائج ----------
   async function tResults(box, e, root) {
-    const all = await loadRes(e), Z = analyze(e, all), tot = e.weights.reduce((a, w) => a + (+w || 0), 0);
+    const all = await loadRes(e), Z = analyze(e, all), tot = e.weights.reduce((a, w, i) => a + W(e, i), 0);
     box.innerHTML = filterUI(e) + `<div class="grid g4"><div class="kpi navy"><div class="k">أوراق الاختبار</div><div class="v">${AR(all.length)}</div><div class="d">غائب: ${AR(all.length - Z.pres.length)}</div></div>
         <div class="kpi"><div class="k">متوسط الدرجات</div><div class="v">${AR(Z.avg)}<small>٪</small></div><div class="d">${AR(Math.round(Z.avg * tot) / 100)} من ${AR(tot)} · الوسيط ${AR(Z.med)}٪</div></div>
         <div class="kpi"><div class="k">نسبة النجاح</div><div class="v" style="color:var(--ok)">${AR(pct(Z.pass, Z.pres.length))}<small>٪</small></div><div class="d">${AR(Z.pass)} من ${AR(Z.pres.length)}</div></div>
@@ -480,6 +492,7 @@
         onSave: async it => { const ans = it.absent ? [] : it.ans, [score, mx] = it.absent ? [0, scoreOf(e, it.model, [])[1]] : scoreOf(e, it.model, ans, it.absent ? null : r.marks), s2 = it.stu || null;
           if (s2 && s2.id !== r.student_id) { await api.del('paper_results', r.id); }
           await upsRes(e, [{ exam_id: e.id, student_id: s2 ? s2.id : r.student_id, skey: s2 ? s2.id : r.skey, student_name: s2 ? s2.full_name : r.student_name, class_id: s2 ? s2.class_id : r.class_id, model: it.model, answers: ans, marks: it.absent ? null : r.marks, score, max_score: mx, absent: it.absent, sheet_img: r.sheet_img || null, updated_at: new Date().toISOString() }]);
+          if (+r.score !== score || +r.max_score !== mx) await logRows(e, [{ skey: r.skey, student_name: r.student_name, old_score: r.score, new_score: score, old_max: r.max_score, new_max: mx }], 'تعديل ورقة الطالب يدوياً');
           cdel('re:' + e.id); A.toast('حُفظ التعديل', 'ok'); tResults(box, e, root); },
         onDelete: async () => { await api.del('paper_results', r.id); cdel('re:' + e.id); A.toast('حُذفت النتيجة', 'ok'); tResults(box, e, root); } }); });
     const pa = $('#rPa', box); if (pa) pa.onclick = ev => A.run(ev.currentTarget, async () => { const L = all.filter(r => r.sheet_img).sort((a, b) => clsName(a.class_id).localeCompare(clsName(b.class_id), 'ar') || a.student_name.localeCompare(b.student_name, 'ar')); if (!L.length) throw new Error('لا توجد صور أوراق');
@@ -508,6 +521,14 @@
   }
 
   // ---------- تحليل المهارات + خطط علاجية ----------
+  // سجل تغيّر الدرجات: من غيّر، متى، ولماذا، من كم إلى كم
+  async function tLog(box, e) {
+    const L = await cget('lg:' + e.id, () => api.list('paper_score_log', { exam_id: e.id }, { order: 'created_at', desc: true }));
+    const vd = Object.entries(e.voids || {});
+    box.innerHTML = `${vd.length ? `<div class="sec-box"><b>الأسئلة الملغاة</b><div class="small" style="margin-top:6px">${vd.map(([q, m]) => `<span class="pill st-empty">س${qN(e, +q)} — ${m === 'full' ? 'درجة كاملة للجميع' : 'مستبعد من المجموع'}</span>`).join(' ')}</div></div>` : ''}
+      <div class="sec-box"><b>سجل تغيّر الدرجات</b> <span class="small muted">(${AR(L.length)} تغيير، يُسجَّل تلقائياً ولا يُعدَّل)</span>
+      ${L.length ? `<div class="scroll" style="max-height:60vh;margin-top:8px"><table class="tbl"><thead><tr><th>الوقت</th><th>الطالب</th><th>قبل</th><th>بعد</th><th>السبب</th><th>بواسطة</th></tr></thead><tbody>${L.map(x => `<tr><td class="small">${esc(new Date(x.created_at).toLocaleString('ar-SA'))}</td><td>${esc(x.student_name || '')}</td><td>${AR(x.old_score ?? '—')} / ${AR(x.old_max ?? '—')}</td><td><b>${AR(x.new_score ?? '—')} / ${AR(x.new_max ?? '—')}</b></td><td class="small">${esc(x.reason || '')}</td><td class="small">${esc(x.by_name || '')}</td></tr>`).join('')}</tbody></table></div>` : A.emptyBox('لا تغييرات مسجلة بعد', 'عند تعديل المفتاح أو درجة سؤال أو إلغاء سؤال أو تعديل ورقة، تُسجَّل كل درجة تغيّرت هنا.')}</div>`;
+  }
   async function tSkills(box, e, root) {
     const all = await loadRes(e), Z = analyze(e, all);
     if (!Z.skills.length) { box.innerHTML = filterUI(e) + A.emptyBox('لم يُربط أي سؤال بمهارة بعد', 'اربط الأسئلة بالدروس أو المهارات من تبويب «نماذج الإجابة».'); bindF(box, () => tSkills(box, e, root)); return; }

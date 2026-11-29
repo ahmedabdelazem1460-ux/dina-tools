@@ -3,8 +3,13 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
+concurrency:
+  group: deploy-mother
+  cancel-in-progress: true
 jobs:
   deploy:
+    # ينشر المنصة الأم من مستودع almenasa فقط (فرع dev)
+    if: github.repository == 'ahmedabdelazem1460-ux/almenasa'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,4 +17,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.169.1"
           command: deploy

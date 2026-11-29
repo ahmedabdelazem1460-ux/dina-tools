@@ -47,8 +47,8 @@
     const g = geom(room), out = [];
     for (let i = 0; i < g.R; i++) {
       let cols = Array.from({ length: g.Cn }, (_, j) => j);
-      const nearDoor = g.r.from !== 'far'; if (nearDoor) cols.reverse(); // الأقرب للممر أولاً
-      if (g.r.snake && i % 2) cols.reverse();
+      const rp = (g.r.rp || [])[i] || {}, nearDoor = rp.dir === 'door' ? true : rp.dir === 'far' ? false : g.r.from !== 'far'; if (nearDoor) cols.reverse(); // الأقرب للممر أولاً (ما لم يحدَّد اتجاه خاص للصف)
+      if (g.r.snake && i % 2 && !rp.dir) cols.reverse();
       cols.forEach(j => { const xr = 1.8 + i * 1.45 + 0.25; out.push({ r: i, c: j, x: g.boardAtStart ? xr : g.L - xr - 0.9, y: 0.45 + j * 1.35 }); });
     }
     return out;
@@ -79,7 +79,7 @@
     // المقاعد (ترتيب الرسم: الأبعد أولاً)
     const order = SEATS.map((p, k) => ({ p, k })).sort((a, b) => (a.p.x + a.p.y) - (b.p.x + b.p.y));
     order.forEach(({ p, k }) => {
-      const on = k === hl, empty = k >= used, c0 = on ? '#C9A44C' : empty ? '#C9D5E4' : col;
+      const on = k === hl, empty = o.occ ? !o.occ[k] : k >= used, c0 = on ? '#C9A44C' : empty ? '#C9D5E4' : col;
       g2.push(`<g class="lj-seat${on ? ' lj-on' : ''}" data-k="${k}">` + box(P, p.x, p.y, 0, 0.9, 0.85, 0.62, c0, { sw: on ? 2 : 1 }));
       const t = P(p.x + 0.45, p.y + 0.42, 0.62), lab = labels[k] != null ? labels[k] : (empty ? '' : AR(k + 1));
       if (lab !== '') g2.push(`<text x="${t[0]}" y="${t[1] + 1}" font-size="${s * (String(lab).length > 3 ? 0.27 : 0.34)}" font-weight="800" fill="${on ? '#3B2A00' : '#fff'}" text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" paint-order="stroke" stroke="${on ? '#F6E7B8' : shade(c0, -0.35)}" stroke-width="2">${esc(lab)}</text>`);

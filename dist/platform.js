@@ -4875,7 +4875,9 @@ ${S.me.full_name}`;
       { k: 'events', n: 'فعاليات ومناسبات', ic: '📅', c: '#3AB1DB', on: true },
     ],
   };
-  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; return o; };
+  const ENCCAT = { k: 'enc', n: 'موسوعة دينا', ic: '🎓', c: '#082B5A', on: true };
+  const XSCAT = { k: 'xs', n: 'جداول الاختبارات', ic: '🗓️', c: '#005499', on: true };
+  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; if (!o.cats.some(x => x.k === 'xs')) o.cats = [XSCAT, ...o.cats]; return o; };
   const catOf = (cfg, k) => cfg.cats.find(x => x.k === k) || { k, n: 'أخرى', ic: '📌', c: '#4D6A8F', on: true };
   const ext = n => (String(n || '').split('?')[0].split('.').pop() || '').toLowerCase();
   const FI = { pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙', zip: '🗜️', mp3: '🎧', m4a: '🎧', mp4: '🎬' };
@@ -4912,6 +4914,29 @@ ${S.me.full_name}`;
 .pi-btn.pri{background:#082B5A;border-color:#082B5A;color:#fff}.pi-btn.ok{background:#2E8B57;border-color:#2E8B57;color:#fff}
 .pi-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .pi-imgs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid #E1E9F4;cursor:zoom-in;background:#EEF3FA}
+.pi-xs{margin:0 0 14px;border-radius:20px;overflow:hidden;border:1px solid #BFD6EC;box-shadow:0 14px 30px -20px rgba(8,43,90,.7);background:#fff}
+.pi-xs>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;background:linear-gradient(120deg,#082B5A,#005499 70%,#3AB1DB)}
+.pi-xs>summary::-webkit-details-marker{display:none}.pi-xs>summary:focus-visible{outline:3px solid #BADF93;outline-offset:-3px}
+.pi-xs .ic{font-size:30px}.pi-xs .tt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.pi-xs .tt b{font-size:17px}.pi-xs .tt span{font-size:13px;opacity:.9}.pi-xs .ch{transition:transform .2s}.pi-xs[open] .ch{transform:rotate(180deg)}
+.xs-bd{padding:12px 14px 14px}.xs-nx{background:#E9F7EE;color:#1F6B44;border:1px solid #BADF93;border-radius:12px;padding:9px 12px;font-weight:800;margin-bottom:10px}
+.xs-pg{height:8px;background:#E3ECF6;border-radius:99px;overflow:hidden;margin-bottom:12px}.xs-pg i{display:block;height:100%;background:linear-gradient(90deg,#2E8B57,#BADF93);border-radius:99px}
+.xs-l{display:grid;gap:10px}.xs-r{display:grid;grid-template-columns:92px 1fr;border-radius:16px;overflow:hidden;border:1px solid #D5E3F2;background:#F6FAFE}
+.xs-r .dt{background:linear-gradient(180deg,#082B5A,#005499);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;text-align:center;gap:1px}
+.xs-r .dt .dy{font-weight:800;font-size:14px}.xs-r .dt b{font-size:28px;line-height:1.1}.xs-r .dt .mo{font-size:12px;opacity:.95}.xs-r .dt small{font-size:10.5px;opacity:.8;margin-top:3px}
+.xs-r .bd{padding:10px 14px;min-width:0}.xs-r .sj{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;font-size:16px;color:#082B5A}
+.xs-r .xtg{margin-inline-start:auto;font-size:12px;font-weight:800;background:#3AB1DB;color:#04263F;border-radius:999px;padding:3px 10px}
+.xs-r ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}.xs-r li{overflow-wrap:anywhere;white-space:normal;font-size:14px;color:#23405F;line-height:1.7}.xs-r li b{color:#005499}.xs-ab{margin:6px 0 0;color:#5F7896;font-size:13.5px}
+.xs-r.past{opacity:.62}.xs-r.past .dt{background:#6E86A3}.xs-r.past .tg{background:#D5E3F2;color:#355777}
+.xs-r.today{border:2px solid #2E8B57;box-shadow:0 0 0 4px rgba(46,139,87,.15)}.xs-r.today .dt{background:linear-gradient(180deg,#1F6B44,#2E8B57)}.xs-r.today .tg{background:#2E8B57;color:#fff}
+.xs-r.next{border:2px solid #3AB1DB}.xs-r.gen{background:linear-gradient(120deg,#EEF8E4,#F6FAFE)}.xs-r.gen .dt{background:linear-gradient(180deg,#2E8B57,#4FA877)}
+.xs-nt{margin-top:14px;padding:10px 14px;background:#F2F8EC;border-radius:14px}.xs-nt b{display:inline-block;background:#BADF93;color:#17421F;border-radius:8px;padding:2px 12px}.xs-nt ul{margin:8px 0 0;padding-inline-start:20px;color:#2B4A66;font-size:13.5px;line-height:1.9}
+@media (max-width:420px){.xs-r{grid-template-columns:76px 1fr}.xs-r .dt b{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.pi-xs .ch{transition:none}}
+.pi-enc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.pi-ec{border-radius:18px;background:linear-gradient(165deg,#EAF5FC,#fff 60%);border:1px solid #CFE3F3;box-shadow:0 10px 22px -16px rgba(8,43,90,.6);overflow:hidden;display:flex;flex-direction:column}
+.pi-ec .e{font-size:34px;padding:12px 12px 0}.pi-ec b{display:block;padding:2px 12px 8px;color:#082B5A;font-size:15px;line-height:1.5}
+.pi-ec a{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:auto;background:#082B5A;color:#fff;font-weight:800;font-size:13px;text-decoration:none;padding:6px 8px;text-align:center}
+.pi-ec a+a{background:#005499;margin-top:0}.pi-ec a:focus-visible{outline:3px solid #3AB1DB;outline-offset:-3px}
 .pi-vid{position:relative;border-radius:12px;overflow:hidden;background:#0b1f3a;aspect-ratio:16/9}
 .pi-vid iframe,.pi-vid video{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pi-vid button{position:absolute;inset:0;border:0;background:#0b1f3a center/cover;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;display:grid;place-items:center}
@@ -4983,6 +5008,64 @@ ${S.me.full_name}`;
     if (isImg) return `<div class="pi-imgs"><img src="${esc(u)}" alt="${esc(a.name || '')}" loading="lazy" data-lb="${esc(u)}"></div>`;
     return `<div class="pi-a"><span class="pi-fi">${FI[e] || '📄'}</span><span class="pi-n">${esc(a.name || 'ملف')}<small>${esc([e.toUpperCase(), size(a.size)].filter(Boolean).join(' · '))}</small></span><a class="pi-btn pri" href="${esc(u)}" target="_blank" rel="noopener">عرض</a>${dl ? `<a class="pi-btn" href="${esc(u)}" download="${esc(a.name || '')}" target="_blank" rel="noopener">تنزيل</a>` : ''}</div>`;
   }
+  function encCard(it) { const a = (it.att || []).filter(x => safe(x.url)); return `<div class="pi-ec" data-pi="${esc(it.id)}"><div class="e" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><b>${esc(it.title)}</b>${a.map(x => `<a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.name || 'فتح')}</a>`).join('')}</div>`; }
+  // ===== جدول اختبارات الفترة الثانية (cat=xs): جدول زمني مميّز لكل صف =====
+  const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const SI = { 'الرياضيات': '🧮', 'لغتي': '✍️', 'العلوم': '🔬', 'اللغة الإنجليزية': '🇬🇧', 'الدراسات الاجتماعية': '🌍', 'الدراسات الإسلامية': '🕌', 'المهارات الرقمية': '💻', 'التقنية الرقمية': '💻', 'المهارات الحياتية': '💡', 'الكفايات اللغوية': '📖', 'الأحياء': '🧬', 'الكيمياء': '⚗️', 'الفيزياء': '⚛️', 'التاريخ': '🏛️', 'التفكير الناقد': '🧠', 'البحث ومصادر المعلومات': '🔎', 'علم الأرض والفضاء': '🪐', 'المهارات الإدارية': '📊' };
+  const todayIso = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }); } catch (_) { return new Date().toISOString().slice(0, 10); } };
+  const dayDiff = (iso, t) => Math.round((new Date(iso + 'T12:00:00') - new Date(t + 'T12:00:00')) / 864e5);
+  function xsCard(it) {
+    injectCss(); const X = (it.opts || {}).xs || {}, rows = (X.rows || []), t = todayIso(), gr = String(it.title || '').split('—').pop().trim();
+    const done = rows.filter(r => r.g && r.g < t).length, nx = rows.find(r => r.g && r.g >= t);
+    const badge = nx ? (() => { const d = dayDiff(nx.g, t); return d === 0 ? 'اختبار اليوم: ' + nx.s : d === 1 ? 'غداً: ' + nx.s : 'الاختبار القادم بعد ' + AR(d) + ' أيام: ' + nx.s; })() : (rows.length ? 'انتهت الاختبارات — بالتوفيق' : '');
+    const li = r => r.ab ? `<p class="xs-ab">مقرر القدرات العامة (كمي – لفظي) — لا مقرر دراسي محدد</p>` : `<ul>${(r.p || []).map(([h, x]) => `<li>${h ? `<b>${esc(h)}</b> ` : ''}<span>${esc(x)}</span></li>`).join('')}</ul>`;
+    const rw = rows.map(r => { const d = r.g ? dayDiff(r.g, t) : 9, st = d < 0 ? 'past' : d === 0 ? 'today' : (nx && nx.g === r.g ? 'next' : ''), x = r.g ? new Date(r.g + 'T12:00:00') : null;
+      const tag = d < 0 ? '<span class="xtg">✓ انتهى</span>' : d === 0 ? '<span class="xtg">اليوم</span>' : d === 1 ? '<span class="xtg">غداً</span>' : st === 'next' ? `<span class="xtg">بعد ${AR(d)} أيام</span>` : '';
+      return `<div class="xs-r ${st} ${r.ab ? 'gen' : ''}"><div class="dt"><span class="dy">${esc(r.d || '')}</span><b>${x ? AR(x.getDate()) : ''}</b><span class="mo">${x ? MON[x.getMonth()] : ''}</span><small>${esc(AR(r.h || ''))}هـ</small></div>
+        <div class="bd"><div class="sj"><span aria-hidden="true">${r.ab ? '🎯' : (SI[r.s] || '📘')}</span>${esc(r.s)}${tag}</div>${li(r)}</div></div>`; }).join('');
+    return `<details class="pi-xs" data-pi="${esc(it.id)}" open><summary><span class="ic" aria-hidden="true">🗓️</span><span class="tt"><b>جدول اختبارات الفترة الثانية</b><span>${esc(gr)}${X.t ? ' · ' + esc(AR(X.t)) : ''}</span></span><span class="ch" aria-hidden="true">▾</span></summary>
+      <div class="xs-bd">${badge ? `<div class="xs-nx" role="status">${esc(badge)}</div>` : ''}${rows.length ? `<div class="xs-pg" role="img" aria-label="أُنجز ${AR(done)} من ${AR(rows.length)}"><i style="width:${Math.round(done / rows.length * 100)}%"></i></div>` : ''}
+        <div class="xs-l">${rw}</div>${(X.n || []).length ? `<div class="xs-nt"><b>ملاحظات هامة</b><ul>${X.n.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        <div class="pi-acts"><button type="button" class="pi-btn" data-pp="0">🖨 طباعة الجدول</button></div></div></details>`;
+  }
+  // ===== طباعة الجدول: تصميم يعدّه المدير (opts.xs.pr) ويطبعه ولي الأمر كما هو =====
+  const XTH = { dina: ['#082B5A', '#8FB9E6', '#B5E0EA', '#BADF93'], green: ['#1F6B44', '#BFE3CC', '#E6F4EB', '#BADF93'], gray: ['#2B2B2B', '#E3E3E3', '#F5F5F5', '#DDDDDD'], sky: ['#005499', '#9ED3EE', '#D3EDF8', '#BADF93'] };
+  const XDEF = { hdr: ['المملكة العربية السعودية', 'وزارة التعليم', 'الإدارة العامة للتعليم بمحافظة جدة', 'مدارس دينا العالمية الأهلية'], title: '', sub: '', logo: 1, logoR: '', theme: 'dina', col: '', hij: 1, greg: 1, orient: 'p', fs: 1, zebra: 1, ntitle: 'ملاحظات هامة', signs: [['مدير المدرسة', 'إبراهيم حسن الفيفي']], foot: '', extra: '', deco: 1 };
+  const xsPr = it => ({ ...XDEF, ...(((it.opts || {}).xs || {}).pr || {}) });
+  const abs = u => { try { return new URL(u, location.href).href; } catch (_) { return u; } };
+  function xsDoc(it, prOverride) {
+    const X = (it.opts || {}).xs || {}, P = { ...xsPr(it), ...(prOverride || {}) }, gr = String(it.title || '').split('—').pop().trim();
+    const th = XTH[P.theme] || XTH.dina, c1 = P.col && /^#[0-9a-f]{6}$/i.test(P.col) ? P.col : th[0], c2 = th[1], c3 = th[2], c4 = th[3], land = P.orient === 'l', fs = Math.max(.8, Math.min(1.4, +P.fs || 1));
+    const title = P.title || ('جدول اختبارات الفترة الثانية (' + gr + ')'), safeU = u => /^https?:\/\//i.test(u || '') || /^[\w./-]+\.(png|jpe?g|svg|webp)$/i.test(u || '') ? abs(u) : '';
+    const rowsH = (X.rows || []).map((r, i) => `<tr class="${r.ab ? 'ab' : (P.zebra ? (i % 2 ? 'z2' : 'z1') : '')}"><td class="d">${esc(r.d || '')}</td>${P.hij || P.greg ? `<td class="t">${P.hij ? '<bdi dir="ltr">' + esc(AR(r.h || '')) + '</bdi>هـ' : ''}${P.hij && P.greg ? '<br>' : ''}${P.greg ? '<bdi dir="ltr">' + esc(AR((r.g || '').split('-').map(Number).join('/'))) + '</bdi>م' : ''}</td>` : ''}${r.ab ? `<td class="m" colspan="2">${esc(r.s)}</td>` : `<td class="m">${esc(r.s)}</td><td class="c">${(r.p || []).map(([h, x]) => (h ? '<b>' + esc(h) + '</b><br>' : '') + esc(AR(x))).join('<br>')}</td>`}</tr>`).join('');
+    const css = `@font-face{font-family:'GE SS Two';src:url(${abs('fonts/gess-two-medium.woff2')}) format('woff2');font-weight:400}@font-face{font-family:'GE SS Two';src:url(${abs('fonts/gess-two-bold.woff2')}) format('woff2');font-weight:700}
+@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}*{box-sizing:border-box}html,body{margin:0;background:#fff}body{font-family:'GE SS Two',Tahoma,sans-serif;color:#0B2447;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{position:relative;width:${land ? '297mm' : '210mm'};height:${land ? '210mm' : '297mm'};padding:${land ? '8mm 14mm 14mm' : '8mm 14mm 16mm'};overflow:hidden;font-size:${(13.5 * fs).toFixed(1)}px}
+.dc{position:absolute;pointer-events:none}.dc.a{top:0;left:0;width:46%;height:46px;background:linear-gradient(90deg,${c2},${c1});border-radius:0 0 100% 0/0 0 100% 0;opacity:.9}.dc.b{top:0;right:0;width:30%;height:30px;background:${c2};border-radius:0 0 0 100%/0 0 0 100%;opacity:.7}
+.dc.c{bottom:0;left:0;width:55%;height:44px;background:linear-gradient(90deg,${c1},${c2});border-radius:0 100% 0 0/0 100% 0 0}.dc.d{bottom:0;right:0;width:32%;height:28px;background:${c2};border-radius:100% 0 0 0/100% 0 0 0;opacity:.75}
+.hd{position:relative;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:10px;padding-bottom:8px;border-bottom:2px solid ${c1};margin-top:${P.deco ? '10px' : '0'}}.hd img{max-height:${land ? '64px' : '78px'};max-width:100%;object-fit:contain}.hd .mid{text-align:center;font-weight:700;line-height:1.7;font-size:${(13 * fs).toFixed(1)}px}.hd .l{text-align:left}.hd .r{text-align:right}
+h1{margin:12px 0 6px;text-align:center;font-size:${(19 * fs).toFixed(1)}px;color:${c1}}.sem{width:max-content;max-width:100%;margin:0 auto 10px;background:${c4};padding:4px 22px;border-radius:5px;font-weight:700;color:#17421F;text-align:center}.sub{text-align:center;margin:-2px 0 8px;color:#355777}
+table{width:100%;border-collapse:collapse;margin-top:6px}th{background:${c1};color:#fff;padding:8px;border:1px solid #fff;font-size:${(15 * fs).toFixed(1)}px}td{border:1.5px solid #fff;padding:${land ? '3px 8px' : '4px 8px'};text-align:center;vertical-align:middle;line-height:1.6}tr{break-inside:avoid}
+tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr:not(.z1):not(.z2):not(.ab) td{background:${c3}}td.d,td.m{font-weight:700}td.m span{font-weight:400;font-size:.9em}td.c b{color:${c1}}
+.nt{margin-top:14px;break-inside:avoid}.nt b{display:inline-block;background:${c4};color:#17421F;border-radius:5px;padding:2px 16px}.nt ul{margin:8px 0 0;padding-inline-start:22px;line-height:1.9;font-size:${(13 * fs).toFixed(1)}px}.ex{margin-top:10px;white-space:pre-line;line-height:1.9;font-size:${(13 * fs).toFixed(1)}px}
+.sg{display:flex;gap:40px;justify-content:flex-start;margin-top:18px;padding-inline-start:8%;break-inside:avoid}.sg div{text-align:center;font-weight:700;color:${c1};line-height:2}.ft{position:absolute;bottom:${land ? '5mm' : '8mm'};left:0;right:0;text-align:center;font-size:11px;color:#355777}`;
+    const hdr = `<div class="hd"><div class="r">${P.logoR && safeU(P.logoR) ? `<img src="${esc(safeU(P.logoR))}" alt="">` : ''}</div><div class="mid">${(P.hdr || []).map(x => esc(x)).join('<br>')}</div><div class="l">${P.logo ? `<img src="${abs('assets/logo.svg')}" alt="شعار المدرسة">` : ''}</div></div>`;
+    const fit = `<script>(function(){function f(){var p=document.querySelector('.pg'),n=p&&p.querySelector('.in');if(!n)return;n.style.transform='';n.style.width='';var c=getComputedStyle(p),a=p.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom),h=n.offsetHeight;if(h>a){var z=Math.max(.5,a/h*.99);n.style.transformOrigin='top right';n.style.transform='scale('+z+')';n.style.width=(100/z)+'%';}}addEventListener('load',f);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f);})();<\/script>`;
+    const html = `<div class="pg">${P.deco ? '<i class="dc a"></i><i class="dc b"></i><i class="dc c"></i><i class="dc d"></i>' : ''}<div class="in">${hdr}<h1>${esc(title)}</h1>${P.sub ? `<div class="sub">${esc(P.sub)}</div>` : ''}${X.t ? `<div class="sem">${esc(AR(X.t))}</div>` : ''}
+      <table><thead><tr><th>اليوم</th>${P.hij || P.greg ? '<th>التاريخ</th>' : ''}<th>المادة</th><th>المقرر الدراسي</th></tr></thead><tbody>${rowsH}</tbody></table>
+      ${(X.n || []).length ? `<div class="nt"><b>${esc(P.ntitle || 'ملاحظات هامة')}</b><ul>${X.n.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}${P.extra ? `<div class="ex">${esc(P.extra)}</div>` : ''}
+      ${(P.signs || []).length ? `<div class="sg">${P.signs.map(([a, b]) => `<div>${esc(a)}<br>${esc(b)}</div>`).join('')}</div>` : ''}</div>${P.foot ? `<div class="ft">${esc(P.foot)}</div>` : ''}</div>${fit}`;
+    return { css, html, title, land };
+  }
+  function xsPrint(it) {
+    const d = xsDoc(it), w = window.open('', '_blank'); if (!w) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>${d.css}</style></head><body>${d.html}</body></html>`); w.document.close();
+    const go = () => { try { w.focus(); w.print(); } catch (_) { } }; const imgs = [...w.document.images]; let n = imgs.length; if (!n) return setTimeout(go, 400);
+    const one = () => { if (--n <= 0) setTimeout(go, 300); }; imgs.forEach(i => i.complete ? one() : (i.onload = i.onerror = one)); setTimeout(go, 3500);
+  }
+  // يجمع بنود الموسوعة المتتالية في شبكة بطاقات ويعرض البقية بالشكل المعتاد
+  function listHtml(arr, cfg, n0) { arr = arr.filter(i => i.cat === 'xs' && (i.opts || {}).xs).concat(arr.filter(i => i.cat === 'enc'), arr.filter(i => !(i.cat === 'xs' && (i.opts || {}).xs) && i.cat !== 'enc')); let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
+    arr.forEach(it => { if (it.cat === 'xs' && ((it.opts || {}).xs)) { fl(); out += xsCard(it); } else if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
   function itemHtml(it, cfg, open) {
     const c = catOf(cfg, it.cat), att = it.att || [];
     const meta = [it.pinned ? '<span class="pi-pin">مثبّت</span>' : '', cfg.subject && it.subject ? `<span>${esc(it.subject)}</span>` : '', it.week ? `<span>الأسبوع ${esc(it.week)}</span>` : '',
@@ -5002,14 +5085,17 @@ ${S.me.full_name}`;
     const sel = o.cat && used.some(c => c.k === o.cat) ? o.cat : 'all';
     let n = 0; const one = c => items.filter(i => c.k === '__' ? !cfg.cats.some(x => x.k === i.cat) : i.cat === c.k);
     const body = cfg.layout === 'tabs'
-      ? (sel === 'all' ? items : one(used.find(c => c.k === sel))).map(it => itemHtml(it, cfg, n++ < (+cfg.openN || 0))).join('')
-      : used.map(c => `<div class="pi-cat" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)} <span style="font-weight:500;color:#5F7896">(${AR(one(c).length)})</span></div>${one(c).map(it => itemHtml(it, cfg, n++ < (+cfg.openN || 0))).join('')}`).join('');
+      ? listHtml(sel === 'all' ? items : one(used.find(c => c.k === sel)), cfg)
+      : used.map(c => `<div class="pi-cat" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)} <span style="font-weight:500;color:#5F7896">(${AR(one(c).length)})</span></div>${listHtml(one(c), cfg)}`).join('');
     return `<section class="pi-wrap" aria-label="${esc(cfg.title)}"><div class="pi-hd"><h3>${esc(cfg.title)} <span style="font-weight:500;font-size:14px;color:#5F7896">(${AR(items.length)})</span></h3></div>
       ${cfg.layout === 'tabs' && used.length > 1 ? `<div class="pi-chips" role="group" aria-label="تصفية حسب النوع"><button type="button" data-pc="all" aria-pressed="${sel === 'all'}">الكل</button>${used.map(c => `<button type="button" data-pc="${esc(c.k)}" aria-pressed="${sel === c.k}" style="--pc:${esc(c.c)}"><span aria-hidden="true">${esc(c.ic)}</span>${esc(c.n)}</button>`).join('')}</div>` : ''}${body}</section>`;
   }
   // طباعة بند بهوية المدرسة
   function docBody(it, cfg, withAns) {
     const att = it.att || [];
+    if (it.cat === 'xs' && (it.opts || {}).xs) { const X = it.opts.xs;
+      return `<p style="font-weight:800;text-align:center;background:#BADF93;padding:6px;border-radius:6px">${esc(AR(X.t || ''))}</p><table class="xs-t"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>المقرر الدراسي</th></tr></thead><tbody>${(X.rows || []).map(r => `<tr><td>${esc(r.d || '')}</td><td>${esc(AR(r.h || ''))}هـ<br>${esc(AR((r.g || '').split('-').reverse().map(Number).join('/')))}م</td><td><b>${esc(r.s)}</b></td><td>${r.ab ? 'القدرات العامة (كمي – لفظي)' : (r.p || []).map(([h, x]) => (h ? '<b>' + esc(h) + '</b> ' : '') + esc(x)).join('<br>')}</td></tr>`).join('')}</tbody></table>
+        <div style="margin-top:12px"><b style="background:#BADF93;padding:3px 10px;border-radius:6px">ملاحظات هامة</b><ul>${(X.n || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div><p style="margin-top:18px;font-weight:800">مدير المدرسة<br>إبراهيم حسن الفيفي</p>`; }
     return `${it.body ? `<p style="white-space:pre-line;line-height:1.9">${esc(it.body)}</p>` : ''}${att.map(a => {
       if (a.t === 'questions') return `<h3 style="margin:14px 0 6px">${esc(a.name || 'الأسئلة')}</h3>` + (a.qs || []).map((q, i) => qHtml(q, i + 1, withAns ? 'always' : 'never', withAns ? 'ans' : true)).join('');
       if (a.t === 'text') return `<div class="pi-txt">${esc(a.body)}</div>`;
@@ -5019,8 +5105,9 @@ ${S.me.full_name}`;
     }).join('')}`;
   }
   async function printItem(it, cfg, mode) {
+    if (it.cat === 'xs' && (it.opts || {}).xs) return xsPrint(it);
     cfg = cfgOf(cfg); const c = catOf(cfg, it.cat), withAns = mode === '1';
-    const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}</style>`;
+    const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}.xs-t{width:100%;border-collapse:collapse}.xs-t th{background:#082B5A;color:#fff;padding:7px}.xs-t td{border:1px solid #9DB6D3;padding:6px 8px;text-align:center;line-height:1.7}.xs-t tr:nth-child(odd) td{background:#EAF3FB}.xs-t tr{break-inside:avoid}</style>`;
     const title = it.title + (withAns ? ' — بالإجابات' : ''), sub = [c.n, it.subject, it.week ? 'الأسبوع ' + it.week : ''].filter(Boolean).join(' · ');
     if (window.DinaLive && window.DinaLive.exportDoc) return window.DinaLive.exportDoc(mode === 'pdf' ? 'pdf' : 'print', title, sub, css + docBody(it, cfg, withAns), title);
     const w = window.open('', '_blank'); if (!w) return;
@@ -5038,7 +5125,7 @@ ${S.me.full_name}`;
     root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => { const d = document.createElement('div'); d.className = 'pi-lb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'عرض الصورة'); d.innerHTML = `<img src="${esc(im.dataset.lb)}" alt=""><button type="button" aria-label="إغلاق">×</button>`; const x = () => { d.remove(); removeEventListener('keydown', k); im.focus(); }, k = e => { if (e.key === 'Escape') x(); }; d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') x(); }; addEventListener('keydown', k); document.body.appendChild(d); d.querySelector('button').focus(); });
     root.querySelectorAll('[data-pp]').forEach(b => b.onclick = async () => { const it = items.find(x => x.id === b.closest('[data-pi]').dataset.pi); if (!it) return; b.disabled = true; try { await printItem(it, cfg, b.dataset.pp); } catch (e) { } finally { b.disabled = false; } });
   }
-  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss };
+  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss, xsCard, xsDoc, xsPr, XDEF, XTH };
 })();
 }catch(e){console.error('[dina] pitems.js',e)}
 
@@ -5378,6 +5465,394 @@ ${S.me.full_name}`;
   };
 })();
 }catch(e){console.error('[dina] src/plan/parent-items.js',e)}
+
+/* ==== src/plan/encyclopedia.js ==== */
+;try{
+/* منصة دينا — «موسوعة دينا التعليمية»: بنوك أسئلة ومراجعات محلولة وغير محلولة لكل صف ومادة (روابط مجلدات Google Drive).
+   لا رفع ملفات ولا استهلاك: تُخزَّن الروابط فقط كبنود في parent_items (الفئة enc) فتظهر لأولياء الأمور في «خطط أبنائي» وبوابة ولي الأمر
+   بتصميم البطاقات (pitems.js). الإدارة: المالك أو من مُنح «بنود أولياء الأمور» (pitems). الصفحة V.enc: استيراد من الملف الأصلي، تعديل الروابط، إخفاء، حذف، إضافة. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, api, $, $$, esc } = A; const AR = A.AR || (n => String(n));
+  const own = () => !!(S.me && S.me.is_owner);
+  const can = () => own() || (A.hasModule && A.hasModule('pitems') && !!(A.tfeat && A.tfeat('pitems')));
+  const NK = s => (A.normKey ? A.normKey(s || '') : String(s || '').trim());
+  const DR = id => 'https://drive.google.com/drive/folders/' + id;
+  const DATA = [{"gw": "الرابع", "st": "ابتدائ", "g": "الرابع الابتدائي", "s": [["اللغة الإنجليزية", "1X1TzN6jChcEYTyxtRALfdEm0uRJzh2HU"], ["العلوم", "1wpuPcKyyKZAN_1WUKQLCP458oRnwVBoy"], ["لغتي", "1GvPN_DsPxxMmTothkHaGfMzX-o-jbgbx"], ["الرياضيات", "1GpbA5r0lB5xOtVoCv35M18pKo-EMQmwE"], ["المهارات الحياتية", "1nAlUUAdQxcHVHCburrMn8nY6C9puPAFk"], ["المهارات الرقمية", "1V0OMXutVuUglcGzWgVzKBDV1ldba3O-h"], ["الدراسات الإسلامية", "1_reZFydgC2oYqroLRVB80aieogNQSfCt"], ["الدراسات الاجتماعية", "1k1WPldhsljhwKOYpDT_tfm3GIAi_Qd-C"]]}, {"gw": "الخامس", "st": "ابتدائ", "g": "الخامس الابتدائي", "s": [["اللغة الإنجليزية", "1NjYc9SxDSgnMBArjmw51wp6UFy0vnFAZ"], ["العلوم", "1m7Vzniw-8SwEVlemMB_CxiFbVFavvMkG"], ["لغتي", "1GAhtgWoym0pmCeLK2D0nOWFt99gIok4D"], ["الرياضيات", "15DVusDEZpReSDh7eOaYTLl-I4WhvQ4wC"], ["المهارات الحياتية", "1K6I9ihibGZ_y1WEnV6n-elmCOWdn3sPX"], ["المهارات الرقمية", "1RIK1lxDHMjFxFL5iF6a_UJ2223iPolxg"], ["الدراسات الإسلامية", "1gh4FHi_IIc2sMpT67w27Oxm03lkSdQ-l"], ["الدراسات الاجتماعية", "1MNJh1jNGYa3ga0t3GTz2dTN9K__VqJWk"]]}, {"gw": "السادس", "st": "ابتدائ", "g": "السادس الابتدائي", "s": [["اللغة الإنجليزية", "1b-resf-Irs-L3RNH5nEaMToKZOEgApeO"], ["العلوم", "11s7cqcnRgXcBWLb8rcihCgi3kVjl9zf7"], ["لغتي", "1YQzDK8Oy3RPrEaGGDU3jhN_k0OUcVQXY"], ["الرياضيات", "1X1Qfb1SM4FwQGcnhHeO97iSSmNAiBx2e"], ["المهارات الحياتية", "1i3Qi4K4RNFzg17qnvIUxDganjWH2q90y"], ["المهارات الرقمية", "1mqGi7bEn85NH7y2NrMHfgccnu7m5NfO3"], ["الدراسات الإسلامية", "1fsjH4NPzI_mB2rb7vd4aJEBsIDR4l_QI"], ["الدراسات الاجتماعية", "1LjdD2W4Odkhm-OVg1oECvvzuAqSh8Qtk"]]}, {"gw": "الأول", "st": "متوسط", "g": "الأول المتوسط", "s": [["اللغة الإنجليزية", "10Dxh7ZP8ml4v0rhC9X3iSnPVlvTXZehU"], ["العلوم", "1G_cs6IZ9yolIIJe6hbIGrUBp-f2FtTIT"], ["لغتي", "1Ztm8fpqm4S0xnSFNavVTXHVn5LbuppyW"], ["الرياضيات", "1MaZ1ozAbkRuXlv7EeMHBzkjuwxaUvgWO"], ["المهارات الحياتية", "11mo5ROs-iB2gLp1vn8lRbvdjbsPO6Spo"], ["المهارات الرقمية", "1vUIjVZh3BDLVeQjk5WVzf6szvpeM5yDc"], ["الدراسات الإسلامية", "1bkxVRMYgrRKXiNLNHB3X8TjPdxSPMQ4c"], ["الدراسات الاجتماعية", "19BMzOOjZ0aJvxi_egstks3YnaWDqWv2F"]]}, {"gw": "الثاني", "st": "متوسط", "g": "الثاني المتوسط", "s": [["اللغة الإنجليزية", "1k5V_l4K2rDgeuSpm1yG2ujXWwl1HjvAk"], ["العلوم", "1fL5z1QcXZVb5jMO0ca6EqyvTtaXiK1qH"], ["لغتي", "1YAxbpsTS0AjchqHW_Yj_popFMt-6xgV5"], ["الرياضيات", "11lPv33bJg7MrUZFPowtjFr0kdB18Bh0x"], ["المهارات الحياتية", "1eWlKT438eBmMkg1u6ek5tztsa3ErnVaX"], ["المهارات الرقمية", "1s-CiM2_c4sapNfjWCZVMp9MYlcx0xfXf"], ["الدراسات الإسلامية", "1L-jVg7Qy96n22Nsr-_liQ1fNmI_sLSzB"], ["الدراسات الاجتماعية", "1nA9wSWyyoPZa5ZA1a86JtIO_-VQ2_rNq"]]}, {"gw": "الأول", "st": "ثانو", "g": "الأول الثانوي", "s": [["اللغة الإنجليزية", "1d3bVC9NrAq04C4BieHVCxI_Hz2LBycwz"], ["الأحياء", "1LUdWwn8n8nRwQx2B3CXhOODqQUWoQaJ5"], ["الكفايات اللغوية", "1PMC4uIYPG4h1GtdAD-SePpB2866f10oV"], ["الرياضيات", "1JCdmt0c1Xkvx6FkZOUsdMHcLrvpj2R1g"], ["التفكير الناقد", "1dMD3pATvnrK4QtiplaoBbzwhZwdMSoZa"], ["التقنية الرقمية", "1RykpoWGjxQ4Jfff1aTsuoM66kocAJsW-"], ["الدراسات الإسلامية", "1h02XDor2RkFgyZMWVB7AE_0oHLByd6Vj"], ["الكيمياء", "1rhF2zW4rvSjfSUEBKFp4VPAJUNIByVDs"]]}, {"gw": "الثاني", "st": "ثانو", "g": "الثاني الثانوي", "s": [["اللغة الإنجليزية", "15VzFmN_2j8GKRVeJ-ug14260s3SKJ56g"], ["الأحياء", "1-eAFkNpSuoJgWs-h398E3wGCSsSoXKVV"], ["الكفايات اللغوية", "1gRYdi3VKv8DF-uAYumLMhvwlN9KNI2Km"], ["الرياضيات", "1iDPNbxCEEhbdNn7U5p-00ubi6a6NstI_"], ["التاريخ", "1J-pmB0EpQ54L_hz_KQTXLvrxHdBuU67i"], ["الفيزياء", "11zZbw4lDGt6ljW5eyx6ioCeQZoB4jtmU"], ["الكيمياء", "1gy-kJGzIyci6RrjD5Z8i9iYTUMfc3xhX"]]}, {"gw": "الثالث", "st": "ثانو", "g": "الثالث الثانوي", "s": [["اللغة الإنجليزية", "1IPyc4TLkqz9JdIVgX4EnbZ0w7WP9OYeQ"], ["علم الأرض والفضاء", "1JHuvq2mf6rpD9rZRfztw-i5Aaeg6wUX8"], ["البحث ومصادر المعلومات", "1pENzkk8bkfUqMBvjldhOtA9vd9ni-jac"], ["الرياضيات", "14EOT-RCIw8Cl6k_t6qzr3QB6lFr1zSkS"], ["المهارات الإدارية", "1JJnsRWZo1WdqRwzxOGlXtR5zli0maKvi"], ["التقنية الرقمية", "1ON_QLquErZvn8prW3fbLVARKxHT501Zc"], ["الفيزياء", "17LnqpDdnPg57VznyFiI9vXNoh9vn4Bhk"], ["الكيمياء", "1SBwUx9AjzdjH9Ny8rRUwYwJ1Uq1sawqE"]]}];
+  const IC = { 'اللغة الإنجليزية': '🇬🇧', 'العلوم': '🔬', 'لغتي': '✍️', 'الرياضيات': '🧮', 'المهارات الحياتية': '💡', 'المهارات الرقمية': '💻', 'الدراسات الإسلامية': '🕌', 'الدراسات الاجتماعية': '🧭', 'الأحياء': '🧬', 'الكفايات اللغوية': '📖', 'التفكير الناقد': '🧩', 'التقنية الرقمية': '🖥️', 'الكيمياء': '⚗️', 'التاريخ': '🏛️', 'الفيزياء': '⚛️', 'علم الأرض والفضاء': '🪐', 'البحث ومصادر المعلومات': '🔎', 'المهارات الإدارية': '📊' };
+  A.I.enc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-5.5"/></svg>';
+  if (A.NAV && !A.NAV.some(n => n[0] === 'enc')) { const i = A.NAV.findIndex(n => n[0] === 'pitems'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['enc', 'موسوعة دينا', () => can()]); }
+  if (!document.getElementById('enc-css')) { const s = document.createElement('style'); s.id = 'enc-css'; s.textContent = `
+    .enc-g{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.enc-g button{border:2px solid #DCE7F3;background:#fff;border-radius:999px;padding:7px 14px;min-height:42px;font:inherit;font-weight:800;cursor:pointer;color:#40526a}
+    .enc-g button[aria-pressed="true"]{background:#082B5A;border-color:#082B5A;color:#fff}.enc-g button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+    .enc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:6px}
+    .enc-c{border-radius:18px;background:linear-gradient(160deg,#E8F4FB,#fff);border:1px solid #CFE3F3;box-shadow:0 6px 18px rgba(8,43,90,.1);overflow:hidden;display:flex;flex-direction:column}
+    .enc-c.off{opacity:.55}.enc-c .ic{font-size:34px;padding:14px 14px 0}.enc-c h4{margin:4px 14px 8px;color:#082B5A;font-size:16px}
+    .enc-c .ls{padding:0 14px;display:grid;gap:6px}.enc-c .ls a{background:#005499;color:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;text-decoration:none;display:block}
+    .enc-c .bar{margin-top:auto;display:flex;gap:6px;padding:10px 12px;background:#082B5A}.enc-c .bar button{flex:1;min-height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+    .enc-c .bar button:focus-visible{outline:3px solid #3AB1DB}@media (prefers-reduced-motion:reduce){.enc-c *{transition:none!important}}`; document.head.appendChild(s); }
+
+  const gradeOf = c => DATA.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
+  const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
+  const subjId = n => { const k = NK(n); const s = (S.subjects || []).find(x => NK(x.name) === k) || (S.subjects || []).find(x => NK(x.name).includes(k) || k.includes(NK(x.name))); return s ? s.id : null; };
+
+  V.enc = async function (root) {
+    if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let items = []; try { items = (await api.list('parent_items', { school_id: S.school.id, cat: 'enc' }, { order: 'sort' })).filter(x => !x.section_id || x.section_id === S.sectionId); } catch (e) { items = []; }
+    const have = DATA.filter(g => classesOf(g).length); let sel = A.LS.get('enc_g') || ''; if (!have.some(g => g.g === sel)) sel = (have[0] || DATA[0]).g;
+    const G = DATA.find(g => g.g === sel), ids = new Set(classesOf(G)), mine = items.filter(it => (it.class_ids || []).some(c => ids.has(c)) || ((it.opts || {}).enc || '').startsWith(G.g + '|'));
+    root.innerHTML = `<div class="head"><div class="grow"><h2 style="margin:0">موسوعة دينا التعليمية</h2><p class="sub" style="margin:2px 0 0">بنوك أسئلة ومراجعات محلولة وغير محلولة لكل صف ومادة. تظهر لأولياء الأمور في «خطط أبنائي» وبوابتهم، وتبقى الملفات على Google Drive بلا أي استهلاك.</p></div>
+      <button class="btn" id="eImp">📥 استيراد من الملف الأصلي</button><button class="btn ghost" id="eAdd">+ مادة/رابط</button></div>
+      <div class="enc-g" role="group" aria-label="الصف">${DATA.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
+      ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — تُحفظ البنود لكنها لن تظهر لأحد حتى تُضاف فصوله.</div>`}
+      <div class="enc-grid">${mine.map(it => { const a = (it.att || []).filter(x => x.url), off = it.status !== 'published'; return `<div class="enc-c ${off ? 'off' : ''}"><div class="ic" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><h4>${esc(it.title)}${off ? ' <small>(' + (it.status === 'pending' ? 'بانتظار الاعتماد' : 'مخفي') + ')</small>' : ''}</h4>
+        <div class="ls">${a.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name || 'فتح المجلد')}</a>`).join('') || '<span class="small muted">لا رابط</span>'}</div>
+        <div class="bar"><button data-ed="${it.id}">✎ تعديل</button><button data-vi="${it.id}">${off ? '👁 إظهار' : '🙈 إخفاء'}</button><button data-dl="${it.id}" aria-label="حذف ${esc(it.title)}">🗑</button></div></div>`; }).join('') || A.emptyBox('لا بنود لهذا الصف بعد', 'اضغط «استيراد من الملف الأصلي» أو «+ مادة/رابط».')}</div>`;
+    const re = () => V.enc(root);
+    $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('enc_g', b.dataset.g); re(); });
+    $('#eImp', root).onclick = () => A.run($('#eImp', root), async () => {
+      const exist = new Set(items.map(i => (i.opts || {}).enc).filter(Boolean)); const rows = []; let skipped = 0;
+      DATA.forEach(g => { const cl = classesOf(g); if (!cl.length) { skipped += g.s.length; return; } g.s.forEach(([n, id], k) => { const key = g.g + '|' + n; if (exist.has(key)) return;
+        rows.push({ school_id: S.school.id, section_id: S.sectionId, class_ids: cl, cat: 'enc', title: n, body: '', subject_id: subjId(n), sort: k, status: 'published', att: [{ t: 'link', name: 'فتح مجلد ' + n + ' (محلول وغير محلول)', url: DR(id) }], opts: { enc: key, ic: IC[n] || '📚' } }); }); });
+      if (!rows.length) return A.toast('كل البنود موجودة مسبقاً' + (skipped ? ' (تُخطّي ' + AR(skipped) + ' لعدم وجود فصول صفوفها)' : ''), 'ok');
+      if (!(await A.confirmBox(`سيُضاف ${AR(rows.length)} بنداً (بطاقة لكل مادة) لأولياء الأمور في الصفوف الموجودة في هذا القسم، ولا يُحذف أو يُعدَّل شيء قائم. متابعة؟`, 'استيراد'))) return;
+      for (let i = 0; i < rows.length; i += 25) await api.ins('parent_items', rows.slice(i, i + 25)); A.toast(`أُضيف ${AR(rows.length)} بنداً`, 'ok'); re();
+    });
+    const form = (it) => { const isNew = !it, d = it || { title: '', att: [{ t: 'link', name: 'فتح المجلد', url: '' }], opts: {}, status: 'published' }; const L = JSON.parse(JSON.stringify(d.att || []));
+      const m = A.modal(`<h3>${isNew ? 'مادة/رابط جديد' : 'تعديل البطاقة'}</h3><div class="field"><label for="fT">اسم المادة أو البنك</label><input class="in" id="fT" value="${esc(d.title)}"></div>
+        <div class="field"><label for="fI">أيقونة (إيموجي)</label><input class="in" id="fI" maxlength="4" value="${esc((d.opts || {}).ic || '📚')}" style="max-width:100px"></div>
+        <div class="field"><label>الروابط (مجلد، محلول، غير محلول، مراجعة…)</label><div id="fL"></div><button class="btn ghost sm" id="fA">+ رابط</button></div>
+        <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="fN">إلغاء</button><button class="btn" id="fG">حفظ</button></div>`);
+      const dr = () => { $('#fL').innerHTML = L.map((x, i) => `<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><input class="in" data-n="${i}" value="${esc(x.name || '')}" placeholder="اسم الزر (مثال: بنك محلول)" style="flex:1;min-width:140px" aria-label="اسم الرابط"><input class="in" data-u="${i}" value="${esc(x.url || '')}" dir="ltr" placeholder="https://drive.google.com/…" style="flex:2;min-width:180px" aria-label="الرابط"><button class="btn bad sm" data-x="${i}" aria-label="حذف الرابط">×</button></div>`).join(''); $$('[data-x]', m.el || document).forEach(b => b.onclick = () => { rd(); L.splice(+b.dataset.x, 1); dr(); }); };
+      const rd = () => { $$('[data-n]').forEach(i => L[+i.dataset.n].name = i.value.trim()); $$('[data-u]').forEach(i => L[+i.dataset.u].url = i.value.trim()); };
+      dr(); $('#fA').onclick = () => { rd(); L.push({ t: 'link', name: '', url: '' }); dr(); }; $('#fN').onclick = () => m.close();
+      $('#fG').onclick = ev => A.run(ev.currentTarget, async () => { rd(); const t = $('#fT').value.trim(); if (!t) throw new Error('اكتب الاسم'); const att = L.filter(x => /^https?:\/\//i.test(x.url)).map(x => ({ t: 'link', name: x.name || 'فتح الرابط', url: x.url })); if (!att.length) throw new Error('أضف رابطاً صحيحاً يبدأ بـ https://');
+        const opts = { ...(d.opts || {}), ic: $('#fI').value.trim() || '📚' };
+        if (isNew) { opts.enc = G.g + '|' + t; await api.ins('parent_items', [{ school_id: S.school.id, section_id: S.sectionId, class_ids: classesOf(G), cat: 'enc', title: t, body: '', subject_id: subjId(t), sort: mine.length, status: 'published', att, opts }]); }
+        else await api.upd('parent_items', it.id, { title: t, att, opts });
+        m.close(); re(); }); };
+    $('#eAdd', root).onclick = () => form(null);
+    $$('[data-ed]', root).forEach(b => b.onclick = () => form(items.find(x => x.id === b.dataset.ed)));
+    $$('[data-vi]', root).forEach(b => b.onclick = () => A.run(b, async () => { const it = items.find(x => x.id === b.dataset.vi); await api.upd('parent_items', it.id, { status: it.status === 'published' ? 'hidden' : 'published' }); re(); }));
+    $$('[data-dl]', root).forEach(b => b.onclick = async () => { const it = items.find(x => x.id === b.dataset.dl); if (!(await A.confirmBox(`حذف بطاقة «${esc(it.title)}» نهائياً؟ (الملفات على Drive لا تتأثر)`, 'حذف', true))) return; await api.del('parent_items', it.id); re(); });
+  };
+})();
+}catch(e){console.error('[dina] src/plan/encyclopedia.js',e)}
+
+/* ==== src/core/ingest.js ==== */
+;try{
+/* منصة دينا — «قارئ الملفات» A.ingest: مهارة مدمجة لتحويل ملف مرفوع (PDF نصي/مصوّر، صورة، Excel) إلى بيانات منظّمة بمراجعة قبل الاعتماد.
+   الطبقات: (1) تحميل الملف وتحويل صفحاته إلى لوحات؛ (2) اكتشاف هندسة الجدول (الأعمدة/الصفوف) من الخطوط البيضاء؛ (3) تقطيع الخلايا إلى أسطر ومكوّنات؛
+   (4) قراءة الكلمات بـ Tesseract العربي محلياً (vendor/tess)؛ (5) قارئ أرقام خاص (أقرب جار) يتعلم من قوالب المدرسة assets/digits-ar.json لأن OCR العادي يخطئ في الأرقام الهندية المزخرفة؛
+   (6) سجل المحلّلات A.ingest.register(key,{label,accept,parse,review,commit}) ليُبنى عليه أي استيراد آخر.
+   كل المعالجة داخل المتصفح: لا رفع إلى خادم ولا استهلاك من الحد المجاني. */
+(function () {
+  const A = window.APP; if (!A) return; const I = A.ingest = A.ingest || {};
+  const jsCache = {}; const ld = u => jsCache[u] || (jsCache[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('تعذّر تحميل ' + u)); document.head.appendChild(s); }));
+  const reg = I.reg = I.reg || {};
+  I.register = (key, def) => { reg[key] = def; return def; };
+  const toWest = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+
+  // ===== ١) تحميل الملفات =====
+  I.pdfjs = async () => { if (!window.pdfjsLib) { await ld('vendor/pdf.min.js'); } pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; return pdfjsLib; };
+  // يعيد {kind, pages:[{n, canvas, items:[{x,y,str}] (y من الأعلى بالبكسل)}], name}
+  I.load = async (file, S) => {
+    S = S || 3; const name = file.name || ''; const ext = (name.split('.').pop() || '').toLowerCase(); const buf = await file.arrayBuffer();
+    if (ext === 'pdf' || file.type === 'application/pdf') { const lib = await I.pdfjs(), doc = await lib.getDocument({ data: buf }).promise, pages = [];
+      for (let n = 1; n <= doc.numPages; n++) { const pg = await doc.getPage(n), vp = pg.getViewport({ scale: S }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        const tc = await pg.getTextContent(); pages.push({ n, canvas: cv, items: tc.items.filter(i => i.str && i.str.trim()).map(i => ({ x: i.transform[4] * S, y: cv.height - i.transform[5] * S, str: i.str })) }); }
+      return { kind: 'pdf', name, pages }; }
+    if (/^(png|jpe?g|webp|bmp)$/.test(ext) || /^image\//.test(file.type)) { const url = URL.createObjectURL(new Blob([buf], { type: file.type || 'image/png' })); const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('تعذّر فتح الصورة')); i.src = url; });
+      const k = Math.min(1, 2600 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); return { kind: 'image', name, pages: [{ n: 1, canvas: cv, items: [] }] }; }
+    if (/^(xlsx|xls|csv)$/.test(ext)) { if (!window.XLSX) await ld('vendor/xlsx.full.min.js'); const wb = XLSX.read(buf, { type: 'array' }); return { kind: 'sheet', name, sheets: wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }) })), pages: [] }; }
+    throw new Error('نوع الملف غير مدعوم (المتاح: PDF أو صورة أو Excel)');
+  };
+
+  // ===== ٢) هندسة الجدول: أعمدة وصفوف من الخطوط البيضاء =====
+  // يفترض جدولاً برأس داكن (كحلي) وخلايا ملوّنة تفصلها خطوط بيضاء — يُرجع {hy:[y0,y1], cols:[x…], rows:[[y0,y1]…]} أو null
+  I.geom = cv => {
+    const W = cv.width, H = cv.height, cx = cv.getContext('2d'), id = cx.getImageData(0, 0, W, H).data, px = (x, y) => (y * W + x) * 4;
+    const dark = (x, y) => { const i = px(x, y), r = id[i], g = id[i + 1], b = id[i + 2]; return r < 60 && g < 100 && b < 150 && b > 40 && b > r + 15; }, wh = (x, y) => { const i = px(x, y); return id[i] > 215 && id[i + 1] > 215 && id[i + 2] > 215; };
+    let hy0 = -1, hy1 = -1; for (let y = Math.round(H * .08); y < H * .6; y++) { let c = 0, t = 0; for (let x = Math.round(W * .05); x < W * .95; x += 3) { t++; if (dark(x, y)) c++; } if (c / t > .6) { if (hy0 < 0) hy0 = y; hy1 = y; } else if (hy0 >= 0 && y - hy1 > 5) break; }
+    if (hy0 < 0 || hy1 - hy0 < 12) return null;
+    const x0 = Math.round(W * .03), sx = []; for (let x = x0; x < W * .99; x++) { let c = 0, t = 0; for (let y = hy0 + 3; y < hy1 - 3; y += 2) { t++; if (wh(x, y)) c++; } sx.push(c / t >= .92 ? 1 : 0); }
+    const cols = []; let rs = -1; sx.forEach((v, i) => { if (v && rs < 0) rs = i; if (!v && rs >= 0) { cols.push(x0 + Math.round((rs + i - 1) / 2)); rs = -1; } });
+    if (cols.length < 3) return null; const dx0 = cols[cols.length - 2] + 8, dx1 = cols[cols.length - 1] - 8, rows = []; let st = -1;
+    for (let y = hy1 + 4; y < H * .97; y++) { let c = 0, t = 0; for (let x = dx0; x < dx1; x += 2) { t++; if (wh(x, y)) c++; } const w = t && c / t > .9; if (!w && st < 0) st = y; if (w && st >= 0) { if (y - st > 25) rows.push([st, y]); st = -1; } }
+    return { hy: [hy0, hy1], cols, rows };
+  };
+  // هل الصف مدمج (لا فاصل عمودي مرئي عند x)؟
+  I.mergedAt = (cv, x, y0, y1) => { const cx = cv.getContext('2d'); let c = 0, t = 0; const d = cx.getImageData(x - 1, y0 + 6, 3, Math.max(4, y1 - y0 - 12)).data; for (let i = 0; i < d.length; i += 12) { t++; if (d[i] > 215 && d[i + 1] > 215 && d[i + 2] > 215) c++; } return t ? c / t < .5 : false; };
+
+  // يقسّم مكوّنات سطر إلى k مجموعات (كلمات) بأكبر k-1 فجوة أفقية. يُرجع المجموعات من اليمين إلى اليسار
+  I.groups = (cell, l, k) => { const cs = cell.comps.filter(c => { const cy = (c.y0 + c.y1) / 2; return cy >= l[0] - 2 && cy <= l[1] + 2 && c.a >= 4 && !((c.x1 - c.x0 + 1) >= 1.6 * (c.y1 - c.y0 + 1) && (c.y1 - c.y0 + 1) <= .28 * (l[1] - l[0] + 1)); }).sort((a, b) => a.x0 - b.x0); if (!cs.length) return []; const cl = [{ x0: cs[0].x0, x1: cs[0].x1, cs: [cs[0]] }];
+    for (let i = 1; i < cs.length; i++) { const c = cs[i], t = cl[cl.length - 1]; if (c.x0 <= t.x1 + 1) { t.x1 = Math.max(t.x1, c.x1); t.cs.push(c); } else cl.push({ x0: c.x0, x1: c.x1, cs: [c] }); }
+    const gaps = cl.slice(1).map((c, i) => ({ i, g: c.x0 - cl[i].x1 })).sort((a, b) => b.g - a.g).slice(0, Math.max(0, k - 1)).map(x => x.i).sort((a, b) => a - b); const out = []; let st = 0; gaps.concat([cl.length - 1]).forEach(e => { const part = cl.slice(st, e + 1); out.push({ x0: part[0].x0, x1: part[part.length - 1].x1, cs: part.flatMap(p => p.cs) }); st = e + 1; }); return out.reverse(); };
+
+  // ===== ٣) خلية → حبر → مكوّنات → أسطر =====
+  I.cell = (cv, x0, y0, x1, y1, thr) => {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); const w = Math.min(cv.width, Math.round(x1)) - x0, h = Math.min(cv.height, Math.round(y1)) - y0; if (w < 4 || h < 4) return { w: 0, h: 0, comps: [], lines: [], ink: new Uint8Array(0) };
+    const d = cv.getContext('2d').getImageData(x0, y0, w, h).data, ink = new Uint8Array(w * h); thr = thr || 105; for (let i = 0; i < w * h; i++) ink[i] = (.299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]) < thr ? 1 : 0;
+    const lab = new Int32Array(w * h), comps = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!ink[y * w + x] || lab[y * w + x]) continue; const id2 = comps.length + 1, st = [x, y]; lab[y * w + x] = id2; let a = 0, bx0 = x, bx1 = x, by0 = y, by1 = y;
+      while (st.length) { const cy = st.pop(), cx2 = st.pop(); a++; if (cx2 < bx0) bx0 = cx2; if (cx2 > bx1) bx1 = cx2; if (cy < by0) by0 = cy; if (cy > by1) by1 = cy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = cx2 + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && ink[ny * w + nx] && !lab[ny * w + nx]) { lab[ny * w + nx] = id2; st.push(nx, ny); } } }
+      comps.push({ x0: bx0, x1: bx1, y0: by0, y1: by1, a, id: id2 }); }
+    const prof = new Int32Array(h); comps.forEach(c => { for (let y = c.y0; y <= c.y1; y++) prof[y]++; }); const lines = []; let ls = -1, gap = 0;
+    for (let y = 0; y <= h; y++) { const on = y < h && prof[y] > 0; if (on) { if (ls < 0) ls = y; gap = 0; } else if (ls >= 0) { gap++; if (gap > Math.max(5, Math.round(h / 40)) || y === h) { lines.push([ls, y - gap]); ls = -1; gap = 0; } } }
+    return { w, h, ink, comps, lines: lines.filter(l => l[1] - l[0] >= 8), x0, y0 };
+  };
+  // صورة (canvas) لسطر من خلية، حبر أسود على أبيض مع هامش
+  I.lineCanvas = (cell, l, pad) => { pad = pad || 8; const c = document.createElement('canvas'); c.width = cell.w + 2 * pad; c.height = l[1] - l[0] + 1 + 2 * pad; const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); const id = cx.createImageData(cell.w, l[1] - l[0] + 1);
+    for (let y = 0; y < id.height; y++) for (let x = 0; x < cell.w; x++) { const v = cell.ink[(l[0] + y) * cell.w + x] ? 0 : 255, i = (y * cell.w + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } cx.putImageData(id, pad, pad); return c; };
+
+  // ===== ٤) OCR =====
+  const W = {}; I.ocr = async (lang, psm) => { const k = lang; if (!W[k]) { if (!window.Tesseract) await ld('vendor/tess/tesseract.min.js'); const b = new URL('vendor/tess/', location.href).href; W[k] = Tesseract.createWorker(lang.split('+'), 1, { workerPath: b + 'worker.min.js', corePath: b, langPath: b + 'lang', gzip: true }).then(async w => { w._psm = null; return w; }); } const w = await W[k]; if (psm && w._psm !== psm) { await w.setParameters({ tessedit_pageseg_mode: String(psm) }); w._psm = psm; } return w; };
+  I.read = async (cv, lang, psm) => { const w = await I.ocr(lang || 'ara', psm || 7); const r = (await w.recognize(cv)).data || {}; return { text: (r.text || '').replace(/[‎‏]/g, '').replace(/\s+/g, ' ').trim(), conf: r.confidence || 0, words: (r.words || []).map(x => ({ t: x.text, b: x.bbox, c: x.confidence })).sort((a, b) => b.b.x0 - a.b.x0) }; };
+  I.terminate = async () => { for (const k in W) { try { (await W[k]).terminate(); } catch (_) { } delete W[k]; } };
+
+  // ===== ٥) أقرب نص من قاموس (مسافة تحرير) =====
+  const norm = s => String(s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^ء-يa-zA-Z0-9]/g, '');
+  const lev = (a, b) => { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; };
+  I.norm = norm;
+  I.nearest = (text, dict) => { const t = norm(text); if (!t) return { v: '', s: 0 }; let best = null, bs = 0; dict.forEach(d => { const n = norm(d), s = 1 - lev(t, n) / Math.max(t.length, n.length, 1); if (s > bs) { bs = s; best = d; } }); return { v: best || '', s: bs }; };
+
+  // ===== ٦) قارئ الأرقام الهندية: أقرب جار على قوالب مدرّبة =====
+  const D = I.digits = { tpl: [], loaded: false, N: 12, M: 16 };
+  D.bits = (cell, c, lineH) => { const N = D.N, M = D.M, cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1, out = []; for (let yy = 0; yy < M; yy++) for (let xx = 0; xx < N; xx++) { const sx0 = c.x0 + Math.floor(xx * cw / N), sx1 = c.x0 + Math.max(Math.floor((xx + 1) * cw / N), Math.floor(xx * cw / N) + 1), sy0 = c.y0 + Math.floor(yy * ch / M), sy1 = c.y0 + Math.max(Math.floor((yy + 1) * ch / M), Math.floor(yy * ch / M) + 1); let a = 0, t = 0; for (let y = sy0; y < sy1; y++) for (let x = sx0; x < sx1; x++) { t++; a += cell.ink[y * cell.w + x]; } out.push(a / t); }
+    lineH = lineH || ch; out.push(Math.min(1.5, cw / lineH) * 4, Math.min(1.5, ch / lineH) * 4); return out; };
+  D.load = async () => { if (D.loaded) return D.tpl.length; D.loaded = true; try { const r = await fetch('assets/digits-ar.json'); if (r.ok) { const j = await r.json(); D.tpl = (j.t || []).map(([d, hex]) => ({ d, v: D.unpack(hex) })); } } catch (_) { } return D.tpl.length; };
+  D.pack = v => v.map(x => Math.max(0, Math.min(15, Math.round(x * 15))).toString(16)).join(''); D.unpack = h => h.split('').map(c => parseInt(c, 16) / 15);
+  D.classify = bits => { let b1 = 1e9, d1 = '', b2 = 1e9; const bd = {}; D.tpl.forEach(t => { let s = 0; for (let i = 0; i < bits.length; i++) { const e = bits[i] - (t.v[i] || 0); s += e * e; if (s > b1 * 4 && s > 1e8) break; } if (s < (bd[t.d] ?? 1e9)) bd[t.d] = s; }); const arr = Object.entries(bd).sort((a, b) => a[1] - b[1]); if (!arr.length) return { d: '?', c: 0 }; b1 = arr[0][1]; b2 = arr[1] ? arr[1][1] : b1 * 3; return { d: arr[0][0], c: Math.max(0, Math.min(1, (b2 - b1) / (b2 + 1e-6))), dist: b1 }; };
+  // يقرأ رقماً من مكوّنات داخل صندوق كلمة: يُرجع {text, conf, n}
+  D.readNumber = (cell, comps, lineH) => { const cs = comps.slice().sort((a, b) => a.x0 - b.x0); if (!cs.length) return { text: '', conf: 0, n: 0 }; let conf = 1, txt = ''; cs.forEach(c => { const r = D.classify(D.bits(cell, c, lineH)); txt += r.d; conf = Math.min(conf, r.c); }); return { text: txt, conf, n: cs.length }; };
+
+  // ===== واجهة الاستيراد العامة: اختيار ملف → المحلّل المسجّل =====
+  I.pick = (accept, multiple) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept || '.pdf,image/*,.xlsx,.xls,.csv'; i.multiple = !!multiple; i.style.display = 'none'; document.body.appendChild(i); i.onchange = () => { const f = [...i.files]; i.remove(); ok(f); }; i.addEventListener('cancel', () => { i.remove(); ok([]); }); i.click(); });
+  I.run = async (key, files, ui) => { const d = reg[key]; if (!d) throw new Error('المحلّل غير مسجّل: ' + key); const prog = (ui && ui.prog) || (() => { }); const out = []; for (const f of files) { prog('قراءة الملف: ' + f.name); const doc = await I.load(f); out.push(...(await d.parse(doc, prog) || [])); } return out; };
+})();
+}catch(e){console.error('[dina] src/core/ingest.js',e)}
+
+/* ==== src/plan/exam-tables.js ==== */
+;try{
+/* منصة دينا — «جداول اختبارات الفترة الثانية»: جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» وبوابة ولي الأمر.
+   لا رفع ملفات ولا استهلاك: يُخزَّن الجدول كبند واحد لكل صف في parent_items (الفئة xs، والبيانات في opts.xs) فيمر عبر نفس الدوال الجاهزة.
+   الإدارة: المالك أو من مُنح «بنود أولياء الأمور» (pitems). الصفحة V.xsch: استيراد الجداول، تعديل كل صف/تاريخ/مادة/مقرر، إخفاء، حذف.
+   العرض (pitems.js → DinaItems.xsCard): جدول زمني بالأيام مع «اليوم/غداً/بعد N أيام» وتظليل المنتهي وطباعة بهوية المدرسة. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, api, $, $$, esc } = A; const AR = A.AR || (n => String(n));
+  const own = () => !!(S.me && S.me.is_owner);
+  const can = () => own() || (A.hasModule && A.hasModule('pitems') && !!(A.tfeat && A.tfeat('pitems')));
+  const NK = s => (A.normKey ? A.normKey(s || '') : String(s || '').trim());
+  const pg = (a, b) => 'من صفحة ' + a + ' الى صفحة ' + b;
+  const SEM = 'الفصل الدراسي الأول للعام الدراسي 1448هـ';
+  const NOTES = ['تجرى الاختبارات أثناء الحصص الدراسية اليومية وفق الجدول المعلن لكل صف.', 'إحضار الأدوات المدرسية الكاملة والمناسبة لطبيعة كل مادة اختبار.', 'التأكيد على الاستذكار الجاد والمنظم لكامل المقرر الدراسي لضمان تحقيق أفضل النتائج.', 'لا يعاد الاختبار للطالب إلا بعذر رسمي مقبول.'];
+  const DAYS = [['الأحد', '1448/6/26', '2026-12-06'], ['الاثنين', '1448/6/27', '2026-12-07'], ['الثلاثاء', '1448/6/28', '2026-12-08'], ['الأربعاء', '1448/6/29', '2026-12-09'], ['الخميس', '1448/7/1', '2026-12-10'], ['الأحد', '1448/7/4', '2026-12-13'], ['الاثنين', '1448/7/5', '2026-12-14'], ['الثلاثاء', '1448/7/6', '2026-12-15'], ['الأربعاء', '1448/7/7', '2026-12-16']];
+  const ENG = (a, b, c, d) => [['كتاب الطالب', pg(a, b)], ['كتاب النشاط', pg(c, d)]];
+  const ISL = (t, h, f, x) => [['التوحيد', pg(...t)], ['الحديث', pg(...h)], ['الفقه', pg(...f)]].concat(x ? [['التفسير', pg(...x)]] : []);
+  const QD = 'القدرات العامة (كمي – لفظي)';
+  // [اليوم(0-8), المادة, [[عنوان, نص]…]]  — «ab» للقدرات العامة بلا مقرر
+  const P = (d, s, p) => ({ d, s, p: Array.isArray(p) ? p : [['', p]] });
+  const GR = [
+    { gw: 'الرابع', st: 'ابتدائ', g: 'الرابع الابتدائي', r: [P(0, 'الرياضيات', pg(65, 157)), P(1, 'لغتي', pg(41, 98)), P(2, 'العلوم', pg(35, 135)), P(3, 'اللغة الإنجليزية', ENG(22, 33, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(40, 53)), P(5, 'الدراسات الإسلامية', ISL([32, 36], [65, 74], [107, 115])), P(6, 'المهارات الرقمية', pg(50, 117)), P(7, 'المهارات الحياتية', pg(43, 73))] },
+    { gw: 'الخامس', st: 'ابتدائ', g: 'الخامس الابتدائي', r: [P(0, 'الرياضيات', pg(68, 165)), P(1, 'لغتي', pg(51, 99)), P(2, 'العلوم', pg(35, 140)), P(3, 'اللغة الإنجليزية', ENG(22, 45, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(34, 49)), P(5, 'الدراسات الإسلامية', ISL([40, 52], [83, 97], [38, 158])), P(6, 'المهارات الرقمية', pg(50, 165)), P(7, 'المهارات الحياتية', pg(15, 69))] },
+    { gw: 'السادس', st: 'ابتدائ', g: 'السادس الابتدائي', r: [P(0, 'الرياضيات', pg(62, 162)), P(1, 'لغتي', pg(47, 98)), P(2, 'العلوم', pg(29, 132)), P(3, 'اللغة الإنجليزية', ENG(22, 45, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(24, 69)), P(5, 'الدراسات الإسلامية', ISL([34, 40], [63, 76], [120, 134])), P(6, 'المهارات الرقمية', pg(50, 150)), P(7, 'المهارات الحياتية', pg(37, 55))] },
+    { gw: 'الأول', st: 'متوسط', g: 'الأول المتوسط', r: [P(0, 'الرياضيات', pg(75, 133)), P(1, 'لغتي', pg(51, 120)), P(2, 'العلوم', pg(27, 129)), P(3, 'اللغة الإنجليزية', ENG(18, 33, 179, 200)), P(4, 'الدراسات الاجتماعية', pg(46, 72)), P(5, 'الدراسات الإسلامية', ISL([36, 46], [133, 145], [193, 216])), P(6, 'المهارات الرقمية', pg(50, 144)), P(7, 'المهارات الحياتية', pg(55, 73)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثاني', st: 'متوسط', g: 'الثاني المتوسط', r: [P(0, 'الرياضيات', pg(65, 171)), P(1, 'لغتي', pg(14, 226)), P(2, 'العلوم', pg(85, 142)), P(3, 'اللغة الإنجليزية', ENG(18, 33, 179, 200)), P(4, 'الدراسات الاجتماعية', pg(42, 77)), P(5, 'الدراسات الإسلامية', ISL([25, 33], [120, 128], [171, 180], [72, 78])), P(6, 'المهارات الرقمية', pg(50, 150)), P(7, 'المهارات الحياتية', pg(42, 55)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثالث', st: 'متوسط', g: 'الثالث المتوسط', r: [P(0, 'الرياضيات', pg(93, 154)), P(1, 'لغتي', pg(14, 199)), P(2, 'العلوم', pg(88, 173)), P(3, 'اللغة الإنجليزية', ENG(22, 57, 179, 200)), P(4, 'الدراسات الاجتماعية', pg(60, 100)), P(5, 'الدراسات الإسلامية', ISL([28, 38], [131, 140], [179, 194], [76, 86])), P(6, 'المهارات الرقمية', pg(50, 144)), P(7, 'المهارات الحياتية', pg(43, 82)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الأول', st: 'ثانو', g: 'الأول الثانوي', r: [P(0, 'الرياضيات', pg(85, 210)), P(1, 'الكفايات اللغوية', pg(14, 137)), P(2, 'الأحياء', pg(90, 153)), P(3, 'اللغة الإنجليزية', ENG(34, 67, 239, 264)), P(4, 'الكيمياء', pg(76, 125)), P(5, 'الدراسات الإسلامية', [['التفسير', pg(76, 132)]]), P(6, 'التقنية الرقمية', pg(50, 150)), P(7, 'التفكير الناقد', pg(98, 209)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثاني', st: 'ثانو', g: 'الثاني الثانوي', r: [P(0, 'الرياضيات', pg(61, 174)), P(1, 'الكفايات اللغوية', pg(14, 150)), P(2, 'الأحياء', pg(96, 171)), P(3, 'اللغة الإنجليزية', ENG(34, 81, 237, 268)), P(4, 'الكيمياء', pg(84, 166)), P(5, 'الفيزياء', pg(67, 136)), P(6, 'التاريخ', pg(72, 118)), { d: 7, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثالث', st: 'ثانو', g: 'الثالث الثانوي', r: [P(0, 'الرياضيات', pg(81, 169)), P(1, 'البحث ومصادر المعلومات', pg(95, 133)), P(2, 'علم الأرض والفضاء', pg(102, 177)), P(3, 'اللغة الإنجليزية', ENG(43, 81, 239, 274)), P(4, 'الكيمياء', pg(56, 108)), P(5, 'الفيزياء', pg(85, 200)), P(6, 'التقنية الرقمية', pg(50, 160)), P(7, 'المهارات الإدارية', pg(113, 162)), { d: 8, s: QD, p: [], ab: 1 }] },
+  ];
+  const mk = g => ({ t: SEM, rows: g.r.map(r => ({ d: DAYS[r.d][0], h: DAYS[r.d][1], g: DAYS[r.d][2], s: r.s, p: r.p, ab: r.ab ? 1 : 0 })), n: NOTES.slice() });
+  const titleOf = g => 'جدول اختبارات الفترة الثانية — ' + (typeof g === 'string' ? g : g.g);
+  const gradeOf = c => GR.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
+  const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
+  const gradeFromItem = it => GR.find(g => ((it.opts || {}).xk || '') === g.g);
+
+  A.xsData = () => GR.map(g => ({ g: g.g, title: titleOf(g), X: mk(g) }));
+  A.I.xsch = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M8 17.5h6"/></svg>';
+  if (A.NAV && !A.NAV.some(n => n[0] === 'xsch')) { const i = A.NAV.findIndex(n => n[0] === 'enc'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['xsch', 'جداول الاختبارات', () => can()]); }
+  if (!document.getElementById('xsch-css')) { const s = document.createElement('style'); s.id = 'xsch-css'; s.textContent = `
+    .xs-g{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.xs-g button{border:2px solid #DCE7F3;background:#fff;border-radius:999px;padding:7px 14px;min-height:42px;font:inherit;font-weight:800;cursor:pointer;color:#4D6A8F}
+    .xs-g button[aria-pressed="true"]{background:#082B5A;border-color:#082B5A;color:#fff}.xs-g button:focus-visible,.xs-bar button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+    .xs-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}.xs-bar button{min-height:42px;border:0;border-radius:10px;padding:0 16px;font:inherit;font-weight:800;cursor:pointer;background:#EAF2FB;color:#082B5A}
+    .xs-bar button.dg{background:#FDECEA;color:#B3261E}.xs-row{display:grid;grid-template-columns:130px 1fr 1fr 1.6fr 36px;gap:6px;align-items:start;margin-bottom:8px;padding:8px;border:1px solid #DCE7F3;border-radius:12px;background:#F7FAFD}
+    .xd{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.xd-f{max-height:68vh;overflow:auto;padding:2px 4px}.xd-r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.xd-c{display:grid;gap:6px;margin:8px 0}.xd-w{position:relative;overflow:hidden;border:1px solid #CFE0F2;border-radius:10px;background:#EEF3F9}@media (max-width:860px){.xd{grid-template-columns:1fr}}.xs-row .in{min-width:0}.xs-row textarea.in{min-height:64px}@media (max-width:760px){.xs-row{grid-template-columns:1fr 1fr}.xs-row textarea.in{grid-column:1/-1}}`; document.head.appendChild(s); }
+
+  // ===== قراءة ملف الجدول آلياً (A.ingest) — مهارة مدمجة بمراجعة قبل الاعتماد =====
+  const HEADS = ['التوحيد', 'الحديث', 'الفقه', 'التفسير', 'كتاب الطالب', 'كتاب النشاط'];
+  const SUBJ = () => { const set = new Set(); GR.forEach(g => g.r.forEach(r => set.add(r.s))); (S.subjects || []).forEach(x => x.name && set.add(x.name)); return [...set]; };
+  const ORD = [['اول', 'الأول'], ['ثاني', 'الثاني'], ['ثالث', 'الثالث'], ['رابع', 'الرابع'], ['خامس', 'الخامس'], ['سادس', 'السادس']];
+  const gradeFromText = t => { const n = A.ingest.norm(t), i = n.indexOf('الصف'); const q = i >= 0 ? n.slice(i + 4) : n; const o = ORD.find(([k]) => q.includes(k)); const st = q.includes('متوسط') ? 'متوسط' : q.includes('ثانوي') ? 'ثانو' : q.includes('ابتدا') ? 'ابتدائ' : ''; let g0 = o && st ? GR.find(g => g.gw === o[1] && g.st === st) : null;
+    if (!g0) { const w = String(t).replace(/ى/g, 'ي').replace(/^[\s\S]*الصف/, '').replace(/[^\u0621-\u064A\s]/g, ' ').split(/\s+/).filter(x => x.length > 2); if (w.length >= 2) { const a1 = A.ingest.nearest(w[0], ORD.map(x => x[0])), a2 = A.ingest.nearest(w[1], ['ابتدائي', 'متوسط', 'ثانوي']); if (a1.s >= .3 && a2.s >= .5) { const ord2 = ORD.find(x => x[0] === a1.v), st2 = a2.v === 'ثانوي' ? 'ثانو' : a2.v === 'ابتدائي' ? 'ابتدائ' : 'متوسط'; g0 = GR.find(g => g.gw === ord2[1] && g.st === st2) || null; } } }
+    return g0; };
+  const wd = iso => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(iso + 'T12:00:00').getDay()];
+  const crop = (cv, x0, y0, x1, y1, maxW) => { const w = Math.max(4, Math.round(x1 - x0)), h = Math.max(4, Math.round(y1 - y0)), k = Math.min(1, (maxW || 420) / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .72); };
+  async function parseExam(doc, prog) {
+    const I = A.ingest, drafts = []; await I.digits.load(); const dict = SUBJ();
+    if (doc.kind === 'sheet') { for (const sh of doc.sheets) { const rows = sh.rows.filter(r => r.some(x => String(x).trim())); const hi = rows.findIndex(r => r.some(x => /المادة/.test(x))); if (hi < 0) continue; const h = rows[hi].map(x => I.norm(x)), ci = k => h.findIndex(x => x.includes(k)); const iD = ci('تاريخ'), iS = ci('ماده'), iC = ci('مقرر');
+        const g = gradeFromText('الصف ' + sh.name) || gradeFromText(String(rows[0].join(' ')));
+        const out = []; rows.slice(hi + 1).forEach(r => { const s = String(r[iS] || '').trim(); if (!s) return; const m = String(r[iD] || '').match(/(20\d\d)[-/](\d{1,2})[-/](\d{1,2})/), hm = String(r[iD] || '').match(/(14\d\d)\/(\d{1,2})\/(\d{1,2})/); const iso = m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : '';
+          const ab = /قدرات/.test(s); out.push({ s, g: iso, d: iso ? wd(iso) : '', h: hm ? `${hm[1]}/${+hm[2]}/${+hm[3]}` : '', ab: ab ? 1 : 0, p: ab ? [] : String(r[iC] || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const j = x.indexOf('|'); return j < 0 ? ['', x] : [x.slice(0, j).trim(), x.slice(j + 1).trim()]; }), flags: iso ? [] : ['date'] }); });
+        if (out.length) drafts.push({ file: doc.name, page: sh.name, grade: g ? g.g : '', rows: out, auto: false }); } return drafts; }
+    for (const pg of doc.pages) { prog(`الصفحة ${AR(pg.n)} من ${AR(doc.pages.length)}: تحليل الجدول`); const cv = pg.canvas, g = I.geom(cv); if (!g) { drafts.push({ file: doc.name, page: pg.n, grade: '', rows: [], err: 'لم أجد جدولاً بهذا الشكل في الصفحة' }); continue; }
+      let gtxt = ''; try { const hc = crop(cv, 0, cv.height * .08, cv.width, g.hy[0] - 6, 1800); const im = new Image(); await new Promise(r => { im.onload = r; im.src = hc; }); const c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; c2.getContext('2d').drawImage(im, 0, 0); gtxt = (await I.read(c2, 'ara', 6)).text; } catch (_) { }
+      const gr = gradeFromText(gtxt), rows = [], X = g.cols; let started = false;
+      for (let ri = 0; ri < g.rows.length; ri++) { const bd = g.rows[ri]; const inB = pg.items.filter(it => it.y >= bd[0] - 4 && it.y <= bd[1] + 4 && it.x >= X[2] && it.x <= X[3]).sort((a, b) => a.y - b.y || a.x - b.x); let dtxt = inB.map(i => i.str).join('');
+        if (!/20\d\d\/\d+\/\d+/.test(dtxt) && !pg.items.length) { try { const dc = I.cell(cv, X[2] + 4, bd[0] + 3, X[3] - 4, bd[1] - 3, 120); if (dc.w) { const lc = document.createElement('canvas'); lc.width = dc.w; lc.height = dc.h; lc.getContext('2d').drawImage(cv, dc.x0, dc.y0, dc.w, dc.h, 0, 0, dc.w, dc.h); dtxt = (await I.read(lc, 'eng', 6)).text; } } catch (_) { } }
+        const gm = dtxt.match(/(20\d\d)\/(\d{1,2})\/(\d{1,2})/), hm = dtxt.match(/(14\d\d)\/(\d{1,2})\/(\d{1,2})(?=20\d\d\/|\D|$)/); if (!gm) { if (started) break; continue; } started = true; prog(`الصفحة ${AR(pg.n)}: قراءة صف ${AR(rows.length + 1)}`);
+        const iso = `${gm[1]}-${String(gm[2]).padStart(2, '0')}-${String(gm[3]).padStart(2, '0')}`, row = { g: iso, d: wd(iso), h: hm ? `${hm[1]}/${+hm[2]}/${+hm[3]}` : '', s: '', p: [], ab: 0, flags: [], crop: crop(cv, X[0], bd[0], X[2], bd[1], 520) }; if (!hm) row.flags.push('hijri');
+        const merged = I.mergedAt(cv, X[1], bd[0], bd[1]);
+        if (merged) { const sc = I.cell(cv, X[0] + 6, bd[0] + 3, X[2] - 6, bd[1] - 3); let t = ''; if (sc.lines.length) { const l0 = [Math.min(...sc.lines.map(l => l[0])), Math.max(...sc.lines.map(l => l[1]))]; t = (await I.read(I.lineCanvas(sc, l0, 8), 'ara', 6)).text; } const nr = I.nearest(t, ['القدرات العامة (كمي – لفظي)']); row.ab = 1; row.s = 'القدرات العامة (كمي – لفظي)'; if (!/قدرات/.test(t) && nr.s < .45) row.flags.push('subj'); rows.push(row); continue; }
+        const sc = I.cell(cv, X[1] + 5, bd[0] + 3, X[2] - 5, bd[1] - 3); if (sc.lines.length) { const l0 = [Math.min(...sc.lines.map(l => l[0])), Math.max(...sc.lines.map(l => l[1]))], rd = await I.read(I.lineCanvas(sc, l0, 8), 'ara', 6), nr = I.nearest(rd.text, dict); row.s = nr.s >= .6 ? nr.v : rd.text; if (nr.s < .6) row.flags.push('subj'); } else row.flags.push('subj');
+        const cc = I.cell(cv, X[0] + 6, bd[0] + 3, X[1] - 6, bd[1] - 3), W = cc.w; let pend = '';
+        for (const l of cc.lines) { const lh = l[1] - l[0] + 1, cs = cc.comps.filter(c => (c.y0 + c.y1) / 2 >= l[0] - 2 && (c.y0 + c.y1) / 2 <= l[1] + 2), ext = cs.length ? Math.max(...cs.map(c => c.x1)) - Math.min(...cs.map(c => c.x0)) : 0;
+          if (ext / W > .5) { const gp = I.groups(cc, l, 6); let a = '', b = '', lf = false; if (gp.length === 6) { const ra = I.digits.readNumber(cc, gp[2].cs, lh), rb = I.digits.readNumber(cc, gp[5].cs, lh); a = ra.text; b = rb.text; if (ra.conf < .12 || rb.conf < .12 || a.includes('?') || b.includes('?')) lf = true; } else { lf = true; }
+            row.p.push([pend, `من صفحة ${a || '؟'} الى صفحة ${b || '؟'}`]); if (lf || (a && b && +a > +b)) row.flags.push('line' + (row.p.length - 1)); pend = ''; }
+          else { const rd = await I.read(I.lineCanvas(cc, l, 8), 'ara', 7), nr = I.nearest(rd.text, HEADS); pend = nr.s >= .6 ? nr.v : rd.text; if (nr.s < .6) row.flags.push('head'); } }
+        if (pend) row.p.push([pend, '']); rows.push(row); }
+      drafts.push({ file: doc.name, page: pg.n, grade: gr ? gr.g : '', gtxt, rows, auto: true }); }
+    return drafts; }
+  A.ingest && A.ingest.register('exam-tables', { label: 'جداول اختبارات الفترة', accept: '.pdf,image/*,.xlsx,.xls,.csv', parse: parseExam });
+
+  V.xsch = async function (root) {
+    if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let items = []; try { items = (await api.list('parent_items', { school_id: S.school.id, cat: 'xs' }, { order: 'sort' })).filter(x => !x.section_id || x.section_id === S.sectionId); } catch (e) { items = []; }
+    const have = GR.filter(g => classesOf(g).length); let sel = A.LS.get('xs_g') || ''; if (!GR.some(g => g.g === sel)) sel = (have[0] || GR[0]).g;
+    const G = GR.find(g => g.g === sel), it = items.find(x => gradeFromItem(x) === G);
+    const DI = window.DinaItems;
+    root.innerHTML = `<div class="head"><div class="grow"><h2 style="margin:0">جداول اختبارات الفترة الثانية</h2><p class="sub" style="margin:2px 0 0">جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» — بلا رفع ملفات ولا استهلاك إضافي.</p></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="xAuto">📤 رفع ملف الجدول (قراءة تلقائية)</button><button class="btn ghost" id="xImp">📥 استيراد الجداول من النموذج</button></div></div>
+      <div class="xs-g" role="group" aria-label="الصف">${GR.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
+      ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — يُحفظ الجدول لكنه لن يظهر لأحد حتى تُضاف الفصول.</div>`}
+      ${it ? `<div class="xs-bar"><button id="xEd">✎ تعديل الجدول</button><button id="xVi">${it.status === 'published' ? '🙈 إخفاء عن أولياء الأمور' : '👁 إظهار لأولياء الأمور'}</button><button id="xDs">🎨 تصميم الطباعة</button><button id="xPr">🖨 معاينة الطباعة</button><button class="dg" id="xDl" aria-label="حذف جدول ${esc(G.g)}">🗑 حذف</button></div>
+        ${it.status === 'published' ? '' : '<div class="lj-left n" style="margin-bottom:8px">هذا الجدول مخفي حالياً عن أولياء الأمور.</div>'}${DI.xsCard(it, { preview: true })}`
+        : `<div class="lj-left" style="margin:10px 0">لا يوجد جدول لهذا الصف بعد.</div><div class="xs-bar"><button id="xNew">+ إنشاء جدول لهذا الصف من النموذج</button></div>`}`;
+    const re = () => V.xsch(root);
+    $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('xs_g', b.dataset.g); re(); });
+    const row = (g, k) => ({ school_id: S.school.id, section_id: S.sectionId, class_ids: classesOf(g), cat: 'xs', title: titleOf(g), body: '', sort: k, status: 'published', att: [], opts: { xk: g.g, ic: '🗓️', xs: mk(g) } });
+    $('#xImp', root).onclick = () => A.run($('#xImp', root), async () => {
+      const exist = new Set(items.map(i => (i.opts || {}).xk).filter(Boolean)); const rows = []; let skipped = 0;
+      GR.forEach((g, k) => { if (!classesOf(g).length) { skipped++; return; } if (exist.has(g.g)) return; rows.push(row(g, k)); });
+      if (!rows.length) return A.toast('كل الجداول موجودة مسبقاً' + (skipped ? ' (تُخطّي ' + AR(skipped) + ' صفوف لعدم وجود فصولها)' : ''), 'ok');
+      if (!(await A.confirmBox(`سيُضاف ${AR(rows.length)} جدولاً (جدول لكل صف) لأولياء الأمور في الصفوف الموجودة في هذا القسم، ولا يُحذف أو يُعدَّل أي شيء موجود. تأكد من مطابقة الجداول لقسمك قبل المتابعة.`, 'استيراد'))) return;
+      await api.ins('parent_items', rows); A.toast(`أُضيف ${AR(rows.length)} جدولاً`, 'ok'); re();
+    });
+    $('#xAuto', root).onclick = () => A.run($('#xAuto', root), async () => {
+      const files = await A.ingest.pick('.pdf,image/*,.xlsx,.xls,.csv', true); if (!files || !files.length) return;
+      const pm = A.modal(`<h3>قراءة الملف تلقائياً</h3><p class="small muted" id="xaP" role="status" aria-live="polite">جارٍ التحضير…</p><p class="small muted">تتم القراءة داخل متصفحك فقط ولا يُرفع الملف لأي مكان. قد تستغرق دقيقة لكل ملف.</p>`, { sticky: true, noFocus: true });
+      let drafts = []; try { drafts = await A.ingest.run('exam-tables', files, { prog: t => { const e = document.getElementById('xaP'); if (e) e.textContent = t; } }); } finally { pm.close(); }
+      if (!drafts.length) return A.toast('لم يُعثر على جدول اختبارات في الملف', 'err');
+      reviewDrafts(drafts);
+    });
+    const reviewDrafts = drafts => {
+      const D = drafts.map((d, i) => ({ ...d, inc: !!d.grade && !d.err && d.rows.length > 0, i }));
+      let cur = 0;
+      const gOpts = v => `<option value="">— اختر الصف —</option>` + GR.map(g => `<option ${g.g === v ? 'selected' : ''}>${esc(g.g)}</option>`).join('');
+      const m = A.modal(`<h3>مراجعة الجداول المقروءة</h3><p class="small muted" style="margin:0 0 6px">راجع كل صف بجانب صورته الأصلية؛ الحقول الملوّنة بالأحمر لم تتأكد القراءة منها. لا يُنشر شيء قبل ضغط «اعتماد».</p><div class="xs-g" id="xrT" role="tablist"></div><div id="xrB"></div><div class="row" style="margin-top:10px;gap:8px"><button class="btn" id="xrOk">اعتماد المحدد</button><button class="btn ghost" id="xrX">إلغاء</button></div>`, { cls: 'wide', sticky: true });
+      const $m = (q) => m.el ? m.el.querySelector(q) : document.querySelector(q);
+      const draw = () => {
+        $m('#xrT').innerHTML = D.map((d, k) => `<button data-k="${k}" role="tab" aria-pressed="${k === cur}">${d.inc ? '☑' : '☐'} ${esc(d.grade || 'غير معروف')}</button>`).join('');
+        const d = D[cur], bad = f => (f ? ' style="border-color:#C0392B;background:#FDECEA"' : '');
+        $m('#xrB').innerHTML = `<div class="xd-r" style="margin:6px 0"><label>الصف <select class="in" id="xrG">${gOpts(d.grade || '')}</select></label><label style="align-self:end"><input type="checkbox" id="xrI" ${d.inc ? 'checked' : ''}> اعتماد هذا الجدول</label></div>
+          ${d.err ? `<div class="lj-left n">تعذرت قراءة هذه الصفحة: ${esc(d.err)}</div>` : ''}
+          <div style="max-height:52vh;overflow:auto">${d.rows.map((r, j) => `<div class="xr-row" style="border:1px solid #CFE0F2;border-radius:10px;padding:8px;margin:6px 0;display:grid;gap:6px">
+            ${r.crop ? `<img src="${r.crop}" alt="صورة الصف ${AR(j + 1)} من الملف" style="max-width:100%;border-radius:6px;background:#fff">` : ''}
+            <div class="xd-r" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr))"><label>المادة<input class="in" data-f="s" data-j="${j}" value="${esc(r.s)}"${bad(r.flags.includes('subj'))}></label><label>الميلادي<input class="in" dir="ltr" data-f="g" data-j="${j}" value="${esc(r.g)}" placeholder="YYYY-MM-DD"${bad(r.flags.includes('date'))}></label>
+            <label>الهجري<input class="in" dir="ltr" data-f="h" data-j="${j}" value="${esc(r.h)}"${bad(r.flags.includes('hijri'))}></label><label>اليوم<input class="in" data-f="d" data-j="${j}" value="${esc(r.d)}"></label></div>
+            ${r.ab ? '<div class="small muted">اختبار القدرات العامة — لا مقررات</div>' : `<label>المقررات (سطر لكل مقرر: عنوان | نص)<textarea class="in" data-f="p" data-j="${j}" rows="${Math.max(2, r.p.length + 1)}"${bad((r.flags || []).some(x => /^line/.test(x)))}>${esc(r.p.map(x => (x[0] ? x[0] + ' | ' : '') + x[1]).join('\n'))}</textarea></label>`}
+          </div>`).join('')}</div>`;
+        $$('[data-k]', m.el || document).forEach(b => b.onclick = () => { cur = +b.dataset.k; draw(); });
+        $m('#xrG').onchange = e => { d.grade = e.target.value || null; draw(); };
+        $m('#xrI').onchange = e => { d.inc = e.target.checked; draw(); };
+        $$('[data-f]', $m('#xrB')).forEach(el => el.onchange = () => { const r = d.rows[+el.dataset.j], f = el.dataset.f; if (f === 'p') r.p = el.value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const q = x.indexOf('|'); return q < 0 ? ['', x] : [x.slice(0, q).trim(), x.slice(q + 1).trim()]; }); else { r[f] = el.value.trim(); if (f === 'g') r.d = (/^\d{4}-\d{2}-\d{2}$/.test(r.g) ? wd(r.g) : '') || r.d; } el.style.background = ''; el.style.borderColor = ''; });
+      };
+      draw(); $m('#xrX').onclick = () => m.close();
+      $m('#xrOk').onclick = ev => A.run(ev.currentTarget, async () => {
+        const pick = D.filter(d => d.inc); if (!pick.length) throw new Error('حدّد جدولاً واحداً على الأقل');
+        const seen = new Set(); for (const d of pick) { if (!d.grade) throw new Error('اختر الصف لكل جدول محدد'); if (seen.has(d.grade)) throw new Error('الصف مكرر: ' + d.grade); seen.add(d.grade);
+          d.rows.forEach(r => { if (!/^\d{4}-\d{2}-\d{2}$/.test(r.g || '')) throw new Error(`تاريخ غير صحيح في ${d.grade}: ${r.s || ''}`); if (!r.s) throw new Error(`مادة فارغة في ${d.grade}`); }); }
+        const noCls = pick.filter(d => !classesOf(GR.find(g => g.g === d.grade)).length).map(d => d.grade);
+        const ok = pick.filter(d => !noCls.includes(d.grade)), ow = ok.filter(d => items.some(x => gradeFromItem(x) === GR.find(g => g.g === d.grade)));
+        if (!ok.length) throw new Error('لا توجد فصول للصفوف المحددة في هذا القسم');
+        if (!(await A.confirmBox(`سيُعتمد ${AR(ok.length)} جدولاً${ow.length ? ` ويُستبدل جدول ${AR(ow.length)} صف موجود (${ow.map(d => d.grade).join('، ')}) مع بقاء تصميم الطباعة والملاحظات` : ''}.${noCls.length ? ' تُخطّي لعدم وجود فصولها: ' + noCls.join('، ') + '.' : ''}`, 'اعتماد', false))) return;
+        for (const d of ok) { const g = GR.find(x => x.g === d.grade), old = items.find(x => gradeFromItem(x) === g);
+          const rows = d.rows.map(r => ({ d: r.d || wd(r.g), h: r.h || '', g: r.g, s: r.s, p: r.ab ? [] : r.p, ab: r.ab ? 1 : 0 })).sort((a, b) => a.g.localeCompare(b.g));
+          if (old) { const X0 = (old.opts || {}).xs || {}; await api.upd('parent_items', old.id, { opts: { ...(old.opts || {}), xs: { ...X0, rows } } }); }
+          else { const r0 = row(g, GR.indexOf(g)); r0.opts.xs = { t: SEM, rows, n: NOTES.slice() }; await api.ins('parent_items', [r0]); } }
+        m.close(); A.toast(`اعتُمد ${AR(ok.length)} جدولاً`, 'ok'); re();
+      });
+    };
+    if ($('#xNew', root)) $('#xNew', root).onclick = ev => A.run(ev.currentTarget, async () => { await api.ins('parent_items', [row(G, GR.indexOf(G))]); re(); });
+    if (!it) return;
+    $('#xPr', root).onclick = () => DI.printItem(it, null, '0');
+    $('#xVi', root).onclick = ev => A.run(ev.currentTarget, async () => { await api.upd('parent_items', it.id, { status: it.status === 'published' ? 'hidden' : 'published' }); re(); });
+    $('#xDl', root).onclick = async () => { if (!(await A.confirmBox(`حذف جدول «${esc(G.g)}» نهائياً؟ يمكنك إعادة استيراده لاحقاً.`, 'حذف', true))) return; await api.del('parent_items', it.id); re(); };
+    $('#xDs', root).onclick = () => {
+      const X0 = (it.opts || {}).xs || mk(G), D0 = DI.xsPr({ opts: { xs: X0 } }); const P = JSON.parse(JSON.stringify(D0)); const th = DI.XTH;
+      const m = A.modal(`<h3>تصميم طباعة جدول ${esc(G.g)}</h3><p class="small muted" style="margin:0 0 8px">ما تحدده هنا هو ما يطبعه ولي الأمر بالضبط من زر «طباعة الجدول».</p>
+        <div class="xd"><div class="xd-f">
+          <div class="field"><label for="dH">الترويسة (سطر لكل بند)</label><textarea class="in" id="dH" rows="4">${esc((P.hdr || []).join('\n'))}</textarea></div>
+          <div class="field"><label for="dT">العنوان (اتركه فارغاً للعنوان التلقائي)</label><input class="in" id="dT" value="${esc(P.title || '')}" placeholder="جدول اختبارات الفترة الثانية (${esc(G.g)})"></div>
+          <div class="field"><label for="dS">سطر فرعي (اختياري)</label><input class="in" id="dS" value="${esc(P.sub || '')}"></div>
+          <div class="xd-r"><div class="field"><label for="dTh">نمط الألوان</label><select class="in" id="dTh">${[['dina', 'دينا (كحلي/أزرق)'], ['sky', 'سماوي'], ['green', 'أخضر'], ['gray', 'رمادي (توفير حبر)']].map(([k, n]) => `<option value="${k}" ${P.theme === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+            <div class="field"><label for="dC">لون العنوان (اختياري)</label><input class="in" type="color" id="dC" value="${esc(P.col || th[P.theme || 'dina'][0])}"><label class="small"><input type="checkbox" id="dCn" ${P.col ? '' : 'checked'}> حسب النمط</label></div></div>
+          <div class="xd-r"><div class="field"><label for="dO">الورقة</label><select class="in" id="dO"><option value="p" ${P.orient !== 'l' ? 'selected' : ''}>طولي</option><option value="l" ${P.orient === 'l' ? 'selected' : ''}>عرضي</option></select></div>
+            <div class="field"><label for="dF">حجم الخط</label><select class="in" id="dF">${[[.9, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'كبير جداً']].map(([v, n]) => `<option value="${v}" ${+P.fs === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+          <div class="xd-c"><label><input type="checkbox" id="dL" ${P.logo ? 'checked' : ''}> شعار المدرسة</label><label><input type="checkbox" id="dHi" ${P.hij ? 'checked' : ''}> التاريخ الهجري</label><label><input type="checkbox" id="dGr" ${P.greg ? 'checked' : ''}> التاريخ الميلادي</label><label><input type="checkbox" id="dZ" ${P.zebra ? 'checked' : ''}> تلوين الصفوف بالتناوب</label><label><input type="checkbox" id="dDc" ${P.deco ? 'checked' : ''}> الزخارف الجانبية</label></div>
+          <div class="field"><label for="dLR">شعار ثانٍ على اليمين (رابط صورة، اختياري)</label><input class="in" id="dLR" dir="ltr" value="${esc(P.logoR || '')}" placeholder="https://…/logo.png"></div>
+          <div class="field"><label for="dNt">عنوان الملاحظات</label><input class="in" id="dNt" value="${esc(P.ntitle || '')}"></div>
+          <div class="field"><label for="dEx">نص إضافي أسفل الجدول (اختياري)</label><textarea class="in" id="dEx" rows="2">${esc(P.extra || '')}</textarea></div>
+          <div class="field"><label for="dSg">التوقيعات (سطر لكل توقيع: المسمى | الاسم)</label><textarea class="in" id="dSg" rows="3">${esc((P.signs || []).map(x => x.join(' | ')).join('\n'))}</textarea></div>
+          <div class="field"><label for="dFt">تذييل الصفحة (اختياري)</label><input class="in" id="dFt" value="${esc(P.foot || '')}"></div>
+          <label class="small" style="display:block;margin:6px 0"><input type="checkbox" id="dAll"> تطبيق هذا التصميم على جداول كل الصفوف</label>
+        </div><div class="xd-p"><div class="small muted" style="margin-bottom:4px">معاينة مباشرة</div><div class="xd-w" id="dW"><iframe id="dI" title="معاينة الطباعة"></iframe></div></div></div>
+        <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" id="dRs">استعادة الافتراضي</button><button class="btn ghost" id="dX">إلغاء</button><button class="btn ghost" id="dPv">🖨 تجربة الطباعة</button><button class="btn" id="dOk">حفظ التصميم</button></div>`, { cls: 'wide' });
+      const lines = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
+      const read = () => ({ hdr: lines('#dH'), title: $('#dT').value.trim(), sub: $('#dS').value.trim(), theme: $('#dTh').value, col: $('#dCn').checked ? '' : $('#dC').value, orient: $('#dO').value, fs: +$('#dF').value, logo: $('#dL').checked ? 1 : 0, hij: $('#dHi').checked ? 1 : 0, greg: $('#dGr').checked ? 1 : 0, zebra: $('#dZ').checked ? 1 : 0, deco: $('#dDc').checked ? 1 : 0, logoR: $('#dLR').value.trim(), ntitle: $('#dNt').value.trim(), extra: $('#dEx').value.trim(), foot: $('#dFt').value.trim(), signs: lines('#dSg').map(x => { const j = x.indexOf('|'); return j < 0 ? [x, ''] : [x.slice(0, j).trim(), x.slice(j + 1).trim()]; }) });
+      const prev = () => { const d = DI.xsDoc({ ...it, opts: { ...(it.opts || {}), xs: X0 } }, read()), f = $('#dI'), w = d.land ? 1123 : 794, h = d.land ? 794 : 1123, box = $('#dW'), sc = Math.min(1, (box.clientWidth || 360) / w);
+        box.style.height = Math.round(h * sc) + 'px'; f.style.cssText = `width:${w}px;height:${h}px;transform:scale(${sc});transform-origin:top right;border:0;background:#fff;position:absolute;right:0;top:0`; f.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${esc(location.href)}"><style>${d.css}</style></head><body>${d.html}</body></html>`; };
+      let tm; const sch = () => { clearTimeout(tm); tm = setTimeout(prev, 250); };
+      $$('.xd input,.xd textarea,.xd select').forEach(e => { e.oninput = sch; e.onchange = sch; }); $('#dC').oninput = () => { $('#dCn').checked = false; sch(); }; prev();
+      $('#dX').onclick = () => m.close();
+      $('#dRs').onclick = async () => { const x = JSON.parse(JSON.stringify(it.opts || {})); (x.xs || (x.xs = mk(G))).pr = {}; try { await api.upd('parent_items', it.id, { opts: x }); m.close(); A.toast('أُعيد التصميم الافتراضي', 'ok'); re(); } catch (e) { A.toast('تعذّر الحفظ', 'err'); } };
+      $('#dPv').onclick = () => DI.printItem({ ...it, opts: { ...(it.opts || {}), xs: { ...X0, pr: read() } } }, null, '0');
+      $('#dOk').onclick = ev => A.run(ev.currentTarget, async () => { const pr = read(); if (!pr.hdr.length && !pr.logo) throw new Error('أضف ترويسة أو فعّل الشعار');
+        const targets = $('#dAll').checked ? items.concat((await api.list('parent_items', { school_id: S.school.id, cat: 'xs' })).filter(x => !items.some(y => y.id === x.id))) : [it];
+        for (const t of targets) { const o = { ...(t.opts || {}) }; o.xs = { ...(o.xs || mk(gradeFromItem(t) || G)), pr: t === it ? pr : { ...pr } }; await api.upd('parent_items', t.id, { opts: o }); }
+        m.close(); A.toast('حُفظ تصميم الطباعة' + (targets.length > 1 ? ' لكل الصفوف' : ''), 'ok'); re(); }); };
+    $('#xEd', root).onclick = () => {
+      const X = JSON.parse(JSON.stringify((it.opts || {}).xs || mk(G))); X.rows = X.rows || []; X.n = X.n || [];
+      const dayOf = iso => { try { return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(iso + 'T12:00:00').getDay()]; } catch (_) { return ''; } };
+      const m = A.modal(`<h3>تعديل جدول ${esc(G.g)}</h3><div class="field"><label for="xT">العنوان الفرعي</label><input class="in" id="xT" value="${esc(X.t || '')}"></div>
+        <div class="small muted" style="margin:6px 0">لكل سطر: التاريخ الميلادي، التاريخ الهجري، المادة، والمقرر (كل سطر في المقرر عنصر؛ للعنوان الفرعي اكتب: <b>عنوان | نص</b>). علّم «بلا مقرر» للقدرات العامة.</div>
+        <div id="xR"></div><button class="btn ghost sm" id="xA">+ يوم/مادة</button>
+        <div class="field" style="margin-top:12px"><label for="xN">ملاحظات هامة (سطر لكل ملاحظة)</label><textarea class="in" id="xN" rows="4">${esc((X.n || []).join('\n'))}</textarea></div>
+        <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="xX">إلغاء</button><button class="btn" id="xS">حفظ</button></div>`, { cls: 'wide' });
+      const lines = p => (p || []).map(([h, t]) => (h ? h + ' | ' : '') + t).join('\n');
+      const draw = () => { $('#xR').innerHTML = X.rows.map((r, i) => `<div class="xs-row"><div><input class="in" type="date" data-k="g" data-i="${i}" value="${esc(r.g || '')}" aria-label="التاريخ الميلادي"><div class="small muted" data-dn="${i}">${esc(r.d || '')}</div></div>
+          <input class="in" data-k="h" data-i="${i}" value="${esc(r.h || '')}" placeholder="1448/6/26" aria-label="التاريخ الهجري" dir="ltr"><input class="in" data-k="s" data-i="${i}" value="${esc(r.s || '')}" placeholder="المادة" aria-label="المادة">
+          <div><textarea class="in" data-k="p" data-i="${i}" aria-label="المقرر" ${r.ab ? 'disabled' : ''}>${esc(lines(r.p))}</textarea><label class="small"><input type="checkbox" data-k="ab" data-i="${i}" ${r.ab ? 'checked' : ''}> بلا مقرر (قدرات عامة)</label></div>
+          <button class="btn ghost sm" data-rm="${i}" aria-label="حذف السطر">✕</button></div>`).join('') || '<div class="small muted">لا توجد أسطر.</div>';
+        $$('#xR [data-k]').forEach(el => el.onchange = () => { const r = X.rows[+el.dataset.i], k = el.dataset.k;
+          if (k === 'ab') { r.ab = el.checked ? 1 : 0; draw(); return; }
+          if (k === 'p') r.p = el.value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const j = x.indexOf('|'); return j < 0 ? ['', x] : [x.slice(0, j).trim(), x.slice(j + 1).trim()]; });
+          else { r[k] = el.value.trim(); if (k === 'g') { r.d = dayOf(r.g); const dn = $(`[data-dn="${el.dataset.i}"]`); if (dn) dn.textContent = r.d; } } });
+        $$('#xR [data-rm]').forEach(b => b.onclick = () => { X.rows.splice(+b.dataset.rm, 1); draw(); }); };
+      draw(); $('#xX').onclick = () => m.close();
+      $('#xA').onclick = () => { const last = X.rows[X.rows.length - 1]; X.rows.push({ d: '', h: '', g: '', s: '', p: [], ab: 0 }); draw(); };
+      $('#xS').onclick = ev => A.run(ev.currentTarget, async () => { document.activeElement && document.activeElement.blur();
+        const rows = X.rows.filter(r => r.s || r.g); if (!rows.length) throw new Error('أضف يوماً واحداً على الأقل');
+        rows.forEach(r => { if (!/^\d{4}-\d{2}-\d{2}$/.test(r.g || '')) throw new Error('أدخل التاريخ الميلادي لكل سطر: ' + (r.s || '')); r.d = r.d || dayOf(r.g); });
+        rows.sort((a, b) => a.g.localeCompare(b.g));
+        X.t = $('#xT').value.trim(); X.rows = rows; X.n = $('#xN').value.split('\n').map(x => x.trim()).filter(Boolean);
+        await api.upd('parent_items', it.id, { opts: { ...(it.opts || {}), xs: X } }); m.close(); re(); });
+    };
+  };
+})();
+}catch(e){console.error('[dina] src/plan/exam-tables.js',e)}
 
 /* ==== src/core/resources-analysis-roles.js ==== */
 ;try{
@@ -8583,8 +9058,8 @@ ${S.me.full_name}`;
     const g = geom(room), out = [];
     for (let i = 0; i < g.R; i++) {
       let cols = Array.from({ length: g.Cn }, (_, j) => j);
-      const nearDoor = g.r.from !== 'far'; if (nearDoor) cols.reverse(); // الأقرب للممر أولاً
-      if (g.r.snake && i % 2) cols.reverse();
+      const rp = (g.r.rp || [])[i] || {}, nearDoor = rp.dir === 'door' ? true : rp.dir === 'far' ? false : g.r.from !== 'far'; if (nearDoor) cols.reverse(); // الأقرب للممر أولاً (ما لم يحدَّد اتجاه خاص للصف)
+      if (g.r.snake && i % 2 && !rp.dir) cols.reverse();
       cols.forEach(j => { const xr = 1.8 + i * 1.45 + 0.25; out.push({ r: i, c: j, x: g.boardAtStart ? xr : g.L - xr - 0.9, y: 0.45 + j * 1.35 }); });
     }
     return out;
@@ -8615,7 +9090,7 @@ ${S.me.full_name}`;
     // المقاعد (ترتيب الرسم: الأبعد أولاً)
     const order = SEATS.map((p, k) => ({ p, k })).sort((a, b) => (a.p.x + a.p.y) - (b.p.x + b.p.y));
     order.forEach(({ p, k }) => {
-      const on = k === hl, empty = k >= used, c0 = on ? '#C9A44C' : empty ? '#C9D5E4' : col;
+      const on = k === hl, empty = o.occ ? !o.occ[k] : k >= used, c0 = on ? '#C9A44C' : empty ? '#C9D5E4' : col;
       g2.push(`<g class="lj-seat${on ? ' lj-on' : ''}" data-k="${k}">` + box(P, p.x, p.y, 0, 0.9, 0.85, 0.62, c0, { sw: on ? 2 : 1 }));
       const t = P(p.x + 0.45, p.y + 0.42, 0.62), lab = labels[k] != null ? labels[k] : (empty ? '' : AR(k + 1));
       if (lab !== '') g2.push(`<text x="${t[0]}" y="${t[1] + 1}" font-size="${s * (String(lab).length > 3 ? 0.27 : 0.34)}" font-weight="800" fill="${on ? '#3B2A00' : '#fff'}" text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" paint-order="stroke" stroke="${on ? '#F6E7B8' : shade(c0, -0.35)}" stroke-width="2">${esc(lab)}</text>`);
@@ -8747,7 +9222,7 @@ ${S.me.full_name}`;
   // ---------- مساعدات مشتركة ----------
   const sessList = c => { const st = c.ST(); st.sched = st.sched || []; st.sched.forEach(x => { if (!x.id) x.id = uid(); }); return st.sched; };
   const subjOf = id => (S.subjects || []).find(s => s.id === id);
-  const isFm = (c, id) => ((c.ST().fm) || []).includes(id);
+  const isFm = (c, id, gks) => { const st = c.ST(); if ((st.fm || []).includes(id)) return true; return !!(gks && gks.length) && gks.every(k => ((st.fmg || {})[k] || []).includes(id)); };
   const rowSubjName = x => (x.subj_id && (subjOf(x.subj_id) || {}).name) || x.subj || '';
   function gradeList(c) { // الصفوف المشمولة في التوزيع (أو كل الصفوف إن لم تُحدَّد فصول)
     const ids = c.E().row.class_ids || [];
@@ -8766,43 +9241,78 @@ ${S.me.full_name}`;
   const roomsOfSess = (c, x) => { const E = c.E(), set = new Set(sessClasses(c, x)); const out = []; c.R().forEach((r, i) => { if (E.row.seating.some(s => s.room === i && set.has(s.class_id))) out.push(i); }); return out; };
   const studentsIn = (c, x, ri) => { const set = new Set(sessClasses(c, x)); return c.E().row.seating.filter(s => s.room === ri && set.has(s.class_id)).length; };
 
+  // حصص اليوم من التوقيت المعتمد للقسم (DinaBell.dayPlan) — لأول فصل من الصفوف المختارة
+  const periodsOf = (c, x) => { try { const B = window.DinaBell; if (!B || !x.d) return []; const sec = (S.sections || []).find(z => z.id === S.sectionId) || S.section; const cl = sessClasses(c, x)[0]; const pl = B.dayPlan(sec, x.d, [], cl); return (pl.items || []).filter(i => i.k === 'p').map((i, n) => ({ n: n + 1, from: B.hhmm(i.from), to: B.hhmm(i.to) })); } catch (_) { return []; } };
+  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">الحصة (من الجدول)…</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : '<div class="small muted">لا حصص لهذا اليوم</div>'; };
+
+  // إنشاء الجدول تلقائياً: صف لكل مادة ختامية (غير تكوينية في أي من الصفوف المختارة)، يوماً بعد يوم، بتوقيت الحصة الأولى المعتمدة
+  function genSched(c, redraw) {
+    const st = c.ST(), L = sessList(c), gl = gradeList(c);
+    const m = A.modal(`<h3>إنشاء جدول الاختبارات</h3><p class="small muted">تُضاف المواد الختامية فقط (تُستثنى التكوينية) التي ليست في الجدول بعد، يوماً لكل مادة وتُتخطى الجمعة والسبت.</p>
+      <div class="grid g2"><div class="field"><label for="gD">أول يوم اختبار</label><input class="in" type="date" id="gD"></div><div class="field"><label for="gP">الحصة</label><select class="in" id="gP"><option value="1">الحصة ١</option><option value="2">الحصة ٢</option><option value="all">كل الحصص</option><option value="0">بلا وقت</option></select></div>
+      <div class="field"><label for="gG">الصفوف</label><select class="in" id="gG"><option value="">كل الصفوف</option>${gl.map(g => `<option value="${esc(g.k)}">${esc(g.name)}</option>`).join('')}</select></div></div>
+      <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn ghost" id="gNo">إلغاء</button><button class="btn" id="gGo">إنشاء</button></div>`);
+    $('#gNo').onclick = () => m.close();
+    $('#gGo').onclick = () => {
+      const d0 = $('#gD').value; if (!d0) return A.toast('اختر أول يوم اختبار', 'warn'); const gk = $('#gG').value, gks = gk ? [gk] : [], per = $('#gP').value;
+      const used = new Set(L.filter(x => (x.gk || []).join() === gks.join()).map(x => x.subj_id)), subs = (S.subjects || []).filter(s => !isFm(c, s.id, gks) && !used.has(s.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+      if (!subs.length) { m.close(); return A.toast('كل المواد الختامية موجودة في الجدول', 'warn'); }
+      const d = new Date(d0 + 'T12:00:00'); let n = 0;
+      subs.forEach(sb => { while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); const x = { id: uid(), d: d.toISOString().slice(0, 10), from: '', to: '', subj_id: sb.id, subj: sb.name, gk: gks.slice(), grades: gks.length ? (gl.find(g => g.k === gk) || {}).name : '', note: '', paper: '' };
+        if (per !== '0') { const P = periodsOf(c, x); const a = per === 'all' ? P[0] : P[+per - 1], z = per === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = per; } }
+        L.push(x); n++; d.setDate(d.getDate() + 1); });
+      c.dirty(); m.close(); redraw(); A.toast(`أُنشئ ${AR(n)} يوماً من المواد الختامية`, 'ok');
+    };
+  }
+
   // ---------- جدول الاختبارات ----------
   function sched(box, c) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c), subs = (S.subjects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
     st.fm = st.fm || []; let showFm = !!c.E().showFm; let papers = c.E().papers;
-    const dis = c.locked() ? 'disabled' : '';
+    const dis = ''; // الجدول والمواد التكوينية قابلة للتعديل دائماً (اعتماد المقاعد لا يقفلها)
     const loadPapers = async () => { if (papers) return; try { papers = (await api.list('paper_exams', { school_id: S.school.id }, { order: 'created_at', desc: true })).filter(e => !e.section_id || e.section_id === S.sectionId); } catch (_) { papers = []; } c.E().papers = papers; draw(); };
-    const subjOpts = x => { const cur = x.subj_id || '', pool = subs.filter(s => showFm || !isFm(c, s.id) || s.id === cur);
-      return `<option value="">— اختر المادة —</option>${pool.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${isFm(c, s.id) ? ' (تكويني)' : ''}</option>`).join('')}<option value="__o" ${!cur && x.subj ? 'selected' : ''}>مادة أخرى (نص حر)</option>`; };
+    const subjOpts = x => { const cur = x.subj_id || '', pool = subs.filter(s => showFm || !isFm(c, s.id, x.gk) || s.id === cur);
+      return `<option value="">— اختر المادة —</option>${pool.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${isFm(c, s.id, x.gk) ? ' (تكويني)' : ''}</option>`).join('')}<option value="__o" ${!cur && x.subj ? 'selected' : ''}>مادة أخرى (نص حر)</option>`; };
     const gp = (x, i) => { const n = (x.gk || []).length, txt = !n || n === gl.length ? 'كل الصفوف' : n <= 2 ? gradesText(c, x) : `${AR(n)} صفوف`;
       return `<details class="ex-gp" data-gp="${i}"><summary aria-label="الصفوف المشمولة">${esc(txt)} ▾</summary><div class="pop">
         ${stagesOf(gl).map(sg => `<h5><label class="chk"><input type="checkbox" data-sg="${i}|${esc(sg)}" ${dis}> ${esc(sg)}</label></h5>${gl.filter(g => g.stage === sg).map(g => `<label class="chk small" style="display:flex;margin:3px 0"><input type="checkbox" data-gk="${i}" value="${esc(g.k)}" ${(x.gk || []).includes(g.k) ? 'checked' : ''} ${dis}> ${esc(g.name)}</label>`).join('')}`).join('')}
         <div class="small muted" style="margin-top:6px">دون تحديد = كل الصفوف</div></div></details>`; };
     function draw() {
-      const stg = stagesOf(gl), fmN = st.fm.length;
+      const stg = stagesOf(gl), fmN = st.fm.length + Object.values(st.fmg || {}).reduce((a, l) => a + l.length, 0), sc = c.E().fmScope || '', own = sc ? ((st.fmg || {})[sc] || []) : st.fm;
       box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول الاختبارات النهائية</b><span class="small muted">يظهر في رابط أولياء الأمور وبطاقات الطلاب والكشوف. مواد التقويم التكويني لا تدخل الجدول.</span><div class="grow"></div><button class="btn ghost sm" id="hAdd" ${dis}>+ يوم/مادة</button><button class="btn ghost sm" id="hSort" ${dis}>ترتيب بالتاريخ</button></div>
         <details class="ex-fm" ${fmN ? '' : ''}><summary>مواد التقويم التكويني (${AR(fmN)}) — لا تدخل جدول الاختبارات</summary>
           <p class="small muted" style="margin:6px 0 0">علّم المواد التي تُقوَّم تكوينياً فتُخفى من قائمة مواد الاختبار، وتبقى محفوظة هنا لتُظهرها متى احتجت (مثلاً لإدراج مادة استثنائية بعد اعتماد الجدول).</p>
-          <div class="ex-chips">${subs.map(s => `<label class="ex-chip fm"><input type="checkbox" data-fm="${s.id}" ${st.fm.includes(s.id) ? 'checked' : ''} ${dis}> ${esc(s.name)}</label>`).join('') || '<span class="small muted">لا توجد مواد مسجلة.</span>'}</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><label class="small" for="fmScope"><b>تحديد المواد لـ</b></label><select class="in" id="fmScope" style="max-width:220px;min-height:36px"><option value="">كل الصفوف</option>${gl.map(g => `<option value="${esc(g.k)}" ${sc === g.k ? 'selected' : ''}>${esc(g.name)} فقط</option>`).join('')}</select><span class="small muted">${sc ? 'المواد المعلَّمة هنا تكوينية لهذا الصف فقط (المعلَّمة لكل الصفوف تظهر مقفلة).' : 'المعلَّمة تكوينية في كل الصفوف.'}</span><div class="grow"></div><button class="btn sm" id="gen">⚡ إنشاء الجدول من المواد الختامية</button></div>
+          <div class="ex-chips">${subs.map(s => { const g = sc && st.fm.includes(s.id); return `<label class="ex-chip fm"><input type="checkbox" data-fm="${s.id}" ${own.includes(s.id) || g ? 'checked' : ''} ${g ? 'disabled' : ''}> ${esc(s.name)}</label>`; }).join('') || '<span class="small muted">لا توجد مواد مسجلة.</span>'}</div>
           <label class="chk small" style="margin-top:8px"><input type="checkbox" id="fmShow" ${showFm ? 'checked' : ''}> إظهار المواد التكوينية في قائمة المادة</label></details>
         <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
           <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ" ${dis}></td><td class="small">${esc(c.dayOf(x.d))}</td>
-          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}></td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"')}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
           <td><select class="in" data-i="${i}" data-sub aria-label="المادة" ${dis}>${subjOpts(x)}</select>${!x.subj_id && x.subj ? `<input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj)}" aria-label="اسم المادة" style="margin-top:4px" ${dis}>` : ''}</td>
           <td>${gp(x, i)}</td>
           <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
           <td><select class="in" data-i="${i}" data-paper aria-label="اختبار ورقي" ${dis} style="max-width:170px" ${papers ? '' : 'data-lazy'}><option value="">— بلا ربط —</option>${(papers || []).map(p => `<option value="${p.id}" ${p.id === x.paper ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}${x.paper && !(papers || []).some(p => p.id === x.paper) ? `<option value="${x.paper}" selected>مرتبط</option>` : ''}</select></td>
-          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
+          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-mk="${i}" aria-label="إنشاء اختبار ورقي لهذا اليوم" title="إنشاء اختبار ورقي بورقة تظليل" ${dis}>📝</button><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><b class="small">الطباعة:</b>
           <select class="in" id="hSt" aria-label="المرحلة" style="max-width:200px"><option value="">كل المراحل</option>${stg.map(s => `<option>${esc(s)}</option>`).join('')}</select>
           <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
       const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
       $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
+      $$('[data-mk]', box).forEach(b => b.onclick = () => A.run(b, async () => {
+        const x = L[+b.dataset.mk]; if (!x.subj_id) throw new Error('اختر المادة أولاً');
+        if (x.paper && !(await A.confirmBox('هذا اليوم مرتبط باختبار ورقي. إنشاء اختبار جديد وربطه بدلاً منه؟', 'إنشاء'))) return;
+        const ids = sessClasses(c, x); if (!ids.length) throw new Error('لا فصول لهذا اليوم — حدّد الصفوف');
+        const n = 20, row = { school_id: S.school.id, section_id: S.sectionId, teacher_id: S.me.id, title: `${rowSubjName(x)} — ${gradesText(c, x) || 'كل الصفوف'}`, subject_id: x.subj_id, kind: 'final', exam_date: x.d || null, n_questions: n, n_options: 4, spec: { lang: 'ar', parts: [{ type: 'mcq', count: n, options: 4 }] }, class_ids: ids, models: [{ name: 'A', answers: Array(n).fill(-1) }], weights: Array(n).fill(1), skills: Array(n).fill(null), teachers: [] };
+        const ex = (await api.ins('paper_exams', row))[0]; if (!ex) throw new Error('تعذّر إنشاء الاختبار'); x.paper = ex.id; c.E().papers = null; papers = null; c.dirty(); draw(); A.toast('أُنشئ الاختبار الورقي وربط بهذا اليوم — أكمل مفتاح الإجابة من صفحة «الاختبار الورقي»', 'ok');
+      }));
+      $$('[data-per]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i], P = periodsOf(c, x); if (!s.value) { x.per = ''; c.dirty(); return; } const a = s.value === 'all' ? P[0] : P.find(z => z.n == s.value), z = s.value === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = s.value; c.dirty(); draw(); } });
       $$('[data-sub]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i]; if (s.value === '__o') { x.subj_id = ''; x.subj = x.subj || ' '; } else { x.subj_id = s.value; x.subj = rowSubjName(x); } c.dirty(); draw(); });
       $$('[data-paper]', box).forEach(s => { s.onchange = () => { L[+s.dataset.i].paper = s.value; c.dirty(); }; s.onfocus = () => { if (!papers) loadPapers(); }; });
       $$('[data-gk]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.gk]; x.gk = $$(`[data-gk="${i.dataset.gk}"]:checked`, box).map(z => z.value); sync(x); c.dirty(); const sm = i.closest('details').querySelector('summary'); const n = x.gk.length; sm.textContent = (!n || n === gl.length ? 'كل الصفوف' : n <= 2 ? gradesText(c, x) : AR(n) + ' صفوف') + ' ▾'; });
       $$('[data-sg]', box).forEach(i => i.onchange = () => { const [ix, sg] = i.dataset.sg.split('|'); gl.filter(g => g.stage === sg).forEach(g => { const cb = $$(`[data-gk="${ix}"]`, box).find(z => z.value === g.k); if (cb) cb.checked = i.checked; }); const x = L[+ix]; x.gk = $$(`[data-gk="${ix}"]:checked`, box).map(z => z.value); sync(x); c.dirty(); draw(); const d = $(`[data-gp="${ix}"]`, box); if (d) d.open = true; });
-      $$('[data-fm]', box).forEach(i => i.onchange = () => { const s = new Set(st.fm); i.checked ? s.add(i.dataset.fm) : s.delete(i.dataset.fm); st.fm = [...s]; const bad = L.filter(x => st.fm.includes(x.subj_id)); c.dirty(); draw(); if (bad.length) A.toast(`تنبيه: ${AR(bad.length)} من أيام الجدول مادتها تكوينية — راجعها`, 'err'); const d = $('.ex-fm', box); if (d) d.open = true; });
+      const scE = $('#fmScope', box); if (scE) scE.onchange = () => { c.E().fmScope = scE.value; draw(); const d = $('.ex-fm', box); if (d) d.open = true; };
+      const gen = $('#gen', box); if (gen) gen.onclick = () => genSched(c, draw);
+      $$('[data-fm]', box).forEach(i => i.onchange = () => { const sc2 = c.E().fmScope || ''; const lst = sc2 ? ((st.fmg = st.fmg || {})[sc2] = (st.fmg[sc2] || []).slice()) : st.fm; const s = new Set(lst); i.checked ? s.add(i.dataset.fm) : s.delete(i.dataset.fm); if (sc2) st.fmg[sc2] = [...s]; else st.fm = [...s]; const bad = L.filter(x => isFm(c, x.subj_id, x.gk)); c.dirty(); draw(); if (bad.length) A.toast(`تنبيه: ${AR(bad.length)} من أيام الجدول مادتها تكوينية — راجعها`, 'err'); const d = $('.ex-fm', box); if (d) d.open = true; });
       const fs = $('#fmShow', box); if (fs) fs.onchange = () => { c.E().showFm = showFm = fs.checked; draw(); const d = $('.ex-fm', box); if (d) d.open = true; };
       $$('[data-dup]', box).forEach(b => b.onclick = () => { const x = Object.assign({}, L[+b.dataset.dup], { id: uid(), paper: '' }); if (x.d) { const d = new Date(x.d + 'T12:00:00'); do d.setDate(d.getDate() + 1); while ([5, 6].includes(d.getDay())); x.d = d.toISOString().slice(0, 10); } x.subj_id = ''; x.subj = ''; L.splice(+b.dataset.dup + 1, 0, x); c.dirty(); draw(); });
       $$('[data-del]', box).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا اليوم من الجدول؟ (توزيع الملاحظين المرتبط به يُحذف أيضاً)', 'حذف', true))) return; const x = L[+b.dataset.del]; const o = st.obs; if (o) { Object.keys(o.assign || {}).forEach(k => { if (k.startsWith(x.id + '|')) delete o.assign[k]; }); if (o.reserve) delete o.reserve[x.id]; } L.splice(+b.dataset.del, 1); c.dirty(); draw(); });
@@ -8862,7 +9372,7 @@ ${S.me.full_name}`;
   const loadOf = (c) => { const o = OB(c), L = {}; Object.values(o.assign).forEach(a => (a || []).forEach(id => { if (id) L[id] = (L[id] || 0) + 1; })); return L; };
 
   async function obs(box, c) {
-    const o = OB(c), dis = c.locked() ? 'disabled' : '', staff = staffList(), slots = await teacherMap(c);
+    const o = OB(c), dis = '', staff = staffList(), slots = await teacherMap(c);
     const draw = () => {
       const sess = validSess(c).slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))), load = loadOf(c), mx = Math.max(1, ...Object.values(load));
       if (!sess.length) { box.innerHTML = `<div class="card" style="margin-top:0">${A.emptyBox('أدخل جدول الاختبارات أولاً', 'أضف أيام الاختبار ومواده في التبويب «٥ جدول الاختبارات» ثم وزّع الملاحظين هنا.')}</div>`; return; }
@@ -8942,7 +9452,7 @@ ${S.me.full_name}`;
   const DAYN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const MODES = [['mix', 'تناوب الفصول (لا يتجاور طالبان من فصل واحد)'], ['grades', 'تناوب الصفوف الدراسية (رابع بجانب سادس)'], ['class', 'فصلاً فصلاً بالترتيب'], ['alpha_all', 'أبجدي لكل الطلاب'], ['number', 'حسب رقم الطالب'], ['random', 'عشوائي']];
   const INNER = [['mix', 'تناوب الفصول داخل اللجنة'], ['grades', 'تناوب الصفوف داخل اللجنة'], ['alpha', 'أبجدي داخل اللجنة'], ['class', 'حسب الفصل ثم أبجدي'], ['number', 'حسب رقم الطالب'], ['keep', 'كما وُزّعوا']];
-  const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)']];
+  const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)'], ['grade', 'رمز لكل صف + تسلسل متصل عبر اللجان (٤٠١ … ٤٠١١)']];
   const MARKS = [['gate', '🚪', 'البوابة'], ['stairs', '🪜', 'الدرج'], ['wc', '🚻', 'دورات المياه'], ['office', '🏢', 'الإدارة'], ['mosque', '🕌', 'المصلى'], ['clinic', '⛑️', 'العيادة'], ['lift', '🛗', 'المصعد'], ['other', '📍', 'موقع']];
   const TABS = [['cls', '١ الطلاب والفصول'], ['rooms', '٢ اللجان والأعداد'], ['seat', '٣ التوزيع والمقاعد'], ['map', '٤ الكروكي ثلاثي الأبعاد'], ['sched', '٥ جدول الاختبارات'], ['obs', '٦ الملاحظون'], ['print', '٧ الطباعة والكشوف'], ['share', '٨ رابط أولياء الأمور']];
   const RDEF = { capacity: 20, w: 4, d: 3, x: 0, y: 0, f: 0, b: 0, door: 'r', board: 'near', rows: 5, cols: 4, from: 'door', snake: false };
@@ -9082,11 +9592,55 @@ ${S.me.full_name}`;
     fill.forEach((L, ri) => { const lk = L.filter(s => s.lock).sort((a, b) => (prev[a.id].seat || 0) - (prev[b.id].seat || 0)), rest = orderList(L.filter(s => !s.lock), st.inner || 'mix'); [...lk, ...rest].forEach(s => seating.push({ student_id: s.id, name: s.name, class_id: s.class_id, room: ri, lock: !!s.lock })); });
     renumber(seating); E.row.seating = seating; E.left = left; return { n: seating.length, left: left.length };
   }
+  // ===== خطة صفوف اللجنة: لكل صف مقاعد (من السبورة) صفوف دراسية مسموحة (قد تُدمج عدة صفوف) واتجاه ترقيم خاص =====
+  const planOn = rm => !!(rm && (rm.rp || []).some(x => x && ((x.g || []).length || x.dir)));
+  function placeRoom(ri) {
+    const rm = R()[ri], seating = E.row.seating, Lr = seating.filter(x => x.room === ri); if (!planOn(rm)) { Lr.forEach(x => { delete x.pos; }); return; }
+    const rows = Math.max(1, +rm.rows || 1), Cn = Math.max(1, +rm.cols || 1), st = ST(), go = st.gord || {}, nm = x => (E.stu.find(z => z.id === x.student_id) || {}).no || '';
+    const ordf = k => { const m = st.num === 'grade' ? (go[k] || 'keep') : 'keep'; return (a, b) => (m === 'alpha' ? String(a.name).localeCompare(String(b.name), 'ar') : m === 'alpha_rev' ? String(b.name).localeCompare(String(a.name), 'ar') : m === 'number' ? String(nm(a)).localeCompare(String(nm(b)), 'ar', { numeric: true }) : 0) || (a.pos == null ? 1e9 : a.pos) - (b.pos == null ? 1e9 : b.pos) || (a.seat || 0) - (b.seat || 0); };
+    const q = {}; Lr.forEach(x => { (q[keyOf(x)] = q[keyOf(x)] || []).push(x); }); Object.keys(q).forEach(k => q[k].sort(ordf(k)));
+    const free = Array.from({ length: rows }, () => Cn), nextT = Array(rows).fill(0), placed = new Set();
+    const put = (i, x) => { x.pos = i * Cn + nextT[i]; nextT[i]++; free[i]--; placed.add(x.student_id); };
+    for (let i = 0; i < rows; i++) { const gs = ((rm.rp || [])[i] || {}).g || []; if (!gs.length) continue; gs.forEach(k => { while (free[i] > 0 && (q[k] || []).length) put(i, q[k].shift()); }); }
+    // الصفوف المفتوحة (بلا صف دراسي محدد) تأخذ من تبقّى، ثم يُملأ ما بقي من المقاعد بالترتيب كي لا يُترك طالب
+    const rest = Lr.filter(x => !placed.has(x.student_id)).sort((a, b) => (a.pos == null ? 1e9 : a.pos) - (b.pos == null ? 1e9 : b.pos) || (a.seat || 0) - (b.seat || 0));
+    for (let i = 0; i < rows && rest.length; i++) { const gs = ((rm.rp || [])[i] || {}).g || []; if (gs.length) continue; while (free[i] > 0 && rest.length) put(i, rest.shift()); }
+    for (let i = 0; i < rows && rest.length; i++) while (free[i] > 0 && rest.length) put(i, rest.shift());
+    rest.forEach(x => { x.pos = null; });
+  }
+  const roomView = (ri, L, hl) => { const rm = R()[ri]; if (!planOn(rm)) return { labels: L.map(x => x.label), count: L.length, highlight: hl }; const n = Math.max(1, +rm.rows || 1) * Math.max(1, +rm.cols || 1), labels = Array(n).fill(''), occ = Array(n).fill(false); L.forEach(x => { if (x.pos != null && x.pos < n) { labels[x.pos] = x.label; occ[x.pos] = true; } }); return { labels, occ, count: n, highlight: hl >= 0 && L[hl] && L[hl].pos != null ? L[hl].pos : -1 }; };
   function renumber(list) {
+    R().forEach((_, ri) => placeRoom(ri)); const pp = x => (x.pos == null ? 1e9 : x.pos); list.sort((a, b) => a.room - b.room || (planOn(R()[a.room]) ? pp(a) - pp(b) : 0));
     const st = ST(), start = Math.max(0, parseInt(st.start, 10) || 1) , pad = +st.pad || 0; let n = start - 1;
+    if (st.num === 'grade') { // رمز لكل صف ثم تسلسل متصل بين اللجان (لجنة ٢ تتابع ما بعد آخر رقم في لجنة ١ لنفس الصف)
+      const cnt = {}, gp = st.gpre || {}, go = st.gord || {}, nm = x => (E.stu.find(z => z.id === x.student_id) || {}).no || '';
+      const ord = k => { const m = go[k] || 'keep'; return (a, b) => (m === 'alpha' ? String(a.name).localeCompare(String(b.name), 'ar') : m === 'alpha_rev' ? String(b.name).localeCompare(String(a.name), 'ar') : m === 'number' ? String(nm(a)).localeCompare(String(nm(b)), 'ar', { numeric: true }) : 0) || (a.seat || 0) - (b.seat || 0); };
+      list.sort((a, b) => a.room - b.room || (planOn(R()[a.room]) ? (a.pos == null ? 1e9 : a.pos) - (b.pos == null ? 1e9 : b.pos) : (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : ord(keyOf(a))(a, b))));
+      if (st.dir === 'rev' && !R().some(planOn)) { const g = {}; list.forEach(x => (g[x.room + '|' + keyOf(x)] = g[x.room + '|' + keyOf(x)] || []).push(x)); list.length = 0; Object.keys(g).sort((a, b) => parseInt(a) - parseInt(b)).forEach(k => list.push(...g[k].reverse())); }
+      list.forEach(x => { const k = keyOf(x); cnt[k] = (cnt[k] || start - 1) + 1; x.seat = cnt[k]; x.label = (gp[k] != null && gp[k] !== '' ? gp[k] : (st.prefix || '')) + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); });
+      list.sort((a, b) => a.room - b.room || (planOn(R()[a.room]) ? pp(a) - pp(b) : a.seat - b.seat || String(a.label).localeCompare(String(b.label)))); return;
+    }
     R().forEach((_, ri) => { let k = 0; list.filter(x => x.room === ri).forEach(x => { k++; n++; x.seat = st.num === 'room' ? start - 1 + k : st.num === 'room100' ? (ri + 1) * 100 + k : n; x.label = (st.prefix || '') + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); }); });
     // ترتيب القائمة حسب اللجنة ثم المقعد
-    list.sort((a, b) => a.room - b.room || a.seat - b.seat);
+    list.sort((a, b) => a.room - b.room || (planOn(R()[a.room]) ? (a.pos == null ? 1e9 : a.pos) - (b.pos == null ? 1e9 : b.pos) : a.seat - b.seat));
+  }
+  // محرر خطة الصفوف: لكل صف مقاعد صفوف دراسية (يجوز دمج أكثر من صف) واتجاه ترقيم خاص
+  function planHtml(rm, ri) {
+    const rows = Math.max(1, +rm.rows || 1), Cn = Math.max(1, +rm.cols || 1), G = groups(), rp = rm.rp || [];
+    return `<div class="card" style="margin:8px 0;padding:10px"><b>🪑 خطة صفوف المقاعد</b><p class="small muted" style="margin:4px 0 8px">لكل صف مقاعد (${AR(Cn)} مقاعد) اختر الصف الدراسي الذي يجلس فيه (يجوز اختيار أكثر من صف دراسي لدمجهم) واتجاه الترقيم. الصف الدراسي الواحد يكمل ترقيمه متصلاً من صف مقاعد إلى آخر يخصّه، والبقية تُملأ تلقائياً. الصف ١ هو الأقرب للسبورة.</p>
+      <div class="scroll"><table class="tbl lj-plan"><thead><tr><th>صف المقاعد</th><th>الصفوف الدراسية فيه</th><th>اتجاه الترقيم</th></tr></thead><tbody>${Array.from({ length: rows }, (_, i) => { const r = rp[i] || {}; return `<tr><td><b>${AR(i + 1)}</b></td><td><div class="row" style="gap:8px;flex-wrap:wrap">${G.map(g => `<label class="chk small"><input type="checkbox" data-pg="${i}" value="${esc(g.k)}" ${(r.g || []).includes(g.k) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('') || '<span class="muted small">—</span>'}</div></td>
+        <td><select class="in" data-pd="${i}" style="min-height:36px;max-width:230px" aria-label="اتجاه ترقيم الصف ${AR(i + 1)}"><option value="">حسب إعداد اللجنة</option><option value="far" ${r.dir === 'far' ? 'selected' : ''}>من الخلف للأمام (من الجدار نحو الممر)</option><option value="door" ${r.dir === 'door' ? 'selected' : ''}>من الأمام للخلف (من الممر نحو الجدار)</option></select></td></tr>`; }).join('')}</tbody></table></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn ghost sm" id="pgAuto">⚡ توزيع الصفوف على الصفوف الدراسية تلقائياً</button><button class="btn ghost sm" id="pgClr">مسح الخطة</button><button class="btn ghost sm" id="pgAll">تطبيق الخطة على كل اللجان</button></div></div>`;
+  }
+  function bindPlan(box, rm, ri, draw) {
+    const rows = Math.max(1, +rm.rows || 1), Cn = Math.max(1, +rm.cols || 1), ch = () => { if (E.row.seating.length) renumber(E.row.seating); dirty(); draw(); kpis(); };
+    const rd = () => { rm.rp = Array.from({ length: rows }, (_, i) => ({ g: $$(`[data-pg="${i}"]:checked`, box).map(z => z.value), dir: ($(`[data-pd="${i}"]`, box) || {}).value || '' })); };
+    $$('[data-pg],[data-pd]', box).forEach(i => i.onchange = () => { rd(); ch(); });
+    const a = $('#pgAuto', box); if (a) a.onclick = () => { const X = E.row.seating.filter(x => x.room === ri), ks = []; X.forEach(x => { const k = keyOf(x); if (!ks.includes(k)) ks.push(k); });
+      if (!ks.length) return A.toast('وزّع الطلاب أولاً ثم أعد المحاولة', 'warn'); const rp = Array.from({ length: rows }, () => ({ g: [], dir: '' })); let r = 0;
+      ks.forEach(k => { let need = Math.max(1, Math.ceil(X.filter(x => keyOf(x) === k).length / Cn)); while (need-- > 0 && r < rows) rp[r++].g = [k]; }); rm.rp = rp; ch(); };
+    const c = $('#pgClr', box); if (c) c.onclick = () => { rm.rp = []; ch(); };
+    const al = $('#pgAll', box); if (al) al.onclick = async () => { if (!(await A.confirmBox('نسخ خطة صفوف المقاعد هذه (الصفوف الدراسية والاتجاهات) إلى كل اللجان؟', 'تطبيق'))) return; R().forEach(r => { if (r !== rm) r.rp = JSON.parse(JSON.stringify(rm.rp || [])); }); ch(); };
   }
   function autoQuota() {
     const G = groups(), RS = R(), C = RS.map(r => +r.capacity || 0), tot = C.reduce((a, b) => a + b, 0) || 1;
@@ -9240,15 +9794,19 @@ ${S.me.full_name}`;
           <div class="field"><label for="sN">ترقيم الجلوس</label><select class="in" id="sN" ${dis}>${NUMS.map(([k, n]) => `<option value="${k}" ${st.num === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
           <div class="field"><label for="sS">يبدأ من</label><input class="in" id="sS" type="number" min="0" value="${esc(st.start)}" ${dis}></div>
           <div class="field"><label for="sP">بادئة الرقم</label><input class="in" id="sP" value="${esc(st.prefix || '')}" dir="ltr" placeholder="مثال: 4- أو M" ${dis}></div>
-          <div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="sGo" ${dis}>🎯 توزيع الآن</button><button class="btn ghost" id="sKeep" ${dis}>توزيع مع إبقاء المثبّتين</button><button class="btn ghost" id="sRe" ${dis}>إعادة الترقيم فقط</button><button class="btn bad ghost" id="sClr" ${dis}>مسح التوزيع</button>${locked() ? '<span class="small muted">التوزيع معتمد — ألغِ الاعتماد للتعديل.</span>' : ''}</div>
+          ${st.num === 'grade' ? `<div class="field" style="grid-column:1/-1"><label>رمز كل صف (يُكتب قبل الرقم) وترتيبه الخاص</label><div class="row" style="gap:8px;flex-wrap:wrap"><label class="chk small">اتجاه الترقيم <select class="in" id="sDir" style="min-height:36px" ${dis}><option value="fwd" ${st.dir !== 'rev' ? 'selected' : ''}>من الأمام</option><option value="rev" ${st.dir === 'rev' ? 'selected' : ''}>من الخلف</option></select></label>${G.map(g => `<label class="chk small">${esc(g.name)} <select class="in" data-go="${esc(g.k)}" style="min-height:36px" aria-label="ترتيب ${esc(g.name)}" ${dis}>${[['keep', 'كما وُزّعوا'], ['alpha', 'أبجدي'], ['alpha_rev', 'أبجدي عكسي'], ['number', 'رقم الطالب']].map(([v, t]) => `<option value="${v}" ${((st.gord || {})[g.k] || 'keep') === v ? 'selected' : ''}>${t}</option>`).join('')}</select> <input class="in" data-gp="${esc(g.k)}" value="${esc((st.gpre || {})[g.k] || '')}" dir="ltr" style="width:80px;min-height:36px" placeholder="مثال: 40" aria-label="رمز ${esc(g.name)}" ${dis}></label>`).join('')}</div></div>` : ''}<div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="sGo" ${dis}>🎯 توزيع الآن</button><button class="btn ghost" id="sKeep" ${dis}>توزيع مع إبقاء المثبّتين</button><button class="btn ghost" id="sRe" ${dis}>إعادة الترقيم فقط</button><button class="btn bad ghost" id="sClr" ${dis}>مسح التوزيع</button>${locked() ? '<span class="small muted">التوزيع معتمد — ألغِ الاعتماد للتعديل.</span>' : ''}<button class="btn ghost" id="sPlan">🪑 خطة صفوف المقاعد…</button></div>
         ${E.left && E.left.length ? `<div class="lj-left n" style="margin-top:8px;font-size:13px">${AR(E.left.length)} طالباً بلا مقعد: ${esc(E.left.slice(0, 8).map(s => s.name).join('، '))}${E.left.length > 8 ? '…' : ''} — زِد السعة أو ألغِ «لا تُملأ إلا بالأعداد».</div>` : ''}</div>
         ${E.row.seating.length ? `<div class="card"><b>الموزَّعون فعلياً (لجنة × ${st.by === 'class' ? 'فصل' : 'صف'})</b><div class="scroll" style="margin-top:8px"><table class="lj-mx"><thead><tr><th>اللجنة</th>${G.map(g => `<th>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>أرقام الجلوس</th></tr></thead><tbody>${R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return `<tr><td><b>${esc(r.name)}</b></td>${G.map(g => { const n = X.filter(x => keyOf(x) === g.k).length, q = (r.quota || {})[g.k]; return `<td>${n ? AR(n) : '—'}${q && q !== n ? ` <span class="lj-left n">من ${AR(q)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(X.length)}</b> / ${AR(r.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}
         <div class="card"><div class="lj-room-chips" role="tablist" aria-label="اللجان">${R().map((r, i) => `<button data-rm="${i}" class="${i === ri ? 'on' : ''}" aria-selected="${i === ri}">${esc(r.name)} (${AR(E.row.seating.filter(x => x.room === i).length)})</button>`).join('')}</div>
         ${rm ? `<div class="lj-two"><div><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><input class="in" id="sQ" placeholder="بحث بالاسم أو الرقم" style="max-width:220px"><span class="small muted">المثبَّت 🔒 يبقى في لجنته عند «توزيع مع إبقاء المثبّتين».</span></div>
           <div class="scroll" style="max-height:62vh"><table class="tbl"><thead><tr><th>الجلوس</th><th>الطالب</th><th>الفصل</th><th>نقل إلى</th><th>تثبيت</th></tr></thead><tbody id="sB"></tbody></table></div></div>
           <div><div class="lj-view" id="sV"></div><p class="small muted" style="margin:6px 0 0">اضغط مقعداً في الرسم لتمييز طالبه. عدد الصفوف والأعمدة وموقع الباب من تبويب «الكروكي».</p></div></div>` : A.emptyBox('أضف لجنة أولاً')}</div>`;
-      const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (['num', 'start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
+      const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (k === 'num') { if (E.row.seating.length) renumber(E.row.seating); draw(); } else if (['start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
+      $$('[data-gp]', box).forEach(i => i.onchange = () => { st.gpre = st.gpre || {}; st.gpre[i.dataset.gp] = i.value.trim(); dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
+      $$('[data-go]', box).forEach(i => i.onchange = () => { st.gord = st.gord || {}; st.gord[i.dataset.go] = i.value; dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
+      const dr = $('#sDir', box); if (dr) dr.onchange = () => { st.dir = dr.value; dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } };
+      const spl = $('#sPlan', box); if (spl) spl.onclick = () => { E.room = ri; const t = document.querySelector('[data-tb="map"]'); if (t) t.click(); };
       setv('#sM', 'mode'); setv('#sI', 'inner'); setv('#sN', 'num'); setv('#sS', 'start', v => Math.max(0, parseInt(v, 10) || 1)); setv('#sP', 'prefix', v => v.trim()); setv('#sD', 'pad', v => +v);
       const go = keep => { if (!E.stu.length) return A.toast('اختر الفصول أولاً', 'warn'); const x = distribute(keep); dirty(); kpis(); draw(); A.toast(`وُزّع ${AR(x.n)} طالباً${x.left ? ` — ${AR(x.left)} بلا مقعد` : ''}`, x.left ? 'warn' : 'ok'); };
       const b = id => $(id, box); if (b('#sGo')) b('#sGo').onclick = () => go(false); if (b('#sKeep')) b('#sKeep').onclick = () => go(true);
@@ -9257,7 +9815,7 @@ ${S.me.full_name}`;
       $$('[data-rm]', box).forEach(x => x.onclick = () => { E.room = +x.dataset.rm; draw(); });
       if (!rm) return;
       let hl = -1;
-      const view = () => { const v = $('#sV', box); if (!v) return; v.innerHTML = L3().room(rm, { labels: L.map(x => x.label), count: L.length, highlight: hl, sub: `${AR(L.length)} طالباً`, id: 's' }); $$('.lj-seat', v).forEach(g => { g.style.cursor = 'pointer'; g.onclick = () => { hl = +g.dataset.k; view(); const tr = box.querySelector(`tr[data-k="${hl}"]`); if (tr) { tr.scrollIntoView({ block: 'nearest' }); tr.classList.add('lj-locked'); setTimeout(() => tr.classList.remove('lj-locked'), 1500); } }; }); };
+      const view = () => { const v = $('#sV', box); if (!v) return; v.innerHTML = L3().room(rm, Object.assign(roomView(ri, L, hl), { sub: `${AR(L.length)} طالباً`, id: 's' })); $$('.lj-seat', v).forEach(g => { g.style.cursor = 'pointer'; g.onclick = () => { hl = planOn(rm) ? L.findIndex(x => x.pos === +g.dataset.k) : +g.dataset.k; if (hl < 0) return view(); view(); const tr = box.querySelector(`tr[data-k="${hl}"]`); if (tr) { tr.scrollIntoView({ block: 'nearest' }); tr.classList.add('lj-locked'); setTimeout(() => tr.classList.remove('lj-locked'), 1500); } }; }); };
       const list = () => { const q = A.normKey((($('#sQ', box) || {}).value) || ''); $('#sB', box).innerHTML = L.map((x, k) => [x, k]).filter(([x]) => !q || A.normKey(x.name).includes(q) || String(x.label).includes(q)).map(([x, k]) => `<tr data-k="${k}" class="${x.lock ? 'lj-locked' : ''}"><td><b dir="ltr">${esc(x.label)}</b></td><td><button class="btn ghost sm" data-h="${k}" style="padding:2px 6px">${esc(x.name)}</button></td><td class="small">${esc(clsName(x.class_id))}</td><td><select class="in" data-mv="${esc(x.student_id)}" style="max-width:150px;min-height:34px;padding:4px 8px" aria-label="نقل ${esc(x.name)}" ${dis}>${R().map((r, i) => `<option value="${i}" ${i === ri ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></td><td><button class="btn ghost sm" data-lk="${esc(x.student_id)}" aria-pressed="${!!x.lock}" aria-label="تثبيت ${esc(x.name)}" ${dis}>${x.lock ? '🔒' : '🔓'}</button></td></tr>`).join('') || `<tr><td colspan="5">${A.emptyBox('لا طلاب في هذه اللجنة بعد', 'اضغط «توزيع الآن».')}</td></tr>`;
         $$('[data-h]', box).forEach(b => b.onclick = () => { hl = +b.dataset.h; view(); });
         $$('[data-mv]', box).forEach(s => s.onchange = () => { const x = E.row.seating.find(z => z.student_id === s.dataset.mv); x.room = +s.value; x.lock = true; renumber(E.row.seating); dirty(); kpis(); draw(); A.toast('نُقل الطالب وثُبّت في لجنته الجديدة', 'ok'); });
@@ -9298,6 +9856,7 @@ ${S.me.full_name}`;
             <div class="field"><label for="pCo">اللون</label><input class="in" id="pCo" type="color" value="${rm.color || L3().PAL[sel % 8]}" style="min-height:40px;padding:2px"></div>
             <div class="field"><label for="pN">ملاحظة للطلاب</label><input class="in" id="pN" value="${esc(rm.notes || '')}" placeholder="مثال: الصعود من الدرج الشرقي"></div></div>
             ${+rm.rows * +rm.cols < E.row.seating.filter(x => x.room === sel).length ? `<div class="lj-left n" style="margin-top:6px">المقاعد ${AR(rm.rows * rm.cols)} أقل من طلاب اللجنة ${AR(E.row.seating.filter(x => x.room === sel).length)}</div>` : ''}
+            ${planHtml(rm, sel)}
             <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm" style="cursor:pointer">📷 ${rm.photo ? 'تغيير' : 'إضافة'} صورة اللجنة<input type="file" accept="image/*" id="pPh" hidden></label>${rm.photo ? '<button class="btn ghost sm" id="pPx">حذف الصورة</button>' : ''}<button class="btn ghost sm" id="pAll">تطبيق المقاعد والباب على كل اللجان</button></div>
             ${rm.photo ? `<img class="lj-photo" src="${esc(rm.photo)}" alt="صورة ${esc(rm.name)}" loading="lazy">` : ''}
             <div class="lj-view" id="mRoom" style="margin-top:8px"></div>` : A.emptyBox('لا توجد لجنة في هذا الدور', 'اختر لجنة من الأزرار ثم غيّر دورها، أو انتقل لدور آخر.')}</div></div></div>
@@ -9320,7 +9879,7 @@ ${S.me.full_name}`;
       const sub = R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return X.length ? `${AR(X.length)} · ${X[0].label}–${X[X.length - 1].label}` : ''; });
       const m3 = $('#m3d', box); m3.innerHTML = L3().map(R(), { building: E.bld, highlight: sel, sub, marks: mp.marks, clickable: true, floorName: fName }) || A.emptyBox('لا توجد لجان في هذا المبنى');
       $$('.lj-room', m3).forEach(g => g.onclick = () => { const r = R()[+g.dataset.i]; E.room = +g.dataset.i; E.floor = +r.f; draw(); });
-      if (rm) { const X = E.row.seating.filter(x => x.room === sel); $('#mRoom', box).innerHTML = L3().room(rm, { labels: X.map(x => x.label), count: X.length || +rm.rows * +rm.cols, sub: X.length ? AR(X.length) + ' طالباً' : '', id: 'm' }); }
+      if (rm) { const X = E.row.seating.filter(x => x.room === sel); $('#mRoom', box).innerHTML = L3().room(rm, Object.assign(planOn(rm) ? roomView(sel, X, -1) : { labels: X.map(x => x.label), count: X.length || +rm.rows * +rm.cols }, { sub: X.length ? AR(X.length) + ' طالباً' : '', id: 'm' })); }
       // الأحداث
       $('#mB', box).onchange = e => { E.bld = +e.target.value; E.floor = 0; draw(); };
       $('#mBA', box).onclick = () => { const n = prompt('اسم المبنى الجديد', 'مبنى ' + AR(mp.blds.length + 1)); if (!n) return; mp.blds.push(n.trim()); E.bld = mp.blds.length - 1; E.floor = 0; dirty(); draw(); };
@@ -9332,7 +9891,8 @@ ${S.me.full_name}`;
       $$('[data-ml]', box).forEach(i => i.oninput = () => { mp.marks[+i.dataset.ml].label = i.value; dirty(); });
       $$('[data-mx]', box).forEach(b => b.onclick = () => { mp.marks.splice(+b.dataset.mx, 1); dirty(); draw(); });
       if (!rm) return;
-      const upd = (k, v) => { rm[k] = v; dirty(); draw(); };
+      const upd = (k, v) => { rm[k] = v; if (E.row.seating.length) renumber(E.row.seating); dirty(); draw(); };
+      bindPlan(box, rm, sel, draw);
       $$('[data-dr]', box).forEach(b => b.onclick = () => upd('door', b.dataset.dr));
       $$('[data-bd]', box).forEach(b => b.onclick = () => upd('board', b.dataset.bd));
       const nb = (id, k, mn, mx) => { const el = $(id, box); el.onchange = () => upd(k, Math.max(mn, Math.min(mx, parseInt(el.value, 10) || mn))); };
@@ -9405,7 +9965,21 @@ ${S.me.full_name}`;
     else if (k === 'sched') html = schedHtml();
     else if (DEP() && DEP().KEYS.includes(k)) { const x = DEP().html(k, xctx(), o); html = x.html; land = !!x.land; if (x.sub) sub = x.sub; }
     if (!html.replace(/<[^>]+>/g, '').trim() && k !== 'map') return A.toast('لا توجد بيانات لهذا التقرير بعد', 'warn');
-    A.printDoc(T, sub, html, land);
+    if (o.edit === false) return A.printDoc(T, sub, html, land);
+    editBeforePrint(T, sub, html, land);
+  }
+  // تحرير التقرير قبل الطباعة: عنوان، ملاحظة، تعديل أي نص، حذف أي صف/كتلة، ثم طباعة
+  function editBeforePrint(T, sub, html, land) {
+    const m = A.modal(`<h3>تحرير التقرير قبل الطباعة</h3><div class="grid g2"><div class="field"><label for="edT">العنوان</label><input class="in" id="edT" value="${esc(T)}"></div><div class="field"><label for="edS">العنوان الفرعي</label><input class="in" id="edS" value="${esc(sub || '')}"></div></div>
+      <div class="field"><label for="edN">ملاحظة أعلى التقرير (اختياري)</label><input class="in" id="edN" placeholder="مثال: يُحضر الطالب بطاقته"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><label class="chk small"><input type="checkbox" id="edDel"> وضع الحذف: اضغط أي صف أو عنوان لإزالته</label><button class="btn ghost sm" id="edUndo">↶ تراجع عن الحذف</button><span class="small muted">اضغط على أي نص لتعديله مباشرة.</span></div>
+      <div id="edBox" contenteditable="true" dir="rtl" style="border:1.5px solid var(--border);border-radius:12px;padding:10px;max-height:52vh;overflow:auto;background:#fff;font-size:13px">${html}</div>
+      <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn ghost" id="edNo">إلغاء</button><button class="btn" id="edGo">🖨 فتح الطباعة</button></div>`, { cls: 'wide' });
+    const bx = $('#edBox'), gone = [];
+    bx.onclick = e => { if (!$('#edDel').checked) return; const t = e.target.closest('tr,h3,li,p,div[style*="page-break"]'); if (!t || t === bx || !bx.contains(t)) return; e.preventDefault(); gone.push({ t, p: t.parentNode, n: t.nextSibling }); t.remove(); };
+    $('#edUndo').onclick = () => { const g = gone.pop(); if (g) g.p.insertBefore(g.t, g.n && g.n.parentNode === g.p ? g.n : null); };
+    $('#edNo').onclick = () => m.close();
+    $('#edGo').onclick = () => { const n = $('#edN').value.trim(), body = (n ? `<p style="font-weight:700">${esc(n)}</p>` : '') + bx.innerHTML, t = $('#edT').value.trim() || T, s2 = $('#edS').value.trim(); m.close(); A.printDoc(t, s2, body, land); };
   }
   function excel() {
     if (!window.XLSX) return A.toast('مكتبة Excel غير محمّلة', 'err');
@@ -9530,7 +10104,7 @@ ${S.me.full_name}`;
     ['داخل الصف', ['slides', 'poll', 'wboard', 'games', 'labs', 'resources'], '#5BC48A', '#2E8B57', '🍎'],
     ['الاختبارات والتقويم', ['assess', 'qbank', 'paper', 'lijan', 'analysis', 'noor'], '#C2AEEB', '#7E62C2', '✅'],
     ['الطلاب والرعاية', ['refer', 'attendance', 'compass', 'gifted', 'counsel', 'bhadmin', 'clarify', 'deputy', 'stucodes'], '#F2C66D', '#C98A12', '🧑‍🎓'],
-    ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
+    ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'enc', 'xsch', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
     ['المتابعة والتخطيط', ['dash', 'classes', 'export', 'weeks', 'reports'], '#5E9BD3', '#082B5A', '📈'],
     ['الجداول والأنصبة', ['studio', 'timetable', 'ttviews', 'standby', 'nisab', 'plan', 'builder'], '#3AB1DB', '#0B3F8A', '🧩'],
     ['الإشراف والموارد البشرية', ['supervision', 'visits', 'forms', 'duty', 'hr'], '#F09A8E', '#D0564A', '📋'],
@@ -22028,6 +22602,7 @@ ${S.me.full_name}`;
     ['s360', 'ملف الطالب الشامل', 'صفحة «ملف الطالب الشامل»: الحضور والتقييم والسلوك والإرشاد وولي الأمر لكل طالب في مكان واحد (المعلم يرى طلاب فصوله فقط، وفي حدود صلاحياته).', '🧑‍🎓', 'adm'],
     ['lijan', 'اللجان والمقاعد', 'صفحة «اللجان والمقاعد» لمن تمنحه «اللجان» من الصلاحيات: توزيع الطلاب على اللجان، الكروكي ثلاثي الأبعاد، الكشوف، ورابط أولياء الأمور.', '🏫', 'asm'],
     ['pitems', 'بنود أولياء الأمور', 'صفحة «بنود أولياء الأمور» لمن تمنحه «البنود» من الصلاحيات: إضافة مراجعات وأسئلة من البنك وملفات وروابط وفيديو لفصوله، وتُعتمد منك قبل النشر (حسب الإعدادات).', '📚', 'com'],
+    ['rooms', 'القاعات الدائمة للتعليم عن بعد', 'صفحة «قاعتي الدائمة» بخطوات مبسطة (Meet أو Zoom) يلصق فيها المعلم رابطه الثابت، ويظهر زر «دخول الحصة» تلقائياً في الجداول (تُفعَّل القاعات من بطاقتها في هذه الصفحة).', '🎥', 'tch'],
     ['app', 'زر «تطبيق الجوال»', 'تعليمات تثبيت المنصة على أندرويد وآيفون في قائمة المستخدم.', '📱', 'com'],
   ];
   A.TFEAT = F.map(f => [f[0], f[1], f[2]]);
@@ -22203,6 +22778,197 @@ ${S.me.full_name}`;
   };
 })();
 }catch(e){console.error('[dina] src/core/teacher-features.js',e)}
+
+/* ==== src/schedule/rooms.js ==== */
+;try{
+/* القاعات الدائمة للتعليم عن بعد — رابط ثابت لدخول الحصة الافتراضية (Meet أو Zoom، الحساب المجاني يكفي).
+   • المعلم: صفحة «قاعتي الدائمة» بخطوات مبسطة ثم يلصق رابطه (staff.room_url عبر RPC set_room).
+   • المالك: رابط عام + رابط لكل فصل + رابط لكل معلم، من «تخصيص صفحة المعلم» (schools.settings.rooms).
+     settings.rooms = { on, mode: 'class'|'teacher'|'general', def, cls: {classId: url} }
+   الأولوية: رابط الحصة نفسها ← رابط الجدول ← الروابط الدائمة (حسب mode). لا يُغيَّر أي رابط موجود؛ تُملأ الفارغة فقط.
+   الخادم يطبّق القاعدة نفسها على صفحة أولياء الأمور (sql/124). الميزة مخفية عن غير المالك حتى يفعّل المفتاح tfeat 'rooms'. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A) return;
+  const { S, api, $, $$, esc } = A;
+  const AR = A.AR || (n => String(n));
+  const urlOk = u => /^https:\/\/[^\s]+$/i.test((u || '').trim());
+  const norm = s => (A.normKey ? A.normKey(s || '') : String(s || '').trim());
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; } };
+  const kind = u => { const h = host(u); return h === 'meet.google.com' ? 'meet' : (h === 'zoom.us' || h.endsWith('.zoom.us') || h.endsWith('.zoom.com') || h === 'zoom.com') ? 'zoom' : h ? 'other' : ''; };
+  const KIND_L = { meet: 'Google Meet', zoom: 'Zoom', other: 'رابط آخر' };
+
+  const cfg = () => {
+    const r = ((S.school || {}).settings || {}).rooms || {};
+    return { on: !!r.on, mode: ['class', 'teacher', 'general'].includes(r.mode) ? r.mode : 'class', def: r.def || '', cls: r.cls || {} };
+  };
+  const staffRow = id => (S.staff || []).find(p => p.id === id) || null;
+  const teacherLink = id => (staffRow(id) || {}).room_url || '';
+
+  // الرابط الدائم لفصل (ولمعلم إن عُرف) — '' إن لم يوجد أو الميزة متوقفة
+  A.roomFor = (classId, staffId) => {
+    const r = cfg(); if (!r.on) return '';
+    const c = (r.cls || {})[classId] || '', t = staffId ? teacherLink(staffId) : '', g = r.def || '';
+    const order = r.mode === 'general' ? [g, c, t] : r.mode === 'teacher' ? [t, c, g] : [c, t, g];
+    return order.find(urlOk) || '';
+  };
+
+  // حفظ رابط معلم (المعلم لنفسه أو المالك لأي معلم)
+  A.setRoom = async (staffId, url) => {
+    const u = (url || '').trim(); if (u && !urlOk(u)) throw new Error('الرابط يجب أن يبدأ بـ https://');
+    try { await api.rpc('set_room', { p_staff: staffId, p_url: u || null }); }
+    catch (e) { if (!(new URLSearchParams(location.search).get('demo'))) throw e; } // وضع التجربة: حفظ محلي فقط
+    const p = staffRow(staffId); if (p) p.room_url = u || null;
+  };
+
+  // ---- ملء الروابط الفارغة في الجداول المعروضة (لا يغيّر أي رابط موجود) ----
+  const liveTable0 = A.liveTable;
+  if (liveTable0) A.liveTable = function (s, o) {
+    try {
+      if (!s || !cfg().on || !A.tfeat('rooms')) return liveTable0.apply(this, arguments);
+      const me = o && o.teacher && S.me ? S.me.id : null;
+      const cells = (s.cells || []).map(y => (y.link || !y.c) ? y : { ...y, link: A.roomFor(y.c, y.t || me) || y.link });
+      const cs = new Set(cells.map(y => y.c).filter(Boolean));
+      const cls_link = s.cls_link || (cs.size === 1 ? A.roomFor([...cs][0], null) : '');
+      return liveTable0.call(this, { ...s, cells, cls_link }, o);
+    } catch (e) { console.warn(e); return liveTable0.apply(this, arguments); }
+  };
+
+  const CSS = `.rm-card{margin:12px 0;padding:16px;border:1px solid #CFE0F2;border-radius:14px;background:#fff}
+.rm-card h3,.rm-pg h2{margin:0 0 4px;color:#082B5A}.rm-md,.rm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.rm-md label,.rm-tabs button{display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #CFE0F2;border-radius:10px;cursor:pointer;min-height:44px;background:#fff;font:inherit;color:#082B5A}
+.rm-md input{accent-color:#005499;width:18px;height:18px}.rm-md label:has(input:checked),.rm-tabs button[aria-selected=true]{background:#EAF3FB;border-color:#005499;font-weight:700}
+.rm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px}
+.rm-grid label{display:flex;flex-direction:column;gap:3px;font-size:13px}.rm-card .in.bad,.rm-pg .in.bad{border-color:#C53030}
+.rm-card summary{cursor:pointer;font-weight:700;color:#005499;padding:8px 0;min-height:44px;display:flex;align-items:center}
+.rm-steps{counter-reset:s;list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.rm-steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#F3F7FC}
+.rm-steps li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:#005499;color:#fff;display:grid;place-items:center;font-weight:700}
+.rm-note{margin:8px 0;padding:10px 12px;border-radius:10px;background:#FFF8E6;border:1px solid #F1D58A;font-size:13px;color:#5B4300}
+.rm-cur{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:#EAF6EF;border:1px solid #BADF93;margin:10px 0}
+.rm-cur b{color:#2E8B57}.rm-pill{padding:2px 10px;border-radius:999px;background:#082B5A;color:#fff;font-size:12px}
+.rm-card :focus-visible,.rm-pg :focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.rm-card *,.rm-pg *{transition:none!important}}`;
+  if (!document.getElementById('rmCss')) { const st = document.createElement('style'); st.id = 'rmCss'; st.textContent = CSS; document.head.appendChild(st); }
+
+  // ---- صفحة المعلم: «قاعتي الدائمة» ----
+  const STEPS = {
+    meet: {
+      title: 'Google Meet', steps: [
+        'افتح <b dir="ltr">meet.google.com</b> بحساب Google الخاص بك (الحساب المجاني يكفي).',
+        'اضغط <b>اجتماع جديد</b> ثم اختر <b>إنشاء اجتماع لوقت لاحق</b>.',
+        'انسخ الرابط الذي يظهر لك؛ شكله <span dir="ltr">meet.google.com/abc-defg-hij</span>.',
+        'الصق الرابط في الخانة أدناه واضغط <b>حفظ</b>.'],
+      note: 'يبقى الرابط صالحاً ما دمت تدخل منه مرة واحدة على الأقل كل ٣٦٥ يوماً. للحساب المجاني حد زمني للاجتماع الواحد حسب باقة Google، فالتزم به.'
+    },
+    zoom: {
+      title: 'Zoom', steps: [
+        'سجّل الدخول إلى <b dir="ltr">zoom.us</b> (الحساب المجاني يكفي).',
+        'افتح صفحة <b>الملف الشخصي (Profile)</b> وابحث عن <b>الرقم/الرابط الشخصي للاجتماع (Personal Meeting ID)</b>.',
+        'انسخ <b>الرابط الشخصي</b>؛ شكله <span dir="ltr">zoom.us/j/1234567890</span>.',
+        'الصق الرابط في الخانة أدناه واضغط <b>حفظ</b>.'],
+      note: 'الرابط الشخصي ثابت لا يتغير. في الحساب المجاني مدة كل جلسة ٤٠ دقيقة؛ عند انتهائها ادخل بالرابط نفسه لتبدأ جلسة جديدة. لا تتجاوز حدود حسابك.'
+    }
+  };
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg>';
+  A.I = A.I || {}; A.I.myroom = ICON;
+  const on = () => !!S.me && cfg().on && !!A.tfeat && A.tfeat('rooms');
+  if (A.NAV && !A.NAV.some(n => n[0] === 'myroom')) { const i = A.NAV.findIndex(n => n[0] === 'my'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['myroom', 'قاعتي الدائمة', () => on()]); }
+
+  V.myroom = function (root) {
+    if (!on()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let tab = kind(teacherLink(S.me.id)) === 'zoom' ? 'zoom' : 'meet';
+    const draw = () => {
+      const cur = teacherLink(S.me.id), k = kind(cur), g = STEPS[tab];
+      root.innerHTML = `<div class="rm-pg"><h2>قاعتي الدائمة</h2>
+        <p class="small muted" style="margin:0">رابط واحد ثابت لحصصك الافتراضية، يظهر لطلابك تلقائياً كزر «دخول الحصة». تنشئه مرة واحدة وتستخدمه دائماً.</p>
+        ${cur ? `<div class="rm-cur" aria-live="polite"><b>رابطك الحالي</b><span class="rm-pill">${esc(KIND_L[k] || '')}</span><a href="${esc(cur)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(cur)}</a></div>` : ''}
+        <div class="card" style="padding:16px"><div class="rm-tabs" role="tablist" aria-label="اختر المنصة">${Object.entries(STEPS).map(([key, s]) => `<button type="button" role="tab" data-t="${key}" aria-selected="${key === tab}">${s.title}</button>`).join('')}</div>
+          <ol class="rm-steps">${g.steps.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
+          <div class="rm-note">${esc(g.note)}</div>
+          <div class="field"><label for="rmUrl">رابط قاعتك الدائمة</label><input class="in" id="rmUrl" dir="ltr" value="${esc(cur)}" placeholder="${tab === 'meet' ? 'https://meet.google.com/…' : 'https://zoom.us/j/…'}"></div>
+          <div class="row" style="gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="rmSv">حفظ</button><button type="button" class="btn ghost" id="rmTest">جرّب الرابط</button>${cur ? '<button type="button" class="btn ghost" id="rmDel">إزالة الرابط</button>' : ''}<span class="small" id="rmMsg" aria-live="polite"></span></div></div></div>`;
+      $$('[data-t]', root).forEach(b => b.onclick = () => { tab = b.dataset.t; draw(); });
+      const inp = $('#rmUrl', root), flag = () => inp.classList.toggle('bad', !!inp.value.trim() && !urlOk(inp.value));
+      inp.oninput = flag;
+      $('#rmTest', root).onclick = () => { const v = inp.value.trim(); if (!urlOk(v)) { $('#rmMsg', root).textContent = 'الصق رابطاً يبدأ بـ https:// أولاً'; flag(); return; } window.open(v, '_blank', 'noopener,noreferrer'); };
+      $('#rmSv', root).onclick = ev => A.run(ev.currentTarget, async () => {
+        const v = inp.value.trim(); if (!urlOk(v)) { $('#rmMsg', root).textContent = 'الرابط يجب أن يبدأ بـ https://'; flag(); A.toast('تحقق من الرابط', 'err'); return; }
+        await A.setRoom(S.me.id, v); A.toast('حُفظت قاعتك الدائمة', 'ok'); draw();
+      });
+      const del = $('#rmDel', root); if (del) del.onclick = async () => { if (!(await A.confirmBox('إزالة رابط قاعتك الدائمة؟', 'إزالة', true))) return; await A.run(null, async () => { await A.setRoom(S.me.id, ''); A.toast('أُزيل الرابط', 'ok'); draw(); }); };
+    };
+    draw();
+  };
+
+  // ---- بطاقة المالك في «تخصيص صفحة المعلم» ----
+  const allCls = () => (S.allClasses && S.allClasses.length ? S.allClasses : S.classes) || [];
+  const secName = c => ((S.sections || []).find(s => s.id === c.section_id) || {}).name || '';
+  const staff = () => (S.staff || []).filter(p => p.active !== false && !p.is_owner).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
+
+  const prev = V.tui;
+  if (prev) V.tui = function (root) {
+    const r = prev.apply(this, arguments);
+    if (!S.me || !S.me.is_owner || S.realMe) return r;
+    const hostEl = root.querySelector('.card') || root; if (hostEl.querySelector('#rmCard')) return r;
+    const st0 = cfg(); const d = { on: st0.on, mode: st0.mode, def: st0.def, cls: { ...st0.cls } }, tch = {};
+    staff().forEach(p => { tch[p.id] = p.room_url || ''; });
+    const classes = allCls(), multi = new Set(classes.map(c => norm(c.name))).size !== classes.length;
+    const lab = c => (multi && secName(c) ? secName(c) + ' — ' : '') + c.name;
+    const box = document.createElement('section'); box.className = 'rm-card'; box.id = 'rmCard'; box.setAttribute('aria-labelledby', 'rmH');
+    box.innerHTML = `<h3 id="rmH">القاعات الدائمة للتعليم عن بعد</h3>
+      <p class="small muted" style="margin:0">رابط ثابت لدخول الحصة الافتراضية يظهر كزر «دخول الحصة». أي رابط يوضع داخل الجدول نفسه يتقدّم على هذه الروابط. يضع كل معلم رابطه بنفسه من صفحة «قاعتي الدائمة» (بعد تفعيل الميزة له من قائمة «الميزات الجديدة»)، وتستطيع تعبئته عنه من هنا.</p>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="rmOn" ${d.on ? 'checked' : ''}> تفعيل القاعات الدائمة</label>
+      <div class="rm-md" role="radiogroup" aria-label="أي رابط يُقدَّم">${[['general', 'الرابط العام أولاً'], ['class', 'رابط الفصل أولاً'], ['teacher', 'رابط المعلم أولاً']].map(([k, l]) => `<label><input type="radio" name="rmMode" value="${k}" ${d.mode === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <div class="field"><label for="rmDef">الرابط العام (قاعتي أنا — تُربط به الفصول أو يُستخدم عند غياب رابط أخص)</label><input class="in" id="rmDef" dir="ltr" value="${esc(d.def)}" placeholder="https://meet.google.com/…"></div>
+      <details><summary>روابط الفصول (${AR(classes.length)})</summary>
+        <p class="small muted">للصق دفعة واحدة: سطر لكل فصل — اسم الفصل ثم الرابط${multi ? '، ويُفضّل ذكر القسم قبل الاسم (مثل: قسم البنات أول ابتدائي أ)' : ''}.</p>
+        <textarea class="in" id="rmBc" rows="4" dir="auto" placeholder="رابع ابتدائي أ | https://meet.google.com/abc-defg-hij"></textarea>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="rmBcGo">تطبيق</button><button type="button" class="btn ghost sm" id="rmFill">ربط كل الفصول الفارغة بالرابط العام</button><span class="small" id="rmBcR" aria-live="polite"></span></div>
+        <div class="rm-grid">${classes.map(c => `<label><span>${esc(lab(c))}</span><input class="in" dir="ltr" data-c="${c.id}" value="${esc(d.cls[c.id] || '')}" placeholder="https://…" aria-label="رابط ${esc(lab(c))}"></label>`).join('')}</div></details>
+      <details><summary>روابط المعلمين (${AR(staff().length)})</summary>
+        <p class="small muted">للصق دفعة واحدة: سطر لكل معلم — اسم المعلم ثم الرابط.</p>
+        <textarea class="in" id="rmBt" rows="4" dir="auto" placeholder="اسم المعلم | https://zoom.us/j/…"></textarea><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn sm" id="rmBtGo">تطبيق</button><span class="small" id="rmBtR" aria-live="polite"></span></div>
+        <div class="rm-grid">${staff().map(p => `<label><span>${esc(p.full_name)}</span><input class="in" dir="ltr" data-t="${p.id}" value="${esc(tch[p.id])}" placeholder="https://…" aria-label="رابط ${esc(p.full_name)}"></label>`).join('')}</div></details>
+      <div class="row" style="gap:8px;margin-top:12px;align-items:center"><button type="button" class="btn" id="rmSave">حفظ</button><span class="small" id="rmMsg" aria-live="polite"></span></div>`;
+    hostEl.insertBefore(box, hostEl.children[1] || null);
+
+    const flag = i => i.classList.toggle('bad', !!i.value.trim() && !urlOk(i.value));
+    $('#rmOn', box).onchange = e => { d.on = e.target.checked; };
+    $$('[name=rmMode]', box).forEach(i => i.onchange = () => { d.mode = i.value; });
+    $('#rmDef', box).oninput = e => { d.def = e.target.value.trim(); flag(e.target); };
+    $$('[data-c]', box).forEach(i => i.oninput = () => { const v = i.value.trim(); if (v) d.cls[i.dataset.c] = v; else delete d.cls[i.dataset.c]; flag(i); });
+    $$('[data-t]', box).forEach(i => i.oninput = () => { tch[i.dataset.t] = i.value.trim(); flag(i); });
+    $('#rmFill', box).onclick = () => { if (!urlOk(d.def)) { $('#rmBcR', box).textContent = 'أدخل الرابط العام أولاً'; return; } let n = 0; classes.forEach(c => { if (!d.cls[c.id]) { d.cls[c.id] = d.def; const i = $(`[data-c="${c.id}"]`, box); i.value = d.def; n++; } }); $('#rmBcR', box).textContent = `رُبط ${AR(n)} فصل بالرابط العام`; };
+
+    // لصق جماعي: مطابقة الاسم بعد توحيده؛ إن تكرر الاسم بين القسمين لا يُطبَّق إلا إذا ذُكر القسم
+    const bulk = (txt, items, nameOf, apply, out) => {
+      let n = 0; const miss = [];
+      txt.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
+        const m = line.match(/(https:\/\/\S+)/i); if (!m) { miss.push(line.slice(0, 24)); return; }
+        const nm = norm(line.replace(m[1], '').replace(/[|,،\t:]+/g, ' ').trim()); if (!nm) return;
+        let hit = items.filter(x => norm(nameOf(x, true)) === nm); if (hit.length !== 1) hit = items.filter(x => norm(nameOf(x, false)) === nm);
+        if (hit.length !== 1) hit = items.filter(x => norm(nameOf(x, true)).includes(nm) || nm.includes(norm(nameOf(x, true))));
+        if (hit.length === 1) { apply(hit[0], m[1]); n++; } else miss.push(nm.slice(0, 24));
+      });
+      out.textContent = `طُبّق على ${AR(n)}` + (miss.length ? ` — لم يُطابَق: ${miss.slice(0, 4).join('، ')}${miss.length > 4 ? '…' : ''}` : '');
+    };
+    $('#rmBcGo', box).onclick = () => bulk($('#rmBc', box).value, classes, (c, withSec) => (withSec ? secName(c) + ' ' : '') + c.name,
+      (c, u) => { d.cls[c.id] = u; const i = $(`[data-c="${c.id}"]`, box); i.value = u; flag(i); }, $('#rmBcR', box));
+    $('#rmBtGo', box).onclick = () => bulk($('#rmBt', box).value, staff(), p => p.full_name,
+      (p, u) => { tch[p.id] = u; const i = $(`[data-t="${p.id}"]`, box); i.value = u; flag(i); }, $('#rmBtR', box));
+
+    $('#rmSave', box).onclick = ev => A.run(ev.currentTarget, async () => {
+      const bad = [d.def, ...Object.values(d.cls), ...Object.values(tch)].filter(v => v && !urlOk(v));
+      if (bad.length) { $('#rmMsg', box).textContent = `يوجد ${AR(bad.length)} رابط غير صالح — يجب أن يبدأ بـ https://`; A.toast('تحقق من الروابط المعلّمة بالأحمر', 'err'); return; }
+      const old = S.school.settings || {}, settings = { ...old, rooms: { on: d.on, mode: d.mode, def: d.def, cls: d.cls } };
+      const res = await api.updateSchool(S.school.id, { settings }); S.school.settings = (res && res.settings) || settings;
+      for (const p of staff()) { if ((p.room_url || '') !== (tch[p.id] || '')) await A.setRoom(p.id, tch[p.id]); }
+      $('#rmMsg', box).textContent = 'حُفظت القاعات الدائمة'; A.toast('حُفظت القاعات الدائمة', 'ok');
+    });
+    return r;
+  };
+})();
+}catch(e){console.error('[dina] src/schedule/rooms.js',e)}
 
 /* ==== src/assess/live-poll.js ==== */
 ;try{
@@ -26218,7 +26984,7 @@ ${S.me.full_name}`;
     { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
     { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
     { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['s360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
-    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'pview'] },
+    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'xsch', 'pview'] },
     { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
     { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
     { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }

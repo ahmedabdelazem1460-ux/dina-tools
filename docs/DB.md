@@ -87,3 +87,5 @@
 - **اللجان (112):** `lijan_public(token)` و`lijan_find(token, q)` للعموم (anon) عبر `exam_committees.settings.share` {on, token ≥16, lookup}؛ `lijan_row` داخلية. لا تعيد أسماء الطلاب إلا لصاحب الرقم/الهوية، مع `portal_blocked`.
 - **قاعدتان:** دينا `dwibkkrzykqgsgyrrggp` والمنصة الأم `jpdxzhpszcvzajmcjprm` (نفس الهيكل؛ 114–116 في الأم فقط). `config.js` يختار بـ`?db=core|dina`.
 - **المدارس (113):** `platform_admins`، `is_platform_admin()`، `school_provision(p)`، `platform_schools()`، `platform_school_plan(school, plan)`؛ `staff_guard` يستثني GUC `dwp.provision`. `schools.settings.brand` (الهوية) و`settings.setup` {done, doneAt} و`settings.plan` (الاشتراك).
+
+- **القاعات الدائمة (124):** `staff.room_url` (رابط Meet/Zoom ثابت للمعلم) يُكتب بـ RPC `set_room(p_staff, p_url)` (المعلم لنفسه أو المالك لأي معلم، https فقط). `schools.settings.rooms` = {on, mode: class|teacher|general, def, cls{classId:url}}. `parent_live` يملأ الروابط الفارغة فقط منها (رابط الجدول يتقدّم).

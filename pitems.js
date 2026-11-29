@@ -21,7 +21,8 @@
     ],
   };
   const ENCCAT = { k: 'enc', n: 'موسوعة دينا', ic: '🎓', c: '#082B5A', on: true };
-  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; return o; };
+  const XSCAT = { k: 'xs', n: 'جداول الاختبارات', ic: '🗓️', c: '#005499', on: true };
+  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; if (!o.cats.some(x => x.k === 'xs')) o.cats = [XSCAT, ...o.cats]; return o; };
   const catOf = (cfg, k) => cfg.cats.find(x => x.k === k) || { k, n: 'أخرى', ic: '📌', c: '#4D6A8F', on: true };
   const ext = n => (String(n || '').split('?')[0].split('.').pop() || '').toLowerCase();
   const FI = { pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙', zip: '🗜️', mp3: '🎧', m4a: '🎧', mp4: '🎬' };
@@ -58,6 +59,24 @@
 .pi-btn.pri{background:#082B5A;border-color:#082B5A;color:#fff}.pi-btn.ok{background:#2E8B57;border-color:#2E8B57;color:#fff}
 .pi-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .pi-imgs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid #E1E9F4;cursor:zoom-in;background:#EEF3FA}
+.pi-xs{margin:0 0 14px;border-radius:20px;overflow:hidden;border:1px solid #BFD6EC;box-shadow:0 14px 30px -20px rgba(8,43,90,.7);background:#fff}
+.pi-xs>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;background:linear-gradient(120deg,#082B5A,#005499 70%,#3AB1DB)}
+.pi-xs>summary::-webkit-details-marker{display:none}.pi-xs>summary:focus-visible{outline:3px solid #BADF93;outline-offset:-3px}
+.pi-xs .ic{font-size:30px}.pi-xs .tt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.pi-xs .tt b{font-size:17px}.pi-xs .tt span{font-size:13px;opacity:.9}.pi-xs .ch{transition:transform .2s}.pi-xs[open] .ch{transform:rotate(180deg)}
+.xs-bd{padding:12px 14px 14px}.xs-nx{background:#E9F7EE;color:#1F6B44;border:1px solid #BADF93;border-radius:12px;padding:9px 12px;font-weight:800;margin-bottom:10px}
+.xs-pg{height:8px;background:#E3ECF6;border-radius:99px;overflow:hidden;margin-bottom:12px}.xs-pg i{display:block;height:100%;background:linear-gradient(90deg,#2E8B57,#BADF93);border-radius:99px}
+.xs-l{display:grid;gap:10px}.xs-r{display:grid;grid-template-columns:92px 1fr;border-radius:16px;overflow:hidden;border:1px solid #D5E3F2;background:#F6FAFE}
+.xs-r .dt{background:linear-gradient(180deg,#082B5A,#005499);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;text-align:center;gap:1px}
+.xs-r .dt .dy{font-weight:800;font-size:14px}.xs-r .dt b{font-size:28px;line-height:1.1}.xs-r .dt .mo{font-size:12px;opacity:.95}.xs-r .dt small{font-size:10.5px;opacity:.8;margin-top:3px}
+.xs-r .bd{padding:10px 14px;min-width:0}.xs-r .sj{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;font-size:16px;color:#082B5A}
+.xs-r .xtg{margin-inline-start:auto;font-size:12px;font-weight:800;background:#3AB1DB;color:#04263F;border-radius:999px;padding:3px 10px}
+.xs-r ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}.xs-r li{overflow-wrap:anywhere;white-space:normal;font-size:14px;color:#23405F;line-height:1.7}.xs-r li b{color:#005499}.xs-ab{margin:6px 0 0;color:#5F7896;font-size:13.5px}
+.xs-r.past{opacity:.62}.xs-r.past .dt{background:#6E86A3}.xs-r.past .tg{background:#D5E3F2;color:#355777}
+.xs-r.today{border:2px solid #2E8B57;box-shadow:0 0 0 4px rgba(46,139,87,.15)}.xs-r.today .dt{background:linear-gradient(180deg,#1F6B44,#2E8B57)}.xs-r.today .tg{background:#2E8B57;color:#fff}
+.xs-r.next{border:2px solid #3AB1DB}.xs-r.gen{background:linear-gradient(120deg,#EEF8E4,#F6FAFE)}.xs-r.gen .dt{background:linear-gradient(180deg,#2E8B57,#4FA877)}
+.xs-nt{margin-top:14px;padding:10px 14px;background:#F2F8EC;border-radius:14px}.xs-nt b{display:inline-block;background:#BADF93;color:#17421F;border-radius:8px;padding:2px 12px}.xs-nt ul{margin:8px 0 0;padding-inline-start:20px;color:#2B4A66;font-size:13.5px;line-height:1.9}
+@media (max-width:420px){.xs-r{grid-template-columns:76px 1fr}.xs-r .dt b{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.pi-xs .ch{transition:none}}
 .pi-enc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
 .pi-ec{border-radius:18px;background:linear-gradient(165deg,#EAF5FC,#fff 60%);border:1px solid #CFE3F3;box-shadow:0 10px 22px -16px rgba(8,43,90,.6);overflow:hidden;display:flex;flex-direction:column}
 .pi-ec .e{font-size:34px;padding:12px 12px 0}.pi-ec b{display:block;padding:2px 12px 8px;color:#082B5A;font-size:15px;line-height:1.5}
@@ -135,9 +154,28 @@
     return `<div class="pi-a"><span class="pi-fi">${FI[e] || '📄'}</span><span class="pi-n">${esc(a.name || 'ملف')}<small>${esc([e.toUpperCase(), size(a.size)].filter(Boolean).join(' · '))}</small></span><a class="pi-btn pri" href="${esc(u)}" target="_blank" rel="noopener">عرض</a>${dl ? `<a class="pi-btn" href="${esc(u)}" download="${esc(a.name || '')}" target="_blank" rel="noopener">تنزيل</a>` : ''}</div>`;
   }
   function encCard(it) { const a = (it.att || []).filter(x => safe(x.url)); return `<div class="pi-ec" data-pi="${esc(it.id)}"><div class="e" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><b>${esc(it.title)}</b>${a.map(x => `<a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.name || 'فتح')}</a>`).join('')}</div>`; }
+  // ===== جدول اختبارات الفترة الثانية (cat=xs): جدول زمني مميّز لكل صف =====
+  const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const SI = { 'الرياضيات': '🧮', 'لغتي': '✍️', 'العلوم': '🔬', 'اللغة الإنجليزية': '🇬🇧', 'الدراسات الاجتماعية': '🌍', 'الدراسات الإسلامية': '🕌', 'المهارات الرقمية': '💻', 'التقنية الرقمية': '💻', 'المهارات الحياتية': '💡', 'الكفايات اللغوية': '📖', 'الأحياء': '🧬', 'الكيمياء': '⚗️', 'الفيزياء': '⚛️', 'التاريخ': '🏛️', 'التفكير الناقد': '🧠', 'البحث ومصادر المعلومات': '🔎', 'علم الأرض والفضاء': '🪐', 'المهارات الإدارية': '📊' };
+  const todayIso = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }); } catch (_) { return new Date().toISOString().slice(0, 10); } };
+  const dayDiff = (iso, t) => Math.round((new Date(iso + 'T12:00:00') - new Date(t + 'T12:00:00')) / 864e5);
+  function xsCard(it) {
+    injectCss(); const X = (it.opts || {}).xs || {}, rows = (X.rows || []), t = todayIso(), gr = String(it.title || '').split('—').pop().trim();
+    const done = rows.filter(r => r.g && r.g < t).length, nx = rows.find(r => r.g && r.g >= t);
+    const badge = nx ? (() => { const d = dayDiff(nx.g, t); return d === 0 ? 'اختبار اليوم: ' + nx.s : d === 1 ? 'غداً: ' + nx.s : 'الاختبار القادم بعد ' + AR(d) + ' أيام: ' + nx.s; })() : (rows.length ? 'انتهت الاختبارات — بالتوفيق' : '');
+    const li = r => r.ab ? `<p class="xs-ab">مقرر القدرات العامة (كمي – لفظي) — لا مقرر دراسي محدد</p>` : `<ul>${(r.p || []).map(([h, x]) => `<li>${h ? `<b>${esc(h)}</b> ` : ''}<span>${esc(x)}</span></li>`).join('')}</ul>`;
+    const rw = rows.map(r => { const d = r.g ? dayDiff(r.g, t) : 9, st = d < 0 ? 'past' : d === 0 ? 'today' : (nx && nx.g === r.g ? 'next' : ''), x = r.g ? new Date(r.g + 'T12:00:00') : null;
+      const tag = d < 0 ? '<span class="xtg">✓ انتهى</span>' : d === 0 ? '<span class="xtg">اليوم</span>' : d === 1 ? '<span class="xtg">غداً</span>' : st === 'next' ? `<span class="xtg">بعد ${AR(d)} أيام</span>` : '';
+      return `<div class="xs-r ${st} ${r.ab ? 'gen' : ''}"><div class="dt"><span class="dy">${esc(r.d || '')}</span><b>${x ? AR(x.getDate()) : ''}</b><span class="mo">${x ? MON[x.getMonth()] : ''}</span><small>${esc(AR(r.h || ''))}هـ</small></div>
+        <div class="bd"><div class="sj"><span aria-hidden="true">${r.ab ? '🎯' : (SI[r.s] || '📘')}</span>${esc(r.s)}${tag}</div>${li(r)}</div></div>`; }).join('');
+    return `<details class="pi-xs" data-pi="${esc(it.id)}" open><summary><span class="ic" aria-hidden="true">🗓️</span><span class="tt"><b>جدول اختبارات الفترة الثانية</b><span>${esc(gr)}${X.t ? ' · ' + esc(AR(X.t)) : ''}</span></span><span class="ch" aria-hidden="true">▾</span></summary>
+      <div class="xs-bd">${badge ? `<div class="xs-nx" role="status">${esc(badge)}</div>` : ''}${rows.length ? `<div class="xs-pg" role="img" aria-label="أُنجز ${AR(done)} من ${AR(rows.length)}"><i style="width:${Math.round(done / rows.length * 100)}%"></i></div>` : ''}
+        <div class="xs-l">${rw}</div>${(X.n || []).length ? `<div class="xs-nt"><b>ملاحظات هامة</b><ul>${X.n.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        <div class="pi-acts"><button type="button" class="pi-btn" data-pp="0">🖨 طباعة الجدول</button></div></div></details>`;
+  }
   // يجمع بنود الموسوعة المتتالية في شبكة بطاقات ويعرض البقية بالشكل المعتاد
   function listHtml(arr, cfg, n0) { let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
-    arr.forEach(it => { if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
+    arr.forEach(it => { if (it.cat === 'xs' && ((it.opts || {}).xs)) { fl(); out += xsCard(it); } else if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
   function itemHtml(it, cfg, open) {
     const c = catOf(cfg, it.cat), att = it.att || [];
     const meta = [it.pinned ? '<span class="pi-pin">مثبّت</span>' : '', cfg.subject && it.subject ? `<span>${esc(it.subject)}</span>` : '', it.week ? `<span>الأسبوع ${esc(it.week)}</span>` : '',
@@ -165,6 +203,9 @@
   // طباعة بند بهوية المدرسة
   function docBody(it, cfg, withAns) {
     const att = it.att || [];
+    if (it.cat === 'xs' && (it.opts || {}).xs) { const X = it.opts.xs;
+      return `<p style="font-weight:800;text-align:center;background:#BADF93;padding:6px;border-radius:6px">${esc(AR(X.t || ''))}</p><table class="xs-t"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>المقرر الدراسي</th></tr></thead><tbody>${(X.rows || []).map(r => `<tr><td>${esc(r.d || '')}</td><td>${esc(AR(r.h || ''))}هـ<br>${esc(AR((r.g || '').split('-').reverse().map(Number).join('/')))}م</td><td><b>${esc(r.s)}</b></td><td>${r.ab ? 'القدرات العامة (كمي – لفظي)' : (r.p || []).map(([h, x]) => (h ? '<b>' + esc(h) + '</b> ' : '') + esc(x)).join('<br>')}</td></tr>`).join('')}</tbody></table>
+        <div style="margin-top:12px"><b style="background:#BADF93;padding:3px 10px;border-radius:6px">ملاحظات هامة</b><ul>${(X.n || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div><p style="margin-top:18px;font-weight:800">مدير المدرسة<br>إبراهيم حسن الفيفي</p>`; }
     return `${it.body ? `<p style="white-space:pre-line;line-height:1.9">${esc(it.body)}</p>` : ''}${att.map(a => {
       if (a.t === 'questions') return `<h3 style="margin:14px 0 6px">${esc(a.name || 'الأسئلة')}</h3>` + (a.qs || []).map((q, i) => qHtml(q, i + 1, withAns ? 'always' : 'never', withAns ? 'ans' : true)).join('');
       if (a.t === 'text') return `<div class="pi-txt">${esc(a.body)}</div>`;
@@ -175,7 +216,7 @@
   }
   async function printItem(it, cfg, mode) {
     cfg = cfgOf(cfg); const c = catOf(cfg, it.cat), withAns = mode === '1';
-    const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}</style>`;
+    const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}.xs-t{width:100%;border-collapse:collapse}.xs-t th{background:#082B5A;color:#fff;padding:7px}.xs-t td{border:1px solid #9DB6D3;padding:6px 8px;text-align:center;line-height:1.7}.xs-t tr:nth-child(odd) td{background:#EAF3FB}.xs-t tr{break-inside:avoid}</style>`;
     const title = it.title + (withAns ? ' — بالإجابات' : ''), sub = [c.n, it.subject, it.week ? 'الأسبوع ' + it.week : ''].filter(Boolean).join(' · ');
     if (window.DinaLive && window.DinaLive.exportDoc) return window.DinaLive.exportDoc(mode === 'pdf' ? 'pdf' : 'print', title, sub, css + docBody(it, cfg, withAns), title);
     const w = window.open('', '_blank'); if (!w) return;
@@ -193,5 +234,5 @@
     root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => { const d = document.createElement('div'); d.className = 'pi-lb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'عرض الصورة'); d.innerHTML = `<img src="${esc(im.dataset.lb)}" alt=""><button type="button" aria-label="إغلاق">×</button>`; const x = () => { d.remove(); removeEventListener('keydown', k); im.focus(); }, k = e => { if (e.key === 'Escape') x(); }; d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') x(); }; addEventListener('keydown', k); document.body.appendChild(d); d.querySelector('button').focus(); });
     root.querySelectorAll('[data-pp]').forEach(b => b.onclick = async () => { const it = items.find(x => x.id === b.closest('[data-pi]').dataset.pi); if (!it) return; b.disabled = true; try { await printItem(it, cfg, b.dataset.pp); } catch (e) { } finally { b.disabled = false; } });
   }
-  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss };
+  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss, xsCard };
 })();

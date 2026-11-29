@@ -4876,7 +4876,8 @@ ${S.me.full_name}`;
     ],
   };
   const ENCCAT = { k: 'enc', n: 'موسوعة دينا', ic: '🎓', c: '#082B5A', on: true };
-  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; return o; };
+  const XSCAT = { k: 'xs', n: 'جداول الاختبارات', ic: '🗓️', c: '#005499', on: true };
+  const cfgOf = c => { c = c || {}; const o = { ...DEF, ...c }; o.cats = Array.isArray(c.cats) && c.cats.length ? c.cats : DEF.cats; if (!o.cats.some(x => x.k === 'enc')) o.cats = [ENCCAT, ...o.cats]; if (!o.cats.some(x => x.k === 'xs')) o.cats = [XSCAT, ...o.cats]; return o; };
   const catOf = (cfg, k) => cfg.cats.find(x => x.k === k) || { k, n: 'أخرى', ic: '📌', c: '#4D6A8F', on: true };
   const ext = n => (String(n || '').split('?')[0].split('.').pop() || '').toLowerCase();
   const FI = { pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙', pptx: '📙', zip: '🗜️', mp3: '🎧', m4a: '🎧', mp4: '🎬' };
@@ -4913,6 +4914,24 @@ ${S.me.full_name}`;
 .pi-btn.pri{background:#082B5A;border-color:#082B5A;color:#fff}.pi-btn.ok{background:#2E8B57;border-color:#2E8B57;color:#fff}
 .pi-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .pi-imgs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid #E1E9F4;cursor:zoom-in;background:#EEF3FA}
+.pi-xs{margin:0 0 14px;border-radius:20px;overflow:hidden;border:1px solid #BFD6EC;box-shadow:0 14px 30px -20px rgba(8,43,90,.7);background:#fff}
+.pi-xs>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;background:linear-gradient(120deg,#082B5A,#005499 70%,#3AB1DB)}
+.pi-xs>summary::-webkit-details-marker{display:none}.pi-xs>summary:focus-visible{outline:3px solid #BADF93;outline-offset:-3px}
+.pi-xs .ic{font-size:30px}.pi-xs .tt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.pi-xs .tt b{font-size:17px}.pi-xs .tt span{font-size:13px;opacity:.9}.pi-xs .ch{transition:transform .2s}.pi-xs[open] .ch{transform:rotate(180deg)}
+.xs-bd{padding:12px 14px 14px}.xs-nx{background:#E9F7EE;color:#1F6B44;border:1px solid #BADF93;border-radius:12px;padding:9px 12px;font-weight:800;margin-bottom:10px}
+.xs-pg{height:8px;background:#E3ECF6;border-radius:99px;overflow:hidden;margin-bottom:12px}.xs-pg i{display:block;height:100%;background:linear-gradient(90deg,#2E8B57,#BADF93);border-radius:99px}
+.xs-l{display:grid;gap:10px}.xs-r{display:grid;grid-template-columns:92px 1fr;border-radius:16px;overflow:hidden;border:1px solid #D5E3F2;background:#F6FAFE}
+.xs-r .dt{background:linear-gradient(180deg,#082B5A,#005499);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;text-align:center;gap:1px}
+.xs-r .dt .dy{font-weight:800;font-size:14px}.xs-r .dt b{font-size:28px;line-height:1.1}.xs-r .dt .mo{font-size:12px;opacity:.95}.xs-r .dt small{font-size:10.5px;opacity:.8;margin-top:3px}
+.xs-r .bd{padding:10px 14px;min-width:0}.xs-r .sj{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;font-size:16px;color:#082B5A}
+.xs-r .xtg{margin-inline-start:auto;font-size:12px;font-weight:800;background:#3AB1DB;color:#04263F;border-radius:999px;padding:3px 10px}
+.xs-r ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}.xs-r li{overflow-wrap:anywhere;white-space:normal;font-size:14px;color:#23405F;line-height:1.7}.xs-r li b{color:#005499}.xs-ab{margin:6px 0 0;color:#5F7896;font-size:13.5px}
+.xs-r.past{opacity:.62}.xs-r.past .dt{background:#6E86A3}.xs-r.past .tg{background:#D5E3F2;color:#355777}
+.xs-r.today{border:2px solid #2E8B57;box-shadow:0 0 0 4px rgba(46,139,87,.15)}.xs-r.today .dt{background:linear-gradient(180deg,#1F6B44,#2E8B57)}.xs-r.today .tg{background:#2E8B57;color:#fff}
+.xs-r.next{border:2px solid #3AB1DB}.xs-r.gen{background:linear-gradient(120deg,#EEF8E4,#F6FAFE)}.xs-r.gen .dt{background:linear-gradient(180deg,#2E8B57,#4FA877)}
+.xs-nt{margin-top:14px;padding:10px 14px;background:#F2F8EC;border-radius:14px}.xs-nt b{display:inline-block;background:#BADF93;color:#17421F;border-radius:8px;padding:2px 12px}.xs-nt ul{margin:8px 0 0;padding-inline-start:20px;color:#2B4A66;font-size:13.5px;line-height:1.9}
+@media (max-width:420px){.xs-r{grid-template-columns:76px 1fr}.xs-r .dt b{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.pi-xs .ch{transition:none}}
 .pi-enc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:10px}
 .pi-ec{border-radius:18px;background:linear-gradient(165deg,#EAF5FC,#fff 60%);border:1px solid #CFE3F3;box-shadow:0 10px 22px -16px rgba(8,43,90,.6);overflow:hidden;display:flex;flex-direction:column}
 .pi-ec .e{font-size:34px;padding:12px 12px 0}.pi-ec b{display:block;padding:2px 12px 8px;color:#082B5A;font-size:15px;line-height:1.5}
@@ -4990,9 +5009,28 @@ ${S.me.full_name}`;
     return `<div class="pi-a"><span class="pi-fi">${FI[e] || '📄'}</span><span class="pi-n">${esc(a.name || 'ملف')}<small>${esc([e.toUpperCase(), size(a.size)].filter(Boolean).join(' · '))}</small></span><a class="pi-btn pri" href="${esc(u)}" target="_blank" rel="noopener">عرض</a>${dl ? `<a class="pi-btn" href="${esc(u)}" download="${esc(a.name || '')}" target="_blank" rel="noopener">تنزيل</a>` : ''}</div>`;
   }
   function encCard(it) { const a = (it.att || []).filter(x => safe(x.url)); return `<div class="pi-ec" data-pi="${esc(it.id)}"><div class="e" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><b>${esc(it.title)}</b>${a.map(x => `<a href="${esc(safe(x.url))}" target="_blank" rel="noopener">${esc(x.name || 'فتح')}</a>`).join('')}</div>`; }
+  // ===== جدول اختبارات الفترة الثانية (cat=xs): جدول زمني مميّز لكل صف =====
+  const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const SI = { 'الرياضيات': '🧮', 'لغتي': '✍️', 'العلوم': '🔬', 'اللغة الإنجليزية': '🇬🇧', 'الدراسات الاجتماعية': '🌍', 'الدراسات الإسلامية': '🕌', 'المهارات الرقمية': '💻', 'التقنية الرقمية': '💻', 'المهارات الحياتية': '💡', 'الكفايات اللغوية': '📖', 'الأحياء': '🧬', 'الكيمياء': '⚗️', 'الفيزياء': '⚛️', 'التاريخ': '🏛️', 'التفكير الناقد': '🧠', 'البحث ومصادر المعلومات': '🔎', 'علم الأرض والفضاء': '🪐', 'المهارات الإدارية': '📊' };
+  const todayIso = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }); } catch (_) { return new Date().toISOString().slice(0, 10); } };
+  const dayDiff = (iso, t) => Math.round((new Date(iso + 'T12:00:00') - new Date(t + 'T12:00:00')) / 864e5);
+  function xsCard(it) {
+    injectCss(); const X = (it.opts || {}).xs || {}, rows = (X.rows || []), t = todayIso(), gr = String(it.title || '').split('—').pop().trim();
+    const done = rows.filter(r => r.g && r.g < t).length, nx = rows.find(r => r.g && r.g >= t);
+    const badge = nx ? (() => { const d = dayDiff(nx.g, t); return d === 0 ? 'اختبار اليوم: ' + nx.s : d === 1 ? 'غداً: ' + nx.s : 'الاختبار القادم بعد ' + AR(d) + ' أيام: ' + nx.s; })() : (rows.length ? 'انتهت الاختبارات — بالتوفيق' : '');
+    const li = r => r.ab ? `<p class="xs-ab">مقرر القدرات العامة (كمي – لفظي) — لا مقرر دراسي محدد</p>` : `<ul>${(r.p || []).map(([h, x]) => `<li>${h ? `<b>${esc(h)}</b> ` : ''}<span>${esc(x)}</span></li>`).join('')}</ul>`;
+    const rw = rows.map(r => { const d = r.g ? dayDiff(r.g, t) : 9, st = d < 0 ? 'past' : d === 0 ? 'today' : (nx && nx.g === r.g ? 'next' : ''), x = r.g ? new Date(r.g + 'T12:00:00') : null;
+      const tag = d < 0 ? '<span class="xtg">✓ انتهى</span>' : d === 0 ? '<span class="xtg">اليوم</span>' : d === 1 ? '<span class="xtg">غداً</span>' : st === 'next' ? `<span class="xtg">بعد ${AR(d)} أيام</span>` : '';
+      return `<div class="xs-r ${st} ${r.ab ? 'gen' : ''}"><div class="dt"><span class="dy">${esc(r.d || '')}</span><b>${x ? AR(x.getDate()) : ''}</b><span class="mo">${x ? MON[x.getMonth()] : ''}</span><small>${esc(AR(r.h || ''))}هـ</small></div>
+        <div class="bd"><div class="sj"><span aria-hidden="true">${r.ab ? '🎯' : (SI[r.s] || '📘')}</span>${esc(r.s)}${tag}</div>${li(r)}</div></div>`; }).join('');
+    return `<details class="pi-xs" data-pi="${esc(it.id)}" open><summary><span class="ic" aria-hidden="true">🗓️</span><span class="tt"><b>جدول اختبارات الفترة الثانية</b><span>${esc(gr)}${X.t ? ' · ' + esc(AR(X.t)) : ''}</span></span><span class="ch" aria-hidden="true">▾</span></summary>
+      <div class="xs-bd">${badge ? `<div class="xs-nx" role="status">${esc(badge)}</div>` : ''}${rows.length ? `<div class="xs-pg" role="img" aria-label="أُنجز ${AR(done)} من ${AR(rows.length)}"><i style="width:${Math.round(done / rows.length * 100)}%"></i></div>` : ''}
+        <div class="xs-l">${rw}</div>${(X.n || []).length ? `<div class="xs-nt"><b>ملاحظات هامة</b><ul>${X.n.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        <div class="pi-acts"><button type="button" class="pi-btn" data-pp="0">🖨 طباعة الجدول</button></div></div></details>`;
+  }
   // يجمع بنود الموسوعة المتتالية في شبكة بطاقات ويعرض البقية بالشكل المعتاد
   function listHtml(arr, cfg, n0) { let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
-    arr.forEach(it => { if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
+    arr.forEach(it => { if (it.cat === 'xs' && ((it.opts || {}).xs)) { fl(); out += xsCard(it); } else if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
   function itemHtml(it, cfg, open) {
     const c = catOf(cfg, it.cat), att = it.att || [];
     const meta = [it.pinned ? '<span class="pi-pin">مثبّت</span>' : '', cfg.subject && it.subject ? `<span>${esc(it.subject)}</span>` : '', it.week ? `<span>الأسبوع ${esc(it.week)}</span>` : '',
@@ -5020,6 +5058,9 @@ ${S.me.full_name}`;
   // طباعة بند بهوية المدرسة
   function docBody(it, cfg, withAns) {
     const att = it.att || [];
+    if (it.cat === 'xs' && (it.opts || {}).xs) { const X = it.opts.xs;
+      return `<p style="font-weight:800;text-align:center;background:#BADF93;padding:6px;border-radius:6px">${esc(AR(X.t || ''))}</p><table class="xs-t"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>المقرر الدراسي</th></tr></thead><tbody>${(X.rows || []).map(r => `<tr><td>${esc(r.d || '')}</td><td>${esc(AR(r.h || ''))}هـ<br>${esc(AR((r.g || '').split('-').reverse().map(Number).join('/')))}م</td><td><b>${esc(r.s)}</b></td><td>${r.ab ? 'القدرات العامة (كمي – لفظي)' : (r.p || []).map(([h, x]) => (h ? '<b>' + esc(h) + '</b> ' : '') + esc(x)).join('<br>')}</td></tr>`).join('')}</tbody></table>
+        <div style="margin-top:12px"><b style="background:#BADF93;padding:3px 10px;border-radius:6px">ملاحظات هامة</b><ul>${(X.n || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div><p style="margin-top:18px;font-weight:800">مدير المدرسة<br>إبراهيم حسن الفيفي</p>`; }
     return `${it.body ? `<p style="white-space:pre-line;line-height:1.9">${esc(it.body)}</p>` : ''}${att.map(a => {
       if (a.t === 'questions') return `<h3 style="margin:14px 0 6px">${esc(a.name || 'الأسئلة')}</h3>` + (a.qs || []).map((q, i) => qHtml(q, i + 1, withAns ? 'always' : 'never', withAns ? 'ans' : true)).join('');
       if (a.t === 'text') return `<div class="pi-txt">${esc(a.body)}</div>`;
@@ -5030,7 +5071,7 @@ ${S.me.full_name}`;
   }
   async function printItem(it, cfg, mode) {
     cfg = cfgOf(cfg); const c = catOf(cfg, it.cat), withAns = mode === '1';
-    const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}</style>`;
+    const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}.xs-t{width:100%;border-collapse:collapse}.xs-t th{background:#082B5A;color:#fff;padding:7px}.xs-t td{border:1px solid #9DB6D3;padding:6px 8px;text-align:center;line-height:1.7}.xs-t tr:nth-child(odd) td{background:#EAF3FB}.xs-t tr{break-inside:avoid}</style>`;
     const title = it.title + (withAns ? ' — بالإجابات' : ''), sub = [c.n, it.subject, it.week ? 'الأسبوع ' + it.week : ''].filter(Boolean).join(' · ');
     if (window.DinaLive && window.DinaLive.exportDoc) return window.DinaLive.exportDoc(mode === 'pdf' ? 'pdf' : 'print', title, sub, css + docBody(it, cfg, withAns), title);
     const w = window.open('', '_blank'); if (!w) return;
@@ -5048,7 +5089,7 @@ ${S.me.full_name}`;
     root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => { const d = document.createElement('div'); d.className = 'pi-lb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'عرض الصورة'); d.innerHTML = `<img src="${esc(im.dataset.lb)}" alt=""><button type="button" aria-label="إغلاق">×</button>`; const x = () => { d.remove(); removeEventListener('keydown', k); im.focus(); }, k = e => { if (e.key === 'Escape') x(); }; d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') x(); }; addEventListener('keydown', k); document.body.appendChild(d); d.querySelector('button').focus(); });
     root.querySelectorAll('[data-pp]').forEach(b => b.onclick = async () => { const it = items.find(x => x.id === b.closest('[data-pi]').dataset.pi); if (!it) return; b.disabled = true; try { await printItem(it, cfg, b.dataset.pp); } catch (e) { } finally { b.disabled = false; } });
   }
-  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss };
+  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss, xsCard };
 })();
 }catch(e){console.error('[dina] pitems.js',e)}
 
@@ -5461,6 +5502,112 @@ ${S.me.full_name}`;
   };
 })();
 }catch(e){console.error('[dina] src/plan/encyclopedia.js',e)}
+
+/* ==== src/plan/exam-tables.js ==== */
+;try{
+/* منصة دينا — «جداول اختبارات الفترة الثانية»: جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» وبوابة ولي الأمر.
+   لا رفع ملفات ولا استهلاك: يُخزَّن الجدول كبند واحد لكل صف في parent_items (الفئة xs، والبيانات في opts.xs) فيمر عبر نفس الدوال الجاهزة.
+   الإدارة: المالك أو من مُنح «بنود أولياء الأمور» (pitems). الصفحة V.xsch: استيراد الجداول، تعديل كل صف/تاريخ/مادة/مقرر، إخفاء، حذف.
+   العرض (pitems.js → DinaItems.xsCard): جدول زمني بالأيام مع «اليوم/غداً/بعد N أيام» وتظليل المنتهي وطباعة بهوية المدرسة. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, api, $, $$, esc } = A; const AR = A.AR || (n => String(n));
+  const own = () => !!(S.me && S.me.is_owner);
+  const can = () => own() || (A.hasModule && A.hasModule('pitems') && !!(A.tfeat && A.tfeat('pitems')));
+  const NK = s => (A.normKey ? A.normKey(s || '') : String(s || '').trim());
+  const pg = (a, b) => 'من صفحة ' + a + ' الى صفحة ' + b;
+  const SEM = 'الفصل الدراسي الأول للعام الدراسي 1448هـ';
+  const NOTES = ['تجرى الاختبارات أثناء الحصص الدراسية اليومية وفق الجدول المعلن لكل صف.', 'إحضار الأدوات المدرسية الكاملة والمناسبة لطبيعة كل مادة اختبار.', 'التأكيد على الاستذكار الجاد والمنظم لكامل المقرر الدراسي لضمان تحقيق أفضل النتائج.', 'لا يعاد الاختبار للطالب إلا بعذر رسمي مقبول.'];
+  const DAYS = [['الأحد', '1448/6/26', '2026-12-06'], ['الاثنين', '1448/6/27', '2026-12-07'], ['الثلاثاء', '1448/6/28', '2026-12-08'], ['الأربعاء', '1448/6/29', '2026-12-09'], ['الخميس', '1448/7/1', '2026-12-10'], ['الأحد', '1448/7/4', '2026-12-13'], ['الاثنين', '1448/7/5', '2026-12-14'], ['الثلاثاء', '1448/7/6', '2026-12-15'], ['الأربعاء', '1448/7/7', '2026-12-16']];
+  const ENG = (a, b, c, d) => [['كتاب الطالب', pg(a, b)], ['كتاب النشاط', pg(c, d)]];
+  const ISL = (t, h, f, x) => [['التوحيد', pg(...t)], ['الحديث', pg(...h)], ['الفقه', pg(...f)]].concat(x ? [['التفسير', pg(...x)]] : []);
+  const QD = 'القدرات العامة (كمي – لفظي)';
+  // [اليوم(0-8), المادة, [[عنوان, نص]…]]  — «ab» للقدرات العامة بلا مقرر
+  const P = (d, s, p) => ({ d, s, p: Array.isArray(p) ? p : [['', p]] });
+  const GR = [
+    { gw: 'الرابع', st: 'ابتدائ', g: 'الرابع الابتدائي', r: [P(0, 'الرياضيات', pg(65, 157)), P(1, 'لغتي', pg(41, 98)), P(2, 'العلوم', pg(35, 135)), P(3, 'اللغة الإنجليزية', ENG(22, 33, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(40, 53)), P(5, 'الدراسات الإسلامية', ISL([32, 36], [65, 74], [107, 115])), P(6, 'المهارات الرقمية', pg(50, 117)), P(7, 'المهارات الحياتية', pg(43, 73))] },
+    { gw: 'الخامس', st: 'ابتدائ', g: 'الخامس الابتدائي', r: [P(0, 'الرياضيات', pg(68, 165)), P(1, 'لغتي', pg(51, 99)), P(2, 'العلوم', pg(35, 140)), P(3, 'اللغة الإنجليزية', ENG(22, 45, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(34, 49)), P(5, 'الدراسات الإسلامية', ISL([40, 52], [83, 97], [38, 158])), P(6, 'المهارات الرقمية', pg(50, 165)), P(7, 'المهارات الحياتية', pg(15, 69))] },
+    { gw: 'السادس', st: 'ابتدائ', g: 'السادس الابتدائي', r: [P(0, 'الرياضيات', pg(62, 162)), P(1, 'لغتي', pg(47, 98)), P(2, 'العلوم', pg(29, 132)), P(3, 'اللغة الإنجليزية', ENG(22, 45, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(24, 69)), P(5, 'الدراسات الإسلامية', ISL([34, 40], [63, 76], [120, 134])), P(6, 'المهارات الرقمية', pg(50, 150)), P(7, 'المهارات الحياتية', pg(37, 55))] },
+    { gw: 'الأول', st: 'متوسط', g: 'الأول المتوسط', r: [P(0, 'الرياضيات', pg(75, 133)), P(1, 'لغتي', pg(51, 120)), P(2, 'العلوم', pg(27, 129)), P(3, 'اللغة الإنجليزية', ENG(18, 33, 179, 200)), P(4, 'الدراسات الاجتماعية', pg(46, 72)), P(5, 'الدراسات الإسلامية', ISL([36, 46], [133, 145], [193, 216])), P(6, 'المهارات الرقمية', pg(50, 144)), P(7, 'المهارات الحياتية', pg(55, 73)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثاني', st: 'متوسط', g: 'الثاني المتوسط', r: [P(0, 'الرياضيات', pg(65, 171)), P(1, 'لغتي', pg(14, 226)), P(2, 'العلوم', pg(85, 142)), P(3, 'اللغة الإنجليزية', ENG(18, 33, 179, 200)), P(4, 'الدراسات الاجتماعية', pg(42, 77)), P(5, 'الدراسات الإسلامية', ISL([25, 33], [120, 128], [171, 180], [72, 78])), P(6, 'المهارات الرقمية', pg(50, 150)), P(7, 'المهارات الحياتية', pg(42, 55)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثالث', st: 'متوسط', g: 'الثالث المتوسط', r: [P(0, 'الرياضيات', pg(93, 154)), P(1, 'لغتي', pg(14, 199)), P(2, 'العلوم', pg(88, 173)), P(3, 'اللغة الإنجليزية', ENG(22, 57, 179, 200)), P(4, 'الدراسات الاجتماعية', pg(60, 100)), P(5, 'الدراسات الإسلامية', ISL([28, 38], [131, 140], [179, 194], [76, 86])), P(6, 'المهارات الرقمية', pg(50, 144)), P(7, 'المهارات الحياتية', pg(43, 82)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الأول', st: 'ثانو', g: 'الأول الثانوي', r: [P(0, 'الرياضيات', pg(85, 210)), P(1, 'الكفايات اللغوية', pg(14, 137)), P(2, 'الأحياء', pg(90, 153)), P(3, 'اللغة الإنجليزية', ENG(34, 67, 239, 264)), P(4, 'الكيمياء', pg(76, 125)), P(5, 'الدراسات الإسلامية', [['التفسير', pg(76, 132)]]), P(6, 'التقنية الرقمية', pg(50, 150)), P(7, 'التفكير الناقد', pg(98, 209)), { d: 8, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثاني', st: 'ثانو', g: 'الثاني الثانوي', r: [P(0, 'الرياضيات', pg(61, 174)), P(1, 'الكفايات اللغوية', pg(14, 150)), P(2, 'الأحياء', pg(96, 171)), P(3, 'اللغة الإنجليزية', ENG(34, 81, 237, 268)), P(4, 'الكيمياء', pg(84, 166)), P(5, 'الفيزياء', pg(67, 136)), P(6, 'التاريخ', pg(72, 118)), { d: 7, s: QD, p: [], ab: 1 }] },
+    { gw: 'الثالث', st: 'ثانو', g: 'الثالث الثانوي', r: [P(0, 'الرياضيات', pg(81, 169)), P(1, 'البحث ومصادر المعلومات', pg(95, 133)), P(2, 'علم الأرض والفضاء', pg(102, 177)), P(3, 'اللغة الإنجليزية', ENG(43, 81, 239, 274)), P(4, 'الكيمياء', pg(56, 108)), P(5, 'الفيزياء', pg(85, 200)), P(6, 'التقنية الرقمية', pg(50, 160)), P(7, 'المهارات الإدارية', pg(113, 162)), { d: 8, s: QD, p: [], ab: 1 }] },
+  ];
+  const mk = g => ({ t: SEM, rows: g.r.map(r => ({ d: DAYS[r.d][0], h: DAYS[r.d][1], g: DAYS[r.d][2], s: r.s, p: r.p, ab: r.ab ? 1 : 0 })), n: NOTES.slice() });
+  const titleOf = g => 'جدول اختبارات الفترة الثانية — ' + (typeof g === 'string' ? g : g.g);
+  const gradeOf = c => GR.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
+  const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
+  const gradeFromItem = it => GR.find(g => ((it.opts || {}).xk || '') === g.g);
+
+  A.I.xsch = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M8 17.5h6"/></svg>';
+  if (A.NAV && !A.NAV.some(n => n[0] === 'xsch')) { const i = A.NAV.findIndex(n => n[0] === 'enc'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['xsch', 'جداول الاختبارات', () => can()]); }
+  if (!document.getElementById('xsch-css')) { const s = document.createElement('style'); s.id = 'xsch-css'; s.textContent = `
+    .xs-g{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.xs-g button{border:2px solid #DCE7F3;background:#fff;border-radius:999px;padding:7px 14px;min-height:42px;font:inherit;font-weight:800;cursor:pointer;color:#4D6A8F}
+    .xs-g button[aria-pressed="true"]{background:#082B5A;border-color:#082B5A;color:#fff}.xs-g button:focus-visible,.xs-bar button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+    .xs-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}.xs-bar button{min-height:42px;border:0;border-radius:10px;padding:0 16px;font:inherit;font-weight:800;cursor:pointer;background:#EAF2FB;color:#082B5A}
+    .xs-bar button.dg{background:#FDECEA;color:#B3261E}.xs-row{display:grid;grid-template-columns:130px 1fr 1fr 1.6fr 36px;gap:6px;align-items:start;margin-bottom:8px;padding:8px;border:1px solid #DCE7F3;border-radius:12px;background:#F7FAFD}
+    .xs-row .in{min-width:0}.xs-row textarea.in{min-height:64px}@media (max-width:760px){.xs-row{grid-template-columns:1fr 1fr}.xs-row textarea.in{grid-column:1/-1}}`; document.head.appendChild(s); }
+
+  V.xsch = async function (root) {
+    if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    let items = []; try { items = (await api.list('parent_items', { school_id: S.school.id, cat: 'xs' }, { order: 'sort' })).filter(x => !x.section_id || x.section_id === S.sectionId); } catch (e) { items = []; }
+    const have = GR.filter(g => classesOf(g).length); let sel = A.LS.get('xs_g') || ''; if (!GR.some(g => g.g === sel)) sel = (have[0] || GR[0]).g;
+    const G = GR.find(g => g.g === sel), it = items.find(x => gradeFromItem(x) === G);
+    const DI = window.DinaItems;
+    root.innerHTML = `<div class="head"><div class="grow"><h2 style="margin:0">جداول اختبارات الفترة الثانية</h2><p class="sub" style="margin:2px 0 0">جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» — بلا رفع ملفات ولا استهلاك إضافي.</p></div>
+      <button class="btn" id="xImp">📥 استيراد الجداول من الملفات</button></div>
+      <div class="xs-g" role="group" aria-label="الصف">${GR.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
+      ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — يُحفظ الجدول لكنه لن يظهر لأحد حتى تُضاف الفصول.</div>`}
+      ${it ? `<div class="xs-bar"><button id="xEd">✎ تعديل الجدول</button><button id="xVi">${it.status === 'published' ? '🙈 إخفاء عن أولياء الأمور' : '👁 إظهار لأولياء الأمور'}</button><button id="xPr">🖨 طباعة</button><button class="dg" id="xDl" aria-label="حذف جدول ${esc(G.g)}">🗑 حذف</button></div>
+        ${it.status === 'published' ? '' : '<div class="lj-left n" style="margin-bottom:8px">هذا الجدول مخفي حالياً عن أولياء الأمور.</div>'}${DI.xsCard(it, { preview: true })}`
+        : `<div class="lj-left" style="margin:10px 0">لا يوجد جدول لهذا الصف بعد.</div><div class="xs-bar"><button id="xNew">+ إنشاء جدول لهذا الصف من النموذج</button></div>`}`;
+    const re = () => V.xsch(root);
+    $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('xs_g', b.dataset.g); re(); });
+    const row = (g, k) => ({ school_id: S.school.id, section_id: S.sectionId, class_ids: classesOf(g), cat: 'xs', title: titleOf(g), body: '', sort: k, status: 'published', att: [], opts: { xk: g.g, ic: '🗓️', xs: mk(g) } });
+    $('#xImp', root).onclick = () => A.run($('#xImp', root), async () => {
+      const exist = new Set(items.map(i => (i.opts || {}).xk).filter(Boolean)); const rows = []; let skipped = 0;
+      GR.forEach((g, k) => { if (!classesOf(g).length) { skipped++; return; } if (exist.has(g.g)) return; rows.push(row(g, k)); });
+      if (!rows.length) return A.toast('كل الجداول موجودة مسبقاً' + (skipped ? ' (تُخطّي ' + AR(skipped) + ' صفوف لعدم وجود فصولها)' : ''), 'ok');
+      if (!(await A.confirmBox(`سيُضاف ${AR(rows.length)} جدولاً (جدول لكل صف) لأولياء الأمور في الصفوف الموجودة في هذا القسم، ولا يُحذف أو يُعدَّل أي شيء موجود. تأكد من مطابقة الجداول لقسمك قبل المتابعة.`, 'استيراد'))) return;
+      await api.ins('parent_items', rows); A.toast(`أُضيف ${AR(rows.length)} جدولاً`, 'ok'); re();
+    });
+    if ($('#xNew', root)) $('#xNew', root).onclick = ev => A.run(ev.currentTarget, async () => { await api.ins('parent_items', [row(G, GR.indexOf(G))]); re(); });
+    if (!it) return;
+    $('#xPr', root).onclick = () => DI.printItem(it, null, '0');
+    $('#xVi', root).onclick = ev => A.run(ev.currentTarget, async () => { await api.upd('parent_items', it.id, { status: it.status === 'published' ? 'hidden' : 'published' }); re(); });
+    $('#xDl', root).onclick = async () => { if (!(await A.confirmBox(`حذف جدول «${esc(G.g)}» نهائياً؟ يمكنك إعادة استيراده لاحقاً.`, 'حذف', true))) return; await api.del('parent_items', it.id); re(); };
+    $('#xEd', root).onclick = () => {
+      const X = JSON.parse(JSON.stringify((it.opts || {}).xs || mk(G))); X.rows = X.rows || []; X.n = X.n || [];
+      const dayOf = iso => { try { return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(iso + 'T12:00:00').getDay()]; } catch (_) { return ''; } };
+      const m = A.modal(`<h3>تعديل جدول ${esc(G.g)}</h3><div class="field"><label for="xT">العنوان الفرعي</label><input class="in" id="xT" value="${esc(X.t || '')}"></div>
+        <div class="small muted" style="margin:6px 0">لكل سطر: التاريخ الميلادي، التاريخ الهجري، المادة، والمقرر (كل سطر في المقرر عنصر؛ للعنوان الفرعي اكتب: <b>عنوان | نص</b>). علّم «بلا مقرر» للقدرات العامة.</div>
+        <div id="xR"></div><button class="btn ghost sm" id="xA">+ يوم/مادة</button>
+        <div class="field" style="margin-top:12px"><label for="xN">ملاحظات هامة (سطر لكل ملاحظة)</label><textarea class="in" id="xN" rows="4">${esc((X.n || []).join('\n'))}</textarea></div>
+        <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="xX">إلغاء</button><button class="btn" id="xS">حفظ</button></div>`, { cls: 'wide' });
+      const lines = p => (p || []).map(([h, t]) => (h ? h + ' | ' : '') + t).join('\n');
+      const draw = () => { $('#xR').innerHTML = X.rows.map((r, i) => `<div class="xs-row"><div><input class="in" type="date" data-k="g" data-i="${i}" value="${esc(r.g || '')}" aria-label="التاريخ الميلادي"><div class="small muted" data-dn="${i}">${esc(r.d || '')}</div></div>
+          <input class="in" data-k="h" data-i="${i}" value="${esc(r.h || '')}" placeholder="1448/6/26" aria-label="التاريخ الهجري" dir="ltr"><input class="in" data-k="s" data-i="${i}" value="${esc(r.s || '')}" placeholder="المادة" aria-label="المادة">
+          <div><textarea class="in" data-k="p" data-i="${i}" aria-label="المقرر" ${r.ab ? 'disabled' : ''}>${esc(lines(r.p))}</textarea><label class="small"><input type="checkbox" data-k="ab" data-i="${i}" ${r.ab ? 'checked' : ''}> بلا مقرر (قدرات عامة)</label></div>
+          <button class="btn ghost sm" data-rm="${i}" aria-label="حذف السطر">✕</button></div>`).join('') || '<div class="small muted">لا توجد أسطر.</div>';
+        $$('#xR [data-k]').forEach(el => el.onchange = () => { const r = X.rows[+el.dataset.i], k = el.dataset.k;
+          if (k === 'ab') { r.ab = el.checked ? 1 : 0; draw(); return; }
+          if (k === 'p') r.p = el.value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const j = x.indexOf('|'); return j < 0 ? ['', x] : [x.slice(0, j).trim(), x.slice(j + 1).trim()]; });
+          else { r[k] = el.value.trim(); if (k === 'g') { r.d = dayOf(r.g); const dn = $(`[data-dn="${el.dataset.i}"]`); if (dn) dn.textContent = r.d; } } });
+        $$('#xR [data-rm]').forEach(b => b.onclick = () => { X.rows.splice(+b.dataset.rm, 1); draw(); }); };
+      draw(); $('#xX').onclick = () => m.close();
+      $('#xA').onclick = () => { const last = X.rows[X.rows.length - 1]; X.rows.push({ d: '', h: '', g: '', s: '', p: [], ab: 0 }); draw(); };
+      $('#xS').onclick = ev => A.run(ev.currentTarget, async () => { document.activeElement && document.activeElement.blur();
+        const rows = X.rows.filter(r => r.s || r.g); if (!rows.length) throw new Error('أضف يوماً واحداً على الأقل');
+        rows.forEach(r => { if (!/^\d{4}-\d{2}-\d{2}$/.test(r.g || '')) throw new Error('أدخل التاريخ الميلادي لكل سطر: ' + (r.s || '')); r.d = r.d || dayOf(r.g); });
+        rows.sort((a, b) => a.g.localeCompare(b.g));
+        X.t = $('#xT').value.trim(); X.rows = rows; X.n = $('#xN').value.split('\n').map(x => x.trim()).filter(Boolean);
+        await api.upd('parent_items', it.id, { opts: { ...(it.opts || {}), xs: X } }); m.close(); re(); });
+    };
+  };
+})();
+}catch(e){console.error('[dina] src/plan/exam-tables.js',e)}
 
 /* ==== src/core/resources-analysis-roles.js ==== */
 ;try{
@@ -9712,7 +9859,7 @@ ${S.me.full_name}`;
     ['داخل الصف', ['slides', 'poll', 'wboard', 'games', 'labs', 'resources'], '#5BC48A', '#2E8B57', '🍎'],
     ['الاختبارات والتقويم', ['assess', 'qbank', 'paper', 'lijan', 'analysis', 'noor'], '#C2AEEB', '#7E62C2', '✅'],
     ['الطلاب والرعاية', ['refer', 'attendance', 'compass', 'gifted', 'counsel', 'bhadmin', 'clarify', 'deputy', 'stucodes'], '#F2C66D', '#C98A12', '🧑‍🎓'],
-    ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'enc', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
+    ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'enc', 'xsch', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
     ['المتابعة والتخطيط', ['dash', 'classes', 'export', 'weeks', 'reports'], '#5E9BD3', '#082B5A', '📈'],
     ['الجداول والأنصبة', ['studio', 'timetable', 'ttviews', 'standby', 'nisab', 'plan', 'builder'], '#3AB1DB', '#0B3F8A', '🧩'],
     ['الإشراف والموارد البشرية', ['supervision', 'visits', 'forms', 'duty', 'hr'], '#F09A8E', '#D0564A', '📋'],
@@ -26400,7 +26547,7 @@ ${S.me.full_name}`;
     { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
     { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
     { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['s360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
-    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'pview'] },
+    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'xsch', 'pview'] },
     { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
     { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
     { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }

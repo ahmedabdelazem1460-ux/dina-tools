@@ -160,7 +160,10 @@
   function renumber(list) {
     const st = ST(), start = Math.max(0, parseInt(st.start, 10) || 1) , pad = +st.pad || 0; let n = start - 1;
     if (st.num === 'grade') { // رمز لكل صف ثم تسلسل متصل بين اللجان (لجنة ٢ تتابع ما بعد آخر رقم في لجنة ١ لنفس الصف)
-      const cnt = {}, gp = st.gpre || {}; list.sort((a, b) => a.room - b.room || (a.seat || 0) - (b.seat || 0));
+      const cnt = {}, gp = st.gpre || {}, go = st.gord || {}, nm = x => (E.stu.find(z => z.id === x.student_id) || {}).no || '';
+      const ord = k => { const m = go[k] || 'keep'; return (a, b) => (m === 'alpha' ? String(a.name).localeCompare(String(b.name), 'ar') : m === 'alpha_rev' ? String(b.name).localeCompare(String(a.name), 'ar') : m === 'number' ? String(nm(a)).localeCompare(String(nm(b)), 'ar', { numeric: true }) : 0) || (a.seat || 0) - (b.seat || 0); };
+      list.sort((a, b) => a.room - b.room || (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : ord(keyOf(a))(a, b)));
+      if (st.dir === 'rev') { const g = {}; list.forEach(x => (g[x.room + '|' + keyOf(x)] = g[x.room + '|' + keyOf(x)] || []).push(x)); list.length = 0; Object.keys(g).sort((a, b) => parseInt(a) - parseInt(b)).forEach(k => list.push(...g[k].reverse())); }
       list.forEach(x => { const k = keyOf(x); cnt[k] = (cnt[k] || start - 1) + 1; x.seat = cnt[k]; x.label = (gp[k] != null && gp[k] !== '' ? gp[k] : (st.prefix || '')) + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); });
       list.sort((a, b) => a.room - b.room || a.seat - b.seat || String(a.label).localeCompare(String(b.label))); return;
     }
@@ -320,7 +323,7 @@
           <div class="field"><label for="sN">ترقيم الجلوس</label><select class="in" id="sN" ${dis}>${NUMS.map(([k, n]) => `<option value="${k}" ${st.num === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
           <div class="field"><label for="sS">يبدأ من</label><input class="in" id="sS" type="number" min="0" value="${esc(st.start)}" ${dis}></div>
           <div class="field"><label for="sP">بادئة الرقم</label><input class="in" id="sP" value="${esc(st.prefix || '')}" dir="ltr" placeholder="مثال: 4- أو M" ${dis}></div>
-          ${st.num === 'grade' ? `<div class="field" style="grid-column:1/-1"><label>رمز كل صف (يُكتب قبل الرقم)</label><div class="row" style="gap:8px;flex-wrap:wrap">${G.map(g => `<label class="chk small">${esc(g.name)} <input class="in" data-gp="${esc(g.k)}" value="${esc((st.gpre || {})[g.k] || '')}" dir="ltr" style="width:80px;min-height:36px" placeholder="مثال: 40" aria-label="رمز ${esc(g.name)}" ${dis}></label>`).join('')}</div></div>` : ''}<div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
+          ${st.num === 'grade' ? `<div class="field" style="grid-column:1/-1"><label>رمز كل صف (يُكتب قبل الرقم) وترتيبه الخاص</label><div class="row" style="gap:8px;flex-wrap:wrap"><label class="chk small">اتجاه الترقيم <select class="in" id="sDir" style="min-height:36px" ${dis}><option value="fwd" ${st.dir !== 'rev' ? 'selected' : ''}>من الأمام</option><option value="rev" ${st.dir === 'rev' ? 'selected' : ''}>من الخلف</option></select></label>${G.map(g => `<label class="chk small">${esc(g.name)} <select class="in" data-go="${esc(g.k)}" style="min-height:36px" aria-label="ترتيب ${esc(g.name)}" ${dis}>${[['keep', 'كما وُزّعوا'], ['alpha', 'أبجدي'], ['alpha_rev', 'أبجدي عكسي'], ['number', 'رقم الطالب']].map(([v, t]) => `<option value="${v}" ${((st.gord || {})[g.k] || 'keep') === v ? 'selected' : ''}>${t}</option>`).join('')}</select> <input class="in" data-gp="${esc(g.k)}" value="${esc((st.gpre || {})[g.k] || '')}" dir="ltr" style="width:80px;min-height:36px" placeholder="مثال: 40" aria-label="رمز ${esc(g.name)}" ${dis}></label>`).join('')}</div></div>` : ''}<div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="sGo" ${dis}>🎯 توزيع الآن</button><button class="btn ghost" id="sKeep" ${dis}>توزيع مع إبقاء المثبّتين</button><button class="btn ghost" id="sRe" ${dis}>إعادة الترقيم فقط</button><button class="btn bad ghost" id="sClr" ${dis}>مسح التوزيع</button>${locked() ? '<span class="small muted">التوزيع معتمد — ألغِ الاعتماد للتعديل.</span>' : ''}</div>
         ${E.left && E.left.length ? `<div class="lj-left n" style="margin-top:8px;font-size:13px">${AR(E.left.length)} طالباً بلا مقعد: ${esc(E.left.slice(0, 8).map(s => s.name).join('، '))}${E.left.length > 8 ? '…' : ''} — زِد السعة أو ألغِ «لا تُملأ إلا بالأعداد».</div>` : ''}</div>
         ${E.row.seating.length ? `<div class="card"><b>الموزَّعون فعلياً (لجنة × ${st.by === 'class' ? 'فصل' : 'صف'})</b><div class="scroll" style="margin-top:8px"><table class="lj-mx"><thead><tr><th>اللجنة</th>${G.map(g => `<th>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>أرقام الجلوس</th></tr></thead><tbody>${R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return `<tr><td><b>${esc(r.name)}</b></td>${G.map(g => { const n = X.filter(x => keyOf(x) === g.k).length, q = (r.quota || {})[g.k]; return `<td>${n ? AR(n) : '—'}${q && q !== n ? ` <span class="lj-left n">من ${AR(q)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(X.length)}</b> / ${AR(r.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}
@@ -330,6 +333,8 @@
           <div><div class="lj-view" id="sV"></div><p class="small muted" style="margin:6px 0 0">اضغط مقعداً في الرسم لتمييز طالبه. عدد الصفوف والأعمدة وموقع الباب من تبويب «الكروكي».</p></div></div>` : A.emptyBox('أضف لجنة أولاً')}</div>`;
       const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (k === 'num') { if (E.row.seating.length) renumber(E.row.seating); draw(); } else if (['start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
       $$('[data-gp]', box).forEach(i => i.onchange = () => { st.gpre = st.gpre || {}; st.gpre[i.dataset.gp] = i.value.trim(); dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
+      $$('[data-go]', box).forEach(i => i.onchange = () => { st.gord = st.gord || {}; st.gord[i.dataset.go] = i.value; dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
+      const dr = $('#sDir', box); if (dr) dr.onchange = () => { st.dir = dr.value; dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } };
       setv('#sM', 'mode'); setv('#sI', 'inner'); setv('#sN', 'num'); setv('#sS', 'start', v => Math.max(0, parseInt(v, 10) || 1)); setv('#sP', 'prefix', v => v.trim()); setv('#sD', 'pad', v => +v);
       const go = keep => { if (!E.stu.length) return A.toast('اختر الفصول أولاً', 'warn'); const x = distribute(keep); dirty(); kpis(); draw(); A.toast(`وُزّع ${AR(x.n)} طالباً${x.left ? ` — ${AR(x.left)} بلا مقعد` : ''}`, x.left ? 'warn' : 'ok'); };
       const b = id => $(id, box); if (b('#sGo')) b('#sGo').onclick = () => go(false); if (b('#sKeep')) b('#sKeep').onclick = () => go(true);
@@ -486,7 +491,21 @@
     else if (k === 'sched') html = schedHtml();
     else if (DEP() && DEP().KEYS.includes(k)) { const x = DEP().html(k, xctx(), o); html = x.html; land = !!x.land; if (x.sub) sub = x.sub; }
     if (!html.replace(/<[^>]+>/g, '').trim() && k !== 'map') return A.toast('لا توجد بيانات لهذا التقرير بعد', 'warn');
-    A.printDoc(T, sub, html, land);
+    if (o.edit === false) return A.printDoc(T, sub, html, land);
+    editBeforePrint(T, sub, html, land);
+  }
+  // تحرير التقرير قبل الطباعة: عنوان، ملاحظة، تعديل أي نص، حذف أي صف/كتلة، ثم طباعة
+  function editBeforePrint(T, sub, html, land) {
+    const m = A.modal(`<h3>تحرير التقرير قبل الطباعة</h3><div class="grid g2"><div class="field"><label for="edT">العنوان</label><input class="in" id="edT" value="${esc(T)}"></div><div class="field"><label for="edS">العنوان الفرعي</label><input class="in" id="edS" value="${esc(sub || '')}"></div></div>
+      <div class="field"><label for="edN">ملاحظة أعلى التقرير (اختياري)</label><input class="in" id="edN" placeholder="مثال: يُحضر الطالب بطاقته"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><label class="chk small"><input type="checkbox" id="edDel"> وضع الحذف: اضغط أي صف أو عنوان لإزالته</label><button class="btn ghost sm" id="edUndo">↶ تراجع عن الحذف</button><span class="small muted">اضغط على أي نص لتعديله مباشرة.</span></div>
+      <div id="edBox" contenteditable="true" dir="rtl" style="border:1.5px solid var(--border);border-radius:12px;padding:10px;max-height:52vh;overflow:auto;background:#fff;font-size:13px">${html}</div>
+      <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn ghost" id="edNo">إلغاء</button><button class="btn" id="edGo">🖨 فتح الطباعة</button></div>`, { cls: 'wide' });
+    const bx = $('#edBox'), gone = [];
+    bx.onclick = e => { if (!$('#edDel').checked) return; const t = e.target.closest('tr,h3,li,p,div[style*="page-break"]'); if (!t || t === bx || !bx.contains(t)) return; e.preventDefault(); gone.push({ t, p: t.parentNode, n: t.nextSibling }); t.remove(); };
+    $('#edUndo').onclick = () => { const g = gone.pop(); if (g) g.p.insertBefore(g.t, g.n && g.n.parentNode === g.p ? g.n : null); };
+    $('#edNo').onclick = () => m.close();
+    $('#edGo').onclick = () => { const n = $('#edN').value.trim(), body = (n ? `<p style="font-weight:700">${esc(n)}</p>` : '') + bx.innerHTML, t = $('#edT').value.trim() || T, s2 = $('#edS').value.trim(); m.close(); A.printDoc(t, s2, body, land); };
   }
   function excel() {
     if (!window.XLSX) return A.toast('مكتبة Excel غير محمّلة', 'err');

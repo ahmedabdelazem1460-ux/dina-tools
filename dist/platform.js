@@ -8766,15 +8766,11 @@ ${S.me.full_name}`;
   const roomsOfSess = (c, x) => { const E = c.E(), set = new Set(sessClasses(c, x)); const out = []; c.R().forEach((r, i) => { if (E.row.seating.some(s => s.room === i && set.has(s.class_id))) out.push(i); }); return out; };
   const studentsIn = (c, x, ri) => { const set = new Set(sessClasses(c, x)); return c.E().row.seating.filter(s => s.room === ri && set.has(s.class_id)).length; };
 
-  // حصص اليوم من التوقيت المعتمد للقسم (DinaBell.dayPlan) — لأول فصل من الصفوف المختارة
-  const periodsOf = (c, x) => { try { const B = window.DinaBell; if (!B || !x.d) return []; const sec = (S.sections || []).find(z => z.id === S.sectionId) || S.section; const cl = sessClasses(c, x)[0]; const pl = B.dayPlan(sec, x.d, [], cl); return (pl.items || []).filter(i => i.k === 'p').map((i, n) => ({ n: n + 1, from: B.hhmm(i.from), to: B.hhmm(i.to) })); } catch (_) { return []; } };
-  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">الحصة (من الجدول)…</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : '<div class="small muted">لا حصص لهذا اليوم</div>'; };
-
   // ---------- جدول الاختبارات ----------
   function sched(box, c) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c), subs = (S.subjects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
     st.fm = st.fm || []; let showFm = !!c.E().showFm; let papers = c.E().papers;
-    const dis = ''; // الجدول والمواد التكوينية قابلة للتعديل دائماً (اعتماد المقاعد لا يقفلها)
+    const dis = c.locked() ? 'disabled' : '';
     const loadPapers = async () => { if (papers) return; try { papers = (await api.list('paper_exams', { school_id: S.school.id }, { order: 'created_at', desc: true })).filter(e => !e.section_id || e.section_id === S.sectionId); } catch (_) { papers = []; } c.E().papers = papers; draw(); };
     const subjOpts = x => { const cur = x.subj_id || '', pool = subs.filter(s => showFm || !isFm(c, s.id) || s.id === cur);
       return `<option value="">— اختر المادة —</option>${pool.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${isFm(c, s.id) ? ' (تكويني)' : ''}</option>`).join('')}<option value="__o" ${!cur && x.subj ? 'selected' : ''}>مادة أخرى (نص حر)</option>`; };
@@ -8791,7 +8787,7 @@ ${S.me.full_name}`;
           <label class="chk small" style="margin-top:8px"><input type="checkbox" id="fmShow" ${showFm ? 'checked' : ''}> إظهار المواد التكوينية في قائمة المادة</label></details>
         <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
           <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ" ${dis}></td><td class="small">${esc(c.dayOf(x.d))}</td>
-          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"')}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}></td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
           <td><select class="in" data-i="${i}" data-sub aria-label="المادة" ${dis}>${subjOpts(x)}</select>${!x.subj_id && x.subj ? `<input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj)}" aria-label="اسم المادة" style="margin-top:4px" ${dis}>` : ''}</td>
           <td>${gp(x, i)}</td>
           <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
@@ -8802,7 +8798,6 @@ ${S.me.full_name}`;
           <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
       const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
       $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
-      $$('[data-per]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i], P = periodsOf(c, x); if (!s.value) { x.per = ''; c.dirty(); return; } const a = s.value === 'all' ? P[0] : P.find(z => z.n == s.value), z = s.value === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = s.value; c.dirty(); draw(); } });
       $$('[data-sub]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i]; if (s.value === '__o') { x.subj_id = ''; x.subj = x.subj || ' '; } else { x.subj_id = s.value; x.subj = rowSubjName(x); } c.dirty(); draw(); });
       $$('[data-paper]', box).forEach(s => { s.onchange = () => { L[+s.dataset.i].paper = s.value; c.dirty(); }; s.onfocus = () => { if (!papers) loadPapers(); }; });
       $$('[data-gk]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.gk]; x.gk = $$(`[data-gk="${i.dataset.gk}"]:checked`, box).map(z => z.value); sync(x); c.dirty(); const sm = i.closest('details').querySelector('summary'); const n = x.gk.length; sm.textContent = (!n || n === gl.length ? 'كل الصفوف' : n <= 2 ? gradesText(c, x) : AR(n) + ' صفوف') + ' ▾'; });
@@ -8867,7 +8862,7 @@ ${S.me.full_name}`;
   const loadOf = (c) => { const o = OB(c), L = {}; Object.values(o.assign).forEach(a => (a || []).forEach(id => { if (id) L[id] = (L[id] || 0) + 1; })); return L; };
 
   async function obs(box, c) {
-    const o = OB(c), dis = '', staff = staffList(), slots = await teacherMap(c);
+    const o = OB(c), dis = c.locked() ? 'disabled' : '', staff = staffList(), slots = await teacherMap(c);
     const draw = () => {
       const sess = validSess(c).slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))), load = loadOf(c), mx = Math.max(1, ...Object.values(load));
       if (!sess.length) { box.innerHTML = `<div class="card" style="margin-top:0">${A.emptyBox('أدخل جدول الاختبارات أولاً', 'أضف أيام الاختبار ومواده في التبويب «٥ جدول الاختبارات» ثم وزّع الملاحظين هنا.')}</div>`; return; }
@@ -8947,7 +8942,7 @@ ${S.me.full_name}`;
   const DAYN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const MODES = [['mix', 'تناوب الفصول (لا يتجاور طالبان من فصل واحد)'], ['grades', 'تناوب الصفوف الدراسية (رابع بجانب سادس)'], ['class', 'فصلاً فصلاً بالترتيب'], ['alpha_all', 'أبجدي لكل الطلاب'], ['number', 'حسب رقم الطالب'], ['random', 'عشوائي']];
   const INNER = [['mix', 'تناوب الفصول داخل اللجنة'], ['grades', 'تناوب الصفوف داخل اللجنة'], ['alpha', 'أبجدي داخل اللجنة'], ['class', 'حسب الفصل ثم أبجدي'], ['number', 'حسب رقم الطالب'], ['keep', 'كما وُزّعوا']];
-  const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)'], ['grade', 'رمز لكل صف + تسلسل متصل عبر اللجان (٤٠١ … ٤٠١١)']];
+  const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)']];
   const MARKS = [['gate', '🚪', 'البوابة'], ['stairs', '🪜', 'الدرج'], ['wc', '🚻', 'دورات المياه'], ['office', '🏢', 'الإدارة'], ['mosque', '🕌', 'المصلى'], ['clinic', '⛑️', 'العيادة'], ['lift', '🛗', 'المصعد'], ['other', '📍', 'موقع']];
   const TABS = [['cls', '١ الطلاب والفصول'], ['rooms', '٢ اللجان والأعداد'], ['seat', '٣ التوزيع والمقاعد'], ['map', '٤ الكروكي ثلاثي الأبعاد'], ['sched', '٥ جدول الاختبارات'], ['obs', '٦ الملاحظون'], ['print', '٧ الطباعة والكشوف'], ['share', '٨ رابط أولياء الأمور']];
   const RDEF = { capacity: 20, w: 4, d: 3, x: 0, y: 0, f: 0, b: 0, door: 'r', board: 'near', rows: 5, cols: 4, from: 'door', snake: false };
@@ -9089,11 +9084,6 @@ ${S.me.full_name}`;
   }
   function renumber(list) {
     const st = ST(), start = Math.max(0, parseInt(st.start, 10) || 1) , pad = +st.pad || 0; let n = start - 1;
-    if (st.num === 'grade') { // رمز لكل صف ثم تسلسل متصل بين اللجان (لجنة ٢ تتابع ما بعد آخر رقم في لجنة ١ لنفس الصف)
-      const cnt = {}, gp = st.gpre || {}; list.sort((a, b) => a.room - b.room || (a.seat || 0) - (b.seat || 0));
-      list.forEach(x => { const k = keyOf(x); cnt[k] = (cnt[k] || start - 1) + 1; x.seat = cnt[k]; x.label = (gp[k] != null && gp[k] !== '' ? gp[k] : (st.prefix || '')) + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); });
-      list.sort((a, b) => a.room - b.room || a.seat - b.seat || String(a.label).localeCompare(String(b.label))); return;
-    }
     R().forEach((_, ri) => { let k = 0; list.filter(x => x.room === ri).forEach(x => { k++; n++; x.seat = st.num === 'room' ? start - 1 + k : st.num === 'room100' ? (ri + 1) * 100 + k : n; x.label = (st.prefix || '') + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); }); });
     // ترتيب القائمة حسب اللجنة ثم المقعد
     list.sort((a, b) => a.room - b.room || a.seat - b.seat);
@@ -9250,7 +9240,7 @@ ${S.me.full_name}`;
           <div class="field"><label for="sN">ترقيم الجلوس</label><select class="in" id="sN" ${dis}>${NUMS.map(([k, n]) => `<option value="${k}" ${st.num === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
           <div class="field"><label for="sS">يبدأ من</label><input class="in" id="sS" type="number" min="0" value="${esc(st.start)}" ${dis}></div>
           <div class="field"><label for="sP">بادئة الرقم</label><input class="in" id="sP" value="${esc(st.prefix || '')}" dir="ltr" placeholder="مثال: 4- أو M" ${dis}></div>
-          ${st.num === 'grade' ? `<div class="field" style="grid-column:1/-1"><label>رمز كل صف (يُكتب قبل الرقم)</label><div class="row" style="gap:8px;flex-wrap:wrap">${G.map(g => `<label class="chk small">${esc(g.name)} <input class="in" data-gp="${esc(g.k)}" value="${esc((st.gpre || {})[g.k] || '')}" dir="ltr" style="width:80px;min-height:36px" placeholder="مثال: 40" aria-label="رمز ${esc(g.name)}" ${dis}></label>`).join('')}</div></div>` : ''}<div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
+          <div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="sGo" ${dis}>🎯 توزيع الآن</button><button class="btn ghost" id="sKeep" ${dis}>توزيع مع إبقاء المثبّتين</button><button class="btn ghost" id="sRe" ${dis}>إعادة الترقيم فقط</button><button class="btn bad ghost" id="sClr" ${dis}>مسح التوزيع</button>${locked() ? '<span class="small muted">التوزيع معتمد — ألغِ الاعتماد للتعديل.</span>' : ''}</div>
         ${E.left && E.left.length ? `<div class="lj-left n" style="margin-top:8px;font-size:13px">${AR(E.left.length)} طالباً بلا مقعد: ${esc(E.left.slice(0, 8).map(s => s.name).join('، '))}${E.left.length > 8 ? '…' : ''} — زِد السعة أو ألغِ «لا تُملأ إلا بالأعداد».</div>` : ''}</div>
         ${E.row.seating.length ? `<div class="card"><b>الموزَّعون فعلياً (لجنة × ${st.by === 'class' ? 'فصل' : 'صف'})</b><div class="scroll" style="margin-top:8px"><table class="lj-mx"><thead><tr><th>اللجنة</th>${G.map(g => `<th>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>أرقام الجلوس</th></tr></thead><tbody>${R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return `<tr><td><b>${esc(r.name)}</b></td>${G.map(g => { const n = X.filter(x => keyOf(x) === g.k).length, q = (r.quota || {})[g.k]; return `<td>${n ? AR(n) : '—'}${q && q !== n ? ` <span class="lj-left n">من ${AR(q)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(X.length)}</b> / ${AR(r.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}
@@ -9258,8 +9248,7 @@ ${S.me.full_name}`;
         ${rm ? `<div class="lj-two"><div><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><input class="in" id="sQ" placeholder="بحث بالاسم أو الرقم" style="max-width:220px"><span class="small muted">المثبَّت 🔒 يبقى في لجنته عند «توزيع مع إبقاء المثبّتين».</span></div>
           <div class="scroll" style="max-height:62vh"><table class="tbl"><thead><tr><th>الجلوس</th><th>الطالب</th><th>الفصل</th><th>نقل إلى</th><th>تثبيت</th></tr></thead><tbody id="sB"></tbody></table></div></div>
           <div><div class="lj-view" id="sV"></div><p class="small muted" style="margin:6px 0 0">اضغط مقعداً في الرسم لتمييز طالبه. عدد الصفوف والأعمدة وموقع الباب من تبويب «الكروكي».</p></div></div>` : A.emptyBox('أضف لجنة أولاً')}</div>`;
-      const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (k === 'num') { if (E.row.seating.length) renumber(E.row.seating); draw(); } else if (['start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
-      $$('[data-gp]', box).forEach(i => i.onchange = () => { st.gpre = st.gpre || {}; st.gpre[i.dataset.gp] = i.value.trim(); dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
+      const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (['num', 'start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
       setv('#sM', 'mode'); setv('#sI', 'inner'); setv('#sN', 'num'); setv('#sS', 'start', v => Math.max(0, parseInt(v, 10) || 1)); setv('#sP', 'prefix', v => v.trim()); setv('#sD', 'pad', v => +v);
       const go = keep => { if (!E.stu.length) return A.toast('اختر الفصول أولاً', 'warn'); const x = distribute(keep); dirty(); kpis(); draw(); A.toast(`وُزّع ${AR(x.n)} طالباً${x.left ? ` — ${AR(x.left)} بلا مقعد` : ''}`, x.left ? 'warn' : 'ok'); };
       const b = id => $(id, box); if (b('#sGo')) b('#sGo').onclick = () => go(false); if (b('#sKeep')) b('#sKeep').onclick = () => go(true);

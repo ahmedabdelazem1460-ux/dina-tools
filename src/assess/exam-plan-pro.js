@@ -62,15 +62,11 @@
   const roomsOfSess = (c, x) => { const E = c.E(), set = new Set(sessClasses(c, x)); const out = []; c.R().forEach((r, i) => { if (E.row.seating.some(s => s.room === i && set.has(s.class_id))) out.push(i); }); return out; };
   const studentsIn = (c, x, ri) => { const set = new Set(sessClasses(c, x)); return c.E().row.seating.filter(s => s.room === ri && set.has(s.class_id)).length; };
 
-  // حصص اليوم من التوقيت المعتمد للقسم (DinaBell.dayPlan) — لأول فصل من الصفوف المختارة
-  const periodsOf = (c, x) => { try { const B = window.DinaBell; if (!B || !x.d) return []; const sec = (S.sections || []).find(z => z.id === S.sectionId) || S.section; const cl = sessClasses(c, x)[0]; const pl = B.dayPlan(sec, x.d, [], cl); return (pl.items || []).filter(i => i.k === 'p').map((i, n) => ({ n: n + 1, from: B.hhmm(i.from), to: B.hhmm(i.to) })); } catch (_) { return []; } };
-  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">الحصة (من الجدول)…</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : '<div class="small muted">لا حصص لهذا اليوم</div>'; };
-
   // ---------- جدول الاختبارات ----------
   function sched(box, c) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c), subs = (S.subjects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
     st.fm = st.fm || []; let showFm = !!c.E().showFm; let papers = c.E().papers;
-    const dis = ''; // الجدول والمواد التكوينية قابلة للتعديل دائماً (اعتماد المقاعد لا يقفلها)
+    const dis = c.locked() ? 'disabled' : '';
     const loadPapers = async () => { if (papers) return; try { papers = (await api.list('paper_exams', { school_id: S.school.id }, { order: 'created_at', desc: true })).filter(e => !e.section_id || e.section_id === S.sectionId); } catch (_) { papers = []; } c.E().papers = papers; draw(); };
     const subjOpts = x => { const cur = x.subj_id || '', pool = subs.filter(s => showFm || !isFm(c, s.id) || s.id === cur);
       return `<option value="">— اختر المادة —</option>${pool.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}${isFm(c, s.id) ? ' (تكويني)' : ''}</option>`).join('')}<option value="__o" ${!cur && x.subj ? 'selected' : ''}>مادة أخرى (نص حر)</option>`; };
@@ -87,7 +83,7 @@
           <label class="chk small" style="margin-top:8px"><input type="checkbox" id="fmShow" ${showFm ? 'checked' : ''}> إظهار المواد التكوينية في قائمة المادة</label></details>
         <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
           <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ" ${dis}></td><td class="small">${esc(c.dayOf(x.d))}</td>
-          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"')}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}></td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
           <td><select class="in" data-i="${i}" data-sub aria-label="المادة" ${dis}>${subjOpts(x)}</select>${!x.subj_id && x.subj ? `<input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj)}" aria-label="اسم المادة" style="margin-top:4px" ${dis}>` : ''}</td>
           <td>${gp(x, i)}</td>
           <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
@@ -98,7 +94,6 @@
           <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
       const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
       $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
-      $$('[data-per]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i], P = periodsOf(c, x); if (!s.value) { x.per = ''; c.dirty(); return; } const a = s.value === 'all' ? P[0] : P.find(z => z.n == s.value), z = s.value === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = s.value; c.dirty(); draw(); } });
       $$('[data-sub]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i]; if (s.value === '__o') { x.subj_id = ''; x.subj = x.subj || ' '; } else { x.subj_id = s.value; x.subj = rowSubjName(x); } c.dirty(); draw(); });
       $$('[data-paper]', box).forEach(s => { s.onchange = () => { L[+s.dataset.i].paper = s.value; c.dirty(); }; s.onfocus = () => { if (!papers) loadPapers(); }; });
       $$('[data-gk]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.gk]; x.gk = $$(`[data-gk="${i.dataset.gk}"]:checked`, box).map(z => z.value); sync(x); c.dirty(); const sm = i.closest('details').querySelector('summary'); const n = x.gk.length; sm.textContent = (!n || n === gl.length ? 'كل الصفوف' : n <= 2 ? gradesText(c, x) : AR(n) + ' صفوف') + ' ▾'; });
@@ -163,7 +158,7 @@
   const loadOf = (c) => { const o = OB(c), L = {}; Object.values(o.assign).forEach(a => (a || []).forEach(id => { if (id) L[id] = (L[id] || 0) + 1; })); return L; };
 
   async function obs(box, c) {
-    const o = OB(c), dis = '', staff = staffList(), slots = await teacherMap(c);
+    const o = OB(c), dis = c.locked() ? 'disabled' : '', staff = staffList(), slots = await teacherMap(c);
     const draw = () => {
       const sess = validSess(c).slice().sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))), load = loadOf(c), mx = Math.max(1, ...Object.values(load));
       if (!sess.length) { box.innerHTML = `<div class="card" style="margin-top:0">${A.emptyBox('أدخل جدول الاختبارات أولاً', 'أضف أيام الاختبار ومواده في التبويب «٥ جدول الاختبارات» ثم وزّع الملاحظين هنا.')}</div>`; return; }

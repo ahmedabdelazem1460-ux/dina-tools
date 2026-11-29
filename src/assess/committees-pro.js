@@ -17,7 +17,7 @@
   const DAYN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const MODES = [['mix', 'تناوب الفصول (لا يتجاور طالبان من فصل واحد)'], ['grades', 'تناوب الصفوف الدراسية (رابع بجانب سادس)'], ['class', 'فصلاً فصلاً بالترتيب'], ['alpha_all', 'أبجدي لكل الطلاب'], ['number', 'حسب رقم الطالب'], ['random', 'عشوائي']];
   const INNER = [['mix', 'تناوب الفصول داخل اللجنة'], ['grades', 'تناوب الصفوف داخل اللجنة'], ['alpha', 'أبجدي داخل اللجنة'], ['class', 'حسب الفصل ثم أبجدي'], ['number', 'حسب رقم الطالب'], ['keep', 'كما وُزّعوا']];
-  const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)']];
+  const NUMS = [['cont', 'متسلسل لكل اللجان'], ['room', 'يبدأ من البداية في كل لجنة'], ['room100', 'برقم اللجنة (١٠١، ١٠٢… ٢٠١…)'], ['grade', 'رمز لكل صف + تسلسل متصل عبر اللجان (٤٠١ … ٤٠١١)']];
   const MARKS = [['gate', '🚪', 'البوابة'], ['stairs', '🪜', 'الدرج'], ['wc', '🚻', 'دورات المياه'], ['office', '🏢', 'الإدارة'], ['mosque', '🕌', 'المصلى'], ['clinic', '⛑️', 'العيادة'], ['lift', '🛗', 'المصعد'], ['other', '📍', 'موقع']];
   const TABS = [['cls', '١ الطلاب والفصول'], ['rooms', '٢ اللجان والأعداد'], ['seat', '٣ التوزيع والمقاعد'], ['map', '٤ الكروكي ثلاثي الأبعاد'], ['sched', '٥ جدول الاختبارات'], ['obs', '٦ الملاحظون'], ['print', '٧ الطباعة والكشوف'], ['share', '٨ رابط أولياء الأمور']];
   const RDEF = { capacity: 20, w: 4, d: 3, x: 0, y: 0, f: 0, b: 0, door: 'r', board: 'near', rows: 5, cols: 4, from: 'door', snake: false };
@@ -159,6 +159,11 @@
   }
   function renumber(list) {
     const st = ST(), start = Math.max(0, parseInt(st.start, 10) || 1) , pad = +st.pad || 0; let n = start - 1;
+    if (st.num === 'grade') { // رمز لكل صف ثم تسلسل متصل بين اللجان (لجنة ٢ تتابع ما بعد آخر رقم في لجنة ١ لنفس الصف)
+      const cnt = {}, gp = st.gpre || {}; list.sort((a, b) => a.room - b.room || (a.seat || 0) - (b.seat || 0));
+      list.forEach(x => { const k = keyOf(x); cnt[k] = (cnt[k] || start - 1) + 1; x.seat = cnt[k]; x.label = (gp[k] != null && gp[k] !== '' ? gp[k] : (st.prefix || '')) + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); });
+      list.sort((a, b) => a.room - b.room || a.seat - b.seat || String(a.label).localeCompare(String(b.label))); return;
+    }
     R().forEach((_, ri) => { let k = 0; list.filter(x => x.room === ri).forEach(x => { k++; n++; x.seat = st.num === 'room' ? start - 1 + k : st.num === 'room100' ? (ri + 1) * 100 + k : n; x.label = (st.prefix || '') + (pad ? String(x.seat).padStart(pad, '0') : String(x.seat)); }); });
     // ترتيب القائمة حسب اللجنة ثم المقعد
     list.sort((a, b) => a.room - b.room || a.seat - b.seat);
@@ -315,7 +320,7 @@
           <div class="field"><label for="sN">ترقيم الجلوس</label><select class="in" id="sN" ${dis}>${NUMS.map(([k, n]) => `<option value="${k}" ${st.num === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
           <div class="field"><label for="sS">يبدأ من</label><input class="in" id="sS" type="number" min="0" value="${esc(st.start)}" ${dis}></div>
           <div class="field"><label for="sP">بادئة الرقم</label><input class="in" id="sP" value="${esc(st.prefix || '')}" dir="ltr" placeholder="مثال: 4- أو M" ${dis}></div>
-          <div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
+          ${st.num === 'grade' ? `<div class="field" style="grid-column:1/-1"><label>رمز كل صف (يُكتب قبل الرقم)</label><div class="row" style="gap:8px;flex-wrap:wrap">${G.map(g => `<label class="chk small">${esc(g.name)} <input class="in" data-gp="${esc(g.k)}" value="${esc((st.gpre || {})[g.k] || '')}" dir="ltr" style="width:80px;min-height:36px" placeholder="مثال: 40" aria-label="رمز ${esc(g.name)}" ${dis}></label>`).join('')}</div></div>` : ''}<div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="sGo" ${dis}>🎯 توزيع الآن</button><button class="btn ghost" id="sKeep" ${dis}>توزيع مع إبقاء المثبّتين</button><button class="btn ghost" id="sRe" ${dis}>إعادة الترقيم فقط</button><button class="btn bad ghost" id="sClr" ${dis}>مسح التوزيع</button>${locked() ? '<span class="small muted">التوزيع معتمد — ألغِ الاعتماد للتعديل.</span>' : ''}</div>
         ${E.left && E.left.length ? `<div class="lj-left n" style="margin-top:8px;font-size:13px">${AR(E.left.length)} طالباً بلا مقعد: ${esc(E.left.slice(0, 8).map(s => s.name).join('، '))}${E.left.length > 8 ? '…' : ''} — زِد السعة أو ألغِ «لا تُملأ إلا بالأعداد».</div>` : ''}</div>
         ${E.row.seating.length ? `<div class="card"><b>الموزَّعون فعلياً (لجنة × ${st.by === 'class' ? 'فصل' : 'صف'})</b><div class="scroll" style="margin-top:8px"><table class="lj-mx"><thead><tr><th>اللجنة</th>${G.map(g => `<th>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>أرقام الجلوس</th></tr></thead><tbody>${R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return `<tr><td><b>${esc(r.name)}</b></td>${G.map(g => { const n = X.filter(x => keyOf(x) === g.k).length, q = (r.quota || {})[g.k]; return `<td>${n ? AR(n) : '—'}${q && q !== n ? ` <span class="lj-left n">من ${AR(q)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(X.length)}</b> / ${AR(r.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}
@@ -323,7 +328,8 @@
         ${rm ? `<div class="lj-two"><div><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><input class="in" id="sQ" placeholder="بحث بالاسم أو الرقم" style="max-width:220px"><span class="small muted">المثبَّت 🔒 يبقى في لجنته عند «توزيع مع إبقاء المثبّتين».</span></div>
           <div class="scroll" style="max-height:62vh"><table class="tbl"><thead><tr><th>الجلوس</th><th>الطالب</th><th>الفصل</th><th>نقل إلى</th><th>تثبيت</th></tr></thead><tbody id="sB"></tbody></table></div></div>
           <div><div class="lj-view" id="sV"></div><p class="small muted" style="margin:6px 0 0">اضغط مقعداً في الرسم لتمييز طالبه. عدد الصفوف والأعمدة وموقع الباب من تبويب «الكروكي».</p></div></div>` : A.emptyBox('أضف لجنة أولاً')}</div>`;
-      const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (['num', 'start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
+      const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (k === 'num') { if (E.row.seating.length) renumber(E.row.seating); draw(); } else if (['start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
+      $$('[data-gp]', box).forEach(i => i.onchange = () => { st.gpre = st.gpre || {}; st.gpre[i.dataset.gp] = i.value.trim(); dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
       setv('#sM', 'mode'); setv('#sI', 'inner'); setv('#sN', 'num'); setv('#sS', 'start', v => Math.max(0, parseInt(v, 10) || 1)); setv('#sP', 'prefix', v => v.trim()); setv('#sD', 'pad', v => +v);
       const go = keep => { if (!E.stu.length) return A.toast('اختر الفصول أولاً', 'warn'); const x = distribute(keep); dirty(); kpis(); draw(); A.toast(`وُزّع ${AR(x.n)} طالباً${x.left ? ` — ${AR(x.left)} بلا مقعد` : ''}`, x.left ? 'warn' : 'ok'); };
       const b = id => $(id, box); if (b('#sGo')) b('#sGo').onclick = () => go(false); if (b('#sKeep')) b('#sKeep').onclick = () => go(true);

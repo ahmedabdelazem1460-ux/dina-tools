@@ -23,10 +23,10 @@
 | 15 | `src/core/sidebar-appearance.js` | app8.js | 17 | القائمة الجانبية، المظهر، من يعمل الآن | — | uiSettings |
 | 16 | `src/core/notifications.js` | — | 40 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog notice noticeMsgBox notifIssue notifMarkRead notifPanel tfeat |
 | 17 | `src/plan/parent-posts.js` | app9.js | 16 | إعلانات أولياء الأمور | posts | POST_KINDS shrinkPosts |
-| 18 | `pitems.js` | — | 32 | عرض بنود أولياء الأمور DinaItems (مشترك مع parents.html و family.html): فئات، أسئلة تفاعلية بإظهار الإجابة، ملفات وصور وفيديو وروابط واختبارات، طباعة/PDF | — | — |
+| 18 | `pitems.js` | — | 40 | عرض بنود أولياء الأمور DinaItems (مشترك مع parents.html و family.html): فئات، أسئلة تفاعلية بإظهار الإجابة، ملفات وصور وفيديو وروابط واختبارات، طباعة/PDF | — | — |
 | 19 | `src/plan/parent-items.js` | — | 49 | بنود أولياء الأمور V.pitems (مراجعات، أسئلة من البنك، ملفات، صور، روابط، فيديو، اختبارات، مصادر، نصوص) بمحرر ومعاينة حية واعتماد وطباعة وExcel، الإعدادات والفئات ونافذة الأسابيع لأولياء الأمور (للمالك)، ومعاينة صفحة «خطط أبنائي» V.pview — مفتاح pitems ومنحة pitems (sql/110) | pitems pview | — |
 | 20 | `src/plan/encyclopedia.js` | — | 16 | موسوعة دينا التعليمية V.enc: بنوك أسئلة ومراجعات (روابط Drive) لكل صف ومادة تُخزَّن بنوداً في parent_items (cat=enc) وتظهر لأولياء الأمور — مفتاح/منحة pitems | enc | — |
-| 21 | `src/plan/exam-tables.js` | — | 17 | جداول اختبارات الفترة الثانية V.xsch: جدول مميّز لكل صف يُخزَّن بنداً في parent_items (cat=xs، البيانات في opts.xs) ويظهر لأولياء الأمور — مفتاح/منحة pitems | xsch | — |
+| 21 | `src/plan/exam-tables.js` | — | 25 | جداول اختبارات الفترة الثانية V.xsch: جدول مميّز لكل صف يُخزَّن بنداً في parent_items (cat=xs، البيانات في opts.xs) ويظهر لأولياء الأمور — مفتاح/منحة pitems | xsch | xsData |
 | 22 | `src/core/resources-analysis-roles.js` | app10.js | 30 | المصادر (قديم)، تحليل النتائج، المسميات والصلاحيات V.roles وإظهار البنود features | analysis resources roles | fetchResources hasModule pickResource |
 | 23 | `src/attendance/attendance-behavior-supervision.js` | app11.js | 63 | الحضور والغياب والسلوك V.attendance + الإشراف التربوي V.supervision | attendance myreports supervision | _attRefresh attWho |
 | 24 | `src/assess/assess.js` | app12.js | 106 | الاختبارات V.assess: المنهج، بنك الأسئلة، المواصفات، التكليفات الإلكترونية، النتائج — يصدّر A._assess | assess | _assess _liveRes assessMode canAssess |

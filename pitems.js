@@ -173,8 +173,43 @@
         <div class="xs-l">${rw}</div>${(X.n || []).length ? `<div class="xs-nt"><b>ملاحظات هامة</b><ul>${X.n.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
         <div class="pi-acts"><button type="button" class="pi-btn" data-pp="0">🖨 طباعة الجدول</button></div></div></details>`;
   }
+  // ===== طباعة الجدول: تصميم يعدّه المدير (opts.xs.pr) ويطبعه ولي الأمر كما هو =====
+  const XTH = { dina: ['#082B5A', '#8FB9E6', '#B5E0EA', '#BADF93'], green: ['#1F6B44', '#BFE3CC', '#E6F4EB', '#BADF93'], gray: ['#2B2B2B', '#E3E3E3', '#F5F5F5', '#DDDDDD'], sky: ['#005499', '#9ED3EE', '#D3EDF8', '#BADF93'] };
+  const XDEF = { hdr: ['المملكة العربية السعودية', 'وزارة التعليم', 'الإدارة العامة للتعليم بمحافظة جدة', 'مدارس دينا العالمية الأهلية'], title: '', sub: '', logo: 1, logoR: '', theme: 'dina', col: '', hij: 1, greg: 1, orient: 'p', fs: 1, zebra: 1, ntitle: 'ملاحظات هامة', signs: [['مدير المدرسة', 'إبراهيم حسن الفيفي']], foot: '', extra: '', deco: 1 };
+  const xsPr = it => ({ ...XDEF, ...(((it.opts || {}).xs || {}).pr || {}) });
+  const abs = u => { try { return new URL(u, location.href).href; } catch (_) { return u; } };
+  function xsDoc(it, prOverride) {
+    const X = (it.opts || {}).xs || {}, P = { ...xsPr(it), ...(prOverride || {}) }, gr = String(it.title || '').split('—').pop().trim();
+    const th = XTH[P.theme] || XTH.dina, c1 = P.col && /^#[0-9a-f]{6}$/i.test(P.col) ? P.col : th[0], c2 = th[1], c3 = th[2], c4 = th[3], land = P.orient === 'l', fs = Math.max(.8, Math.min(1.4, +P.fs || 1));
+    const title = P.title || ('جدول اختبارات الفترة الثانية (' + gr + ')'), safeU = u => /^https?:\/\//i.test(u || '') || /^[\w./-]+\.(png|jpe?g|svg|webp)$/i.test(u || '') ? abs(u) : '';
+    const rowsH = (X.rows || []).map((r, i) => `<tr class="${r.ab ? 'ab' : (P.zebra ? (i % 2 ? 'z2' : 'z1') : '')}"><td class="d">${esc(r.d || '')}</td>${P.hij || P.greg ? `<td class="t">${P.hij ? '<bdi dir="ltr">' + esc(AR(r.h || '')) + '</bdi>هـ' : ''}${P.hij && P.greg ? '<br>' : ''}${P.greg ? '<bdi dir="ltr">' + esc(AR((r.g || '').split('-').map(Number).join('/'))) + '</bdi>م' : ''}</td>` : ''}${r.ab ? `<td class="m" colspan="2">${esc(r.s)}</td>` : `<td class="m">${esc(r.s)}</td><td class="c">${(r.p || []).map(([h, x]) => (h ? '<b>' + esc(h) + '</b><br>' : '') + esc(AR(x))).join('<br>')}</td>`}</tr>`).join('');
+    const css = `@font-face{font-family:'GE SS Two';src:url(${abs('fonts/gess-two-medium.woff2')}) format('woff2');font-weight:400}@font-face{font-family:'GE SS Two';src:url(${abs('fonts/gess-two-bold.woff2')}) format('woff2');font-weight:700}
+@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:0}*{box-sizing:border-box}html,body{margin:0;background:#fff}body{font-family:'GE SS Two',Tahoma,sans-serif;color:#0B2447;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{position:relative;width:${land ? '297mm' : '210mm'};height:${land ? '210mm' : '297mm'};padding:${land ? '8mm 14mm 14mm' : '8mm 14mm 16mm'};overflow:hidden;font-size:${(13.5 * fs).toFixed(1)}px}
+.dc{position:absolute;pointer-events:none}.dc.a{top:0;left:0;width:46%;height:46px;background:linear-gradient(90deg,${c2},${c1});border-radius:0 0 100% 0/0 0 100% 0;opacity:.9}.dc.b{top:0;right:0;width:30%;height:30px;background:${c2};border-radius:0 0 0 100%/0 0 0 100%;opacity:.7}
+.dc.c{bottom:0;left:0;width:55%;height:44px;background:linear-gradient(90deg,${c1},${c2});border-radius:0 100% 0 0/0 100% 0 0}.dc.d{bottom:0;right:0;width:32%;height:28px;background:${c2};border-radius:100% 0 0 0/100% 0 0 0;opacity:.75}
+.hd{position:relative;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:10px;padding-bottom:8px;border-bottom:2px solid ${c1};margin-top:${P.deco ? '10px' : '0'}}.hd img{max-height:${land ? '64px' : '78px'};max-width:100%;object-fit:contain}.hd .mid{text-align:center;font-weight:700;line-height:1.7;font-size:${(13 * fs).toFixed(1)}px}.hd .l{text-align:left}.hd .r{text-align:right}
+h1{margin:12px 0 6px;text-align:center;font-size:${(19 * fs).toFixed(1)}px;color:${c1}}.sem{width:max-content;max-width:100%;margin:0 auto 10px;background:${c4};padding:4px 22px;border-radius:5px;font-weight:700;color:#17421F;text-align:center}.sub{text-align:center;margin:-2px 0 8px;color:#355777}
+table{width:100%;border-collapse:collapse;margin-top:6px}th{background:${c1};color:#fff;padding:8px;border:1px solid #fff;font-size:${(15 * fs).toFixed(1)}px}td{border:1.5px solid #fff;padding:${land ? '3px 8px' : '4px 8px'};text-align:center;vertical-align:middle;line-height:1.6}tr{break-inside:avoid}
+tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr:not(.z1):not(.z2):not(.ab) td{background:${c3}}td.d,td.m{font-weight:700}td.m span{font-weight:400;font-size:.9em}td.c b{color:${c1}}
+.nt{margin-top:14px;break-inside:avoid}.nt b{display:inline-block;background:${c4};color:#17421F;border-radius:5px;padding:2px 16px}.nt ul{margin:8px 0 0;padding-inline-start:22px;line-height:1.9;font-size:${(13 * fs).toFixed(1)}px}.ex{margin-top:10px;white-space:pre-line;line-height:1.9;font-size:${(13 * fs).toFixed(1)}px}
+.sg{display:flex;gap:40px;justify-content:flex-start;margin-top:18px;padding-inline-start:8%;break-inside:avoid}.sg div{text-align:center;font-weight:700;color:${c1};line-height:2}.ft{position:absolute;bottom:${land ? '5mm' : '8mm'};left:0;right:0;text-align:center;font-size:11px;color:#355777}`;
+    const hdr = `<div class="hd"><div class="r">${P.logoR && safeU(P.logoR) ? `<img src="${esc(safeU(P.logoR))}" alt="">` : ''}</div><div class="mid">${(P.hdr || []).map(x => esc(x)).join('<br>')}</div><div class="l">${P.logo ? `<img src="${abs('assets/logo.svg')}" alt="شعار المدرسة">` : ''}</div></div>`;
+    const fit = `<script>(function(){function f(){var p=document.querySelector('.pg'),n=p&&p.querySelector('.in');if(!n)return;n.style.transform='';n.style.width='';var c=getComputedStyle(p),a=p.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom),h=n.offsetHeight;if(h>a){var z=Math.max(.5,a/h*.99);n.style.transformOrigin='top right';n.style.transform='scale('+z+')';n.style.width=(100/z)+'%';}}addEventListener('load',f);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(f);})();<\/script>`;
+    const html = `<div class="pg">${P.deco ? '<i class="dc a"></i><i class="dc b"></i><i class="dc c"></i><i class="dc d"></i>' : ''}<div class="in">${hdr}<h1>${esc(title)}</h1>${P.sub ? `<div class="sub">${esc(P.sub)}</div>` : ''}${X.t ? `<div class="sem">${esc(AR(X.t))}</div>` : ''}
+      <table><thead><tr><th>اليوم</th>${P.hij || P.greg ? '<th>التاريخ</th>' : ''}<th>المادة</th><th>المقرر الدراسي</th></tr></thead><tbody>${rowsH}</tbody></table>
+      ${(X.n || []).length ? `<div class="nt"><b>${esc(P.ntitle || 'ملاحظات هامة')}</b><ul>${X.n.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}${P.extra ? `<div class="ex">${esc(P.extra)}</div>` : ''}
+      ${(P.signs || []).length ? `<div class="sg">${P.signs.map(([a, b]) => `<div>${esc(a)}<br>${esc(b)}</div>`).join('')}</div>` : ''}</div>${P.foot ? `<div class="ft">${esc(P.foot)}</div>` : ''}</div>${fit}`;
+    return { css, html, title, land };
+  }
+  function xsPrint(it) {
+    const d = xsDoc(it), w = window.open('', '_blank'); if (!w) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>${d.css}</style></head><body>${d.html}</body></html>`); w.document.close();
+    const go = () => { try { w.focus(); w.print(); } catch (_) { } }; const imgs = [...w.document.images]; let n = imgs.length; if (!n) return setTimeout(go, 400);
+    const one = () => { if (--n <= 0) setTimeout(go, 300); }; imgs.forEach(i => i.complete ? one() : (i.onload = i.onerror = one)); setTimeout(go, 3500);
+  }
   // يجمع بنود الموسوعة المتتالية في شبكة بطاقات ويعرض البقية بالشكل المعتاد
-  function listHtml(arr, cfg, n0) { let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
+  function listHtml(arr, cfg, n0) { arr = arr.filter(i => i.cat === 'xs' && (i.opts || {}).xs).concat(arr.filter(i => i.cat === 'enc'), arr.filter(i => !(i.cat === 'xs' && (i.opts || {}).xs) && i.cat !== 'enc')); let n = n0 || 0, out = '', buf = []; const fl = () => { if (buf.length) { out += `<div class="pi-enc">${buf.join('')}</div>`; buf = []; } };
     arr.forEach(it => { if (it.cat === 'xs' && ((it.opts || {}).xs)) { fl(); out += xsCard(it); } else if (it.cat === 'enc') buf.push(encCard(it)); else { fl(); out += itemHtml(it, cfg, n++ < (+cfg.openN || 0)); } }); fl(); return out; }
   function itemHtml(it, cfg, open) {
     const c = catOf(cfg, it.cat), att = it.att || [];
@@ -215,6 +250,7 @@
     }).join('')}`;
   }
   async function printItem(it, cfg, mode) {
+    if (it.cat === 'xs' && (it.opts || {}).xs) return xsPrint(it);
     cfg = cfgOf(cfg); const c = catOf(cfg, it.cat), withAns = mode === '1';
     const css = `<style>${CSS}.pi-q{break-inside:avoid}.pi-opt{border:1px solid #D5E1F0}.xs-t{width:100%;border-collapse:collapse}.xs-t th{background:#082B5A;color:#fff;padding:7px}.xs-t td{border:1px solid #9DB6D3;padding:6px 8px;text-align:center;line-height:1.7}.xs-t tr:nth-child(odd) td{background:#EAF3FB}.xs-t tr{break-inside:avoid}</style>`;
     const title = it.title + (withAns ? ' — بالإجابات' : ''), sub = [c.n, it.subject, it.week ? 'الأسبوع ' + it.week : ''].filter(Boolean).join(' · ');
@@ -234,5 +270,5 @@
     root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => { const d = document.createElement('div'); d.className = 'pi-lb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'عرض الصورة'); d.innerHTML = `<img src="${esc(im.dataset.lb)}" alt=""><button type="button" aria-label="إغلاق">×</button>`; const x = () => { d.remove(); removeEventListener('keydown', k); im.focus(); }, k = e => { if (e.key === 'Escape') x(); }; d.onclick = e => { if (e.target === d || e.target.tagName === 'BUTTON') x(); }; addEventListener('keydown', k); document.body.appendChild(d); d.querySelector('button').focus(); });
     root.querySelectorAll('[data-pp]').forEach(b => b.onclick = async () => { const it = items.find(x => x.id === b.closest('[data-pi]').dataset.pi); if (!it) return; b.disabled = true; try { await printItem(it, cfg, b.dataset.pp); } catch (e) { } finally { b.disabled = false; } });
   }
-  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss, xsCard };
+  window.DinaItems = { DEF, cfgOf, catOf, html, bind, printItem, keyOf, injectCss, xsCard, xsDoc, xsPr, XDEF, XTH };
 })();

@@ -34,6 +34,7 @@
   const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
   const gradeFromItem = it => GR.find(g => ((it.opts || {}).xk || '') === g.g);
 
+  A.xsData = () => GR.map(g => ({ g: g.g, title: titleOf(g), X: mk(g) }));
   A.I.xsch = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h3M8 17.5h6"/></svg>';
   if (A.NAV && !A.NAV.some(n => n[0] === 'xsch')) { const i = A.NAV.findIndex(n => n[0] === 'enc'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['xsch', 'جداول الاختبارات', () => can()]); }
   if (!document.getElementById('xsch-css')) { const s = document.createElement('style'); s.id = 'xsch-css'; s.textContent = `
@@ -41,7 +42,7 @@
     .xs-g button[aria-pressed="true"]{background:#082B5A;border-color:#082B5A;color:#fff}.xs-g button:focus-visible,.xs-bar button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
     .xs-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}.xs-bar button{min-height:42px;border:0;border-radius:10px;padding:0 16px;font:inherit;font-weight:800;cursor:pointer;background:#EAF2FB;color:#082B5A}
     .xs-bar button.dg{background:#FDECEA;color:#B3261E}.xs-row{display:grid;grid-template-columns:130px 1fr 1fr 1.6fr 36px;gap:6px;align-items:start;margin-bottom:8px;padding:8px;border:1px solid #DCE7F3;border-radius:12px;background:#F7FAFD}
-    .xs-row .in{min-width:0}.xs-row textarea.in{min-height:64px}@media (max-width:760px){.xs-row{grid-template-columns:1fr 1fr}.xs-row textarea.in{grid-column:1/-1}}`; document.head.appendChild(s); }
+    .xd{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.xd-f{max-height:68vh;overflow:auto;padding:2px 4px}.xd-r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.xd-c{display:grid;gap:6px;margin:8px 0}.xd-w{position:relative;overflow:hidden;border:1px solid #CFE0F2;border-radius:10px;background:#EEF3F9}@media (max-width:860px){.xd{grid-template-columns:1fr}}.xs-row .in{min-width:0}.xs-row textarea.in{min-height:64px}@media (max-width:760px){.xs-row{grid-template-columns:1fr 1fr}.xs-row textarea.in{grid-column:1/-1}}`; document.head.appendChild(s); }
 
   V.xsch = async function (root) {
     if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
@@ -53,7 +54,7 @@
       <button class="btn" id="xImp">📥 استيراد الجداول من الملفات</button></div>
       <div class="xs-g" role="group" aria-label="الصف">${GR.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
       ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — يُحفظ الجدول لكنه لن يظهر لأحد حتى تُضاف الفصول.</div>`}
-      ${it ? `<div class="xs-bar"><button id="xEd">✎ تعديل الجدول</button><button id="xVi">${it.status === 'published' ? '🙈 إخفاء عن أولياء الأمور' : '👁 إظهار لأولياء الأمور'}</button><button id="xPr">🖨 طباعة</button><button class="dg" id="xDl" aria-label="حذف جدول ${esc(G.g)}">🗑 حذف</button></div>
+      ${it ? `<div class="xs-bar"><button id="xEd">✎ تعديل الجدول</button><button id="xVi">${it.status === 'published' ? '🙈 إخفاء عن أولياء الأمور' : '👁 إظهار لأولياء الأمور'}</button><button id="xDs">🎨 تصميم الطباعة</button><button id="xPr">🖨 معاينة الطباعة</button><button class="dg" id="xDl" aria-label="حذف جدول ${esc(G.g)}">🗑 حذف</button></div>
         ${it.status === 'published' ? '' : '<div class="lj-left n" style="margin-bottom:8px">هذا الجدول مخفي حالياً عن أولياء الأمور.</div>'}${DI.xsCard(it, { preview: true })}`
         : `<div class="lj-left" style="margin:10px 0">لا يوجد جدول لهذا الصف بعد.</div><div class="xs-bar"><button id="xNew">+ إنشاء جدول لهذا الصف من النموذج</button></div>`}`;
     const re = () => V.xsch(root);
@@ -71,6 +72,39 @@
     $('#xPr', root).onclick = () => DI.printItem(it, null, '0');
     $('#xVi', root).onclick = ev => A.run(ev.currentTarget, async () => { await api.upd('parent_items', it.id, { status: it.status === 'published' ? 'hidden' : 'published' }); re(); });
     $('#xDl', root).onclick = async () => { if (!(await A.confirmBox(`حذف جدول «${esc(G.g)}» نهائياً؟ يمكنك إعادة استيراده لاحقاً.`, 'حذف', true))) return; await api.del('parent_items', it.id); re(); };
+    $('#xDs', root).onclick = () => {
+      const X0 = (it.opts || {}).xs || mk(G), D0 = DI.xsPr({ opts: { xs: X0 } }); const P = JSON.parse(JSON.stringify(D0)); const th = DI.XTH;
+      const m = A.modal(`<h3>تصميم طباعة جدول ${esc(G.g)}</h3><p class="small muted" style="margin:0 0 8px">ما تحدده هنا هو ما يطبعه ولي الأمر بالضبط من زر «طباعة الجدول».</p>
+        <div class="xd"><div class="xd-f">
+          <div class="field"><label for="dH">الترويسة (سطر لكل بند)</label><textarea class="in" id="dH" rows="4">${esc((P.hdr || []).join('\n'))}</textarea></div>
+          <div class="field"><label for="dT">العنوان (اتركه فارغاً للعنوان التلقائي)</label><input class="in" id="dT" value="${esc(P.title || '')}" placeholder="جدول اختبارات الفترة الثانية (${esc(G.g)})"></div>
+          <div class="field"><label for="dS">سطر فرعي (اختياري)</label><input class="in" id="dS" value="${esc(P.sub || '')}"></div>
+          <div class="xd-r"><div class="field"><label for="dTh">نمط الألوان</label><select class="in" id="dTh">${[['dina', 'دينا (كحلي/أزرق)'], ['sky', 'سماوي'], ['green', 'أخضر'], ['gray', 'رمادي (توفير حبر)']].map(([k, n]) => `<option value="${k}" ${P.theme === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+            <div class="field"><label for="dC">لون العنوان (اختياري)</label><input class="in" type="color" id="dC" value="${esc(P.col || th[P.theme || 'dina'][0])}"><label class="small"><input type="checkbox" id="dCn" ${P.col ? '' : 'checked'}> حسب النمط</label></div></div>
+          <div class="xd-r"><div class="field"><label for="dO">الورقة</label><select class="in" id="dO"><option value="p" ${P.orient !== 'l' ? 'selected' : ''}>طولي</option><option value="l" ${P.orient === 'l' ? 'selected' : ''}>عرضي</option></select></div>
+            <div class="field"><label for="dF">حجم الخط</label><select class="in" id="dF">${[[.9, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'كبير جداً']].map(([v, n]) => `<option value="${v}" ${+P.fs === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+          <div class="xd-c"><label><input type="checkbox" id="dL" ${P.logo ? 'checked' : ''}> شعار المدرسة</label><label><input type="checkbox" id="dHi" ${P.hij ? 'checked' : ''}> التاريخ الهجري</label><label><input type="checkbox" id="dGr" ${P.greg ? 'checked' : ''}> التاريخ الميلادي</label><label><input type="checkbox" id="dZ" ${P.zebra ? 'checked' : ''}> تلوين الصفوف بالتناوب</label><label><input type="checkbox" id="dDc" ${P.deco ? 'checked' : ''}> الزخارف الجانبية</label></div>
+          <div class="field"><label for="dLR">شعار ثانٍ على اليمين (رابط صورة، اختياري)</label><input class="in" id="dLR" dir="ltr" value="${esc(P.logoR || '')}" placeholder="https://…/logo.png"></div>
+          <div class="field"><label for="dNt">عنوان الملاحظات</label><input class="in" id="dNt" value="${esc(P.ntitle || '')}"></div>
+          <div class="field"><label for="dEx">نص إضافي أسفل الجدول (اختياري)</label><textarea class="in" id="dEx" rows="2">${esc(P.extra || '')}</textarea></div>
+          <div class="field"><label for="dSg">التوقيعات (سطر لكل توقيع: المسمى | الاسم)</label><textarea class="in" id="dSg" rows="3">${esc((P.signs || []).map(x => x.join(' | ')).join('\n'))}</textarea></div>
+          <div class="field"><label for="dFt">تذييل الصفحة (اختياري)</label><input class="in" id="dFt" value="${esc(P.foot || '')}"></div>
+          <label class="small" style="display:block;margin:6px 0"><input type="checkbox" id="dAll"> تطبيق هذا التصميم على جداول كل الصفوف</label>
+        </div><div class="xd-p"><div class="small muted" style="margin-bottom:4px">معاينة مباشرة</div><div class="xd-w" id="dW"><iframe id="dI" title="معاينة الطباعة"></iframe></div></div></div>
+        <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" id="dRs">استعادة الافتراضي</button><button class="btn ghost" id="dX">إلغاء</button><button class="btn ghost" id="dPv">🖨 تجربة الطباعة</button><button class="btn" id="dOk">حفظ التصميم</button></div>`, { cls: 'wide' });
+      const lines = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
+      const read = () => ({ hdr: lines('#dH'), title: $('#dT').value.trim(), sub: $('#dS').value.trim(), theme: $('#dTh').value, col: $('#dCn').checked ? '' : $('#dC').value, orient: $('#dO').value, fs: +$('#dF').value, logo: $('#dL').checked ? 1 : 0, hij: $('#dHi').checked ? 1 : 0, greg: $('#dGr').checked ? 1 : 0, zebra: $('#dZ').checked ? 1 : 0, deco: $('#dDc').checked ? 1 : 0, logoR: $('#dLR').value.trim(), ntitle: $('#dNt').value.trim(), extra: $('#dEx').value.trim(), foot: $('#dFt').value.trim(), signs: lines('#dSg').map(x => { const j = x.indexOf('|'); return j < 0 ? [x, ''] : [x.slice(0, j).trim(), x.slice(j + 1).trim()]; }) });
+      const prev = () => { const d = DI.xsDoc({ ...it, opts: { ...(it.opts || {}), xs: X0 } }, read()), f = $('#dI'), w = d.land ? 1123 : 794, h = d.land ? 794 : 1123, box = $('#dW'), sc = Math.min(1, (box.clientWidth || 360) / w);
+        box.style.height = Math.round(h * sc) + 'px'; f.style.cssText = `width:${w}px;height:${h}px;transform:scale(${sc});transform-origin:top right;border:0;background:#fff;position:absolute;right:0;top:0`; f.srcdoc = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${esc(location.href)}"><style>${d.css}</style></head><body>${d.html}</body></html>`; };
+      let tm; const sch = () => { clearTimeout(tm); tm = setTimeout(prev, 250); };
+      $$('.xd input,.xd textarea,.xd select').forEach(e => { e.oninput = sch; e.onchange = sch; }); $('#dC').oninput = () => { $('#dCn').checked = false; sch(); }; prev();
+      $('#dX').onclick = () => m.close();
+      $('#dRs').onclick = async () => { const x = JSON.parse(JSON.stringify(it.opts || {})); (x.xs || (x.xs = mk(G))).pr = {}; try { await api.upd('parent_items', it.id, { opts: x }); m.close(); A.toast('أُعيد التصميم الافتراضي', 'ok'); re(); } catch (e) { A.toast('تعذّر الحفظ', 'err'); } };
+      $('#dPv').onclick = () => DI.printItem({ ...it, opts: { ...(it.opts || {}), xs: { ...X0, pr: read() } } }, null, '0');
+      $('#dOk').onclick = ev => A.run(ev.currentTarget, async () => { const pr = read(); if (!pr.hdr.length && !pr.logo) throw new Error('أضف ترويسة أو فعّل الشعار');
+        const targets = $('#dAll').checked ? items.concat((await api.list('parent_items', { school_id: S.school.id, cat: 'xs' })).filter(x => !items.some(y => y.id === x.id))) : [it];
+        for (const t of targets) { const o = { ...(t.opts || {}) }; o.xs = { ...(o.xs || mk(gradeFromItem(t) || G)), pr: t === it ? pr : { ...pr } }; await api.upd('parent_items', t.id, { opts: o }); }
+        m.close(); A.toast('حُفظ تصميم الطباعة' + (targets.length > 1 ? ' لكل الصفوف' : ''), 'ok'); re(); }); };
     $('#xEd', root).onclick = () => {
       const X = JSON.parse(JSON.stringify((it.opts || {}).xs || mk(G))); X.rows = X.rows || []; X.n = X.n || [];
       const dayOf = iso => { try { return ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(iso + 'T12:00:00').getDay()]; } catch (_) { return ''; } };

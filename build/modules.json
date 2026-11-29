@@ -95,6 +95,7 @@
     {"src": "src/supervision/myforms.js", "about": "نماذجي V.myforms: نماذج المستخدم من الصفر أو نص أو ملف (تحويل ذكي A.textToTpl) بهوية المدرسة، تعبئة وحفظ وترتيب ومجلدات ومشاركة (sql/097)"},
     {"src": "src/supervision/visits.js", "about": "الزيارات الصفية V.visits: اختيار الفصل ← الحصة الجارية من الجدول الزمني وبياناتها من الخطة الأسبوعية والتحضير (قابلة للتعديل)، نوع الزيارة، نموذج أو أكثر مدمجة مع تخصيص العناصر وبند السير في المنهج، استمارة form_tasks (mode=sign, visit) يوقّعها المعلم، التقارير والتغطية، التكامل مع أداة الإشراف، الإعدادات ورموز QR للفصول (sql/108) — مفتاح visits"},
     {"src": "src/core/teacher-features.js", "about": "التحكم في الميزات الجديدة داخل حسابات المعلمين (للمالك) — schools.settings.tfeat ويقرؤه A.tfeat"},
+    {"src": "src/schedule/rooms.js", "about": "القاعات الدائمة للتعليم عن بعد V.myroom + A.roomFor/A.setRoom: رابط Meet/Zoom ثابت لكل معلم (staff.room_url) ولكل فصل وعام (schools.settings.rooms) يملأ روابط الحصص الفارغة، بخطوات مبسطة للمعلم"},
     {"src": "src/assess/live-poll.js", "about": "السؤال اللحظي V.poll + A.livePoll (مثل ClassPoint): رمز/QR للطلاب على poll.html، نتائج لحظية، إدراج النتائج في السبورة (sql/098)"},
     {"src": "src/assess/slides.js", "about": "العروض التقديمية V.slides: من بنك الأسئلة أو نص/ملف، ست هويات مشتقة من دينا، محرر، عرض بملء الشاشة مع السؤال اللحظي، تصدير PowerPoint (vendor/pptxgen) وPDF (sql/098 decks)"},
     {"src": "scales.js", "about": "تعريف مقاييس البوصلة DinaScales (مشترك مع scale.html)"},

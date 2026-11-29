@@ -33,7 +33,7 @@
 | 25 | `src/schedule/tt-engine.js` | — | 34 | محرك الجداول الموحّد DinaTT: قيود إلزامية وتفضيلية بمستوى ووزن، مشتركة ومتوازية، سعة القاعات، توليد جزئي، بدائل التعديل وأثره | — | — |
 | 26 | `src/schedule/distribution.js` | app15.js | 103 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan |
 | 27 | `omr.js` | — | 33 | محرك ورقة التظليل والقراءة الآلية | — | — |
-| 28 | `src/assess/paper-exams.js` | app16.js | 127 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | — |
+| 28 | `src/assess/paper-exams.js` | app16.js | 131 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | — |
 | 29 | `lijan3d.js` | — | 18 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
 | 30 | `src/assess/exam-plan-pro.js` | — | 32 | جدول الاختبارات النهائية (مادة من مواد المدرسة، منتقي صفوف، استثناء التقويم التكويني، ربط باختبار ورقي)، توزيع الملاحظين العادل مع استبعاد معلم المادة والاحتياط، كشوف الاستلام والتسليم وجدول لكل مرحلة ومجمّع — يخدم V.lijan بلا ترحيل | — | — |
 | 31 | `src/assess/committees-pro.js` | — | 84 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
@@ -96,7 +96,7 @@
 | 88 | `src/attendance/hr.js` | — | 33 | الموارد البشرية V.hr: حضور الموظفين بالموقع ورمز QR المتغير والرصد اليدوي، السجل والتصدير، المساءلات، الإعدادات، وربط الغياب بتأمين الحصص وعدم احتساب واجب الغائب (sql/096) | home hr | dropAbsent |
 | 89 | `src/supervision/myforms.js` | — | 30 | نماذجي V.myforms: نماذج المستخدم من الصفر أو نص أو ملف (تحويل ذكي A.textToTpl) بهوية المدرسة، تعبئة وحفظ وترتيب ومجلدات ومشاركة (sql/097) | myforms | textToTpl |
 | 90 | `src/supervision/visits.js` | — | 106 | الزيارات الصفية V.visits: اختيار الفصل ← الحصة الجارية من الجدول الزمني وبياناتها من الخطة الأسبوعية والتحضير (قابلة للتعديل)، نوع الزيارة، نموذج أو أكثر مدمجة مع تخصيص العناصر وبند السير في المنهج، استمارة form_tasks (mode=sign, visit) يوقّعها المعلم، التقارير والتغطية، التكامل مع أداة الإشراف، الإعدادات ورموز QR للفصول (sql/108) — مفتاح visits | visits | _visits visitBanner |
-| 91 | `src/core/teacher-features.js` | — | 25 | التحكم في الميزات الجديدة داخل حسابات المعلمين (للمالك) — schools.settings.tfeat ويقرؤه A.tfeat | tui | TFEAT |
+| 91 | `src/core/teacher-features.js` | — | 26 | التحكم في الميزات الجديدة داخل حسابات المعلمين (للمالك) — schools.settings.tfeat ويقرؤه A.tfeat | tui | TFEAT |
 | 92 | `src/assess/live-poll.js` | — | 23 | السؤال اللحظي V.poll + A.livePoll (مثل ClassPoint): رمز/QR للطلاب على poll.html، نتائج لحظية، إدراج النتائج في السبورة (sql/098) | poll | livePoll livePollStart |
 | 93 | `src/assess/slides.js` | — | 34 | العروض التقديمية V.slides: من بنك الأسئلة أو نص/ملف، ست هويات مشتقة من دينا، محرر، عرض بملء الشاشة مع السؤال اللحظي، تصدير PowerPoint (vendor/pptxgen) وPDF (sql/098 decks) | slides | presentDeck slideHTML textToSlides |
 | 94 | `scales.js` | — | 65 | تعريف مقاييس البوصلة DinaScales (مشترك مع scale.html) | — | — |

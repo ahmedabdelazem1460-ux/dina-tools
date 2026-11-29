@@ -5539,6 +5539,100 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
 })();
 }catch(e){console.error('[dina] src/plan/encyclopedia.js',e)}
 
+/* ==== src/core/ingest.js ==== */
+;try{
+/* منصة دينا — «قارئ الملفات» A.ingest: مهارة مدمجة لتحويل ملف مرفوع (PDF نصي/مصوّر، صورة، Excel) إلى بيانات منظّمة بمراجعة قبل الاعتماد.
+   الطبقات: (1) تحميل الملف وتحويل صفحاته إلى لوحات؛ (2) اكتشاف هندسة الجدول (الأعمدة/الصفوف) من الخطوط البيضاء؛ (3) تقطيع الخلايا إلى أسطر ومكوّنات؛
+   (4) قراءة الكلمات بـ Tesseract العربي محلياً (vendor/tess)؛ (5) قارئ أرقام خاص (أقرب جار) يتعلم من قوالب المدرسة assets/digits-ar.json لأن OCR العادي يخطئ في الأرقام الهندية المزخرفة؛
+   (6) سجل المحلّلات A.ingest.register(key,{label,accept,parse,review,commit}) ليُبنى عليه أي استيراد آخر.
+   كل المعالجة داخل المتصفح: لا رفع إلى خادم ولا استهلاك من الحد المجاني. */
+(function () {
+  const A = window.APP; if (!A) return; const I = A.ingest = A.ingest || {};
+  const jsCache = {}; const ld = u => jsCache[u] || (jsCache[u] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('تعذّر تحميل ' + u)); document.head.appendChild(s); }));
+  const reg = I.reg = I.reg || {};
+  I.register = (key, def) => { reg[key] = def; return def; };
+  const toWest = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+
+  // ===== ١) تحميل الملفات =====
+  I.pdfjs = async () => { if (!window.pdfjsLib) { await ld('vendor/pdf.min.js'); } pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; return pdfjsLib; };
+  // يعيد {kind, pages:[{n, canvas, items:[{x,y,str}] (y من الأعلى بالبكسل)}], name}
+  I.load = async (file, S) => {
+    S = S || 3; const name = file.name || ''; const ext = (name.split('.').pop() || '').toLowerCase(); const buf = await file.arrayBuffer();
+    if (ext === 'pdf' || file.type === 'application/pdf') { const lib = await I.pdfjs(), doc = await lib.getDocument({ data: buf }).promise, pages = [];
+      for (let n = 1; n <= doc.numPages; n++) { const pg = await doc.getPage(n), vp = pg.getViewport({ scale: S }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        const tc = await pg.getTextContent(); pages.push({ n, canvas: cv, items: tc.items.filter(i => i.str && i.str.trim()).map(i => ({ x: i.transform[4] * S, y: cv.height - i.transform[5] * S, str: i.str })) }); }
+      return { kind: 'pdf', name, pages }; }
+    if (/^(png|jpe?g|webp|bmp)$/.test(ext) || /^image\//.test(file.type)) { const url = URL.createObjectURL(new Blob([buf], { type: file.type || 'image/png' })); const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('تعذّر فتح الصورة')); i.src = url; });
+      const k = Math.min(1, 2600 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); return { kind: 'image', name, pages: [{ n: 1, canvas: cv, items: [] }] }; }
+    if (/^(xlsx|xls|csv)$/.test(ext)) { if (!window.XLSX) await ld('vendor/xlsx.full.min.js'); const wb = XLSX.read(buf, { type: 'array' }); return { kind: 'sheet', name, sheets: wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }) })), pages: [] }; }
+    throw new Error('نوع الملف غير مدعوم (المتاح: PDF أو صورة أو Excel)');
+  };
+
+  // ===== ٢) هندسة الجدول: أعمدة وصفوف من الخطوط البيضاء =====
+  // يفترض جدولاً برأس داكن (كحلي) وخلايا ملوّنة تفصلها خطوط بيضاء — يُرجع {hy:[y0,y1], cols:[x…], rows:[[y0,y1]…]} أو null
+  I.geom = cv => {
+    const W = cv.width, H = cv.height, cx = cv.getContext('2d'), id = cx.getImageData(0, 0, W, H).data, px = (x, y) => (y * W + x) * 4;
+    const dark = (x, y) => { const i = px(x, y), r = id[i], g = id[i + 1], b = id[i + 2]; return r < 60 && g < 100 && b < 150 && b > 40 && b > r + 15; }, wh = (x, y) => { const i = px(x, y); return id[i] > 215 && id[i + 1] > 215 && id[i + 2] > 215; };
+    let hy0 = -1, hy1 = -1; for (let y = Math.round(H * .08); y < H * .6; y++) { let c = 0, t = 0; for (let x = Math.round(W * .05); x < W * .95; x += 3) { t++; if (dark(x, y)) c++; } if (c / t > .6) { if (hy0 < 0) hy0 = y; hy1 = y; } else if (hy0 >= 0 && y - hy1 > 5) break; }
+    if (hy0 < 0 || hy1 - hy0 < 12) return null;
+    const x0 = Math.round(W * .03), sx = []; for (let x = x0; x < W * .99; x++) { let c = 0, t = 0; for (let y = hy0 + 3; y < hy1 - 3; y += 2) { t++; if (wh(x, y)) c++; } sx.push(c / t >= .92 ? 1 : 0); }
+    const cols = []; let rs = -1; sx.forEach((v, i) => { if (v && rs < 0) rs = i; if (!v && rs >= 0) { cols.push(x0 + Math.round((rs + i - 1) / 2)); rs = -1; } });
+    if (cols.length < 3) return null; const dx0 = cols[cols.length - 2] + 8, dx1 = cols[cols.length - 1] - 8, rows = []; let st = -1;
+    for (let y = hy1 + 4; y < H * .97; y++) { let c = 0, t = 0; for (let x = dx0; x < dx1; x += 2) { t++; if (wh(x, y)) c++; } const w = t && c / t > .9; if (!w && st < 0) st = y; if (w && st >= 0) { if (y - st > 25) rows.push([st, y]); st = -1; } }
+    return { hy: [hy0, hy1], cols, rows };
+  };
+  // هل الصف مدمج (لا فاصل عمودي مرئي عند x)؟
+  I.mergedAt = (cv, x, y0, y1) => { const cx = cv.getContext('2d'); let c = 0, t = 0; const d = cx.getImageData(x - 1, y0 + 6, 3, Math.max(4, y1 - y0 - 12)).data; for (let i = 0; i < d.length; i += 12) { t++; if (d[i] > 215 && d[i + 1] > 215 && d[i + 2] > 215) c++; } return t ? c / t < .5 : false; };
+
+  // يقسّم مكوّنات سطر إلى k مجموعات (كلمات) بأكبر k-1 فجوة أفقية. يُرجع المجموعات من اليمين إلى اليسار
+  I.groups = (cell, l, k) => { const cs = cell.comps.filter(c => { const cy = (c.y0 + c.y1) / 2; return cy >= l[0] - 2 && cy <= l[1] + 2 && c.a >= 4 && !((c.x1 - c.x0 + 1) >= 1.6 * (c.y1 - c.y0 + 1) && (c.y1 - c.y0 + 1) <= .28 * (l[1] - l[0] + 1)); }).sort((a, b) => a.x0 - b.x0); if (!cs.length) return []; const cl = [{ x0: cs[0].x0, x1: cs[0].x1, cs: [cs[0]] }];
+    for (let i = 1; i < cs.length; i++) { const c = cs[i], t = cl[cl.length - 1]; if (c.x0 <= t.x1 + 1) { t.x1 = Math.max(t.x1, c.x1); t.cs.push(c); } else cl.push({ x0: c.x0, x1: c.x1, cs: [c] }); }
+    const gaps = cl.slice(1).map((c, i) => ({ i, g: c.x0 - cl[i].x1 })).sort((a, b) => b.g - a.g).slice(0, Math.max(0, k - 1)).map(x => x.i).sort((a, b) => a - b); const out = []; let st = 0; gaps.concat([cl.length - 1]).forEach(e => { const part = cl.slice(st, e + 1); out.push({ x0: part[0].x0, x1: part[part.length - 1].x1, cs: part.flatMap(p => p.cs) }); st = e + 1; }); return out.reverse(); };
+
+  // ===== ٣) خلية → حبر → مكوّنات → أسطر =====
+  I.cell = (cv, x0, y0, x1, y1, thr) => {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); const w = Math.min(cv.width, Math.round(x1)) - x0, h = Math.min(cv.height, Math.round(y1)) - y0; if (w < 4 || h < 4) return { w: 0, h: 0, comps: [], lines: [], ink: new Uint8Array(0) };
+    const d = cv.getContext('2d').getImageData(x0, y0, w, h).data, ink = new Uint8Array(w * h); thr = thr || 105; for (let i = 0; i < w * h; i++) ink[i] = (.299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]) < thr ? 1 : 0;
+    const lab = new Int32Array(w * h), comps = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!ink[y * w + x] || lab[y * w + x]) continue; const id2 = comps.length + 1, st = [x, y]; lab[y * w + x] = id2; let a = 0, bx0 = x, bx1 = x, by0 = y, by1 = y;
+      while (st.length) { const cy = st.pop(), cx2 = st.pop(); a++; if (cx2 < bx0) bx0 = cx2; if (cx2 > bx1) bx1 = cx2; if (cy < by0) by0 = cy; if (cy > by1) by1 = cy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = cx2 + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && ink[ny * w + nx] && !lab[ny * w + nx]) { lab[ny * w + nx] = id2; st.push(nx, ny); } } }
+      comps.push({ x0: bx0, x1: bx1, y0: by0, y1: by1, a, id: id2 }); }
+    const prof = new Int32Array(h); comps.forEach(c => { for (let y = c.y0; y <= c.y1; y++) prof[y]++; }); const lines = []; let ls = -1, gap = 0;
+    for (let y = 0; y <= h; y++) { const on = y < h && prof[y] > 0; if (on) { if (ls < 0) ls = y; gap = 0; } else if (ls >= 0) { gap++; if (gap > Math.max(5, Math.round(h / 40)) || y === h) { lines.push([ls, y - gap]); ls = -1; gap = 0; } } }
+    return { w, h, ink, comps, lines: lines.filter(l => l[1] - l[0] >= 8), x0, y0 };
+  };
+  // صورة (canvas) لسطر من خلية، حبر أسود على أبيض مع هامش
+  I.lineCanvas = (cell, l, pad) => { pad = pad || 8; const c = document.createElement('canvas'); c.width = cell.w + 2 * pad; c.height = l[1] - l[0] + 1 + 2 * pad; const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); const id = cx.createImageData(cell.w, l[1] - l[0] + 1);
+    for (let y = 0; y < id.height; y++) for (let x = 0; x < cell.w; x++) { const v = cell.ink[(l[0] + y) * cell.w + x] ? 0 : 255, i = (y * cell.w + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } cx.putImageData(id, pad, pad); return c; };
+
+  // ===== ٤) OCR =====
+  const W = {}; I.ocr = async (lang, psm) => { const k = lang; if (!W[k]) { if (!window.Tesseract) await ld('vendor/tess/tesseract.min.js'); const b = new URL('vendor/tess/', location.href).href; W[k] = Tesseract.createWorker(lang.split('+'), 1, { workerPath: b + 'worker.min.js', corePath: b, langPath: b + 'lang', gzip: true }).then(async w => { w._psm = null; return w; }); } const w = await W[k]; if (psm && w._psm !== psm) { await w.setParameters({ tessedit_pageseg_mode: String(psm) }); w._psm = psm; } return w; };
+  I.read = async (cv, lang, psm) => { const w = await I.ocr(lang || 'ara', psm || 7); const r = (await w.recognize(cv)).data || {}; return { text: (r.text || '').replace(/[‎‏]/g, '').replace(/\s+/g, ' ').trim(), conf: r.confidence || 0, words: (r.words || []).map(x => ({ t: x.text, b: x.bbox, c: x.confidence })).sort((a, b) => b.b.x0 - a.b.x0) }; };
+  I.terminate = async () => { for (const k in W) { try { (await W[k]).terminate(); } catch (_) { } delete W[k]; } };
+
+  // ===== ٥) أقرب نص من قاموس (مسافة تحرير) =====
+  const norm = s => String(s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^ء-يa-zA-Z0-9]/g, '');
+  const lev = (a, b) => { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; };
+  I.norm = norm;
+  I.nearest = (text, dict) => { const t = norm(text); if (!t) return { v: '', s: 0 }; let best = null, bs = 0; dict.forEach(d => { const n = norm(d), s = 1 - lev(t, n) / Math.max(t.length, n.length, 1); if (s > bs) { bs = s; best = d; } }); return { v: best || '', s: bs }; };
+
+  // ===== ٦) قارئ الأرقام الهندية: أقرب جار على قوالب مدرّبة =====
+  const D = I.digits = { tpl: [], loaded: false, N: 12, M: 16 };
+  D.bits = (cell, c, lineH) => { const N = D.N, M = D.M, cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1, out = []; for (let yy = 0; yy < M; yy++) for (let xx = 0; xx < N; xx++) { const sx0 = c.x0 + Math.floor(xx * cw / N), sx1 = c.x0 + Math.max(Math.floor((xx + 1) * cw / N), Math.floor(xx * cw / N) + 1), sy0 = c.y0 + Math.floor(yy * ch / M), sy1 = c.y0 + Math.max(Math.floor((yy + 1) * ch / M), Math.floor(yy * ch / M) + 1); let a = 0, t = 0; for (let y = sy0; y < sy1; y++) for (let x = sx0; x < sx1; x++) { t++; a += cell.ink[y * cell.w + x]; } out.push(a / t); }
+    lineH = lineH || ch; out.push(Math.min(1.5, cw / lineH) * 4, Math.min(1.5, ch / lineH) * 4); return out; };
+  D.load = async () => { if (D.loaded) return D.tpl.length; D.loaded = true; try { const r = await fetch('assets/digits-ar.json'); if (r.ok) { const j = await r.json(); D.tpl = (j.t || []).map(([d, hex]) => ({ d, v: D.unpack(hex) })); } } catch (_) { } return D.tpl.length; };
+  D.pack = v => v.map(x => Math.max(0, Math.min(15, Math.round(x * 15))).toString(16)).join(''); D.unpack = h => h.split('').map(c => parseInt(c, 16) / 15);
+  D.classify = bits => { let b1 = 1e9, d1 = '', b2 = 1e9; const bd = {}; D.tpl.forEach(t => { let s = 0; for (let i = 0; i < bits.length; i++) { const e = bits[i] - (t.v[i] || 0); s += e * e; if (s > b1 * 4 && s > 1e8) break; } if (s < (bd[t.d] ?? 1e9)) bd[t.d] = s; }); const arr = Object.entries(bd).sort((a, b) => a[1] - b[1]); if (!arr.length) return { d: '?', c: 0 }; b1 = arr[0][1]; b2 = arr[1] ? arr[1][1] : b1 * 3; return { d: arr[0][0], c: Math.max(0, Math.min(1, (b2 - b1) / (b2 + 1e-6))), dist: b1 }; };
+  // يقرأ رقماً من مكوّنات داخل صندوق كلمة: يُرجع {text, conf, n}
+  D.readNumber = (cell, comps, lineH) => { const cs = comps.slice().sort((a, b) => a.x0 - b.x0); if (!cs.length) return { text: '', conf: 0, n: 0 }; let conf = 1, txt = ''; cs.forEach(c => { const r = D.classify(D.bits(cell, c, lineH)); txt += r.d; conf = Math.min(conf, r.c); }); return { text: txt, conf, n: cs.length }; };
+
+  // ===== واجهة الاستيراد العامة: اختيار ملف → المحلّل المسجّل =====
+  I.pick = (accept, multiple) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept || '.pdf,image/*,.xlsx,.xls,.csv'; i.multiple = !!multiple; i.style.display = 'none'; document.body.appendChild(i); i.onchange = () => { const f = [...i.files]; i.remove(); ok(f); }; i.addEventListener('cancel', () => { i.remove(); ok([]); }); i.click(); });
+  I.run = async (key, files, ui) => { const d = reg[key]; if (!d) throw new Error('المحلّل غير مسجّل: ' + key); const prog = (ui && ui.prog) || (() => { }); const out = []; for (const f of files) { prog('قراءة الملف: ' + f.name); const doc = await I.load(f); out.push(...(await d.parse(doc, prog) || [])); } return out; };
+})();
+}catch(e){console.error('[dina] src/core/ingest.js',e)}
+
 /* ==== src/plan/exam-tables.js ==== */
 ;try{
 /* منصة دينا — «جداول اختبارات الفترة الثانية»: جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» وبوابة ولي الأمر.
@@ -5587,6 +5681,42 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     .xs-bar button.dg{background:#FDECEA;color:#B3261E}.xs-row{display:grid;grid-template-columns:130px 1fr 1fr 1.6fr 36px;gap:6px;align-items:start;margin-bottom:8px;padding:8px;border:1px solid #DCE7F3;border-radius:12px;background:#F7FAFD}
     .xd{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.xd-f{max-height:68vh;overflow:auto;padding:2px 4px}.xd-r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.xd-c{display:grid;gap:6px;margin:8px 0}.xd-w{position:relative;overflow:hidden;border:1px solid #CFE0F2;border-radius:10px;background:#EEF3F9}@media (max-width:860px){.xd{grid-template-columns:1fr}}.xs-row .in{min-width:0}.xs-row textarea.in{min-height:64px}@media (max-width:760px){.xs-row{grid-template-columns:1fr 1fr}.xs-row textarea.in{grid-column:1/-1}}`; document.head.appendChild(s); }
 
+  // ===== قراءة ملف الجدول آلياً (A.ingest) — مهارة مدمجة بمراجعة قبل الاعتماد =====
+  const HEADS = ['التوحيد', 'الحديث', 'الفقه', 'التفسير', 'كتاب الطالب', 'كتاب النشاط'];
+  const SUBJ = () => { const set = new Set(); GR.forEach(g => g.r.forEach(r => set.add(r.s))); (S.subjects || []).forEach(x => x.name && set.add(x.name)); return [...set]; };
+  const ORD = [['اول', 'الأول'], ['ثاني', 'الثاني'], ['ثالث', 'الثالث'], ['رابع', 'الرابع'], ['خامس', 'الخامس'], ['سادس', 'السادس']];
+  const gradeFromText = t => { const n = A.ingest.norm(t), i = n.indexOf('الصف'); const q = i >= 0 ? n.slice(i + 4) : n; const o = ORD.find(([k]) => q.includes(k)); const st = q.includes('متوسط') ? 'متوسط' : q.includes('ثانوي') ? 'ثانو' : q.includes('ابتدا') ? 'ابتدائ' : ''; let g0 = o && st ? GR.find(g => g.gw === o[1] && g.st === st) : null;
+    if (!g0) { const w = String(t).replace(/ى/g, 'ي').replace(/^[\s\S]*الصف/, '').replace(/[^\u0621-\u064A\s]/g, ' ').split(/\s+/).filter(x => x.length > 2); if (w.length >= 2) { const a1 = A.ingest.nearest(w[0], ORD.map(x => x[0])), a2 = A.ingest.nearest(w[1], ['ابتدائي', 'متوسط', 'ثانوي']); if (a1.s >= .3 && a2.s >= .5) { const ord2 = ORD.find(x => x[0] === a1.v), st2 = a2.v === 'ثانوي' ? 'ثانو' : a2.v === 'ابتدائي' ? 'ابتدائ' : 'متوسط'; g0 = GR.find(g => g.gw === ord2[1] && g.st === st2) || null; } } }
+    return g0; };
+  const wd = iso => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(iso + 'T12:00:00').getDay()];
+  const crop = (cv, x0, y0, x1, y1, maxW) => { const w = Math.max(4, Math.round(x1 - x0)), h = Math.max(4, Math.round(y1 - y0)), k = Math.min(1, (maxW || 420) / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .72); };
+  async function parseExam(doc, prog) {
+    const I = A.ingest, drafts = []; await I.digits.load(); const dict = SUBJ();
+    if (doc.kind === 'sheet') { for (const sh of doc.sheets) { const rows = sh.rows.filter(r => r.some(x => String(x).trim())); const hi = rows.findIndex(r => r.some(x => /المادة/.test(x))); if (hi < 0) continue; const h = rows[hi].map(x => I.norm(x)), ci = k => h.findIndex(x => x.includes(k)); const iD = ci('تاريخ'), iS = ci('ماده'), iC = ci('مقرر');
+        const g = gradeFromText('الصف ' + sh.name) || gradeFromText(String(rows[0].join(' ')));
+        const out = []; rows.slice(hi + 1).forEach(r => { const s = String(r[iS] || '').trim(); if (!s) return; const m = String(r[iD] || '').match(/(20\d\d)[-/](\d{1,2})[-/](\d{1,2})/), hm = String(r[iD] || '').match(/(14\d\d)\/(\d{1,2})\/(\d{1,2})/); const iso = m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : '';
+          const ab = /قدرات/.test(s); out.push({ s, g: iso, d: iso ? wd(iso) : '', h: hm ? `${hm[1]}/${+hm[2]}/${+hm[3]}` : '', ab: ab ? 1 : 0, p: ab ? [] : String(r[iC] || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const j = x.indexOf('|'); return j < 0 ? ['', x] : [x.slice(0, j).trim(), x.slice(j + 1).trim()]; }), flags: iso ? [] : ['date'] }); });
+        if (out.length) drafts.push({ file: doc.name, page: sh.name, grade: g ? g.g : '', rows: out, auto: false }); } return drafts; }
+    for (const pg of doc.pages) { prog(`الصفحة ${AR(pg.n)} من ${AR(doc.pages.length)}: تحليل الجدول`); const cv = pg.canvas, g = I.geom(cv); if (!g) { drafts.push({ file: doc.name, page: pg.n, grade: '', rows: [], err: 'لم أجد جدولاً بهذا الشكل في الصفحة' }); continue; }
+      let gtxt = ''; try { const hc = crop(cv, 0, cv.height * .08, cv.width, g.hy[0] - 6, 1800); const im = new Image(); await new Promise(r => { im.onload = r; im.src = hc; }); const c2 = document.createElement('canvas'); c2.width = im.width; c2.height = im.height; c2.getContext('2d').drawImage(im, 0, 0); gtxt = (await I.read(c2, 'ara', 6)).text; } catch (_) { }
+      const gr = gradeFromText(gtxt), rows = [], X = g.cols; let started = false;
+      for (let ri = 0; ri < g.rows.length; ri++) { const bd = g.rows[ri]; const inB = pg.items.filter(it => it.y >= bd[0] - 4 && it.y <= bd[1] + 4 && it.x >= X[2] && it.x <= X[3]).sort((a, b) => a.y - b.y || a.x - b.x); let dtxt = inB.map(i => i.str).join('');
+        if (!/20\d\d\/\d+\/\d+/.test(dtxt) && !pg.items.length) { try { const dc = I.cell(cv, X[2] + 4, bd[0] + 3, X[3] - 4, bd[1] - 3, 120); if (dc.w) { const lc = document.createElement('canvas'); lc.width = dc.w; lc.height = dc.h; lc.getContext('2d').drawImage(cv, dc.x0, dc.y0, dc.w, dc.h, 0, 0, dc.w, dc.h); dtxt = (await I.read(lc, 'eng', 6)).text; } } catch (_) { } }
+        const gm = dtxt.match(/(20\d\d)\/(\d{1,2})\/(\d{1,2})/), hm = dtxt.match(/(14\d\d)\/(\d{1,2})\/(\d{1,2})(?=20\d\d\/|\D|$)/); if (!gm) { if (started) break; continue; } started = true; prog(`الصفحة ${AR(pg.n)}: قراءة صف ${AR(rows.length + 1)}`);
+        const iso = `${gm[1]}-${String(gm[2]).padStart(2, '0')}-${String(gm[3]).padStart(2, '0')}`, row = { g: iso, d: wd(iso), h: hm ? `${hm[1]}/${+hm[2]}/${+hm[3]}` : '', s: '', p: [], ab: 0, flags: [], crop: crop(cv, X[0], bd[0], X[2], bd[1], 520) }; if (!hm) row.flags.push('hijri');
+        const merged = I.mergedAt(cv, X[1], bd[0], bd[1]);
+        if (merged) { const sc = I.cell(cv, X[0] + 6, bd[0] + 3, X[2] - 6, bd[1] - 3); let t = ''; if (sc.lines.length) { const l0 = [Math.min(...sc.lines.map(l => l[0])), Math.max(...sc.lines.map(l => l[1]))]; t = (await I.read(I.lineCanvas(sc, l0, 8), 'ara', 6)).text; } const nr = I.nearest(t, ['القدرات العامة (كمي – لفظي)']); row.ab = 1; row.s = 'القدرات العامة (كمي – لفظي)'; if (!/قدرات/.test(t) && nr.s < .45) row.flags.push('subj'); rows.push(row); continue; }
+        const sc = I.cell(cv, X[1] + 5, bd[0] + 3, X[2] - 5, bd[1] - 3); if (sc.lines.length) { const l0 = [Math.min(...sc.lines.map(l => l[0])), Math.max(...sc.lines.map(l => l[1]))], rd = await I.read(I.lineCanvas(sc, l0, 8), 'ara', 6), nr = I.nearest(rd.text, dict); row.s = nr.s >= .6 ? nr.v : rd.text; if (nr.s < .6) row.flags.push('subj'); } else row.flags.push('subj');
+        const cc = I.cell(cv, X[0] + 6, bd[0] + 3, X[1] - 6, bd[1] - 3), W = cc.w; let pend = '';
+        for (const l of cc.lines) { const lh = l[1] - l[0] + 1, cs = cc.comps.filter(c => (c.y0 + c.y1) / 2 >= l[0] - 2 && (c.y0 + c.y1) / 2 <= l[1] + 2), ext = cs.length ? Math.max(...cs.map(c => c.x1)) - Math.min(...cs.map(c => c.x0)) : 0;
+          if (ext / W > .5) { const gp = I.groups(cc, l, 6); let a = '', b = '', lf = false; if (gp.length === 6) { const ra = I.digits.readNumber(cc, gp[2].cs, lh), rb = I.digits.readNumber(cc, gp[5].cs, lh); a = ra.text; b = rb.text; if (ra.conf < .12 || rb.conf < .12 || a.includes('?') || b.includes('?')) lf = true; } else { lf = true; }
+            row.p.push([pend, `من صفحة ${a || '؟'} الى صفحة ${b || '؟'}`]); if (lf || (a && b && +a > +b)) row.flags.push('line' + (row.p.length - 1)); pend = ''; }
+          else { const rd = await I.read(I.lineCanvas(cc, l, 8), 'ara', 7), nr = I.nearest(rd.text, HEADS); pend = nr.s >= .6 ? nr.v : rd.text; if (nr.s < .6) row.flags.push('head'); } }
+        if (pend) row.p.push([pend, '']); rows.push(row); }
+      drafts.push({ file: doc.name, page: pg.n, grade: gr ? gr.g : '', gtxt, rows, auto: true }); }
+    return drafts; }
+  A.ingest && A.ingest.register('exam-tables', { label: 'جداول اختبارات الفترة', accept: '.pdf,image/*,.xlsx,.xls,.csv', parse: parseExam });
+
   V.xsch = async function (root) {
     if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
     let items = []; try { items = (await api.list('parent_items', { school_id: S.school.id, cat: 'xs' }, { order: 'sort' })).filter(x => !x.section_id || x.section_id === S.sectionId); } catch (e) { items = []; }
@@ -5594,7 +5724,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     const G = GR.find(g => g.g === sel), it = items.find(x => gradeFromItem(x) === G);
     const DI = window.DinaItems;
     root.innerHTML = `<div class="head"><div class="grow"><h2 style="margin:0">جداول اختبارات الفترة الثانية</h2><p class="sub" style="margin:2px 0 0">جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» — بلا رفع ملفات ولا استهلاك إضافي.</p></div>
-      <button class="btn" id="xImp">📥 استيراد الجداول من الملفات</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="xAuto">📤 رفع ملف الجدول (قراءة تلقائية)</button><button class="btn ghost" id="xImp">📥 استيراد الجداول من النموذج</button></div></div>
       <div class="xs-g" role="group" aria-label="الصف">${GR.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
       ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — يُحفظ الجدول لكنه لن يظهر لأحد حتى تُضاف الفصول.</div>`}
       ${it ? `<div class="xs-bar"><button id="xEd">✎ تعديل الجدول</button><button id="xVi">${it.status === 'published' ? '🙈 إخفاء عن أولياء الأمور' : '👁 إظهار لأولياء الأمور'}</button><button id="xDs">🎨 تصميم الطباعة</button><button id="xPr">🖨 معاينة الطباعة</button><button class="dg" id="xDl" aria-label="حذف جدول ${esc(G.g)}">🗑 حذف</button></div>
@@ -5610,6 +5740,51 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
       if (!(await A.confirmBox(`سيُضاف ${AR(rows.length)} جدولاً (جدول لكل صف) لأولياء الأمور في الصفوف الموجودة في هذا القسم، ولا يُحذف أو يُعدَّل أي شيء موجود. تأكد من مطابقة الجداول لقسمك قبل المتابعة.`, 'استيراد'))) return;
       await api.ins('parent_items', rows); A.toast(`أُضيف ${AR(rows.length)} جدولاً`, 'ok'); re();
     });
+    $('#xAuto', root).onclick = () => A.run($('#xAuto', root), async () => {
+      const files = await A.ingest.pick('.pdf,image/*,.xlsx,.xls,.csv', true); if (!files || !files.length) return;
+      const pm = A.modal(`<h3>قراءة الملف تلقائياً</h3><p class="small muted" id="xaP" role="status" aria-live="polite">جارٍ التحضير…</p><p class="small muted">تتم القراءة داخل متصفحك فقط ولا يُرفع الملف لأي مكان. قد تستغرق دقيقة لكل ملف.</p>`, { sticky: true, noFocus: true });
+      let drafts = []; try { drafts = await A.ingest.run('exam-tables', files, { prog: t => { const e = document.getElementById('xaP'); if (e) e.textContent = t; } }); } finally { pm.close(); }
+      if (!drafts.length) return A.toast('لم يُعثر على جدول اختبارات في الملف', 'err');
+      reviewDrafts(drafts);
+    });
+    const reviewDrafts = drafts => {
+      const D = drafts.map((d, i) => ({ ...d, inc: !!d.grade && !d.err && d.rows.length > 0, i }));
+      let cur = 0;
+      const gOpts = v => `<option value="">— اختر الصف —</option>` + GR.map(g => `<option ${g.g === v ? 'selected' : ''}>${esc(g.g)}</option>`).join('');
+      const m = A.modal(`<h3>مراجعة الجداول المقروءة</h3><p class="small muted" style="margin:0 0 6px">راجع كل صف بجانب صورته الأصلية؛ الحقول الملوّنة بالأحمر لم تتأكد القراءة منها. لا يُنشر شيء قبل ضغط «اعتماد».</p><div class="xs-g" id="xrT" role="tablist"></div><div id="xrB"></div><div class="row" style="margin-top:10px;gap:8px"><button class="btn" id="xrOk">اعتماد المحدد</button><button class="btn ghost" id="xrX">إلغاء</button></div>`, { cls: 'wide', sticky: true });
+      const $m = (q) => m.el ? m.el.querySelector(q) : document.querySelector(q);
+      const draw = () => {
+        $m('#xrT').innerHTML = D.map((d, k) => `<button data-k="${k}" role="tab" aria-pressed="${k === cur}">${d.inc ? '☑' : '☐'} ${esc(d.grade || 'غير معروف')}</button>`).join('');
+        const d = D[cur], bad = f => (f ? ' style="border-color:#C0392B;background:#FDECEA"' : '');
+        $m('#xrB').innerHTML = `<div class="xd-r" style="margin:6px 0"><label>الصف <select class="in" id="xrG">${gOpts(d.grade || '')}</select></label><label style="align-self:end"><input type="checkbox" id="xrI" ${d.inc ? 'checked' : ''}> اعتماد هذا الجدول</label></div>
+          ${d.err ? `<div class="lj-left n">تعذرت قراءة هذه الصفحة: ${esc(d.err)}</div>` : ''}
+          <div style="max-height:52vh;overflow:auto">${d.rows.map((r, j) => `<div class="xr-row" style="border:1px solid #CFE0F2;border-radius:10px;padding:8px;margin:6px 0;display:grid;gap:6px">
+            ${r.crop ? `<img src="${r.crop}" alt="صورة الصف ${AR(j + 1)} من الملف" style="max-width:100%;border-radius:6px;background:#fff">` : ''}
+            <div class="xd-r" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr))"><label>المادة<input class="in" data-f="s" data-j="${j}" value="${esc(r.s)}"${bad(r.flags.includes('subj'))}></label><label>الميلادي<input class="in" dir="ltr" data-f="g" data-j="${j}" value="${esc(r.g)}" placeholder="YYYY-MM-DD"${bad(r.flags.includes('date'))}></label>
+            <label>الهجري<input class="in" dir="ltr" data-f="h" data-j="${j}" value="${esc(r.h)}"${bad(r.flags.includes('hijri'))}></label><label>اليوم<input class="in" data-f="d" data-j="${j}" value="${esc(r.d)}"></label></div>
+            ${r.ab ? '<div class="small muted">اختبار القدرات العامة — لا مقررات</div>' : `<label>المقررات (سطر لكل مقرر: عنوان | نص)<textarea class="in" data-f="p" data-j="${j}" rows="${Math.max(2, r.p.length + 1)}"${bad((r.flags || []).some(x => /^line/.test(x)))}>${esc(r.p.map(x => (x[0] ? x[0] + ' | ' : '') + x[1]).join('\n'))}</textarea></label>`}
+          </div>`).join('')}</div>`;
+        $$('[data-k]', m.el || document).forEach(b => b.onclick = () => { cur = +b.dataset.k; draw(); });
+        $m('#xrG').onchange = e => { d.grade = e.target.value || null; draw(); };
+        $m('#xrI').onchange = e => { d.inc = e.target.checked; draw(); };
+        $$('[data-f]', $m('#xrB')).forEach(el => el.onchange = () => { const r = d.rows[+el.dataset.j], f = el.dataset.f; if (f === 'p') r.p = el.value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const q = x.indexOf('|'); return q < 0 ? ['', x] : [x.slice(0, q).trim(), x.slice(q + 1).trim()]; }); else { r[f] = el.value.trim(); if (f === 'g') r.d = (/^\d{4}-\d{2}-\d{2}$/.test(r.g) ? wd(r.g) : '') || r.d; } el.style.background = ''; el.style.borderColor = ''; });
+      };
+      draw(); $m('#xrX').onclick = () => m.close();
+      $m('#xrOk').onclick = ev => A.run(ev.currentTarget, async () => {
+        const pick = D.filter(d => d.inc); if (!pick.length) throw new Error('حدّد جدولاً واحداً على الأقل');
+        const seen = new Set(); for (const d of pick) { if (!d.grade) throw new Error('اختر الصف لكل جدول محدد'); if (seen.has(d.grade)) throw new Error('الصف مكرر: ' + d.grade); seen.add(d.grade);
+          d.rows.forEach(r => { if (!/^\d{4}-\d{2}-\d{2}$/.test(r.g || '')) throw new Error(`تاريخ غير صحيح في ${d.grade}: ${r.s || ''}`); if (!r.s) throw new Error(`مادة فارغة في ${d.grade}`); }); }
+        const noCls = pick.filter(d => !classesOf(GR.find(g => g.g === d.grade)).length).map(d => d.grade);
+        const ok = pick.filter(d => !noCls.includes(d.grade)), ow = ok.filter(d => items.some(x => gradeFromItem(x) === GR.find(g => g.g === d.grade)));
+        if (!ok.length) throw new Error('لا توجد فصول للصفوف المحددة في هذا القسم');
+        if (!(await A.confirmBox(`سيُعتمد ${AR(ok.length)} جدولاً${ow.length ? ` ويُستبدل جدول ${AR(ow.length)} صف موجود (${ow.map(d => d.grade).join('، ')}) مع بقاء تصميم الطباعة والملاحظات` : ''}.${noCls.length ? ' تُخطّي لعدم وجود فصولها: ' + noCls.join('، ') + '.' : ''}`, 'اعتماد', false))) return;
+        for (const d of ok) { const g = GR.find(x => x.g === d.grade), old = items.find(x => gradeFromItem(x) === g);
+          const rows = d.rows.map(r => ({ d: r.d || wd(r.g), h: r.h || '', g: r.g, s: r.s, p: r.ab ? [] : r.p, ab: r.ab ? 1 : 0 })).sort((a, b) => a.g.localeCompare(b.g));
+          if (old) { const X0 = (old.opts || {}).xs || {}; await api.upd('parent_items', old.id, { opts: { ...(old.opts || {}), xs: { ...X0, rows } } }); }
+          else { const r0 = row(g, GR.indexOf(g)); r0.opts.xs = { t: SEM, rows, n: NOTES.slice() }; await api.ins('parent_items', [r0]); } }
+        m.close(); A.toast(`اعتُمد ${AR(ok.length)} جدولاً`, 'ok'); re();
+      });
+    };
     if ($('#xNew', root)) $('#xNew', root).onclick = ev => A.run(ev.currentTarget, async () => { await api.ins('parent_items', [row(G, GR.indexOf(G))]); re(); });
     if (!it) return;
     $('#xPr', root).onclick = () => DI.printItem(it, null, '0');

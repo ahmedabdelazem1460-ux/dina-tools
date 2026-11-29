@@ -1,0 +1,7 @@
+// نشر رابط دينا الجديد (dinaschool.madarisera.com) على Cloudflare Workers — ملفات ثابتة فقط، بلا وسيط /api/.
+// منفصل عمداً عن wrangler.jsonc (الخاص بالمنصة الأم): لا تنشر منه إلى مشروع دينا ولا العكس.
+{
+  "name": "falling-dust-acb0",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./" }
+}

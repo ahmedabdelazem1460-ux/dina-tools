@@ -113,12 +113,19 @@
           <td>${gp(x, i)}</td>
           <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
           <td><select class="in" data-i="${i}" data-paper aria-label="اختبار ورقي" ${dis} style="max-width:170px" ${papers ? '' : 'data-lazy'}><option value="">— بلا ربط —</option>${(papers || []).map(p => `<option value="${p.id}" ${p.id === x.paper ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}${x.paper && !(papers || []).some(p => p.id === x.paper) ? `<option value="${x.paper}" selected>مرتبط</option>` : ''}</select></td>
-          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
+          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-mk="${i}" aria-label="إنشاء اختبار ورقي لهذا اليوم" title="إنشاء اختبار ورقي بورقة تظليل" ${dis}>📝</button><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><b class="small">الطباعة:</b>
           <select class="in" id="hSt" aria-label="المرحلة" style="max-width:200px"><option value="">كل المراحل</option>${stg.map(s => `<option>${esc(s)}</option>`).join('')}</select>
           <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
       const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
       $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
+      $$('[data-mk]', box).forEach(b => b.onclick = () => A.run(b, async () => {
+        const x = L[+b.dataset.mk]; if (!x.subj_id) throw new Error('اختر المادة أولاً');
+        if (x.paper && !(await A.confirmBox('هذا اليوم مرتبط باختبار ورقي. إنشاء اختبار جديد وربطه بدلاً منه؟', 'إنشاء'))) return;
+        const ids = sessClasses(c, x); if (!ids.length) throw new Error('لا فصول لهذا اليوم — حدّد الصفوف');
+        const n = 20, row = { school_id: S.school.id, section_id: S.sectionId, teacher_id: S.me.id, title: `${rowSubjName(x)} — ${gradesText(c, x) || 'كل الصفوف'}`, subject_id: x.subj_id, kind: 'final', exam_date: x.d || null, n_questions: n, n_options: 4, spec: { lang: 'ar', parts: [{ type: 'mcq', count: n, options: 4 }] }, class_ids: ids, models: [{ name: 'A', answers: Array(n).fill(-1) }], weights: Array(n).fill(1), skills: Array(n).fill(null), teachers: [] };
+        const ex = (await api.ins('paper_exams', row))[0]; if (!ex) throw new Error('تعذّر إنشاء الاختبار'); x.paper = ex.id; c.E().papers = null; papers = null; c.dirty(); draw(); A.toast('أُنشئ الاختبار الورقي وربط بهذا اليوم — أكمل مفتاح الإجابة من صفحة «الاختبار الورقي»', 'ok');
+      }));
       $$('[data-per]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i], P = periodsOf(c, x); if (!s.value) { x.per = ''; c.dirty(); return; } const a = s.value === 'all' ? P[0] : P.find(z => z.n == s.value), z = s.value === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = s.value; c.dirty(); draw(); } });
       $$('[data-sub]', box).forEach(s => s.onchange = () => { const x = L[+s.dataset.i]; if (s.value === '__o') { x.subj_id = ''; x.subj = x.subj || ' '; } else { x.subj_id = s.value; x.subj = rowSubjName(x); } c.dirty(); draw(); });
       $$('[data-paper]', box).forEach(s => { s.onchange = () => { L[+s.dataset.i].paper = s.value; c.dirty(); }; s.onfocus = () => { if (!papers) loadPapers(); }; });

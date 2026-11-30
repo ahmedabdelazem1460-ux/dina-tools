@@ -59,7 +59,7 @@
 | 51 | `src/plan/calendar.js` | app31.js | 12 | التقويم الدراسي المرن داخل الأسابيع | weeks | _calInfer _calPlan |
 | 52 | `src/core/trash.js` | app32.js | 6 | سلة المحذوفات V.trash | trash | confirmBox |
 | 53 | `src/schedule/standby.js` | app33.js | 71 | حصص الانتظار وتأمين الحصص V.standby | standby | sbCan |
-| 54 | `src/schedule/daily-board.js` | app34.js | 24 | اللوحة اليومية V.board + رابط الشاشة board.html | board | — |
+| 54 | `src/schedule/daily-board.js` | app34.js | 27 | اللوحة اليومية V.board + رابط الشاشة board.html | board | — |
 | 55 | `src/plan/prep.js` | app35.js | 33 | تحضير الدروس V.prep | prep | prepEditor prepGen |
 | 56 | `src/assess/smart-bank.js` | app36.js | 28 | بنك الأسئلة الذكي: بلوم، كشف التكرار، توليد من نص | — | bankSmart bloomOf dupOf genFromText qGenText smartQuiz |
 | 57 | `src/schedule/duty.js` | app37.js | 99 | جداول الإشراف والمناوبة V.duty | duty | dutyAutoBoard dutyDay dutyName dutyNowBox myDuty |

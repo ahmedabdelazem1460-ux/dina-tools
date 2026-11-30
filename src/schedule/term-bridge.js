@@ -1,9 +1,10 @@
-/* منصة دينا — ربط أدوات الجداول ببعضها + إكمال جداول الفصل الثاني (للمالك ومن يملك التوزيع)
+/* منصة دينا — ربط أدوات الجداول ببعضها + استيراد توزيع فصل إلى آخر (للمالك ومن يملك التوزيع)
    ١) نقل النصاب إلى «التوزيع والقيود والتوليد» بمعالج مرن: الفصل الدراسي (الثانوي يختلف)، مطابقة الفصول والمواد، طريقة النقل، واقتراح المعلمين.
    ٢) اقتراح المعلمين بحسب إسنادهم في الفصل الأول (الجدول المعتمد أو أي إصدار أو نسخة محفوظة): الفصل نفسه ← الصف ← القسم ← التخصص، مع موازنة النصاب.
    ٣) الأداة الكلاسيكية: استيراد أسماء معلمي المنصة وإسنادهم بدل «معلم/ة ١».
    ٤) مركز طباعة التوزيع والإسناد والأحمال والجدول المولَّد (A4 طولي/عرضي) عبر استوديو التقارير.
-   ٥) دليل «إكمال جداول الفصل الثاني» خطوة بخطوة لكل قسم. لا يمس الجدول المعتمد ولا خطط المعلمين: كل ما يُولَّد يصل مسودةً. */
+   ٥) «استيراد من فصل آخر» (A.termImport): ينسخ الحصص/المعلمين/القيود (بالاختيار) من توزيع فصل دراسي آخر إلى الفصل المعروض فقط، ثم يعرض إضافات اختيارية (نصاب الفصل، اقتراح المعلمين). المصدر لا يتغير ولا يختلط فصلان.
+   لا يمس الجدول المعتمد ولا خطط المعلمين: كل ما يُولَّد يصل مسودةً. */
 (function () {
   const A = window.APP, V = window.VIEWS, { S, api, $, $$, esc, AR, I } = A;
   const GW = ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس'];
@@ -116,7 +117,7 @@
     if (!canPlan()) return A.toast('غير متاح لحسابك', 'warn');
     const st = await nisab();
     if (!st) return A.toast('لا توجد بيانات في أداة النصاب بعد — افتح «النصاب» وأدخلها أولاً', 'warn');
-    const sec = A.section(), C = cls(), term0 = o.term || termGuess();
+    const sec = A.section(), C = cls(), tOn = !!(A.planTermsOn && A.planTermsOn()), term0 = tOn ? A.planViewTerm() : (o.term || termGuess());
     const mk = 'tb_map_' + S.sectionId, saved = LSJ(mk, {});
     const srcs = await sources(); const P0 = await loadPlan();
     const S0 = { term: term0, hours: A.LS.get('tb_hm') || 'nisab', sug: A.LS.get('tb_sg') !== '0', rep: false, src: (srcs.find(x => x.ap) || srcs[0] || {}).id || 'plan', max: +(A.LS.get('tb_max') || 0), snap: true, after: A.LS.get('tb_after') || 'teachers' };
@@ -125,7 +126,7 @@
     const gsel = c => saved['c:' + c.id] !== undefined ? saved['c:' + c.id] : gradeKey(c);
     const m = A.modal(`<h3>نقل النصاب إلى «التوزيع والقيود والتوليد» — ${esc(sec.name)}</h3>
       <p class="sub">يُنقل عدد حصص كل مادة لكل فصل من أداة النصاب، ويُقترح معلم كل مادة من إسناد الفصل السابق. يُحفظ التوزيع الحالي نسخةً قبل النقل، ولا يتغير الجدول المعتمد ولا خطط المعلمين حتى تولّد جدولاً وتعتمده.</p>
-      <div class="tb-terms" role="radiogroup" aria-label="الفصل الدراسي">${[1, 2].map(t => `<button type="button" role="radio" data-term="${t}" aria-checked="${t === S0.term}" class="${t === S0.term ? 'on' : ''}"><b>الفصل الدراسي ${t === 1 ? 'الأول' : 'الثاني'}</b><span>${t === 2 ? 'مواد الثانوي وحصصه للفصل الثاني' : 'حصص الفصل الأول'}</span></button>`).join('')}</div>
+      ${tOn ? `<div class="notice" role="status" style="margin:8px 0 10px"><span class="tb-tag">${esc(A.planTermName(S0.term))}</span> الفصل المعروض في الشريط العلوي — يُنقل النصاب إلى توزيعه فقط ولا يتأثر توزيع الفصول الأخرى. للنقل إلى فصل آخر بدّل الفصل من الشريط العلوي.</div>` : `<div class="tb-terms" role="radiogroup" aria-label="الفصل الدراسي">${[1, 2].map(t => `<button type="button" role="radio" data-term="${t}" aria-checked="${t === S0.term}" class="${t === S0.term ? 'on' : ''}"><b>الفصل الدراسي ${t === 1 ? 'الأول' : 'الثاني'}</b><span>${t === 2 ? 'مواد الثانوي وحصصه للفصل الثاني' : 'حصص الفصل الأول'}</span></button>`).join('')}</div>`}
       <div class="tabs" id="tbT"><button class="on" data-s="o">الخيارات</button><button data-s="c">الفصول</button><button data-s="s">المواد</button><button data-s="v">المعاينة</button></div>
       <div data-p="o" class="tb-opts">
         <fieldset><legend>طريقة نقل الحصص</legend>
@@ -159,7 +160,7 @@
       const g = gmap(); C.forEach(c => { const td = el.querySelector(`[data-gh="${c.id}"]`), h = gradeHours(st, g[c.id], S0.term).reduce((a, x) => a + x.h, 0); td.innerHTML = g[c.id] ? `<span class="${h > cap() ? 'tb-bad' : h === cap() ? 'tb-ok' : ''}">${AR(h)} / ${AR(cap())}</span>` : '<span class="faint">—</span>'; });
       if (!keepSubs) drawSubs();
       const n = C.filter(c => g[c.id]).length, L = names(), nw = L.filter(x => smap[x.name] === '__new').length;
-      Q('#tbSum').textContent = `${AR(n)} فصلاً · ${AR(L.length)} مادة${nw ? ` (${AR(nw)} جديدة)` : ''} · الفصل الدراسي ${S0.term === 2 ? 'الثاني' : 'الأول'}`;
+      Q('#tbSum').textContent = `${AR(n)} فصلاً · ${AR(L.length)} مادة${nw ? ` (${AR(nw)} جديدة)` : ''} · ${tOn ? A.planTermName(S0.term) : 'الفصل الدراسي ' + (S0.term === 2 ? 'الثاني' : 'الأول')}`;
     }
     $$('[data-gc]', el).forEach(s => s.onchange = () => refresh());
     // ---- بناء التوزيع الجديد (بلا حفظ) ----
@@ -375,54 +376,124 @@
   };
 
   // =====================================================================
-  //  ٥) دليل إكمال جداول الفصل الثاني
+  //  ٥) استيراد توزيع من فصل دراسي آخر إلى الفصل المعروض (بلا تداخل)
+  //     يكتب في توزيع الفصل المعروض فقط (بنية alt/slotSwap)، والمصدر يبقى كما هو، ويُحفظ الهدف نسخةً قبل الكتابة.
   // =====================================================================
-  A.term2View = async function (box, root) {
-    box.innerHTML = '<div class="card"><div class="spinner"></div></div>';
-    const P = await loadPlan(), st = await nisab(), sec = A.section(), C = cls();
-    let snaps = []; try { snaps = await api.list('tool_snapshots', { school_id: S.school.id, tool: 'plan', scope: S.sectionId }, { order: 'created_at', desc: true }); } catch (_) { }
-    let vs = []; try { vs = await api.ttVersions(S.sectionId); } catch (_) { }
-    const t2 = P.term === 2 || (P.nisab && P.nisab.term === 2), at = P.nisab && P.nisab.at;
-    const hasT1 = snaps.some(s => /الفصل الأول/.test(s.name));
-    let cells = 0, noT = 0, over = 0; C.forEach(c => { let t = 0; Object.entries(P.hours[c.id] || {}).forEach(([s, h]) => { if (!+h) return; cells++; t += +h; if (!((P.teachers[c.id] || {})[s])) noT++; }); if (t > cap()) over++; });
-    const nRules = Object.values(P.blocks || {}).filter(l => (l || []).length).length + Object.keys(P.subj || {}).length + (P.joint || []).length + Object.values(P.classOff || {}).filter(l => (l || []).length).length;
-    const G = A._lastGen ? A._lastGen() : null;
-    const drafts = vs.filter(v => v.status === 'draft' && (!at || (v.created_at || '') >= at));
-    const ap = vs.find(v => v.status === 'approved'), apNew = ap && at && (ap.approved_at || ap.created_at || '') >= at;
-    const secHrs = st ? C.filter(c => stg(c) === 's').length : 0;
-    const steps = [
-      ['n', 'النصاب', st ? `البيانات موجودة${secHrs ? ` · ${AR(secHrs)} فصل ثانوي حصصه تختلف في الفصل الثاني` : ''}` : 'لم تُدخل بيانات النصاب بعد', st ? 'ok' : 'todo', 'فتح النصاب', 'nisab'],
-      ['s1', 'حفظ توزيع الفصل الأول', hasT1 ? 'محفوظ في «النسخ المحفوظة» — يُستخدم مصدراً لاقتراح المعلمين' : 'احفظ نسخة باسم «الفصل الأول» قبل أي تغيير', hasT1 ? 'ok' : 'todo', 'حفظ نسخة الفصل الأول', 'snap'],
-      ['x', 'نقل النصاب للفصل الثاني', t2 ? `نُقل ${A.fmtDT(at)}` : 'انقل حصص الفصل الثاني إلى التوزيع (مع اقتراح المعلمين)', t2 ? 'ok' : 'todo', 'نقل النصاب (الفصل الثاني)', 'xfer'],
-      ['t', 'المعلمون', cells ? (noT ? `${AR(noT)} من ${AR(cells)} خانة بلا معلم` : `كل الخانات (${AR(cells)}) لها معلم`) : 'لا توجد حصص بعد', cells && !noT ? 'ok' : cells ? 'warn' : 'todo', 'اقتراح من الفصل الأول', 'sug'],
-      ['r', 'القيود', nRules ? `${AR(nRules)} قيداً محفوظاً — تنتقل كما هي، راجع ما تغيّر` : 'لا توجد قيود (اختياري)', nRules ? 'ok' : 'opt', 'مراجعة القيود', 'rules'],
-      ['g', 'توليد الجدول', over ? `${AR(over)} فصل حصصه أكثر من سعة الأسبوع` : G ? `مولَّد · ${AR(G.issues.length)} مشكلة` : 'لم يُولَّد في هذه الجلسة', G && !G.issues.length && !over ? 'ok' : over ? 'warn' : 'todo', 'توليد الجدول', 'gen'],
-      ['d', 'المسودة والاعتماد', apNew ? 'اعتُمد جدول جديد بعد النقل' : drafts.length ? `${AR(drafts.length)} مسودة بانتظار المراجعة والاعتماد` : 'أنشئ مسودة من نتيجة التوليد ثم اعتمدها وحدّد تاريخ بدء الفصل الثاني', apNew ? 'ok' : drafts.length ? 'warn' : 'todo', 'الجدول المعتمد والمسودات', 'tt'],
-      ['p', 'الطباعة والنشر', 'اطبع التوزيع والإسناد والجداول (A4 طولي/عرضي)، ثم اعرضها للمعلمين من «عرض الجداول»', 'opt', 'طباعة', 'print']
-    ];
-    const ic = { ok: '✓', warn: '!', todo: '•', opt: '○' };
-    box.innerHTML = `<div class="card tb-t2"><div class="head"><div class="grow"><h2>إكمال جداول الفصل الثاني — ${esc(sec.name)}</h2><p class="sub" style="margin:2px 0 0">اتبع الخطوات بالترتيب لكل قسم. لا يتغير الجدول المعتمد ولا خطط المعلمين حتى تعتمد المسودة، ويمكنك الرجوع لتوزيع الفصل الأول من «النسخ المحفوظة» في أي وقت.</p></div>
-      <div class="row"><button class="btn ghost sm" id="t2Pr">طباعة</button></div></div>
-      <ol class="tb-steps">${steps.map(([k, l, d, s, b, act], i) => `<li class="tb-s ${s}"><span class="tb-n" aria-hidden="true">${ic[s]}</span><div class="grow"><b>${AR(i + 1)}. ${l}</b><div class="small muted">${esc(d)}</div></div><button class="btn ${s === 'todo' || s === 'warn' ? 'sky' : 'ghost'} sm" data-act="${act}">${b}</button></li>`).join('')}</ol>
-      <div id="t2All" class="sec-box" style="margin-top:12px"><b>حالة الأقسام</b><div class="spinner"></div></div></div>`;
-    const go = t => { A.LS.set('studio_t', t); V.studio(root); };
-    $$('[data-act]', box).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => {
-      const a = b.dataset.act;
-      if (a === 'nisab') return go('nisab');
-      if (a === 'snap') { const cur = await loadPlan(); if (!Object.keys(cur.hours || {}).length) throw new Error('التوزيع فارغ — لا يوجد ما يُحفظ'); await A.addSnapshot('plan', S.sectionId, `توزيع الفصل الأول — ${today()}`, cur, false); A.toast('حُفظت نسخة الفصل الأول', 'ok'); return A.term2View(box, root); }
-      if (a === 'xfer') return A.nisabTransfer({ term: 2, root });
-      if (a === 'sug') { if (A._planTab) A._planTab('teachers'); go('plan'); setTimeout(() => A.planSuggest(document.getElementById('stBody')), 400); return; }
-      if (a === 'rules' || a === 'gen') { if (A._planTab) A._planTab(a); return go('plan'); }
-      if (a === 'tt') { A.LS.set('tttab', 'drafts'); return go('timetable'); }
-      if (a === 'print') return A.planPrint();
-    }));
-    $('#t2Pr', box).onclick = () => A.planPrint();
-    // حالة كل الأقسام
-    try {
-      const secs = S.sections, rows = await api.list('section_plans', { section_id: secs.map(s => s.id) });
-      $('#t2All', box).innerHTML = `<b>حالة الأقسام</b><div class="scroll"><table class="tbl"><thead><tr><th>القسم</th><th>النقل للفصل الثاني</th><th>آخر نقل</th><th></th></tr></thead><tbody>${secs.map(s => { const r = rows.find(x => x.section_id === s.id), d = (r && r.data) || {}, ok = d.term === 2 || (d.nisab && d.nisab.term === 2); return `<tr><td><b>${esc(s.name)}</b></td><td><span class="pill ${ok ? 'st-approved' : 'st-empty'}">${ok ? 'تم' : 'لم يُنقل'}</span></td><td class="small">${d.nisab ? A.fmtDT(d.nisab.at) : '—'}</td><td>${s.id === S.sectionId ? '<span class="small muted">الحالي</span>' : `<button class="btn ghost sm" data-gs="${s.id}">فتح</button>`}</td></tr>`; }).join('')}</tbody></table></div>`;
-      $$('[data-gs]', box).forEach(b => b.onclick = () => { const sel = $('#secSel'); if (sel) { sel.value = b.dataset.gs; sel.dispatchEvent(new Event('change')); } });
-    } catch (_) { $('#t2All', box).innerHTML = ''; }
+  const EXCL = new Set(['groups', 'hours', 'teachers', 'term', 'nisab', 'alt', 'log', 'imp']); // كل ما عداها «قيود وتفضيلات»
+  const BLANK_RULES = { maxDay: 2, noDouble: false };
+  const cloneO = o => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
+  const emptyDeep = v => v == null || v === '' || v === false || (Array.isArray(v) ? v.every(emptyDeep) : (typeof v === 'object' && Object.values(v).every(emptyDeep)));
+  const sameV = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const hasData = d => !!d && Object.values(d.hours || {}).some(m => Object.values(m || {}).some(h => +h > 0));
+  const nCells = d => Object.values((d && d.hours) || {}).reduce((a, m) => a + Object.values(m || {}).filter(h => +h > 0).length, 0);
+  const nHrs = d => Object.values((d && d.hours) || {}).reduce((a, m) => a + Object.values(m || {}).reduce((b, h) => b + (+h || 0), 0), 0);
+  const nAsg = d => Object.values((d && d.teachers) || {}).reduce((a, m) => a + Object.values(m || {}).filter(Boolean).length, 0);
+  const ruleKeys = d => Object.keys(d || {}).filter(k => !EXCL.has(k) && !emptyDeep(d[k]) && !(k in BLANK_RULES && sameV(d[k], BLANK_RULES[k])));
+  const brief = d => `${AR(Object.keys((d && d.hours) || {}).length)} فصلاً · ${AR(nHrs(d))} حصة · ${AR(nAsg(d))} إسناداً · ${AR(ruleKeys(d).length)} نوع قيود`;
+  const termTag = d => (A.planTermOf ? A.planTermOf(d) : 1);
+
+  // يطبّق الأجزاء المختارة من المصدر على nd (نسخة من توزيع الفصل الهدف) ويعيد إحصاءً
+  function applyImport(nd, src, o) {
+    const st = { h: 0, t: 0, r: 0, drop: 0 }, rep = o.mode === 'replace';
+    const act = new Set(S.classes.filter(c => c.active).map(c => c.id)), okT = new Set(S.staff.filter(p => p.active).map(p => p.id)), okS = new Set(S.subjects.map(s => s.id));
+    nd.hours = nd.hours || {}; nd.teachers = nd.teachers || {}; nd.groups = nd.groups || [];
+    if (o.hours) {
+      Object.entries(src.hours || {}).forEach(([c, m]) => {
+        if (!act.has(c)) return;
+        const want = {}; Object.entries(m || {}).forEach(([s, h]) => { if (+h > 0 && okS.has(s)) want[s] = +h; });
+        const cur = nd.hours[c] = nd.hours[c] || {};
+        if (rep) { Object.keys(cur).forEach(s => { if (!(s in want)) { delete cur[s]; st.h++; } }); if (nd.teachers[c]) Object.keys(nd.teachers[c]).forEach(s => { if (!(s in want)) delete nd.teachers[c][s]; }); }
+        Object.entries(want).forEach(([s, h]) => { if (!rep && +cur[s] > 0) return; if (+cur[s] !== h) { cur[s] = h; st.h++; } });
+      });
+      const inG = new Set(nd.groups.flatMap(g => g.subs));
+      (src.groups || []).forEach(g => {
+        const used = (g.subs || []).filter(s => okS.has(s) && !inG.has(s) && Object.values(nd.hours).some(m => +(m || {})[s] > 0)); if (!used.length) return;
+        let tg = nd.groups.find(x => x.id === g.id) || nd.groups.find(x => x.name === g.name); if (!tg) { tg = { id: g.id || 'g' + Math.random().toString(36).slice(2, 8), name: g.name, subs: [] }; nd.groups.push(tg); }
+        used.forEach(s => { tg.subs.push(s); inG.add(s); });
+      });
+    }
+    if (o.teachers) {
+      Object.entries(src.teachers || {}).forEach(([c, m]) => {
+        if (!act.has(c)) return;
+        Object.entries(m || {}).forEach(([s, t]) => {
+          if (!t || !(+((nd.hours[c] || {})[s]) > 0)) return;
+          if (!okT.has(t)) { st.drop++; return; }
+          const cur = nd.teachers[c] = nd.teachers[c] || {};
+          if (!rep && cur[s]) return; if (cur[s] !== t) { cur[s] = t; st.t++; }
+        });
+      });
+    }
+    if (o.rules) {
+      Object.keys(src).forEach(k => {
+        if (EXCL.has(k)) return; const v = src[k]; if (emptyDeep(v)) return;
+        const cur = nd[k], free = emptyDeep(cur) || (k in BLANK_RULES && sameV(cur, BLANK_RULES[k]));
+        if (!rep && !free) return; if (!sameV(cur, v)) { nd[k] = cloneO(v); st.r++; }
+      });
+    }
+    return st;
+  }
+
+  A.termImport = async function (o = {}) {
+    if (!canPlan()) return A.toast('غير متاح لحسابك', 'warn');
+    if (!(A.planTermsOn && A.planTermsOn())) return A.toast('الاستيراد بين الفصول يحتاج أكثر من فصل دراسي — أضف الفصل من «الإدارة ← الفصول الدراسية»', 'warn');
+    const want = A.planViewTerm(), sec = A.section(), tn = A.planTermName;
+    const d0 = await loadPlan(), have0 = termTag(d0);
+    // ---- مصادر الاستيراد: توزيعات الفصول الأخرى (العامل أو المحفوظ) ثم النسخ المحفوظة الموسومة بفصل آخر
+    const srcs = [];
+    (S.terms || []).map(t => +t.ord).filter(x => x && x !== want).sort((a, b) => a - b).forEach(t => {
+      const data = t === have0 ? d0 : (d0.alt || {})[t];
+      if (hasData(data)) srcs.push({ id: 'w' + t, kind: 'w', term: t, label: `${tn(t)} — توزيع القسم الحالي`, data });
+    });
+    try { (await api.list('tool_snapshots', { school_id: S.school.id, tool: 'plan', scope: S.sectionId }, { order: 'created_at', desc: true })).slice(0, 20).forEach(x => { const d = x.data || {}; if (hasData(d) && termTag(d) !== want) srcs.push({ id: 's' + x.id, kind: 's', term: termTag(d), label: `نسخة محفوظة: ${x.name} — ${A.fmtDT(x.created_at)}`, data: d }); }); } catch (_) { }
+    const tgt0 = have0 === want ? d0 : (d0.alt || {})[want];
+    const sv = LSJ('ti_opt', {}), O = { hours: sv.hours !== false, teachers: sv.teachers !== false, rules: sv.rules !== false, mode: sv.mode === 'replace' ? 'replace' : 'fill', after: ['none', 'nisab', 'sug'].includes(sv.after) ? sv.after : 'none', snap: sv.snap !== false };
+    const m = A.modal(`<h3>استيراد إلى «${esc(tn(want))}» — ${esc(sec.name)}</h3>
+      <p class="sub">ينسخ ما تختاره من توزيع فصل آخر إلى توزيع «${esc(tn(want))}» فقط. توزيع المصدر لا يتغير ولا يُحذف شيء منه، ويُحفظ توزيع «${esc(tn(want))}» الحالي نسخةً قبل الاستيراد (يمكن الرجوع إليها من «النسخ المحفوظة»). لا يمس الجدول المعتمد ولا خطط المعلمين.</p>
+      ${srcs.length ? `<div class="field"><label for="tiSrc">الاستيراد من</label><select class="in" id="tiSrc">${srcs.map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></div>
+      <div class="small muted" id="tiSum" role="status" style="margin:-2px 0 8px"></div>
+      <div class="tb-opts">
+        <fieldset><legend>ما يُستورد</legend>
+          <label class="chk"><input type="checkbox" id="tiH" ${O.hours ? 'checked' : ''}> <span><b>الحصص لكل فصل</b> (مع المواد والمجموعات)</span></label>
+          <label class="chk"><input type="checkbox" id="tiT" ${O.teachers ? 'checked' : ''}> <span><b>المعلمون المسندون</b> (للخانات التي لها حصص فقط)</span></label>
+          <label class="chk"><input type="checkbox" id="tiR" ${O.rules ? 'checked' : ''}> <span><b>القيود والتفضيلات</b> (الحد اليومي، منع التكرار، حجب الحصص…)</span></label></fieldset>
+        <fieldset><legend>طريقة الدمج</legend>
+          <label class="chk"><input type="radio" name="tiM" value="fill" ${O.mode === 'fill' ? 'checked' : ''}> <span><b>إكمال الفارغ فقط</b><br><span class="small muted">ما هو موجود في «${esc(tn(want))}» يبقى كما هو</span></span></label>
+          <label class="chk"><input type="radio" name="tiM" value="replace" ${O.mode === 'replace' ? 'checked' : ''}> <span><b>استبدال المختار</b><br><span class="small muted">يصبح المختار في «${esc(tn(want))}» مثل المصدر</span></span></label></fieldset>
+        <fieldset><legend>بعد الاستيراد (إضافات اختيارية)</legend>
+          <label class="chk"><input type="radio" name="tiA" value="none" ${O.after === 'none' ? 'checked' : ''}> <span>لا شيء — أفتح التوزيع لأراجعه</span></label>
+          <label class="chk"><input type="radio" name="tiA" value="nisab" ${O.after === 'nisab' ? 'checked' : ''}> <span>ضبط الحصص من نصاب «${esc(tn(want))}» (يفتح معالج النقل)</span></label>
+          <label class="chk"><input type="radio" name="tiA" value="sug" ${O.after === 'sug' ? 'checked' : ''}> <span>اقتراح معلمين للخانات الفارغة</span></label>
+          <label class="chk" style="margin-top:6px"><input type="checkbox" id="tiS" ${O.snap ? 'checked' : ''}> حفظ نسخة من توزيع «${esc(tn(want))}» الحالي قبل الاستيراد</label></fieldset>
+      </div>
+      <div class="acts"><span class="small muted grow" id="tiPv" role="status" aria-live="polite"></span><button class="btn sky" id="tiGo">استيراد</button></div>`
+      : `<div class="notice warn" role="status">لا يوجد توزيع محفوظ لفصل دراسي آخر في هذا القسم. ابدأ بنقل النصاب لهذا الفصل أو أدخل الحصص من «التوزيع»، أو استرجع نسخة من «النسخ المحفوظة».</div><div class="acts"><button class="btn ghost" data-close>إغلاق</button></div>`}`, { cls: 'wide' });
+    const el = m.el, Q = s => el.querySelector(s);
+    if (!srcs.length) { const c = Q('[data-close]'); if (c) c.onclick = () => m.close(); return; }
+    const opts = () => ({ hours: Q('#tiH').checked, teachers: Q('#tiT').checked, rules: Q('#tiR').checked, mode: (el.querySelector('[name="tiM"]:checked') || {}).value || 'fill', after: (el.querySelector('[name="tiA"]:checked') || {}).value || 'none', snap: Q('#tiS').checked });
+    const cur = () => srcs.find(x => x.id === Q('#tiSrc').value) || srcs[0];
+    function pv() {
+      const s = cur(), op = opts(); Q('#tiSum').textContent = `المصدر: ${brief(s.data)}` + (hasData(tgt0) ? ` — «${tn(want)}» الآن: ${brief(tgt0)}` : ` — «${tn(want)}» فارغ`);
+      const nd = cloneO(tgt0) || { groups: [], hours: {}, teachers: {} }, r = applyImport(nd, cloneO(s.data), op);
+      Q('#tiPv').textContent = (op.hours || op.teachers || op.rules) ? `سيتغير: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${r.drop ? ` (${AR(r.drop)} معلم غير فعّال يُتجاوز)` : ''}` : 'اختر ما تريد استيراده';
+    }
+    el.addEventListener('change', pv); pv();
+    Q('#tiGo').onclick = ev => A.run(ev.currentTarget, async () => {
+      const op = opts(); if (!op.hours && !op.teachers && !op.rules) throw new Error('اختر ما تريد استيراده');
+      const s = cur(), d = await loadPlan(), have = termTag(d);
+      const srcData = cloneO(s.kind === 'w' ? (s.term === have ? d : (d.alt || {})[s.term]) : s.data); if (!hasData(srcData)) throw new Error('توزيع المصدر لم يعد موجوداً');
+      delete srcData.alt;
+      const tgt = have === want ? d : (d.alt || {})[want];
+      if (op.snap && hasData(tgt)) { const t = cloneO(tgt); delete t.alt; t.term = want; await snapshot(t, `توزيع ${tn(want)} قبل الاستيراد من ${tn(s.term)} — ${today()}`); }
+      const nd = have === want ? cloneO(d) : A.planSlotSwap(cloneO(d), want, {});
+      const r = applyImport(nd, srcData, op); nd.term = want;
+      nd.imp = { from: s.term, at: new Date().toISOString(), by: S.me.id, parts: ['hours', 'teachers', 'rules'].filter(k => op[k]), mode: op.mode };
+      await savePlan(nd);
+      A.LS.set('ti_opt', JSON.stringify(op));
+      m.close(); A.toast(`استُورد إلى ${tn(want)}: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود`, 'ok');
+      goPlan(o.root, op.hours ? 'hours' : op.teachers ? 'teachers' : 'rules');
+      if (op.after === 'nisab') setTimeout(() => A.nisabTransfer({ root: o.root }), 350);
+      else if (op.after === 'sug') setTimeout(() => A.planSuggest(document.getElementById('stBody') || o.root), 500);
+    });
   };
 
   // =====================================================================
@@ -446,9 +517,10 @@
     await plan0(root);
     const bar = $('.pl-bar', root); if (!bar || $('#tbNs', bar)) return;
     const gen = $('#plGen', bar);
-    const html = `<button class="btn ghost sm" id="tbNs">↧ من النصاب</button><button class="btn ghost sm" id="tbSg">✨ اقتراح المعلمين</button><button class="btn ghost sm" id="tbPr">طباعة</button>`;
+    const html = `<button class="btn ghost sm" id="tbNs">↧ من النصاب</button>${A.planTermsOn && A.planTermsOn() ? '<button class="btn ghost sm" id="tbImp">⇄ استيراد من فصل آخر</button>' : ''}<button class="btn ghost sm" id="tbSg">✨ اقتراح المعلمين</button><button class="btn ghost sm" id="tbPr">طباعة</button>`;
     if (gen) gen.insertAdjacentHTML('beforebegin', html); else bar.insertAdjacentHTML('beforeend', html);
     $('#tbNs', bar).onclick = () => A.nisabTransfer({ root });
+    const ti = $('#tbImp', bar); if (ti) ti.onclick = () => A.termImport({ root });
     $('#tbSg', bar).onclick = () => A.planSuggest(root);
     $('#tbPr', bar).onclick = () => A.planPrint();
     const P = A._planState && A._planState();

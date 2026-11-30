@@ -42,9 +42,9 @@
 | 34 | `src/assess/committees-pro.js` | — | 97 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
 | 35 | `src/core/activity.js` | app17.js | 10 | النشاط والدخول (للمالك) | activity reports | — |
 | 36 | `src/core/home.js` | app18.js | 16 | الصفحة الرئيسية V.home | home | HOME_ACT HOME_GROUPS HOME_ICO |
-| 37 | `src/schedule/studio.js` | app19.js | 12 | استوديو الجداول والأنصبة V.studio (حاوية تبويبات) | studio | — |
+| 37 | `src/schedule/studio.js` | app19.js | 13 | استوديو الجداول والأنصبة V.studio (حاوية تبويبات) | studio | — |
 | 38 | `src/schedule/saved-versions.js` | app20.js | 11 | النسخ المحفوظة والحفظ السحابي للنصاب والتوزيع | nisab plan | addSnapshot readNisabAny snapshots |
-| 39 | `src/schedule/term-bridge.js` | — | 67 | ربط أدوات الجداول: نقل النصاب إلى التوزيع بمعالج (الفصل الأول/الثاني، مطابقة الفصول والمواد)، اقتراح المعلمين من إسناد الفصل الأول، استيراد معلمي المنصة للأداة الكلاسيكية، طباعة التوزيع والجداول A4 طولي/عرضي، ودليل إكمال جداول الفصل الثاني | builder nisab plan | _tbSuggest builderImport nisabTransfer planPrint planSuggest term2View |
+| 39 | `src/schedule/term-bridge.js` | — | 73 | ربط أدوات الجداول: نقل النصاب إلى توزيع الفصل المعروض بمعالج (مطابقة الفصول والمواد)، اقتراح المعلمين من إسناد فصل سابق، استيراد معلمي المنصة للأداة الكلاسيكية، طباعة التوزيع والجداول A4 طولي/عرضي، و«استيراد من فصل آخر» (A.termImport: حصص/معلمون/قيود بالاختيار بلا تداخل بين الفصول) | builder nisab plan | _tbSuggest builderImport nisabTransfer planPrint planSuggest termImport |
 | 40 | `src/schedule/bell.js` | app21.js | 65 | اليوم الدراسي والجدول الزمني V.bell + A.bell + التحكم في الجدول المعتمد pin + فحص التوقيت | bell | bell ptime |
 | 41 | `src/schedule/import-timetable.js` | app22.js | 20 | استيراد الجداول الجاهزة (Excel/CSV/PDF من aSc) | — | ttImport ttMatch ttParsePdf |
 | 42 | `src/schedule/approve-timetable.js` | app23.js | 10 | اعتماد الجدول مع معاينة الأثر | — | ttApprove |

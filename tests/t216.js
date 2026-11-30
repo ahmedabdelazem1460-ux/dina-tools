@@ -1,6 +1,6 @@
 // ربط أدوات الجداول + الفصل الثاني (term-bridge.js) — node t216.js
 // النقل من النصاب للفصل الثاني (حصص الثانوي تختلف)، مطابقة الفصول والمواد، اقتراح المعلمين من الجدول المعتمد، زر النقل داخل أداة النصاب،
-// استيراد معلمي المنصة للأداة الكلاسيكية، مركز الطباعة A4 طولي/عرضي، دليل الفصل الثاني بثلاثة مقاسات
+// استيراد معلمي المنصة للأداة الكلاسيكية، مركز الطباعة A4 طولي/عرضي
 const { chromium } = require('playwright');
 const W = [375, 768, 1440];
 (async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -65,14 +65,7 @@ const W = [375, 768, 1440];
   await p.check('[data-o="gt"]'); await p.click('[data-land="l"]'); await p.click('#ppGo'); await p.waitForTimeout(2200);
   ok('printLand', await p.evaluate(() => { const f = document.querySelector('.rs-ov iframe'); return f && /size:A4 landscape/.test(f.srcdoc) && f.srcdoc.includes('الجدول المولَّد — المعلمون'); }));
   await p.screenshot({ path: 'p0/t216_print_land.png' }); await p.click('#rsX');
-  // دليل الفصل الثاني
-  await p.evaluate(() => { APP.LS.set('studio_t', 'term2'); }); await p.click('.st-steps [data-t="term2"]'); await p.waitForTimeout(1800);
-  ok('t2Steps', await p.$$eval('.tb-s', L => L.map(x => x.className.replace('tb-s ', ''))));
-  ok('t2Secs', await p.$$eval('#t2All tbody tr', L => L.length));
-  await p.click('[data-act="snap"]'); await p.waitForTimeout(1200);
-  ok('snapSaved', await p.evaluate(async () => (await APP.api.list('tool_snapshots', { tool: 'plan' })).map(s => s.name)));
-  for (const w of W) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(300); await p.screenshot({ path: `p0/t216_t2_${w}.png`, fullPage: true }); ok('hscroll_' + w, await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)); }
-  await p.setViewportSize({ width: 1440, height: 900 });
+  // (دليل «إكمال الفصل الثاني» أُلغي: يغطيه اختبار t270 — الاستيراد من فصل آخر)
   // الأداة الكلاسيكية: استيراد المعلمين
   await p.click('.st-steps [data-t="builder"]'); await p.waitForTimeout(2500);
   const bf = p.frames().find(f => f.url().includes('tools/timetable.html'));

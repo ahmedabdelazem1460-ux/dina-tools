@@ -183,6 +183,7 @@
         </section>
         <section class="sec-box"><h3 style="margin:0 0 6px">نسخة من توزيع ${esc(tName(have))} للتعديل عليها</h3><p class="small muted" style="margin:0 0 8px">يبدأ توزيع ${esc(tName(want))} بنسخة مستقلة من الحالي؛ تعديلك عليه لا يمس توزيع ${esc(tName(have))}.</p><button class="btn ghost" id="pgCopy">ابدأ بنسخة</button></section>
         <section class="sec-box"><h3 style="margin:0 0 6px">توزيع فارغ</h3><p class="small muted" style="margin:0 0 8px">ابدأ من الصفر أو انقل الحصص من النصاب بعد الفتح.</p><button class="btn ghost" id="pgBlank">ابدأ فارغاً</button></section>
+        <section class="sec-box"><h3 style="margin:0 0 6px">استيراد انتقائي من فصل آخر</h3><p class="small muted" style="margin:0 0 8px">انسخ الحصص أو المعلمين أو القيود فقط (مع إضافات نصاب الفصل واقتراح المعلمين).</p><button class="btn ghost" id="pgImp">استيراد…</button></section>
         ${other ? `<section class="sec-box"><h3 style="margin:0 0 6px">عرض ${esc(tName(have))}</h3><p class="small muted" style="margin:0 0 8px">يبدّل الفصل المعروض في الشريط العلوي إلى ${esc(tName(have))}.</p><button class="btn ghost" id="pgGo">عرض ${esc(tName(have))}</button></section>` : ''}
       </div></div>`;
     const done = msg => { A.toast(msg, 'ok'); V.plan(root); };
@@ -192,6 +193,7 @@
     $('#pgCopy', root).onclick = ask(`بدء «${esc(tName(want))}» بنسخة من توزيع «${esc(tName(have))}»؟`, async () => { const d = clone(P); delete d.alt; delete d.nisab; delete d.term; await swapTo(want, d); done('بدأ توزيع ' + tName(want) + ' بنسخة مستقلة'); });
     $('#pgBlank', root).onclick = ask(`بدء «${esc(tName(want))}» بتوزيع فارغ؟`, async () => { await swapTo(want, {}); done('فُتح توزيع فارغ لـ' + tName(want)); });
     const g = $('#pgGo', root); if (g) g.onclick = () => A.termSwitch(other.id);
+    const gi = $('#pgImp', root); if (gi) gi.onclick = () => (A.termImport ? A.termImport({ root }) : A.toast('غير متاح', 'warn'));
   }
 
   V.plan = async function (root) {

@@ -5,7 +5,7 @@
 **اقرأ هذا الملف فقط للبدء.** لا تقرأ ملفات الكود كلها: استخدم `docs/MAP.md` لتحديد الملف، ثم `Grep` داخل الملف المطلوب.
 
 ## القواعد الثابتة (شروط المالك)
-- **أي ميزة جديدة لا تظهر لغير المالك إلا بتفعيله:** استخدم `A.tfeat('مفتاح')` في كل ما يظهر للمعلمين/الموظفين، وأضف المفتاح لقائمة `F` في `src/core/teacher-features.js` (تظهر في «تخصيص صفحة المعلم»). المفاتيح الحالية: notif، myforms، hr، terms، poll، wbtools، booklet، slides، compass، assistant، games2، models3d، gifted، home2، app، pcodes، pmsg، preq، pcall، ttviews، clarify، visits، sbsign، pitems، lijan، s360، navgroups، rooms. (السمات والبحث الشامل متاحان للجميع بقرار المالك — لا مفتاح لهما)
+- **أي ميزة جديدة لا تظهر لغير المالك إلا بتفعيله:** استخدم `A.tfeat('مفتاح')` في كل ما يظهر للمعلمين/الموظفين، وأضف المفتاح لقائمة `F` في `src/core/teacher-features.js` (تظهر في «تخصيص صفحة المعلم»). المفاتيح الحالية: notif، myforms، hr، terms، poll، wbtools، booklet، slides، compass، assistant، games2، models3d، gifted، home2، app، pcodes، pmsg، preq، pcall، ttviews، clarify، pcls، acct، visits، sbsign، pitems، lijan، s360، navgroups، rooms. (السمات والبحث الشامل متاحان للجميع بقرار المالك — لا مفتاح لهما)
 - **لا تُعرض لغير المالك أي عبارة عن المالك وصلاحياته** («يحددها المالك»، «لحساب المالك»، «يمنحها المالك»…): الصفحة الخاصة بالمالك تُخفى من القائمة ومن يصلها برابط يُعاد للرئيسية بصمت (`root.innerHTML=''; location.hash='#/home'`). شبكة أمان: `src/core/owner-text.js` ينقّي `A.emptyBox`/`A.toast` لغير المالك، و`A.run` يمر عبر `APP.toast`.
 - الرد بالعربية، بلغة بسيطة لغير المبرمج.
 - **لا يتأثر أي إدخال للمعلمين ولا بيانات قاعدة البيانات.** أي تعديل بيانات (لا بنية) يحتاج قراراً صريحاً منه. جرّب صلاحيات القاعدة داخل معاملة ثم `rollback`.

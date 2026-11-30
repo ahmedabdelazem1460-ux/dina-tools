@@ -10,7 +10,7 @@
   const today = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
   const nowMin = () => { const d = new Date(Date.now() + 3 * 36e5); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
   const dowOf = iso => A.parseDate(iso).getDay();
-  const pn = id => A.personName(id) || '—';
+  const G = {}; const pn = id => (G[id] && G[id].name) || A.personName(id) || '—'; A.dutyName = pn;
   const can = () => S.me && (S.me.is_owner || A.perm('structure') || A.perm('timetable_edit') || (A.hasModule && (A.hasModule('supervision') || A.hasModule('attendance'))));
   if (A.NAV && !A.NAV.some(n => n[0] === 'duty')) { const i = A.NAV.findIndex(n => n[0] === 'board'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['duty', 'الإشراف والمناوبة', () => can()]); }
 
@@ -45,12 +45,13 @@
     duty: 'الحضور قبل بداية الفترة بخمس دقائق، والتواجد عند الموقع حتى نهايتها.\nاستقبال الطلاب ومتابعة دخولهم إلى الطابور / انصرافهم مع أولياء أمورهم فقط.\nعدم مغادرة الموقع قبل خروج آخر طالب، وتسليم المتأخرين للمسؤول.\nتسجيل الملاحظات في المنصة («أنا في موقعي») وإبلاغ الإدارة بالطوارئ.'
   };
   const SMART_DEF = { byLoad: true, prefFree: true, heavy: 6, avoidHeavy: true, spread: true, reserveFree: true };
-  const cfgOf = sec => { const c = Object.assign({ slots: [], roster: {}, excl: [], perDay: 1, maxWeek: 0, gen: null, people: {}, places: [], notes: {}, map: null, exp: {}, smart: {} }, JSON.parse(JSON.stringify(sec.duty || {}))); c.smart = Object.assign({}, SMART_DEF, c.smart); c.notes = Object.assign({}, NOTES_DEF, c.notes); c.exp = Object.assign({ title: 'جدول الإشراف والمناوبة', time: true, notes: true, map: true, sign: true, by: 'slot' }, c.exp); c.slots.forEach(x => { x.places = x.places || [{ n: '', need: 1 }]; x.days = Array.isArray(x.days) ? x.days : null; x.cat = x.cat || catDef(x.kind); x.reserve = +x.reserve || 0; }); return c; };
+  const cfgOf = sec => { const c = Object.assign({ slots: [], roster: {}, excl: [], perDay: 1, maxWeek: 0, gen: null, people: {}, places: [], notes: {}, map: null, exp: {}, smart: {}, guests: [], dated: {}, off: {}, show: {}, drange: null }, JSON.parse(JSON.stringify(sec.duty || {}))); c.smart = Object.assign({}, SMART_DEF, c.smart); c.notes = Object.assign({}, NOTES_DEF, c.notes); c.exp = Object.assign({ title: 'جدول الإشراف والمناوبة', time: true, notes: true, map: true, sign: true, by: 'slot' }, c.exp); c.slots.forEach(x => { x.places = x.places || [{ n: '', need: 1 }]; x.days = Array.isArray(x.days) ? x.days : null; x.cat = x.cat || catDef(x.kind); x.reserve = +x.reserve || 0; }); Object.keys(G).forEach(k => delete G[k]); (c.guests = c.guests || []).forEach(g => { G[g.id] = g; }); return c; };
   const pOf = (cfg, t) => Object.assign({ days: null, cats: ['sup', 'duty'], max: 0, prio: 1 }, (cfg.people || {})[t] || {});
   const rkey = (sl, d) => sl.id + '|' + d + '|r';
   const daysOf = sec => Array.from({ length: sec.days || 5 }, (_, i) => i);
   const slotDays = (sl, sec) => sl.days && sl.days.length ? daysOf(sec).filter(d => sl.days.includes(d)) : daysOf(sec);
   const key = (sl, d, pi) => sl.id + '|' + d + '|' + pi;
+  const needOf = (pl, d) => pl.nd && pl.nd[d] != null && pl.nd[d] !== '' ? Math.max(0, +pl.nd[d]) : (+pl.need || 1);
   function defaults(sec) {
     const { s } = bellCtx(sec);
     const out = [{ id: uid(), name: 'المناوبة الصباحية', kind: 'start', cat: 'duty', reserve: 1, lead: 20, places: [{ n: 'البوابة الرئيسية', need: 1 }, { n: 'الساحة والطابور', need: 2 }] }];
@@ -103,7 +104,7 @@
     const times = Object.fromEntries(cfg.slots.map(sl => [sl.id, slotTime(sl, sec)]));
     const takenAt = {};
     const order = [];
-    daysOf(sec).forEach(d => cfg.slots.forEach(sl => { if (!slotDays(sl, sec).includes(d)) return; sl.places.forEach((pl, pi) => { for (let k = 0; k < (+pl.need || 1); k++) order.push({ sl, d, pi, k }); }); }));
+    daysOf(sec).forEach(d => cfg.slots.forEach(sl => { if (sl.dated || !slotDays(sl, sec).includes(d)) return; sl.places.forEach((pl, pi) => { for (let k = 0; k < needOf(pl, d); k++) order.push({ sl, d, pi, k }); }); }));
     // الأصعب أولاً: الخانات التي مؤهلوها أقل
     const elig0 = o => C.T.filter(t => !why(cfg, sec, C, t, o.sl, o.d)).length;
     order.forEach(o => o.e = elig0(o)); order.sort((a, b) => a.e - b.e || a.d - b.d);
@@ -117,7 +118,7 @@
       const t = c[0][0]; R[kk].push(t); st.cnt[t] = (st.cnt[t] || 0) + 1; st.dayCnt[t + '|' + d] = (st.dayCnt[t + '|' + d] || 0) + 1; st.same[t + '|' + sl.id] = (st.same[t + '|' + sl.id] || 0) + 1; (takenAt[t + '|' + d] = takenAt[t + '|' + d] || []).push(tm);
     });
     // الاحتياط: من غير المكلَّفين في الوقت نفسه، يُفضَّل من لا حصة له في الفترة المجاورة
-    daysOf(sec).forEach(d => cfg.slots.forEach(sl => { if (!sl.reserve || !slotDays(sl, sec).includes(d)) return; const tm = times[sl.id], rk = rkey(sl, d); R[rk] = [];
+    daysOf(sec).forEach(d => cfg.slots.forEach(sl => { if (sl.dated || !sl.reserve || !slotDays(sl, sec).includes(d)) return; const tm = times[sl.id], rk = rkey(sl, d); R[rk] = [];
       for (let k = 0; k < sl.reserve; k++) { const c = C.T.filter(t => !R[rk].includes(t) && !why(cfg, sec, C, t, sl, d) && free(t, d, tm)).map(t => [t, score(cfg, sec, C, t, sl, d, st) + (st.res && st.res[t] || 0) * 6]).sort((a, b) => a[1] - b[1]); if (!c.length) break; const t = c[0][0]; R[rk].push(t); st.res = st.res || {}; st.res[t] = (st.res[t] || 0) + 1; } }));
     return { roster: R, miss };
   }
@@ -125,9 +126,9 @@
   const ERR = m => ({ 'no permission': 'ليست لديك صلاحية — المالك أو صلاحية الجداول أو الإشراف أو الحضور', 'future day': 'لا يمكن التسجيل ليوم قادم' })[m] || m;
 
   // تكليفات يوم معيّن (مرتّبة بالوقت)
-  function dayList(sec, iso, cfg) {
-    cfg = cfg || cfgOf(sec); const d = dowOf(iso), out = [];
-    cfg.slots.forEach(sl => { if (!slotDays(sl, sec).includes(d)) return; const tm = slotTime(sl, sec, iso); sl.places.forEach((pl, pi) => (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).forEach(t => out.push({ sl, pl, pi, t, tm }))); });
+  function dayList(sec, iso, cfg, noOff) {
+    cfg = cfg || cfgOf(sec); const d = dowOf(iso), out = []; if (!noOff && cfg.off && cfg.off[iso]) return out;
+    cfg.slots.forEach(sl => { if (!slotDays(sl, sec).includes(d)) return; const tm = slotTime(sl, sec, iso); if (sl.dated) { sl.places.forEach((pl, pi) => (cfg.dated[iso + '|' + sl.id + '|' + pi] || []).filter(Boolean).forEach(t => out.push({ sl, pl, pi, t, tm }))); return; } sl.places.forEach((pl, pi) => (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).forEach(t => out.push({ sl, pl, pi, t, tm }))); });
     return out.sort((a, b) => ((a.tm || {}).from || 0) - ((b.tm || {}).from || 0));
   }
   A.dutyDay = dayList;
@@ -140,10 +141,11 @@
     if (!can()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     const sec = A.section(); let tab = A.LS.get('du_t') || (cfgOf(sec).slots.length ? 'today' : 'setup');
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">الإشراف والمناوبة — ${esc(sec.name)}</h2><p class="sub" style="margin:2px 0 0">الأوقات مرتبطة بالجدول الزمني النشط لكل يوم؛ إذا تغيّر الجدول الزمني تتغير أوقات المناوبة تلقائياً.</p></div></div>
-      <div class="kpick" id="duT"><button data-t="today">اليوم — المتابعة اللحظية</button><button data-t="roster">الجدول الأسبوعي</button><button data-t="setup">الفترات والأماكن</button><button data-t="smart">المعلمون والإعدادات الذكية</button><button data-t="stats">العدالة والالتزام</button></div><div id="duB" style="margin-top:10px"><div class="spinner"></div></div></div>`;
+      <div class="kpick" id="duT"><button data-t="today">اليوم — المتابعة اللحظية</button><button data-t="roster">الإشراف الأسبوعي</button><button data-t="dated">المناوبة بالتواريخ</button><button data-t="setup">الفترات والأماكن</button><button data-t="smart">المعلمون والإعدادات الذكية</button><button data-t="names">الأسماء والاستبدال</button><button data-t="stats">العدالة والالتزام</button><button data-t="ctrl">التحكم والطباعة</button></div><div id="duB" style="margin-top:10px"><div class="spinner"></div></div></div>`;
     $$('#duT button', root).forEach(b => { b.classList.toggle('on', b.dataset.t === tab); b.onclick = () => { A.LS.set('du_t', b.dataset.t); V.duty(root); }; });
     const B = $('#duB', root); let C; try { C = await load(sec); } catch (e) { B.innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
-    ({ today: tToday, roster: tRoster, setup: tSetup, smart: tSmart, stats: tStats })[tab](B, sec, C, root);
+    C = withGuests(C, cfgOf(sec)); if (cfgOf(sec).show.board && can()) publishBoard(sec, today()).catch(() => { });
+    ({ today: tToday, roster: tRoster, dated: tDated, setup: tSetup, smart: tSmart, names: tNames, stats: tStats, ctrl: tCtrl }[tab] || tToday)(B, sec, C, root);
   };
 
   const PL_DEF = ['البوابة الرئيسية', 'الساحة', 'الساحة والطابور', 'الممرات', 'الدور الأول', 'الدور الثاني', 'المقصف', 'دورات المياه', 'الملعب', 'المصلى', 'منطقة انتظار الطلاب', 'مواقف الحافلات', 'المكتبة'];
@@ -163,12 +165,13 @@
             ${sl.kind === 'start' || sl.kind === 'end' ? `<label class="small">${sl.kind === 'start' ? 'قبل البداية بـ' : 'بعد النهاية لمدة'} <input class="in" type="number" min="0" max="120" data-f="${i}|lead" value="${+sl.lead || 20}" style="width:70px"> د</label>` : ''}
             ${sl.kind === 'custom' ? `<input class="in" type="time" data-f="${i}|from" value="${esc(sl.from || '07:00')}" style="width:auto" aria-label="من"><input class="in" type="time" data-f="${i}|to" value="${esc(sl.to || '07:20')}" style="width:auto" aria-label="إلى">` : ''}
             <select class="in" data-f="${i}|cat" aria-label="التصنيف" style="width:auto">${Object.entries(CATS).map(([k, n]) => `<option value="${k}" ${sl.cat === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            <label class="small" style="white-space:nowrap"><input type="checkbox" data-dt="${i}" ${sl.dated ? 'checked' : ''}> جدول بالتواريخ</label>
             <label class="small" style="white-space:nowrap">احتياط <input class="in" type="number" min="0" max="5" data-f="${i}|reserve" value="${+sl.reserve || 0}" style="width:60px"></label>
             <span class="pill st-submitted">${range(tm, sec)}</span>
             <button class="btn bad sm" data-rm="${i}" aria-label="حذف الفترة">×</button></div>
           <div class="row small" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span class="muted">الأيام:</span>${daysOf(sec).map(d => `<label class="chk"><input type="checkbox" data-dy="${i}|${d}" ${slotDays(sl, sec).includes(d) ? 'checked' : ''}> ${DAYS[d]}</label>`).join('')}</div>
           <div style="margin-top:6px">${sl.places.map((pl, j) => `<div class="row" style="gap:6px;margin-top:4px;flex-wrap:nowrap"><input class="in" data-pl="${i}|${j}|n" value="${esc(pl.n)}" placeholder="الموقع" list="duPlL"><label class="small" style="white-space:nowrap">العدد <input class="in" type="number" min="1" max="8" data-pl="${i}|${j}|need" value="${+pl.need || 1}" style="width:60px"></label><button class="btn ghost sm" data-prm="${i}|${j}" aria-label="حذف الموقع">×</button></div>`).join('')}
-            <button class="btn ghost sm" data-pa="${i}" style="margin-top:6px">${I.plus || '+'} موقع</button></div></div>`; }).join('')}</div>
+            ${ndB(sec, sl, i)}<button class="btn ghost sm" data-pa="${i}" style="margin-top:6px">${I.plus || '+'} موقع</button></div></div>`; }).join('')}</div>
         <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost" id="duAdd">${I.plus || '+'} فترة</button><button class="btn ok" id="duSv">حفظ</button></div>
         <datalist id="duPlL">${placesAll(cfg).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
         <p class="small muted" style="margin-top:8px">الإعدادات الذكية وتوفر المعلمين وقائمة الأماكن والتعليمات في تبويب «المعلمون والإعدادات الذكية».</p>`;
@@ -176,8 +179,10 @@
       $$('[data-f]', B).forEach(c => c.onchange = () => { const [i, f] = c.dataset.f.split('|'); cfg.slots[+i][f] = f === 'reserve' ? Math.max(0, +c.value || 0) : c.value; if (f === 'kind') { const sl = cfg.slots[+i]; if (sl.kind === 'break') sl.ref = ((s.breaks || [])[0] || {}).id; if (sl.kind === 'period') sl.ref = 0; sl.cat = catDef(sl.kind); } draw(); });
       $$('[data-dy]', B).forEach(c => c.onchange = () => { const [i, d] = c.dataset.dy.split('|').map(Number); const sl = cfg.slots[i]; const cur = slotDays(sl, sec).filter(x => x !== d); if (c.checked) cur.push(d); sl.days = cur.length === daysOf(sec).length ? null : cur.sort(); });
       $$('[data-pl]', B).forEach(c => c.onchange = () => { const [i, j, f] = c.dataset.pl.split('|'); cfg.slots[+i].places[+j][f] = f === 'need' ? Math.max(1, +c.value || 1) : c.value; });
+      $$('[data-nd]', B).forEach(c => c.onchange = () => { const [i, j, d] = c.dataset.nd.split('|').map(Number), pl = cfg.slots[i].places[j]; pl.nd = pl.nd || {}; if (c.value === '') delete pl.nd[d]; else pl.nd[d] = Math.max(0, +c.value || 0); });
+      $$('[data-dt]', B).forEach(c => c.onchange = () => { cfg.slots[+c.dataset.dt].dated = c.checked; draw(); });
       $$('[data-pa]', B).forEach(b => b.onclick = () => { cfg.slots[+b.dataset.pa].places.push({ n: '', need: 1 }); draw(); });
-      $$('[data-prm]', B).forEach(b => b.onclick = () => { const [i, j] = b.dataset.prm.split('|').map(Number); cfg.slots[i].places.splice(j, 1); if (!cfg.slots[i].places.length) cfg.slots[i].places.push({ n: '', need: 1 }); draw(); });
+      $$('[data-prm]', B).forEach(b => b.onclick = () => { const [i, j] = b.dataset.prm.split('|').map(Number); dropPlace(cfg, cfg.slots[i], j); if (!cfg.slots[i].places.length) cfg.slots[i].places.push({ n: '', need: 1 }); draw(); });
       $$('[data-rm]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذه الفترة وتكليفاتها؟', 'حذف', true))) return; const sl = cfg.slots.splice(+b.dataset.rm, 1)[0]; Object.keys(cfg.roster).forEach(k => k.startsWith(sl.id + '|') && delete cfg.roster[k]); draw(); });
       $('#duAdd', B).onclick = () => { cfg.slots.push({ id: uid(), name: 'فترة إشراف', kind: 'custom', cat: 'sup', reserve: 0, from: '07:00', to: '07:20', places: [{ n: '', need: 1 }] }); draw(); };
       $('#duSv', B).onclick = e => A.run(e.currentTarget, async () => { if (cfg.slots.some(sl => !sl.name.trim())) throw new Error('اكتب اسم كل فترة'); await saveCfg(sec, cfg); A.toast('حُفظت الفترات — انتقل إلى «الجدول الأسبوعي» للتوزيع', 'ok'); });
@@ -241,7 +246,7 @@
   }
 
   // ---------- التصدير بهوية دينا ----------
-  function exportDialog(sec, cfg) {
+  function exportDialog(sec, cfg, scope0) {
     const ex = cfg.exp, days = daysOf(sec);
     const m = A.modal(`<h3>تصدير جدول الإشراف والمناوبة بهوية دينا</h3>
       <div class="grid g2"><div class="field"><label for="exT">العنوان</label><input class="in" id="exT" value="${esc(ex.title)}"></div>
@@ -251,36 +256,39 @@
       <div class="row" style="gap:12px;flex-wrap:wrap">${[['time', 'عمود التوقيت'], ['res', 'الاحتياط'], ['notes', 'التعليمات'], ['map', 'الكروكي'], ['sign', 'خانات التوقيع والاعتماد']].map(([k, n]) => `<label class="chk"><input type="checkbox" data-eo="${k}" ${ex[k] !== false ? 'checked' : ''}> ${n}</label>`).join('')}</div>
       <div class="field"><label for="exSg">أسماء التوقيع (سطر لكل اسم)</label><textarea class="in" id="exSg" rows="2">${esc(ex.signs || 'وكيل شؤون الطلاب\nقائد المدرسة')}</textarea></div>
       <div class="acts"><button class="btn ghost" id="exX">Excel</button><button class="btn ok" id="exP">${I.print || ''} طباعة / PDF</button></div>`, { cls: 'wide' });
-    const q = s => m.el.querySelector(s);
+    const q = s => m.el.querySelector(s); if (scope0) q('#exS').value = scope0;
     const read = () => { ex.title = q('#exT').value.trim() || 'جدول الإشراف والمناوبة'; ex.sub = q('#exSub').value; ex.by = q('#exB').value; ex.signs = q('#exSg').value; $$('[data-eo]', m.el).forEach(c => ex[c.dataset.eo] = c.checked); saveCfg(sec, cfg).catch(() => { }); return q('#exS').value; };
     const slotsOf = sc => cfg.slots.filter(sl => sc === 'all' || sc === 'sep' || sl.cat === sc);
     const names = l => (l || []).filter(Boolean).map(t => esc(pn(t))).join('<br>') || '—';
     const notesH = cats => ex.notes ? cats.map(k => (cfg.notes[k] || '').trim() ? `<div style="break-inside:avoid;margin-top:12px;border:1px solid #84B7E3;border-radius:12px;padding:8px 12px"><b style="color:#005499">تعليمات ${CATS[k]}</b><ol style="margin:4px 0 0;padding-inline-start:20px;font-size:12px">${cfg.notes[k].split(/\n+/).filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '').join('') : '';
     const mapH = () => ex.map && cfg.map && cfg.map.url ? `<div style="break-inside:avoid;margin-top:12px;text-align:center"><b style="color:#005499">${esc(cfg.map.name || 'كروكي المدرسة')}</b><br><img src="${esc(cfg.map.url)}" style="max-width:100%;max-height:150mm;margin-top:6px;border:1px solid #84B7E3;border-radius:10px"></div>` : '';
     const signH = () => ex.sign ? `<div style="display:flex;justify-content:space-around;margin-top:22px;font-size:12px">${(ex.signs || '').split(/\n+/).filter(Boolean).map(n => `<div style="text-align:center"><b>${esc(n)}</b><br><br>..............................</div>`).join('')}</div>` : '';
-    const bySlot = sls => `<table><tr><th>الفترة</th><th>الموقع</th>${ex.time ? '<th>التوقيت</th>' : ''}${days.map(d => `<th>${DAYS[d]}</th>`).join('')}</tr>${sls.map(sl => sl.places.map((pl, pi) => `<tr><td><b>${esc(sl.name)}</b></td><td>${esc(pl.n || '')}</td>${ex.time ? `<td style="white-space:nowrap">${esc(rangeTxt(slotTime(sl, sec), sec))}</td>` : ''}${days.map(d => `<td>${slotDays(sl, sec).includes(d) ? names(cfg.roster[key(sl, d, pi)]) : '—'}</td>`).join('')}</tr>`).join('') + (ex.res && sl.reserve ? `<tr><td><b>${esc(sl.name)}</b></td><td style="color:#B7791F">احتياط</td>${ex.time ? '<td></td>' : ''}${days.map(d => `<td style="color:#B7791F">${slotDays(sl, sec).includes(d) ? names(cfg.roster[rkey(sl, d)]) : '—'}</td>`).join('')}</tr>` : '')).join('')}</table>`;
-    const byDay = sls => days.map((d, i) => `<div style="${i ? 'break-before:page;' : ''}"><h2 style="margin:0 0 6px;color:#005499">يوم ${DAYS[d]}</h2><table><tr><th>الفترة</th>${ex.time ? '<th>التوقيت</th>' : ''}<th>الموقع</th><th>المكلَّف</th>${ex.res ? '<th>الاحتياط</th>' : ''}<th>التوقيع</th></tr>${sls.filter(sl => slotDays(sl, sec).includes(d)).map(sl => sl.places.map((pl, pi) => `<tr><td><b>${esc(sl.name)}</b></td>${ex.time ? `<td style="white-space:nowrap">${esc(rangeTxt(slotTime(sl, sec, isoForDow(d)), sec))}</td>` : ''}<td>${esc(pl.n || '')}</td><td>${names(cfg.roster[key(sl, d, pi)])}</td>${ex.res ? `<td>${pi === 0 ? names(cfg.roster[rkey(sl, d)]) : ''}</td>` : ''}<td style="width:80px"></td></tr>`).join('')).join('')}</table></div>`).join('');
-    const byPerson = sls => { const per = {}; days.forEach(d => dayList(sec, isoForDow(d), cfg).filter(x => sls.includes(x.sl)).forEach(x => (per[x.t] = per[x.t] || []).push({ d, ...x }))); return Object.keys(per).sort((a, b) => pn(a).localeCompare(pn(b), 'ar')).map(t => `<div style="break-inside:avoid;margin-bottom:14px"><h3 style="margin:0 0 4px">${esc(pn(t))} <small>(${AR(per[t].length)} تكليف)</small></h3><table><tr><th>اليوم</th><th>الفترة</th><th>الموقع</th>${ex.time ? '<th>التوقيت</th>' : ''}</tr>${per[t].map(x => `<tr><td>${DAYS[x.d]}</td><td>${esc(x.sl.name)}</td><td>${esc(x.pl.n || '')}</td>${ex.time ? `<td>${esc(rangeTxt(x.tm, sec))}</td>` : ''}</tr>`).join('')}</table><p style="font-size:12px;margin:4px 0 0">التوقيع بالعلم: ..............................</p></div>`).join(''); };
+    const bySlot0 = sls => `<table><tr><th>الفترة</th><th>الموقع</th>${ex.time ? '<th>التوقيت</th>' : ''}${days.map(d => `<th>${DAYS[d]}</th>`).join('')}</tr>${sls.map(sl => sl.places.map((pl, pi) => `<tr><td><b>${esc(sl.name)}</b></td><td>${esc(pl.n || '')}</td>${ex.time ? `<td style="white-space:nowrap">${esc(rangeTxt(slotTime(sl, sec), sec))}</td>` : ''}${days.map(d => `<td>${slotDays(sl, sec).includes(d) ? names(cfg.roster[key(sl, d, pi)]) : '—'}</td>`).join('')}</tr>`).join('') + (ex.res && sl.reserve ? `<tr><td><b>${esc(sl.name)}</b></td><td style="color:#B7791F">احتياط</td>${ex.time ? '<td></td>' : ''}${days.map(d => `<td style="color:#B7791F">${slotDays(sl, sec).includes(d) ? names(cfg.roster[rkey(sl, d)]) : '—'}</td>`).join('')}</tr>` : '')).join('')}</table>`;
+    const bySlot = sls => { const w = sls.filter(sl => !sl.dated); return w.length ? bySlot0(w) : ''; };
+    const byDay = sls => days.map((d, i) => `<div style="${i ? 'break-before:page;' : ''}"><h2 style="margin:0 0 6px;color:#005499">يوم ${DAYS[d]}</h2><table><tr><th>الفترة</th>${ex.time ? '<th>التوقيت</th>' : ''}<th>الموقع</th><th>المكلَّف</th>${ex.res ? '<th>الاحتياط</th>' : ''}<th>التوقيع</th></tr>${sls.filter(sl => !sl.dated && slotDays(sl, sec).includes(d)).map(sl => sl.places.map((pl, pi) => `<tr><td><b>${esc(sl.name)}</b></td>${ex.time ? `<td style="white-space:nowrap">${esc(rangeTxt(slotTime(sl, sec, isoForDow(d)), sec))}</td>` : ''}<td>${esc(pl.n || '')}</td><td>${names(cfg.roster[key(sl, d, pi)])}</td>${ex.res ? `<td>${pi === 0 ? names(cfg.roster[rkey(sl, d)]) : ''}</td>` : ''}<td style="width:80px"></td></tr>`).join('')).join('')}</table></div>`).join('');
+    const byPerson = sls => { const per = {}; days.forEach(d => dayList(sec, isoForDow(d), cfg).filter(x => !x.sl.dated && sls.includes(x.sl)).forEach(x => (per[x.t] = per[x.t] || []).push({ d, ...x }))); return Object.keys(per).sort((a, b) => pn(a).localeCompare(pn(b), 'ar')).map(t => `<div style="break-inside:avoid;margin-bottom:14px"><h3 style="margin:0 0 4px">${esc(pn(t))} <small>(${AR(per[t].length)} تكليف)</small></h3><table><tr><th>اليوم</th><th>الفترة</th><th>الموقع</th>${ex.time ? '<th>التوقيت</th>' : ''}</tr>${per[t].map(x => `<tr><td>${DAYS[x.d]}</td><td>${esc(x.sl.name)}</td><td>${esc(x.pl.n || '')}</td>${ex.time ? `<td>${esc(rangeTxt(x.tm, sec))}</td>` : ''}</tr>`).join('')}</table><p style="font-size:12px;margin:4px 0 0">التوقيع بالعلم: ..............................</p></div>`).join(''); };
+    const datedH = sls => cfg.drange ? sls.filter(sl => sl.dated).map(sl => datedTable(cfg, sec, sl, days, ex)).join('') : '';
     q('#exP').onclick = () => { const sc = read(); const parts = sc === 'sep' ? ['sup', 'duty'].filter(k => cfg.slots.some(sl => sl.cat === k)) : [sc]; const body = ex.by === 'day' ? byDay : ex.by === 'person' ? byPerson : bySlot;
-      const html = parts.map((k, i) => { const sls = slotsOf(k), cats = k === 'all' ? Object.keys(CATS).filter(c => sls.some(sl => sl.cat === c)) : [k]; return `<div style="${i ? 'break-before:page;' : ''}">${parts.length > 1 ? `<h2 style="margin:0 0 6px;color:#005499">جدول ${CATS[k]}</h2>` : ''}${body(sls)}${notesH(cats)}${signH()}</div>`; }).join('') + mapH();
+      const html = parts.map((k, i) => { const sls = slotsOf(k), cats = k === 'all' ? Object.keys(CATS).filter(c => sls.some(sl => sl.cat === c)) : [k]; return `<div style="${i ? 'break-before:page;' : ''}">${parts.length > 1 ? `<h2 style="margin:0 0 6px;color:#005499">جدول ${CATS[k]}</h2>` : ''}${sls.some(sl => !sl.dated) ? body(sls) : ''}${datedH(sls)}${notesH(cats)}${signH()}</div>`; }).join('') + mapH();
       A.printDoc(sc === 'sup' ? ex.title.replace('الإشراف والمناوبة', 'الإشراف') : sc === 'duty' ? ex.title.replace('الإشراف والمناوبة', 'المناوبة') : ex.title, ex.sub, html, ex.by !== 'day' && ex.by !== 'person'); };
-    q('#exX').onclick = () => { const sc = read(); const wb = XLSX.utils.book_new(); (sc === 'sep' ? ['sup', 'duty'] : [sc]).forEach(k => { const rows = []; slotsOf(k).forEach(sl => { sl.places.forEach((pl, pi) => { const o = { 'الفترة': sl.name, 'التصنيف': CATS[sl.cat], 'الموقع': pl.n }; if (ex.time) o['التوقيت'] = rangeTxt(slotTime(sl, sec), sec); days.forEach(d => o[DAYS[d]] = (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).map(pn).join('، ')); rows.push(o); }); if (ex.res && sl.reserve) { const o = { 'الفترة': sl.name, 'التصنيف': CATS[sl.cat], 'الموقع': 'احتياط' }; if (ex.time) o['التوقيت'] = ''; days.forEach(d => o[DAYS[d]] = (cfg.roster[rkey(sl, d)] || []).filter(Boolean).map(pn).join('، ')); rows.push(o); } }); const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, k === 'all' ? 'الإشراف والمناوبة' : CATS[k]); }); XLSX.writeFile(wb, `${ex.title} - ${sec.name}.xlsx`); };
+    q('#exX').onclick = () => { const sc = read(); const wb = XLSX.utils.book_new(); (sc === 'sep' ? ['sup', 'duty'] : [sc]).forEach(k => { const rows = []; slotsOf(k).filter(sl => !sl.dated).forEach(sl => { sl.places.forEach((pl, pi) => { const o = { 'الفترة': sl.name, 'التصنيف': CATS[sl.cat], 'الموقع': pl.n }; if (ex.time) o['التوقيت'] = rangeTxt(slotTime(sl, sec), sec); days.forEach(d => o[DAYS[d]] = (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).map(pn).join('، ')); rows.push(o); }); if (ex.res && sl.reserve) { const o = { 'الفترة': sl.name, 'التصنيف': CATS[sl.cat], 'الموقع': 'احتياط' }; if (ex.time) o['التوقيت'] = ''; days.forEach(d => o[DAYS[d]] = (cfg.roster[rkey(sl, d)] || []).filter(Boolean).map(pn).join('، ')); rows.push(o); } }); const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]); ws['!views'] = [{ RTL: true }]; if (rows.length) XLSX.utils.book_append_sheet(wb, ws, k === 'all' ? 'الإشراف والمناوبة' : CATS[k]); }); { const dr = []; cfg.slots.filter(sl => sl.dated && (sc === 'all' || sc === 'sep' || sl.cat === sc)).forEach(sl => datesOf(cfg).forEach(iso => { if (dowOf(iso) >= (sec.days || 5) || !inRange(cfg, iso)) return; if (cfg.off[iso]) { dr.push({ 'التاريخ': iso, 'اليوم': DAYS[dowOf(iso)], 'الفترة': sl.name, 'الموقع': '', 'المكلَّف': cfg.off[iso] }); return; } sl.places.forEach((pl, pi) => dr.push({ 'التاريخ': iso, 'اليوم': DAYS[dowOf(iso)], 'الفترة': sl.name, 'الموقع': pl.n, 'المكلَّف': (cfg.dated[iso + '|' + sl.id + '|' + pi] || []).filter(Boolean).map(pn).join('، ') })); })); if (dr.length) { const w2 = XLSX.utils.json_to_sheet(dr); w2['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, w2, 'المناوبة بالتواريخ'); } } XLSX.writeFile(wb, `${ex.title} - ${sec.name}.xlsx`); };
   }
 
   // ---------- الجدول الأسبوعي ----------
   function tRoster(B, sec, C, root) {
-    const cfg = cfgOf(sec); if (!cfg.slots.length) { B.innerHTML = A.emptyBox('أضف الفترات أولاً', 'من تبويب «الفترات والأماكن».'); return; }
+    const cfg = cfgOf(sec); refreshT(C, cfg); if (!cfg.slots.length) { B.innerHTML = A.emptyBox('أضف الفترات أولاً', 'من تبويب «الفترات والأماكن».'); return; }
     const days = daysOf(sec), cnt = {}; Object.entries(cfg.roster).forEach(([k, l]) => { if (k.endsWith('|r')) return; (l || []).forEach(t => { if (t) cnt[t] = (cnt[t] || 0) + 1; }); });
-    const clashes = new Set(); days.forEach(d => { const L = dayList(sec, isoForDow(d), cfg); L.forEach((a, i) => L.slice(i + 1).forEach(b => { if (a.t === b.t && overlap(a.tm, b.tm)) { clashes.add(key(a.sl, d, a.pi) + a.t); clashes.add(key(b.sl, d, b.pi) + b.t); } })); });
-    const opts = (sel, sl, d) => `<option value="">—</option>` + C.T.map(t => { const w = why(cfg, sec, C, t, sl, d); return `<option value="${t}" ${t === sel ? 'selected' : ''} ${w && t !== sel ? 'disabled' : ''}>${esc(pn(t))} (${AR(cnt[t] || 0)})${w ? ' — ' + w : ''}</option>`; }).join('');
+    const clashes = new Set(); days.forEach(d => { const L = dayList(sec, isoForDow(d), cfg, true).filter(x => !x.sl.dated); L.forEach((a, i) => L.slice(i + 1).forEach(b => { if (a.t === b.t && overlap(a.tm, b.tm)) { clashes.add(key(a.sl, d, a.pi) + a.t); clashes.add(key(b.sl, d, b.pi) + b.t); } })); });
+    const opts = (sel, sl, d) => `<option value="">—</option>` + (sel && !C.T.includes(sel) ? `<option value="${sel}" selected>${esc(pn(sel))} — (خارج القائمة)</option>` : '') + C.T.map(t => { const w = why(cfg, sec, C, t, sl, d); return `<option value="${t}" ${t === sel ? 'selected' : ''} ${w && t !== sel ? 'disabled' : ''}>${esc(pn(t))} (${AR(cnt[t] || 0)})${w ? ' — ' + w : ''}</option>`; }).join('');
     const cell = (kk, n, sl, d, cls) => Array.from({ length: n }, (_, k) => { const t = (cfg.roster[kk] || [])[k] || ''; return `<select class="in du-s ${cls || ''} ${t && clashes.has(kk + t) ? 'bad' : ''}" data-k="${kk}|${k}" aria-label="${esc(sl.name + ' ' + DAYS[d])}">${opts(t, sl, d)}</select>`; }).join('');
-    const cats = Object.keys(CATS).filter(k => cfg.slots.some(sl => sl.cat === k));
-    const unfilled = cfg.slots.reduce((a, sl) => a + days.filter(d => slotDays(sl, sec).includes(d)).reduce((b, d) => b + sl.places.reduce((c, pl, pi) => c + Math.max(0, (+pl.need || 1) - (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).length), 0), 0), 0);
+    const cats = Object.keys(CATS).filter(k => cfg.slots.some(sl => sl.cat === k && !sl.dated));
+    const unfilled = cfg.slots.filter(sl => !sl.dated).reduce((a, sl) => a + days.filter(d => slotDays(sl, sec).includes(d)).reduce((b, d) => b + sl.places.reduce((c, pl, pi) => c + Math.max(0, needOf(pl, d) - (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).length), 0), 0), 0);
     const vals = C.T.filter(t => !cfg.excl.includes(t)).map(t => cnt[t] || 0);
     B.innerHTML = `<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><button class="btn ok" id="duGen">${Object.keys(cfg.roster).length ? 'إعادة التوزيع الذكي' : 'توزيع ذكي تلقائي'}</button><button class="btn" id="duEx">${I.print || ''} تصدير بهوية دينا</button><button class="btn ghost" id="duSm">الإعدادات الذكية</button>${cfg.gen ? `<span class="small muted">آخر توزيع: ${esc(A.fmtDT ? A.fmtDT(cfg.gen) : cfg.gen)}</span>` : ''}</div>
       <div class="pal-k" style="margin-bottom:10px"><div class="k ${unfilled ? 'warn' : 'ok'}"><b>${AR(unfilled)}</b>خانة غير مسندة</div><div class="k ${clashes.size ? 'bad' : 'ok'}"><b>${AR(clashes.size / 2)}</b>تعارض</div><div class="k info"><b>${vals.length ? AR(Math.min(...vals)) + ' – ' + AR(Math.max(...vals)) : '—'}</b>أقل وأعلى تكليف للشخص</div><div class="k"><b>${AR(vals.length)}</b>مشارك</div></div>
-      <div class="scroll"><table class="tbl du-g"><thead><tr><th>الفترة / الموقع</th><th>التوقيت</th>${days.map(d => `<th>${DAYS[d]}</th>`).join('')}</tr></thead><tbody>${cats.map(c => `<tr class="du-cat"><th colspan="${days.length + 2}">${CATS[c]}</th></tr>` + cfg.slots.filter(sl => sl.cat === c).map(sl => sl.places.map((pl, pi) => `<tr><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">${esc(pl.n || '—')}</div></th><td class="small" style="white-space:nowrap">${range(slotTime(sl, sec), sec)}</td>${days.map(d => !slotDays(sl, sec).includes(d) ? '<td class="faint">—</td>' : `<td>${cell(key(sl, d, pi), +pl.need || 1, sl, d)}</td>`).join('')}</tr>`).join('') + (sl.reserve ? `<tr class="du-res"><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">احتياط</div></th><td></td>${days.map(d => !slotDays(sl, sec).includes(d) ? '<td class="faint">—</td>' : `<td>${cell(rkey(sl, d), sl.reserve, sl, d, 'res')}</td>`).join('')}</tr>` : '')).join('')).join('')}</tbody></table></div>
+      <div class="scroll"><table class="tbl du-g"><thead><tr><th>الفترة / الموقع</th><th>التوقيت</th>${days.map(d => `<th>${DAYS[d]}</th>`).join('')}</tr></thead><tbody>${cats.map(c => `<tr class="du-cat"><th colspan="${days.length + 2}">${CATS[c]}</th></tr>` + cfg.slots.filter(sl => sl.cat === c && !sl.dated).map(sl => sl.places.map((pl, pi) => `<tr><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">${esc(pl.n || '—')}</div></th><td class="small" style="white-space:nowrap">${range(slotTime(sl, sec), sec)}</td>${days.map(d => !slotDays(sl, sec).includes(d) ? '<td class="faint">—</td>' : `<td>${cell(key(sl, d, pi), needOf(pl, d), sl, d)}</td>`).join('')}</tr>`).join('') + (sl.reserve ? `<tr class="du-res"><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">احتياط</div></th><td></td>${days.map(d => !slotDays(sl, sec).includes(d) ? '<td class="faint">—</td>' : `<td>${cell(rkey(sl, d), sl.reserve, sl, d, 'res')}</td>`).join('')}</tr>` : '')).join('')).join('')}</tbody></table></div>
       <p class="small muted">الرقم بجانب الاسم = عدد تكليفاته في الأسبوع، والأسماء المعطّلة غير مؤهلة لتلك الخانة مع السبب. التعديل اليدوي يُحفظ فوراً.</p>`;
+    { const iss = analyzeWeekly(cfg, sec, C, cnt), ib = document.createElement('div'); ib.innerHTML = renderIssues(iss, 'الأسبوعي (الفسحات)'); const sc = B.querySelector('.scroll'); if (sc) B.insertBefore(ib, sc); bindIssues(ib, iss, cfg, sec, () => tRoster(B, sec, C, root)); }
     $$('[data-k]', B).forEach(sel => sel.onchange = () => A.run(null, async () => { const p = sel.dataset.k.split('|'), k = +p.pop(), kk = p.join('|'); cfg.roster[kk] = cfg.roster[kk] || []; cfg.roster[kk][k] = sel.value || null; await saveCfg(sec, cfg); tRoster(B, sec, C, root); A.toast('حُفظ', 'ok'); }));
     $('#duGen', B).onclick = e => A.run(e.currentTarget, async () => { if (Object.keys(cfg.roster).length && !(await A.confirmBox('إعادة توزيع جدول الإشراف والمناوبة بالكامل؟ التعديلات اليدوية الحالية تُستبدل.', 'توزيع'))) return; const r = generate(cfg, sec, C); cfg.roster = r.roster; cfg.gen = new Date().toISOString(); await saveCfg(sec, cfg); A.toast(r.miss.length ? `بقيت ${AR(r.miss.length)} خانة بلا مؤهل — وسّع التوفر أو زِد «أقصى تكليف في اليوم» من الإعدادات الذكية` : 'وُزّع توزيعاً ذكياً عادلاً بلا تعارض', r.miss.length ? 'err' : 'ok'); tRoster(B, sec, C, root); });
     $('#duEx', B).onclick = () => exportDialog(sec, cfg);
@@ -303,17 +311,17 @@
       const comp = started.length ? Math.round(100 * started.filter(x => { const r = lg(x); return r && (r.status === 'present' || r.status === 'late' || r.status === 'swap'); }).length / started.length) : null;
       const groups = []; L.forEach(x => { let g = groups.find(g => g.sl.id === x.sl.id); if (!g) groups.push(g = { sl: x.sl, tm: x.tm, items: [] }); g.items.push(x); });
       const dw = dowOf(day);
-      const sub = (id, sl) => { const rs = ((cfg.roster[rkey(sl, dw)] || []).filter(Boolean)); return `<select class="in" data-sub="${id}" style="width:auto" aria-label="البديل"><option value="">البديل…</option>${rs.length ? `<optgroup label="الاحتياط">${rs.map(t => `<option value="${t}">★ ${esc(pn(t))}</option>`).join('')}</optgroup>` : ''}<optgroup label="الجميع">${C.T.filter(t => !rs.includes(t)).map(t => `<option value="${t}">${esc(pn(t))}</option>`).join('')}</optgroup></select>`; };
+      const sub = (id, sl, x) => subSel(cfg, sec, C, day, id, x, logs); const sub0 = (id, sl) => { const rs = ((cfg.roster[rkey(sl, dw)] || []).filter(Boolean)); return `<select class="in" data-sub="${id}" style="width:auto" aria-label="البديل"><option value="">البديل…</option>${rs.length ? `<optgroup label="الاحتياط">${rs.map(t => `<option value="${t}">★ ${esc(pn(t))}</option>`).join('')}</optgroup>` : ''}<optgroup label="الجميع">${C.T.filter(t => !rs.includes(t)).map(t => `<option value="${t}">${esc(pn(t))}</option>`).join('')}</optgroup></select>`; };
       B.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input type="date" class="in" id="duD" value="${day}" max="${today()}" style="width:auto"><span class="small muted">${DAYS[dowOf(day)]}</span>${day === today() ? '<span class="rec-st ok" role="status">لحظي · يتحدّث كل دقيقة</span>' : ''}<button class="btn ghost sm" id="duPD2">${I.print || ''} طباعة اليوم</button></div>
         <div class="pal-k"><div class="k info"><b>${AR(live.length)}</b>مناوب في موقعه الآن (حسب الجدول)</div><div class="k ${comp != null && comp < 90 ? 'bad' : 'ok'}"><b>${comp == null ? '—' : AR(comp) + '٪'}</b>الالتزام في الفترات التي بدأت</div><div class="k warn"><b>${AR(notIn.length)}</b>لم يُسجَّل تواجده</div><div class="k bad"><b>${AR(abs.length)}</b>غياب / تبديل</div><div class="k"><b>${AR(L.length)}</b>تكليف اليوم</div></div>
         ${!L.length ? `<div style="margin-top:12px">${A.emptyBox('لا توجد تكليفات لهذا اليوم', cfg.slots.length ? 'وزّع الجدول من «الجدول الأسبوعي».' : 'ابدأ من «الفترات والأماكن».')}</div>` : ''}
         <div class="du-day">${groups.map(g => { const st = stOf(g.tm, day); return `<div class="sec-box du-c ${st === 'now' ? 'du-now' : ''}"><div class="row" style="justify-content:space-between;gap:6px"><span><b>${esc(g.sl.name)}</b> <span class="small muted">${CATS[g.sl.cat] || ''}</span>${(cfg.roster[rkey(g.sl, dowOf(day))] || []).filter(Boolean).length ? `<div class="small">الاحتياط: <b>${(cfg.roster[rkey(g.sl, dowOf(day))] || []).filter(Boolean).map(t => esc(pn(t))).join('، ')}</b></div>` : ''}</span><span class="row" style="gap:6px"><span class="pill st-submitted">${range(g.tm, sec)}</span>${ST[st] ? `<span class="pill ${ST[st][1] === 'ok' ? 'st-approved' : ST[st][1] === 'warn' ? 'st-returned' : 'st-empty'}">${ST[st][0]}</span>` : ''}</span></div>
           <div class="du-items">${g.items.map(x => { const r = lg(x), id = [x.sl.id, x.pi, x.t].join('|'); return `<div class="du-it"><div class="du-ih"><span class="small muted">${esc(x.pl.n || '—')}</span><b>${esc(pn(x.t))}</b>${r && r.status === 'swap' && r.sub_staff ? `<span class="small">← البديل: <b>${esc(pn(r.sub_staff))}</b></span>` : ''}
             ${r ? `<span class="pill ${LG[r.status][1]}">${LG[r.status][0]}</span><span class="faint small">${esc(new Date(r.at).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }))}</span>` : st === 'now' || st === 'done' ? '<span class="pill st-returned">لم يُسجَّل</span>' : ''}</div>
-            <div class="du-ia">${['present', 'late', 'absent'].map(k => `<button class="btn ${r && r.status === k ? '' : 'ghost'} sm" data-ck="${id}|${k}">${LG[k][0]}</button>`).join('')}${sub(id, x.sl)}${r ? `<button class="btn ghost sm" data-ck="${id}|clear" aria-label="مسح التسجيل">↺</button>` : ''}</div></div>`; }).join('')}</div></div>`; }).join('')}</div>`;
+            <div class="du-ia">${['present', 'late', 'absent'].map(k => `<button class="btn ${r && r.status === k ? '' : 'ghost'} sm" data-ck="${id}|${k}">${LG[k][0]}</button>`).join('')}${sub(id, x.sl, x)}${r ? `<button class="btn ghost sm" data-ck="${id}|clear" aria-label="مسح التسجيل">↺</button>` : ''}</div>${r && r.status === 'absent' && !r.sub_staff ? suggestH(cfg, sec, C, day, id, x, logs) : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
       $('#duD', B).onchange = e => { day = e.target.value || today(); A.LS.set('du_day', day); draw(); };
       const ck = (id, status, subId) => A.run(null, async () => { const [slot, pi, t] = id.split('|'); try { await api.rpc('duty_check', { p_section: sec.id, p_day: day, p_slot: slot, p_place: pi, p_staff: t, p_status: status, p_sub: subId || null, p_note: '' }); } catch (e) { throw new Error(ERR(e.message)); } draw(); });
-      $$('[data-ck]', B).forEach(b => b.onclick = () => { const p = b.dataset.ck.split('|'); ck(p.slice(0, 3).join('|'), p[3]); });
+      $$('[data-ck]', B).forEach(b => b.onclick = () => { const p = b.dataset.ck.split('|'); ck(p.slice(0, 3).join('|'), p[3], p[4]); });
       $$('[data-sub]', B).forEach(s => s.onchange = () => s.value && ck(s.dataset.sub, 'swap', s.value));
       $('#duPD2', B).onclick = () => A.printDoc(`الإشراف والمناوبة — ${DAYS[dowOf(day)]} ${A.dmy(A.parseDate(day))}`, sec.name, `<table><tr><th>الفترة</th><th>الوقت</th><th>الموقع</th><th>المناوب</th><th>الحالة</th><th>التوقيع</th></tr>${L.map(x => { const r = lg(x); return `<tr><td>${esc(x.sl.name)}</td><td style="white-space:nowrap">${esc(rangeTxt(x.tm, sec))}</td><td>${esc(x.pl.n || '')}</td><td>${esc(pn(x.t))}${r && r.sub_staff ? ' ← ' + esc(pn(r.sub_staff)) : ''}</td><td>${r ? LG[r.status][0] : ''}</td><td style="width:90px"></td></tr>`; }).join('')}</table>`, false);
     };
@@ -339,22 +347,244 @@
     draw();
   }
 
+  // ======================================================================
+  // ملحق (2026-11-30): جدول بالتواريخ (المناوبة المسائية)، الأسماء الخارجية والاستبدال،
+  // التعارضات والاقتراحات، البديل المنظَّم عند الغياب، التحكم في الظهور، والطباعة الموحّدة
+  // ======================================================================
+  if (!document.getElementById('du2css')) { const st = document.createElement('style'); st.id = 'du2css'; st.textContent = `
+.du-iss{margin:0 0 10px;border:1.5px solid #F3D9A4;background:#FFFBF0;border-radius:14px;padding:8px 12px}.du-iss.ok{border-color:#BFE3CC;background:#F4FBF6}
+.du-iss ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}.du-iss li{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;border-bottom:1px dashed #E8D9B5;padding-bottom:6px}
+.du-iss li.bad b.t{color:#B03A2E}.du-iss li.warn b.t{color:#9A6A00}
+.du-wk{border:1.5px solid #DCE7F3;border-radius:14px;margin-bottom:10px;background:#fff}.du-wk>summary{cursor:pointer;padding:10px 14px;font-weight:800;color:#082B5A}
+.du-wk .scroll{padding:0 10px 10px}.du-offc{background:#FDECEA;color:#B03A2E;font-weight:700;text-align:center;font-size:12.5px}
+.du-g td .du-s{min-width:128px}.du-ofin{min-width:110px}
+.du-pill{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;background:#EEF1F5;color:#40526a}.du-pill.g{background:#E3F2FA;color:#005499}
+`; document.head.appendChild(st); }
+
+  const wkStart = iso => { const d = A.parseDate(iso); d.setDate(d.getDate() - d.getDay()); return A.isoDate(d); };
+  const addD = (iso, n) => { const d = A.parseDate(iso); d.setDate(d.getDate() + n); return A.isoDate(d); };
+  const datesOf = cfg => { const r = cfg.drange; if (!r || !r.from || !r.to) return []; const out = []; for (let d = wkStart(r.from); d <= r.to; d = addD(d, 1)) out.push(d); return out; };
+  const dm = iso => { const p = String(iso).split('-'); return AR((+p[2]) + '/' + (+p[1])); };
+  const inRange = (cfg, iso) => cfg.drange && iso >= cfg.drange.from && iso <= cfg.drange.to;
+  const weeksOf = cfg => { const W = []; datesOf(cfg).forEach(iso => { const w = wkStart(iso); if ((cfg.skipW || []).includes(w)) return; let o = W[W.length - 1]; if (!o || o.w !== w) W.push(o = { w, days: {} }); o.days[dowOf(iso)] = iso; }); return W; };
+  const guestIds = cfg => (cfg.guests || []).filter(g => g.active !== false).map(g => g.id);
+  const refreshT = (C, cfg) => { C.T = [...new Set([...(C.T0 || C.T), ...guestIds(cfg)])].sort((a, b) => pn(a).localeCompare(pn(b), 'ar')); return C; };
+  const withGuests = (C, cfg) => refreshT(Object.assign({}, C, { T0: C.T0 || C.T }), cfg);
+  const usedIds = cfg => { const s = new Set(); Object.values(cfg.roster).forEach(l => (l || []).forEach(t => t && s.add(t))); Object.values(cfg.dated).forEach(l => (l || []).forEach(t => t && s.add(t))); (cfg.guests || []).forEach(g => s.add(g.id)); return [...s]; };
+  const usage = (cfg, t) => { let w = 0, d = 0; Object.entries(cfg.roster).forEach(([k, l]) => { if (!k.endsWith('|r')) (l || []).forEach(x => x === t && w++); }); Object.values(cfg.dated).forEach(l => (l || []).forEach(x => x === t && d++)); return { w, d }; };
+  const optsFor = (C, sel, test) => (sel && !C.T.includes(sel) ? `<option value="${sel}" selected>${esc(pn(sel))} — (خارج القائمة)</option>` : '') + C.T.map(t => { const w = test ? test(t) : ''; return `<option value="${t}" ${t === sel ? 'selected' : ''} ${w && t !== sel ? 'disabled' : ''}>${esc(pn(t))}${w ? ' — ' + w : ''}</option>`; }).join('');
+
+  // ---------- التعارضات والاقتراحات ----------
+  function analyzeWeekly(cfg, sec, C, cnt) {
+    const out = [], days = daysOf(sec), pd = +cfg.perDay || 1;
+    days.forEach(d => {
+      const per = {}, unf = [], slots = cfg.slots.filter(sl => !sl.dated && slotDays(sl, sec).includes(d));
+      slots.forEach(sl => { const tm = slotTime(sl, sec); sl.places.forEach((pl, pi) => { const kk = key(sl, d, pi), arr = cfg.roster[kk] || [];
+        arr.forEach((t, k) => { if (t) (per[t] = per[t] || []).push({ sl, pl, pi, k, kk, tm }); });
+        for (let k = 0; k < needOf(pl, d); k++) if (!arr[k]) unf.push({ sl, pl, kk, k });
+      }); });
+      unf.forEach(u => out.push({ lv: 'warn', text: `${DAYS[d]} · ${u.sl.name} · ${u.pl.n || 'موقع'}: خانة غير مسندة`, store: 'roster', kk: u.kk, k: u.k, sl: u.sl, d, sug: sugg(cfg, sec, C, u.sl, d, null, cnt, per) }));
+      slots.forEach(sl => sl.places.forEach((pl, pi) => (cfg.roster[key(sl, d, pi)] || []).forEach((t, k) => { if (!t) return; const w = why(cfg, sec, C, t, sl, d); if (w) out.push({ lv: 'bad', text: `${DAYS[d]} · ${sl.name} · ${pl.n || 'موقع'}: ${pn(t)} — ${w}`, store: 'roster', kk: key(sl, d, pi), k, sl, d, sug: sugg(cfg, sec, C, sl, d, t, cnt, per) }); })));
+      Object.entries(per).forEach(([t, L]) => { if (L.length <= pd) return; const clash = L.some((a, i) => L.slice(i + 1).some(b => overlap(a.tm, b.tm))), x = L[L.length - 1];
+        out.push({ lv: clash ? 'bad' : 'warn', text: `${DAYS[d]}: ${pn(t)} مكلَّف بـ${AR(L.length)} تكليفات (${L.map(y => y.sl.name + ' — ' + (y.pl.n || '')).join(' + ')})${clash ? ' وبينها تداخل زمني' : ''}`, store: 'roster', kk: x.kk, k: x.k, sl: x.sl, d, sug: sugg(cfg, sec, C, x.sl, d, t, cnt, per) }); });
+    });
+    return out;
+  }
+  function analyzeDated(cfg, sec, C, cnt) {
+    const out = [], pd = +cfg.perDay || 1;
+    datesOf(cfg).forEach(iso => { const d = dowOf(iso); if (d >= (sec.days || 5) || !inRange(cfg, iso)) return;
+      const sls = cfg.slots.filter(sl => sl.dated && slotDays(sl, sec).includes(d));
+      if (cfg.off[iso]) { sls.forEach(sl => sl.places.forEach((pl, pi) => { if ((cfg.dated[iso + '|' + sl.id + '|' + pi] || []).filter(Boolean).length) out.push({ lv: 'warn', text: `${DAYS[d]} ${dm(iso)}: يوم «${cfg.off[iso]}» وفيه تكليف مسجّل (${pl.n || ''})` }); })); return; }
+      const L = dayList(sec, iso, cfg).filter(x => x.sl.dated), per = {}; L.forEach(x => (per[x.t] = per[x.t] || []).push(x));
+      sls.forEach(sl => sl.places.forEach((pl, pi) => { const kk = iso + '|' + sl.id + '|' + pi, arr = cfg.dated[kk] || [];
+        for (let k = 0; k < needOf(pl, d); k++) if (!arr[k]) out.push({ lv: 'warn', text: `${DAYS[d]} ${dm(iso)} · ${pl.n || 'موقع'}: غير مسند`, store: 'dated', kk, k, sl, d, sug: sugg(cfg, sec, C, sl, d, null, cnt, per) });
+        arr.forEach((t, k) => { if (!t) return; const w = why(cfg, sec, C, t, sl, d); if (w) out.push({ lv: 'bad', text: `${DAYS[d]} ${dm(iso)} · ${pl.n || 'موقع'}: ${pn(t)} — ${w}`, store: 'dated', kk, k, sl, d, sug: sugg(cfg, sec, C, sl, d, t, cnt, per) }); });
+      }));
+      Object.entries(per).forEach(([t, l]) => { if (l.length <= pd) return; const mine = l.filter(x => x.sl.dated), x = mine[mine.length - 1] || l[l.length - 1]; const clash = l.some((a, i) => l.slice(i + 1).some(b => overlap(a.tm, b.tm)));
+        out.push({ lv: clash ? 'bad' : 'warn', text: `${DAYS[d]} ${dm(iso)}: ${pn(t)} له ${AR(l.length)} تكليفات (${l.map(y => y.sl.name + (y.pl.n ? ' — ' + y.pl.n : '')).join(' + ')})`, store: x.sl.dated ? 'dated' : null, kk: iso + '|' + x.sl.id + '|' + x.pi, k: (cfg.dated[iso + '|' + x.sl.id + '|' + x.pi] || []).indexOf(t), sl: x.sl, d, sug: x.sl.dated ? sugg(cfg, sec, C, x.sl, d, t, cnt, per) : [] }); });
+    });
+    return out;
+  }
+  // أفضل ٣ بدلاء: مؤهل، بلا تكليف آخر في اليوم، الأقل تكليفاً
+  function sugg(cfg, sec, C, sl, d, cur, cnt, per) {
+    const pd = +cfg.perDay || 1;
+    return C.T.filter(t => t !== cur && !why(cfg, sec, C, t, sl, d) && ((per && per[t]) || []).length < pd).sort((a, b) => ((cnt || {})[a] || 0) - ((cnt || {})[b] || 0) || pn(a).localeCompare(pn(b), 'ar')).slice(0, 3);
+  }
+  function renderIssues(iss, label) {
+    if (!iss.length) return `<div class="du-iss ok"><b>✓ لا تعارضات ولا خانات ناقصة في الجدول ${label}.</b></div>`;
+    const nb = iss.filter(x => x.lv === 'bad').length;
+    return `<details class="du-iss" ${nb ? 'open' : ''}><summary><b>${AR(nb)} تعارض · ${AR(iss.length - nb)} ملاحظة</b> <span class="small muted">— الجدول ${label}، مع اقتراحات للحل</span></summary><ul>${iss.map((x, i) => `<li class="${x.lv}"><b class="t">${x.lv === 'bad' ? 'تعارض' : 'تنبيه'}</b><span>${esc(x.text)}</span>${x.store && (x.sug || []).length ? `<span class="small muted">الاقتراح:</span>${x.sug.map(t => `<button class="btn ghost sm" data-fx="${i}|${t}">${esc(pn(t))}</button>`).join('')}` : ''}</li>`).join('')}</ul></details>`;
+  }
+  function bindIssues(el, iss, cfg, sec, after) {
+    $$('[data-fx]', el).forEach(b => b.onclick = () => A.run(b, async () => { const [i, t] = [+b.dataset.fx.split('|')[0], b.dataset.fx.split('|')[1]], x = iss[i]; if (!x || !x.store) return; const m = cfg[x.store]; m[x.kk] = m[x.kk] || []; m[x.kk][x.k < 0 ? m[x.kk].length : x.k] = t; await saveCfg(sec, cfg); A.toast('طُبِّق الاقتراح', 'ok'); after(); }));
+  }
+
+  // ---------- المناوبة بالتواريخ ----------
+  function tDated(B, sec, C, root) {
+    const cfg = cfgOf(sec), sls = cfg.slots.filter(sl => sl.dated), days = daysOf(sec); refreshT(C, cfg);
+    const redo = () => tDated(B, sec, C, root);
+    if (!sls.length) {
+      B.innerHTML = `<div class="card" style="text-align:center;padding:18px"><p>«المناوبة بالتواريخ» جدول دوري بأسماء لكل يوم من أيام الفصل (كالمناوبة المسائية). لم يُنشأ بعد.</p><button class="btn ok" id="dtMk">إنشاء «المناوبة المسائية»</button></div>`;
+      $('#dtMk', B).onclick = e => A.run(e.currentTarget, async () => { cfg.slots.push({ id: uid(), name: 'المناوبة المسائية', kind: 'end', cat: 'duty', dated: true, reserve: 0, lead: 30, places: [{ n: 'بوابة القسم الابتدائي', need: 1 }, { n: 'بوابة القسم المتوسط والثانوي', need: 1 }] }); await saveCfg(sec, cfg); redo(); });
+      return;
+    }
+    const cnt = {}; Object.values(cfg.dated).forEach(l => (l || []).forEach(t => t && (cnt[t] = (cnt[t] || 0) + 1)));
+    const W = weeksOf(cfg), td = today(), curW = wkStart(td), iss = analyzeDated(cfg, sec, C, cnt);
+    const cellH = (iso, sl, pl, pi, d) => Array.from({ length: needOf(pl, d) }, (_, k) => { const t = (cfg.dated[iso + '|' + sl.id + '|' + pi] || [])[k] || ''; const bad = t && why(cfg, sec, C, t, sl, d); return `<select class="in du-s ${bad ? 'bad' : ''}" data-dk="${iso}|${sl.id}|${pi}|${k}" aria-label="${esc(pl.n + ' ' + dm(iso))}"><option value="">—</option>${optsFor(C, t, x => why(cfg, sec, C, x, sl, d))}</select>`; }).join('');
+    B.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:end">
+        <label class="small">من <input type="date" class="in" id="dtF" value="${(cfg.drange || {}).from || ''}" style="width:auto"></label><label class="small">إلى <input type="date" class="in" id="dtT" value="${(cfg.drange || {}).to || ''}" style="width:auto"></label>
+        <button class="btn ghost sm" id="dtR">تحديث النطاق</button><button class="btn ok" id="dtFill">تعبئة الخانات الفارغة دورياً</button><button class="btn" id="dtEx">${I.print || ''} طباعة / تصدير</button><button class="btn ghost" id="dtRep">استبدال اسم</button></div>
+      <div id="dtIss">${renderIssues(iss, 'المسائي')}</div>
+      ${!W.length ? A.emptyBox('حدّد نطاق التواريخ أولاً', 'مثال: من أول يوم دراسي إلى آخر يوم في الفصل، ثم «تحديث النطاق».') : W.map((o, wi) => `<details class="du-wk" ${o.w === curW || (!W.some(x => x.w === curW) && wi === 0) ? 'open' : ''}><summary>الأسبوع ${AR(wi + 1)} — ${dm(o.days[0] || o.w)} إلى ${dm(o.days[days[days.length - 1]] || addD(o.w, days.length - 1))}</summary><div class="scroll"><table class="tbl du-g"><thead><tr><th>الفترة / الموقع</th>${days.map(d => `<th>${DAYS[d]}<div class="small">${o.days[d] ? dm(o.days[d]) : ''}</div></th>`).join('')}</tr></thead><tbody>
+        <tr><th style="text-align:start" class="small">إجازة / ملاحظة</th>${days.map(d => { const iso = o.days[d]; return iso && inRange(cfg, iso) ? `<td><input class="in du-ofin" data-off="${iso}" value="${esc(cfg.off[iso] || '')}" placeholder="مثال: اليوم الوطني"></td>` : '<td class="faint">—</td>'; }).join('')}</tr>
+        ${sls.map(sl => sl.places.map((pl, pi) => `<tr><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">${esc(pl.n || '—')}</div></th>${days.map(d => { const iso = o.days[d]; if (!iso || !inRange(cfg, iso) || !slotDays(sl, sec).includes(d)) return '<td class="faint">—</td>'; return cfg.off[iso] ? `<td class="du-offc">${esc(cfg.off[iso])}</td>` : `<td>${cellH(iso, sl, pl, pi, d)}</td>`; }).join('')}</tr>`).join('')).join('')}
+        </tbody></table></div></details>`).join('')}
+      <p class="small muted">الرقم الإجمالي لتكليفات كل شخص في تبويب «الأسماء والاستبدال». أي تعديل يُحفظ فوراً ويظهر التعارض مباشرة أعلى الصفحة.</p>`;
+    bindIssues($('#dtIss', B), iss, cfg, sec, redo);
+    $$('[data-dk]', B).forEach(s => s.onchange = () => A.run(null, async () => { const p = s.dataset.dk.split('|'), k = +p.pop(), kk = p.join('|'); cfg.dated[kk] = cfg.dated[kk] || []; cfg.dated[kk][k] = s.value || null; await saveCfg(sec, cfg); redo(); }));
+    $$('[data-off]', B).forEach(i => i.onchange = () => A.run(null, async () => { const v = i.value.trim(); if (v) cfg.off[i.dataset.off] = v; else delete cfg.off[i.dataset.off]; await saveCfg(sec, cfg); redo(); }));
+    $('#dtR', B).onclick = e => A.run(e.currentTarget, async () => { const f = $('#dtF', B).value, t = $('#dtT', B).value; if (!f || !t || t < f) throw new Error('حدّد تاريخ بداية ونهاية صحيحين'); cfg.drange = { from: f, to: t }; await saveCfg(sec, cfg); redo(); });
+    $('#dtFill', B).onclick = e => A.run(e.currentTarget, async () => {
+      const c0 = Object.assign({}, cnt), last = {}; let filled = 0, miss = 0;
+      datesOf(cfg).forEach(iso => { const d = dowOf(iso); if (d >= (sec.days || 5) || !inRange(cfg, iso) || cfg.off[iso]) return;
+        sls.forEach(sl => { if (!slotDays(sl, sec).includes(d)) return; sl.places.forEach((pl, pi) => { const kk = iso + '|' + sl.id + '|' + pi; cfg.dated[kk] = cfg.dated[kk] || [];
+          for (let k = 0; k < needOf(pl, d); k++) { if (cfg.dated[kk][k]) continue; const per = {}; dayList(sec, iso, cfg).filter(x => x.sl.dated).forEach(x => (per[x.t] = per[x.t] || []).push(x));
+            const c = C.T.filter(t => !why(cfg, sec, C, t, sl, d) && (per[t] || []).length < (+cfg.perDay || 1)).sort((a, b) => (c0[a] || 0) - (c0[b] || 0) || (last[a] || '').localeCompare(last[b] || '') || pn(a).localeCompare(pn(b), 'ar'));
+            if (!c.length) { miss++; continue; } cfg.dated[kk][k] = c[0]; c0[c[0]] = (c0[c[0]] || 0) + 1; last[c[0]] = iso; filled++; } }); }); });
+      await saveCfg(sec, cfg); A.toast(`عُبّئت ${AR(filled)} خانة${miss ? ' — وبقيت ' + AR(miss) + ' بلا مؤهل' : ''}`, miss ? 'err' : 'ok'); redo(); });
+    $('#dtEx', B).onclick = () => exportDialog(sec, cfg);
+    $('#dtRep', B).onclick = () => replaceDialog(sec, cfg, C, '', redo);
+  }
+
+  // ---------- الأسماء والاستبدال والأماكن ----------
+  function replaceIds(cfg, from, to, scope, fromDate) {
+    let n = 0; const rep = l => (l || []).map(t => { if (t === from) { n++; return to; } return t; });
+    if (scope !== 'dated') Object.keys(cfg.roster).forEach(k => { cfg.roster[k] = rep(cfg.roster[k]); });
+    if (scope !== 'weekly') Object.keys(cfg.dated).forEach(k => { if (fromDate && k.split('|')[0] < fromDate) return; cfg.dated[k] = rep(cfg.dated[k]); });
+    if (cfg.people && cfg.people[from] && !cfg.people[to]) cfg.people[to] = cfg.people[from];
+    return n;
+  }
+  function replaceDialog(sec, cfg, C, from, after) {
+    const ids = usedIds(cfg).sort((a, b) => pn(a).localeCompare(pn(b), 'ar'));
+    const m = A.modal(`<h3>استبدال اسم في الجدول</h3><p class="sub">يغيّر الاسم في كل التكليفات (الإشراف والمناوبة بالتواريخ). مفيد إذا غادر أحد المعلمين أو تغيّر المكلَّف.</p>
+      <div class="grid g2"><div class="field"><label for="rpF">الاسم الحالي</label><select class="in" id="rpF"><option value="">— اختر —</option>${ids.map(t => `<option value="${t}" ${t === from ? 'selected' : ''}>${esc(pn(t))} (${AR(usage(cfg, t).w + usage(cfg, t).d)})</option>`).join('')}</select></div>
+        <div class="field"><label for="rpT">يُستبدل بـ</label><select class="in" id="rpT"><option value="">— اختر —</option><option value="__new">+ اسم جديد (خارجي / القسم العالمي)…</option>${C.T.map(t => `<option value="${t}">${esc(pn(t))}</option>`).join('')}</select></div>
+        <div class="field" id="rpNw" style="display:none"><label for="rpN">الاسم الجديد</label><input class="in" id="rpN" placeholder="الاسم كما يظهر في الجدول"></div>
+        <div class="field"><label for="rpS">النطاق</label><select class="in" id="rpS"><option value="all">الإشراف والمناوبة معاً</option><option value="weekly">الإشراف الأسبوعي فقط</option><option value="dated">المناوبة بالتواريخ فقط</option></select></div>
+        <div class="field"><label for="rpD">من تاريخ (للمناوبة بالتواريخ، اختياري)</label><input class="in" type="date" id="rpD"></div></div>
+      <div class="acts"><button class="btn ok" id="rpGo">استبدال</button></div>`, { cls: 'wide' });
+    const q = s => m.el.querySelector(s);
+    q('#rpT').onchange = () => { q('#rpNw').style.display = q('#rpT').value === '__new' ? '' : 'none'; };
+    q('#rpGo').onclick = e => A.run(e.currentTarget, async () => {
+      const f = q('#rpF').value; let t = q('#rpT').value; if (!f || !t) throw new Error('اختر الاسم الحالي والبديل');
+      if (t === '__new') { const nm = q('#rpN').value.trim(); if (!nm) throw new Error('اكتب الاسم الجديد'); const g = { id: (crypto.randomUUID ? crypto.randomUUID() : uid() + uid()), name: nm, dept: 'القسم العالمي', active: true }; cfg.guests.push(g); G[g.id] = g; refreshT(C, cfg); t = g.id; }
+      if (t === f) throw new Error('الاسمان متطابقان');
+      const n = replaceIds(cfg, f, t, q('#rpS').value, q('#rpD').value); await saveCfg(sec, cfg); m.close(); A.toast(`استُبدل في ${AR(n)} تكليف`, 'ok'); after();
+    });
+  }
+  function tNames(B, sec, C, root) {
+    const cfg = cfgOf(sec), redo = () => tNames(B, sec, C, root); refreshT(C, cfg);
+    const ids = usedIds(cfg).sort((a, b) => pn(a).localeCompare(pn(b), 'ar'));
+    const kind = t => G[t] ? `<span class="du-pill g">${esc(G[t].dept || 'خارجي')}</span>` : ((S.staff || []).find(x => x.id === t) || {}).active === false ? '<span class="du-pill">غير نشط في المنصة</span>' : '<span class="du-pill">معلم في المنصة</span>';
+    const places = {}; cfg.slots.forEach(sl => sl.places.forEach(p => { if (p.n) places[p.n] = (places[p.n] || 0) + 1; }));
+    B.innerHTML = `<div class="sec-box"><b>إضافة اسم غير موجود في المنصة</b> <span class="small muted">(مثل معلمي القسم العالمي) — يظهر في القوائم والجداول والطباعة ويمكن تعديله أو حذفه لاحقاً</span>
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input class="in" id="nmN" placeholder="الاسم" style="flex:1 1 200px"><input class="in" id="nmD" value="القسم العالمي" placeholder="القسم / الجهة" style="flex:1 1 160px"><button class="btn ok" id="nmAdd">إضافة</button></div></div>
+      <div class="sec-box" style="margin-top:10px"><b>الأسماء الواردة في الجداول</b> <span class="small muted">— الأرقام: تكليفات الإشراف الأسبوعية | تكليفات المناوبة بالتواريخ</span>
+        <div class="scroll"><table class="tbl"><thead><tr><th>الاسم</th><th>النوع</th><th>إشراف</th><th>مناوبة</th><th></th></tr></thead><tbody>${ids.map(t => { const u = usage(cfg, t), g = G[t]; return `<tr><td>${g ? `<input class="in" data-gn="${t}" value="${esc(g.name)}" aria-label="الاسم">` : `<b>${esc(pn(t))}</b>`}</td><td>${kind(t)}${g ? `<input class="in" data-gd="${t}" value="${esc(g.dept || '')}" style="width:130px;margin-inline-start:6px" aria-label="القسم">` : ''}</td><td>${AR(u.w)}</td><td>${AR(u.d)}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-rp="${t}">استبدال</button>${g ? ` <button class="btn bad sm" data-gx="${t}" aria-label="حذف الاسم">×</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="5" class="faint">لا أسماء بعد</td></tr>'}</tbody></table></div></div>
+      <div class="sec-box" style="margin-top:10px"><b>أسماء الأماكن</b> <span class="small muted">— تعديل الاسم يسري على كل الفترات والجداول المطبوعة</span>
+        <div class="scroll"><table class="tbl"><thead><tr><th>المكان</th><th>الفترات</th><th></th></tr></thead><tbody>${Object.entries(places).map(([n, c]) => `<tr><td><input class="in" data-pn="${esc(n)}" value="${esc(n)}" aria-label="اسم المكان"></td><td>${AR(c)}</td><td><button class="btn bad sm" data-px="${esc(n)}" aria-label="حذف المكان">×</button></td></tr>`).join('')}</tbody></table></div>
+        <p class="small muted">لإضافة مكان جديد أو تغيير عدد المشرفين: تبويب «الفترات والأماكن».</p></div>`;
+    $('#nmAdd', B).onclick = e => A.run(e.currentTarget, async () => { const n = $('#nmN', B).value.trim(); if (!n) throw new Error('اكتب الاسم'); cfg.guests.push({ id: crypto.randomUUID ? crypto.randomUUID() : uid() + uid(), name: n, dept: $('#nmD', B).value.trim(), active: true }); await saveCfg(sec, cfg); A.toast('أُضيف الاسم', 'ok'); redo(); });
+    $$('[data-gn]', B).forEach(i => i.onchange = () => A.run(null, async () => { const g = cfg.guests.find(x => x.id === i.dataset.gn); if (!i.value.trim()) throw new Error('الاسم فارغ'); g.name = i.value.trim(); await saveCfg(sec, cfg); A.toast('حُفظ', 'ok'); }));
+    $$('[data-gd]', B).forEach(i => i.onchange = () => A.run(null, async () => { cfg.guests.find(x => x.id === i.dataset.gd).dept = i.value.trim(); await saveCfg(sec, cfg); A.toast('حُفظ', 'ok'); redo(); }));
+    $$('[data-rp]', B).forEach(b => b.onclick = () => replaceDialog(sec, cfg, C, b.dataset.rp, redo));
+    $$('[data-gx]', B).forEach(b => b.onclick = async () => { const t = b.dataset.gx, u = usage(cfg, t); if (!(await A.confirmBox(u.w + u.d ? `هذا الاسم مكلَّف بـ${AR(u.w + u.d)} تكليفاً؛ سيُترك مكانها فارغاً. حذفه؟` : 'حذف هذا الاسم؟', 'حذف', true))) return; Object.keys(cfg.roster).forEach(k => { cfg.roster[k] = (cfg.roster[k] || []).map(x => x === t ? null : x); }); Object.keys(cfg.dated).forEach(k => { cfg.dated[k] = (cfg.dated[k] || []).map(x => x === t ? null : x); }); cfg.guests = cfg.guests.filter(g => g.id !== t); delete G[t]; await saveCfg(sec, cfg); redo(); });
+    $$('[data-pn]', B).forEach(i => i.onchange = () => A.run(null, async () => { const o = i.dataset.pn, n = i.value.trim(); if (!n) throw new Error('اسم المكان فارغ'); cfg.slots.forEach(sl => sl.places.forEach(p => { if (p.n === o) p.n = n; })); (cfg.places || []).forEach(p => { if (p && p.n === o) p.n = n; }); await saveCfg(sec, cfg); A.toast('غُيّر اسم المكان في كل الفترات', 'ok'); redo(); }));
+    $$('[data-px]', B).forEach(b => b.onclick = async () => { const o = b.dataset.px; if (!(await A.confirmBox(`حذف المكان «${esc(o)}» من كل الفترات؟ تُحذف تكليفاته.`, 'حذف', true))) return; cfg.slots.forEach(sl => { for (let j = sl.places.length - 1; j >= 0; j--) if (sl.places[j].n === o) dropPlace(cfg, sl, j); if (!sl.places.length) sl.places.push({ n: '', need: 1 }); }); await saveCfg(sec, cfg); redo(); });
+  }
+
+  // حذف مكان مع إعادة فهرسة التكليفات حتى لا تنزاح الأسماء
+  function dropPlace(cfg, sl, j) {
+    const shift = (store, posOf) => { const out = {}; Object.keys(store).forEach(k => { const p = k.split('|'), pos = posOf(p), pi = pos == null ? NaN : +p[pos]; if (isNaN(pi)) { out[k] = store[k]; return; } if (pi === j) return; if (pi > j) p[pos] = pi - 1; out[p.join('|')] = store[k]; }); return out; };
+    cfg.roster = shift(cfg.roster, p => p[0] === sl.id ? 2 : null); cfg.dated = shift(cfg.dated, p => p[1] === sl.id ? 2 : null); sl.places.splice(j, 1);
+  }
+  const ndB = (sec, sl, i) => sl.places.some(p => p.n) ? `<details style="margin-top:6px"><summary class="small">العدد حسب اليوم (اختياري — يتجاوز العدد العام لمكان معيّن في يوم معيّن)</summary>${sl.places.map((pl, j) => `<div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:4px"><b style="min-width:120px">${esc(pl.n || '—')}</b>${daysOf(sec).map(d => `<label>${DAYS[d]} <input class="in" type="number" min="0" max="8" data-nd="${i}|${j}|${d}" value="${pl.nd && pl.nd[d] != null && pl.nd[d] !== '' ? pl.nd[d] : ''}" placeholder="${+pl.need || 1}" style="width:54px"></label>`).join('')}</div>`).join('')}</details>` : '';
+
+  // ---------- طباعة المناوبة بالتواريخ ----------
+  function datedTable(cfg, sec, sl, days, ex) {
+    const W = weeksOf(cfg); if (!W.length) return '';
+    const nm = l => (l || []).filter(Boolean).map(t => esc(pn(t))).join('، ') || '—', tm = ex.time ? rangeTxt(slotTime(sl, sec), sec) : '';
+    const rows = W.map((o, wi) => `<tr><td><b>${AR(wi + 1)}</b></td>${days.map(d => { const iso = o.days[d]; if (!iso || !inRange(cfg, iso) || !slotDays(sl, sec).includes(d)) return '<td>—</td>'; if (cfg.off[iso]) return `<td style="background:#FDECEA;color:#B03A2E;text-align:center"><small>${dm(iso)}</small><br><b>${esc(cfg.off[iso])}</b></td>`; return `<td style="break-inside:avoid"><small style="color:#005499;font-weight:700">${dm(iso)}</small>${sl.places.map((pl, pi) => `<div><b>${esc(pl.n || '')}:</b> ${nm(cfg.dated[iso + '|' + sl.id + '|' + pi])}</div>`).join('')}</td>`; }).join('')}</tr>`).join('');
+    return `<div style="margin-top:10px"><h3 style="margin:0 0 6px;color:#005499">${esc(sl.name)}${tm ? ' — ' + esc(tm) : ''}</h3><table><tr><th>الأسبوع</th>${days.map(d => `<th>${DAYS[d]}</th>`).join('')}</tr>${rows}</table></div>`;
+  }
+
+  // ---------- البديل المنظَّم عند الغياب ----------
+  function subPool(cfg, sec, C, iso, x, logs) {
+    const d = dowOf(iso), L = dayList(sec, iso, cfg), cnt = {}; L.forEach(y => { cnt[y.t] = (cnt[y.t] || 0) + 1; });
+    const busyT = new Set(L.filter(y => y.t !== x.t && overlap(y.tm, x.tm)).map(y => y.t)), absT = new Set((logs || []).filter(r => r.status === 'absent').map(r => r.staff_id)), res = (cfg.roster[rkey(x.sl, d)] || []).filter(Boolean);
+    return C.T.filter(t => t !== x.t).map(t => { let w = why(cfg, sec, C, t, x.sl, d); if (!w && busyT.has(t)) w = 'لديه تكليف في الوقت نفسه'; if (!w && absT.has(t)) w = 'مسجَّل غائباً اليوم'; return { t, why: w, res: res.includes(t), n: cnt[t] || 0 }; })
+      .sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0) || (b.res ? 1 : 0) - (a.res ? 1 : 0) || a.n - b.n || pn(a.t).localeCompare(pn(b.t), 'ar'));
+  }
+  function subSel(cfg, sec, C, iso, id, x, logs) {
+    const P = subPool(cfg, sec, C, iso, x, logs), ok = P.filter(p => !p.why), no = P.filter(p => p.why);
+    return `<select class="in" data-sub="${id}" style="width:auto" aria-label="البديل"><option value="">البديل…</option>${ok.length ? `<optgroup label="متاحون (الاحتياط أولاً)">${ok.map(p => `<option value="${p.t}">${p.res ? '★ ' : ''}${esc(pn(p.t))}${p.n ? ' — لديه ' + AR(p.n) + ' اليوم' : ''}</option>`).join('')}</optgroup>` : ''}${no.length ? `<optgroup label="غير متاحين">${no.map(p => `<option value="${p.t}" disabled>${esc(pn(p.t))} — ${esc(p.why)}</option>`).join('')}</optgroup>` : ''}</select>`;
+  }
+  function suggestH(cfg, sec, C, iso, id, x, logs) {
+    const top = subPool(cfg, sec, C, iso, x, logs).filter(p => !p.why).slice(0, 3);
+    return top.length ? `<div class="du-ia small" style="margin-top:4px;flex-wrap:wrap"><span class="muted">بدلاء مقترحون (بضغطة):</span>${top.map(p => `<button class="btn sm" data-ck="${id}|swap|${p.t}">${p.res ? '★ ' : ''}${esc(pn(p.t))}</button>`).join('')}</div>` : '<div class="small muted" style="margin-top:4px">لا يوجد بديل متاح — راجع «الإشراف الأسبوعي».</div>';
+  }
+  const covBox = (el, cov, sec) => { if (!cov.length) return; const box = el.querySelector('.du-me'); if (!box) return; const cf = cfgOf(sec); box.insertAdjacentHTML('beforeend', cov.map(r => { const sl = cf.slots.find(s => s.id === r.slot), pl = sl && sl.places[+r.place]; return `<div class="small" style="margin-top:6px;border-top:1px dashed #D5E1F0;padding-top:6px">🔄 أنت <b>بديل</b> اليوم${sl ? ' في ' + esc(sl.name) + (pl && pl.n ? ' — ' + esc(pl.n) : '') : ''} عن <b>${esc(pn(r.staff_id))}</b></div>`; }).join('')); };
+
+  // ---------- النشر على اللوحة اليومية ----------
+  A.dutyAutoBoard = (sec, day, D) => {
+    const cf = cfgOf(sec); if (!cf.show.board || D.dutyAuto === false) return false; D.duty = D.duty || []; if (D.duty.length && !D.dutyAuto) return false;
+    const L = dayList(sec, day, cf), f = m => A.bell.fmt(m, A.bell.activeSched(A.bell.bellOf(sec), day));
+    const nd = L.map(x => ({ place: `${x.sl.name}${x.pl.n ? ' — ' + x.pl.n : ''}${x.tm ? ` (${f(x.tm.from)} – ${f(x.tm.to)})` : ''}`, staff: x.t, name: pn(x.t) }));
+    if (JSON.stringify(nd) === JSON.stringify(D.duty) && D.dutyAuto) return false; D.duty = nd; D.dutyAuto = true; return true;
+  };
+  async function publishBoard(sec, iso) {
+    const row = (await api.list('daily_boards', { section_id: sec.id, day: iso }))[0], D = JSON.parse(JSON.stringify((row && row.data) || {}));
+    if (!A.dutyAutoBoard(sec, iso, D)) return false;
+    await api.ups('daily_boards', [{ school_id: S.school.id, section_id: sec.id, day: iso, data: D, updated_at: new Date().toISOString() }], 'section_id,day'); return true;
+  }
+
+  // ---------- التحكم والطباعة ----------
+  function tCtrl(B, sec, C, root) {
+    const cfg = cfgOf(sec), own = !!(S.me && S.me.is_owner), redo = () => tCtrl(B, sec, C, root);
+    const tf = ((S.school.settings || {}).tfeat || {}).duty, tfTxt = tf === true ? 'ظاهر لجميع المعلمين' : tf === 'some' ? 'ظاهر لمعلمين محددين' : 'مخفي عن المعلمين';
+    const sw = (k, t, d) => `<label class="du-op chk"><input type="checkbox" data-sh="${k}" ${cfg.show[k] ? 'checked' : ''}><span><b>${t}</b><br><span class="small muted">${d}</span></span></label>`;
+    B.innerHTML = `<div class="sec-box"><b>التحكم في ظهور الإشراف والمناوبة</b>${own ? `
+        <div class="du-sm" style="margin-top:8px">${sw('live', 'المتابعة اللحظية', 'يظهر صندوق «الإشراف والمناوبة الآن» في تبويب المتابعة اللحظية (للإدارة).')}${sw('board', 'اللوحة اليومية وشاشة المدرسة', 'تُنشر مناوبة اليوم تلقائياً في «بيانات اليوم» وعلى الشاشة (يمكن تعديلها يدوياً بعد النشر).')}</div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><span class="small">صفحة المعلم (تنبيه «عندك إشراف أو مناوبة اليوم» + البديل): <b>${tfTxt}</b></span>
+          <select class="in" id="ctTf" style="width:auto" aria-label="ظهور صفحة المعلم"><option value="off" ${tf !== true ? 'selected' : ''}>مخفي</option><option value="all" ${tf === true ? 'selected' : ''}>ظاهر للجميع</option></select><span class="small muted">ولمعلمين محددين: «إدارة النظام ← تخصيص صفحة المعلم».</span></div>
+        <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost" id="ctPub">نشر مناوبة اليوم على الشاشة الآن</button></div>` : '<p class="small muted" style="margin:6px 0 0">التحكم في الظهور من حساب المالك.</p>'}</div>
+      <div class="sec-box" style="margin-top:10px"><b>الطباعة والتصدير</b><p class="small muted" style="margin:4px 0 8px">تقرير واحد فيه الإشراف والمناوبة معاً، أو أحدهما، بهوية المدرسة وأسماء الأماكن كما عدّلتها.</p>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ex="all">${I.print || ''} تقرير موحّد (الإشراف + المناوبة)</button><button class="btn ghost" data-ex="sup">${I.print || ''} الإشراف فقط</button><button class="btn ghost" data-ex="duty">${I.print || ''} المناوبة فقط</button></div></div>`;
+    $$('[data-sh]', B).forEach(c => c.onchange = () => A.run(null, async () => { cfg.show[c.dataset.sh] = c.checked; await saveCfg(sec, cfg); A.toast(c.checked ? 'فُعّل الظهور' : 'أُخفي', 'ok'); }));
+    const tfs = $('#ctTf', B); if (tfs) tfs.onchange = () => A.run(null, async () => { const old = S.school.settings || {}, settings = { ...old, tfeat: { ...(old.tfeat || {}), duty: tfs.value === 'all' ? true : false } }; const res = await api.updateSchool(S.school.id, { settings }); S.school.settings = (res && res.settings) || settings; A.toast(tfs.value === 'all' ? 'ظهرت لجميع المعلمين' : 'أُخفيت عن المعلمين', 'ok'); redo(); });
+    const pb = $('#ctPub', B); if (pb) pb.onclick = e => A.run(e.currentTarget, async () => { if (!cfg.show.board) throw new Error('فعّل «اللوحة اليومية وشاشة المدرسة» أولاً'); const r = await publishBoard(sec, today()); A.toast(r ? 'نُشرت مناوبة اليوم على الشاشة' : 'لا تغيير (أو أن اللوحة فيها قائمة يدوية)', 'ok'); });
+    $$('[data-ex]', B).forEach(b => b.onclick = () => exportDialog(sec, cfg, b.dataset.ex));
+  }
+
+
   // ---------- مناوبتي (لوحة المعلم) ----------
   A.myDuty = async function (el) {
-    if (!el || !S.me) return; const sec = A.section(); if (!sec || !(sec.duty && (sec.duty.slots || []).length)) { el.innerHTML = ''; return; }
+    if (!el || !S.me) return; if (!A.tfeat || !A.tfeat('duty')) { el.innerHTML = ''; return; } const sec = A.section(); if (!sec || !(sec.duty && (sec.duty.slots || []).length)) { el.innerHTML = ''; return; }
     const day = today(), L = dayList(sec, day).filter(x => x.t === S.me.id);
     const wk = daysOf(sec).flatMap(d => dayList(sec, isoForDow(d)).filter(x => x.t === S.me.id).map(x => ({ d, ...x })));
-    if (!wk.length) { el.innerHTML = ''; return; }
+    const cov = await api.list('duty_log', { section_id: sec.id, day, sub_staff: S.me.id }).catch(() => []);
+    if (!wk.length && !cov.length) { el.innerHTML = ''; return; }
     const logs = L.length ? await api.list('duty_log', { section_id: sec.id, day, staff_id: S.me.id }).catch(() => []) : [];
     el.innerHTML = `<div class="sec-box du-me"><div class="row" style="justify-content:space-between"><b>${A.I.duty} الإشراف والمناوبة</b><span class="small muted">${AR(wk.length)} تكليف هذا الأسبوع</span></div>
       ${L.length ? L.map(x => { const st = stOf(x.tm, day), r = logs.find(l => l.slot === x.sl.id && l.place === String(x.pi)); return `<div class="row du-mi ${st === 'now' ? 'du-now' : ''}" style="justify-content:space-between;gap:6px;margin-top:6px"><span><b>${esc(x.sl.name)}</b> · ${esc(x.pl.n || '')} · ${range(x.tm, sec)} ${ST[st] ? `<span class="pill ${st === 'now' ? 'st-approved' : st === 'soon' ? 'st-returned' : 'st-empty'}">${ST[st][0]}</span>` : ''}</span>${r ? `<span class="pill ${LG[r.status][1]}">${LG[r.status][0]}</span>` : st === 'now' || st === 'soon' ? `<button class="btn ok sm" data-me="${x.sl.id}|${x.pi}">أنا في موقعي</button>` : ''}</div>`; }).join('') : '<p class="small muted" style="margin:6px 0 0">لا مناوبة لك اليوم.</p>'}
       ${(() => { const cf = cfgOf(sec), cs = [...new Set(wk.map(x => x.sl.cat))]; return cs.map(k => (cf.notes[k] || '').trim() ? `<details style="margin-top:6px"><summary class="small">تعليمات ${CATS[k]}</summary><ol class="small" style="margin:4px 0 0;padding-inline-start:18px">${cf.notes[k].split(/\n+/).filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : '').join(''); })()}<details style="margin-top:6px"><summary class="small">تكليفاتي هذا الأسبوع</summary><ul class="small" style="margin:4px 0 0;padding-inline-start:18px">${wk.map(x => `<li>${DAYS[x.d]} · ${esc(x.sl.name)} · ${esc(x.pl.n || '')} · ${esc(rangeTxt(slotTime(x.sl, sec, isoForDow(x.d)), sec))}</li>`).join('')}</ul></details></div>`;
+    covBox(el, cov, sec);
     $$('[data-me]', el).forEach(b => b.onclick = () => A.run(b, async () => { const [slot, pi] = b.dataset.me.split('|'); const st = stOf(L.find(x => x.sl.id === slot).tm, day); await api.rpc('duty_check', { p_section: sec.id, p_day: day, p_slot: slot, p_place: pi, p_staff: S.me.id, p_status: 'present', p_sub: null, p_note: '' }).catch(e => { throw new Error(ERR(e.message)); }); A.toast('سُجّل تواجدك', 'ok'); A.myDuty(el); }));
   };
 
   // ---------- صندوق «المناوبة الآن» للمتابعة اللحظية في اللوحة اليومية ----------
   A.dutyNowBox = async function (el) {
-    if (!el) return; const sec = A.section(); const day = today(); const L = dayList(sec, day); if (!L.length) { el.innerHTML = ''; return; }
+    if (!el) return; const sec = A.section(); const day = today(); const cf0 = cfgOf(sec); if (!cf0.show.live) { el.innerHTML = S.me && S.me.is_owner && cf0.slots.length ? '<p class="small muted" style="margin-top:10px">الإشراف والمناوبة مخفي عن المتابعة اللحظية — فعّله من «الإشراف والمناوبة ← التحكم والطباعة».</p>' : ''; return; } const L = dayList(sec, day); if (!L.length) { el.innerHTML = ''; return; }
     const logs = await api.list('duty_log', { section_id: sec.id, day }).catch(() => []);
     const cur = L.filter(x => stOf(x.tm, day) === 'now'), nxt = L.filter(x => stOf(x.tm, day) === 'soon' || stOf(x.tm, day) === 'next').slice(0, 6);
     const lg = x => logs.find(r => r.slot === x.sl.id && r.place === String(x.pi) && r.staff_id === x.t);

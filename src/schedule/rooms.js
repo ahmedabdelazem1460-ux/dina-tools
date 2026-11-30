@@ -1,7 +1,9 @@
 /* القاعات الدائمة للتعليم عن بعد — رابط ثابت لدخول الحصة الافتراضية (Meet أو Zoom، الحساب المجاني يكفي).
    • المعلم: صفحة «قاعتي الدائمة» بخطوات مبسطة ثم يلصق رابطه (staff.room_url عبر RPC set_room).
    • المالك: رابط عام + رابط لكل فصل + رابط لكل معلم، من «تخصيص صفحة المعلم» (schools.settings.rooms).
-     settings.rooms = { on, mode: 'class'|'teacher'|'general', def, cls: {classId: url} }
+     settings.rooms = { on, mode: 'class'|'teacher'|'general', def, cls: {classId: url}, pub }
+   pub = «اعتماد ونشر الروابط الموحدة من الإدارة» (الرابط العام وروابط الفصول): ما لم تُعتمد لا يُعرض لها أي أثر لغير المالك
+   (لا في جداول المعلمين ولا لأولياء الأمور)؛ أما قاعة المعلم الدائمة فهي رابطه هو ولا تتأثر بهذه البوابة.
    الأولوية: رابط الحصة نفسها ← رابط الجدول ← الروابط الدائمة (حسب mode). لا يُغيَّر أي رابط موجود؛ تُملأ الفارغة فقط.
    الخادم يطبّق القاعدة نفسها على صفحة أولياء الأمور (sql/124). الميزة مخفية عن غير المالك حتى يفعّل المفتاح tfeat 'rooms'. */
 (function () {
@@ -16,18 +18,20 @@
 
   const cfg = () => {
     const r = ((S.school || {}).settings || {}).rooms || {};
-    return { on: !!r.on, mode: ['class', 'teacher', 'general'].includes(r.mode) ? r.mode : 'class', def: r.def || '', cls: r.cls || {} };
+    return { on: !!r.on, mode: ['class', 'teacher', 'general'].includes(r.mode) ? r.mode : 'class', def: r.def || '', cls: r.cls || {}, pub: !!r.pub };
   };
   const staffRow = id => (S.staff || []).find(p => p.id === id) || null;
   const teacherLink = id => (staffRow(id) || {}).room_url || '';
 
-  // الرابط الدائم لفصل (ولمعلم إن عُرف) — '' إن لم يوجد أو الميزة متوقفة
-  A.roomFor = (classId, staffId) => {
-    const r = cfg(); if (!r.on) return '';
-    const c = (r.cls || {})[classId] || '', t = staffId ? teacherLink(staffId) : '', g = r.def || '';
-    const order = r.mode === 'general' ? [g, c, t] : r.mode === 'teacher' ? [t, c, g] : [c, t, g];
-    return order.find(urlOk) || '';
+  // الرابط الدائم لفصل (ولمعلم إن عُرف) مع مصدره: class | teacher | general — الروابط الموحدة (الفصل/العام) لا يراها غير المالك قبل اعتمادها (pub)
+  A.roomInfo = (classId, staffId, o) => {
+    const r = cfg(); if (!r.on) return { url: '', src: '' };
+    const adm = r.pub || (!(o && o.strict) && !!(S.me && S.me.is_owner));
+    const c = adm ? ((r.cls || {})[classId] || '') : '', t = staffId ? teacherLink(staffId) : '', g = adm ? (r.def || '') : '';
+    const order = r.mode === 'general' ? [['general', g], ['class', c], ['teacher', t]] : r.mode === 'teacher' ? [['teacher', t], ['class', c], ['general', g]] : [['class', c], ['teacher', t], ['general', g]];
+    const hit = order.find(x => urlOk(x[1])); return hit ? { url: hit[1], src: hit[0] } : { url: '', src: '' };
   };
+  A.roomFor = (classId, staffId) => A.roomInfo(classId, staffId).url;
 
   // حفظ رابط معلم (المعلم لنفسه أو المالك لأي معلم)
   A.setRoom = async (staffId, url) => {
@@ -127,7 +131,7 @@
     const r = prev.apply(this, arguments);
     if (!S.me || !S.me.is_owner || S.realMe) return r;
     const hostEl = root.querySelector('.card') || root; if (hostEl.querySelector('#rmCard')) return r;
-    const st0 = cfg(); const d = { on: st0.on, mode: st0.mode, def: st0.def, cls: { ...st0.cls } }, tch = {};
+    const st0 = cfg(); const d = { on: st0.on, mode: st0.mode, def: st0.def, cls: { ...st0.cls }, pub: st0.pub }, tch = {};
     staff().forEach(p => { tch[p.id] = p.room_url || ''; });
     const classes = allCls(), multi = new Set(classes.map(c => norm(c.name))).size !== classes.length;
     const lab = c => (multi && secName(c) ? secName(c) + ' — ' : '') + c.name;
@@ -135,6 +139,8 @@
     box.innerHTML = `<h3 id="rmH">القاعات الدائمة للتعليم عن بعد</h3>
       <p class="small muted" style="margin:0">رابط ثابت لدخول الحصة الافتراضية يظهر كزر «دخول الحصة». أي رابط يوضع داخل الجدول نفسه يتقدّم على هذه الروابط. يضع كل معلم رابطه بنفسه من صفحة «قاعتي الدائمة» (بعد تفعيل الميزة له من قائمة «الميزات الجديدة»)، وتستطيع تعبئته عنه من هنا.</p>
       <label class="chk" style="margin-top:8px"><input type="checkbox" id="rmOn" ${d.on ? 'checked' : ''}> تفعيل القاعات الدائمة</label>
+      <label class="chk" style="margin-top:6px"><input type="checkbox" id="rmPub" ${d.pub ? 'checked' : ''}> اعتماد ونشر الروابط الموحدة (العام وروابط الفصول)</label>
+      <p class="small muted" style="margin:2px 0 0">ما لم تعتمدها لا يظهر لها أي أثر عند المعلمين ولا عند أولياء الأمور، فتجهّزها هنا براحتك. تظهر فقط في جدول عن بعد منشور بعد اعتمادها.</p>
       <div class="rm-md" role="radiogroup" aria-label="أي رابط يُقدَّم">${[['general', 'الرابط العام أولاً'], ['class', 'رابط الفصل أولاً'], ['teacher', 'رابط المعلم أولاً']].map(([k, l]) => `<label><input type="radio" name="rmMode" value="${k}" ${d.mode === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
       <div class="field"><label for="rmDef">الرابط العام (قاعتي أنا — تُربط به الفصول أو يُستخدم عند غياب رابط أخص)</label><input class="in" id="rmDef" dir="ltr" value="${esc(d.def)}" placeholder="https://meet.google.com/…"></div>
       <details><summary>روابط الفصول (${AR(classes.length)})</summary>
@@ -151,6 +157,7 @@
 
     const flag = i => i.classList.toggle('bad', !!i.value.trim() && !urlOk(i.value));
     $('#rmOn', box).onchange = e => { d.on = e.target.checked; };
+    $('#rmPub', box).onchange = e => { d.pub = e.target.checked; };
     $$('[name=rmMode]', box).forEach(i => i.onchange = () => { d.mode = i.value; });
     $('#rmDef', box).oninput = e => { d.def = e.target.value.trim(); flag(e.target); };
     $$('[data-c]', box).forEach(i => i.oninput = () => { const v = i.value.trim(); if (v) d.cls[i.dataset.c] = v; else delete d.cls[i.dataset.c]; flag(i); });
@@ -177,7 +184,7 @@
     $('#rmSave', box).onclick = ev => A.run(ev.currentTarget, async () => {
       const bad = [d.def, ...Object.values(d.cls), ...Object.values(tch)].filter(v => v && !urlOk(v));
       if (bad.length) { $('#rmMsg', box).textContent = `يوجد ${AR(bad.length)} رابط غير صالح — يجب أن يبدأ بـ https://`; A.toast('تحقق من الروابط المعلّمة بالأحمر', 'err'); return; }
-      const old = S.school.settings || {}, settings = { ...old, rooms: { on: d.on, mode: d.mode, def: d.def, cls: d.cls } };
+      const old = S.school.settings || {}, settings = { ...old, rooms: { on: d.on, mode: d.mode, def: d.def, cls: d.cls, pub: d.pub } };
       const res = await api.updateSchool(S.school.id, { settings }); S.school.settings = (res && res.settings) || settings;
       for (const p of staff()) { if ((p.room_url || '') !== (tch[p.id] || '')) await A.setRoom(p.id, tch[p.id]); }
       $('#rmMsg', box).textContent = 'حُفظت القاعات الدائمة'; A.toast('حُفظت القاعات الدائمة', 'ok');

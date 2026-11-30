@@ -17,7 +17,7 @@
   .pl-card h4{margin:0;color:var(--navy);font-size:18px}
   .pl-st{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}
   .pl-st.on{background:#E5F4EA;color:#1D5E3B}.pl-st.off{background:#FFF4DC;color:#6B4510}
-  .pl-bar{height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:4px}.pl-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--sky))}
+  .plk-bar{height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:4px}.plk-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--sky))}
   .pl-card .pc-kp{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.pl-card .pc-kp div{padding:8px}.pl-card .pc-kp b{font-size:20px}
   .pl-sc{overflow-x:auto;-webkit-overflow-scrolling:touch}.pl-sc .pl-tbl{min-width:520px}
   .pl-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.pl-tbl th,.pl-tbl td{border-bottom:1px solid var(--pale);padding:6px;text-align:start}.pl-tbl th{color:var(--muted);font-weight:800}
@@ -115,7 +115,7 @@
     const k = (v, t, c) => `<div class="${c || ''}"><b>${v == null ? '—' : AR(v)}</b><span>${t}</span></div>`;
     return (o.schools || []).map(s => `<div class="sec-box" style="margin-top:8px"><b style="color:var(--navy)">${esc(s.name)}</b>
       <div class="pc-kp" style="margin-top:8px">${k(s.staff, 'موظفاً')}${k(s.accounts, 'حساباً مفعّلاً')}${k(s.students, 'طالباً')}${k(s.logins, 'دخولاً (٣٠ يوماً)')}${k(s.att, 'رصد حضور اليوم')}${k(s.absent, 'غائباً اليوم', s.absent ? 'bad' : '')}${k(s.late, 'متأخراً اليوم')}${k(s.beh, 'سلوكاً (٧ أيام)')}${k(s.behNeg, 'سلوكاً سلبياً (٧ أيام)', s.behNeg ? 'bad' : '')}${k(s.quizzes, 'اختباراً إلكترونياً (٣٠ يوماً)')}${k(s.preps, 'تحضيراً (٣٠ يوماً)')}${k(s.forms, 'نموذجاً (٣٠ يوماً)')}${k(s.questions, 'سؤالاً في البنك')}</div>
-      <div class="pl-sc"><table class="pl-tbl"><thead><tr><th>القسم</th><th>الفصول</th><th>الأسبوع الحالي</th><th>إنجاز الخطط</th><th>معتمد</th><th>نُفّذ</th></tr></thead><tbody>${(s.sections || []).map(x => { const w = x.week; return `<tr><td>${esc(x.name)}</td><td>${AR(x.classes || 0)}</td><td>${w ? 'الأسبوع ' + esc(w.word) : '—'}</td><td>${w ? `${AR(pctOf(w.sent, w.total))}٪ <span class="small muted">(${AR(w.sent)} من ${AR(w.total)})</span><div class="pl-bar"><i style="width:${pctOf(w.sent, w.total)}%"></i></div>` : '—'}</td><td>${w ? AR(pctOf(w.approved, w.total)) + '٪' : '—'}</td><td>${w ? AR(pctOf(w.done, w.total)) + '٪' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="pl-sc"><table class="pl-tbl"><thead><tr><th>القسم</th><th>الفصول</th><th>الأسبوع الحالي</th><th>إنجاز الخطط</th><th>معتمد</th><th>نُفّذ</th></tr></thead><tbody>${(s.sections || []).map(x => { const w = x.week; return `<tr><td>${esc(x.name)}</td><td>${AR(x.classes || 0)}</td><td>${w ? 'الأسبوع ' + esc(w.word) : '—'}</td><td>${w ? `${AR(pctOf(w.sent, w.total))}٪ <span class="small muted">(${AR(w.sent)} من ${AR(w.total)})</span><div class="plk-bar"><i style="width:${pctOf(w.sent, w.total)}%"></i></div>` : '—'}</td><td>${w ? AR(pctOf(w.approved, w.total)) + '٪' : '—'}</td><td>${w ? AR(pctOf(w.done, w.total)) + '٪' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
       ${(s.top || []).length ? `<table class="pl-tbl"><thead><tr><th>الأكثر إرسالاً للخطط (٧ أيام)</th><th>حصص</th></tr></thead><tbody>${s.top.map(t => `<tr><td>${esc(t.name)}</td><td>${AR(t.n)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`).join('') +
       `<div class="small muted" style="margin-top:6px">آخر تحديث ${esc(A.fmtDT ? A.fmtDT(o.at) : o.at)}${o.cached ? ' (محفوظ مؤقتاً — يتجدد كل ٥ دقائق)' : ''}</div>`;
   }
@@ -180,7 +180,7 @@
     } catch (_) { } }
     return `<div class="small muted">${esc((sc || []).map(s => s.name).join('، '))} · ${esc((secs || []).map(s => s.name).join('، '))} · دخلت باسم ${esc(me.full_name)}${me.is_owner ? ' (مالك)' : ''}</div>
       <div class="pc-kp" style="margin-top:8px">${k(staff, 'موظفاً')}${k(accts, 'حساباً مفعّلاً')}${k(students, 'طالباً')}${k(classes, 'فصلاً')}${k(logins, 'دخولاً (٣٠ يوماً)')}${k(att, 'رصد حضور اليوم')}${k(absent, 'غائباً اليوم')}${k(beh, 'سلوكاً (٧ أيام)')}${k(quizzes, 'اختباراً إلكترونياً (٣٠ يوماً)')}${k(questions, 'سؤالاً في البنك')}${k(forms, 'نموذجاً (٣٠ يوماً)')}</div>
-      <div class="small"><b>خطط الأسبوع الحالي</b> (${esc(Object.values(cur).map(w => 'الأسبوع ' + w.word).filter((v, i, a) => a.indexOf(v) === i).join('، ') || '—')}): ${AR(done)} من ${AR(plans)} حصة مُرسلة أو معتمدة (${AR(pct)}٪)</div><div class="pl-bar"><i style="width:${pct}%"></i></div>${top}`;
+      <div class="small"><b>خطط الأسبوع الحالي</b> (${esc(Object.values(cur).map(w => 'الأسبوع ' + w.word).filter((v, i, a) => a.indexOf(v) === i).join('، ') || '—')}): ${AR(done)} من ${AR(plans)} حصة مُرسلة أو معتمدة (${AR(pct)}٪)</div><div class="plk-bar"><i style="width:${pct}%"></i></div>${top}`;
   }
 
   function addDlg(box) {

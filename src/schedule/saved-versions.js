@@ -6,7 +6,7 @@
   const stamp = () => new Date().toLocaleString('ar-SA-u-nu-latn-ca-gregory', { dateStyle: 'short', timeStyle: 'short' });
 
   async function listSnaps(tool, scope) { try { return await api.list('tool_snapshots', { school_id: S.school.id, tool, scope }, { order: 'created_at', desc: true }); } catch (_) { return []; } }
-  async function addSnap(tool, scope, name, data, auto) { return (await api.ins('tool_snapshots', { school_id: S.school.id, tool, scope, name, data, auto: !!auto, created_by: S.me.id }))[0]; }
+  async function addSnap(tool, scope, name, data, auto) { if (tool === 'plan' && data && data.alt) { data = Object.assign({}, data); delete data.alt; } return (await api.ins('tool_snapshots', { school_id: S.school.id, tool, scope, name, data, auto: !!auto, created_by: S.me.id }))[0]; }
   A.addSnapshot = addSnap;
 
   // نافذة النسخ: حفظ نسخة باسم، استرجاع، إعادة تسمية، حذف، تنزيل/رفع ملف
@@ -40,7 +40,16 @@
     bar.insertAdjacentHTML('afterbegin', `<button class="btn ghost sm" id="plSnap">النسخ المحفوظة</button>`);
     $('#plSnap', bar).onclick = () => A.snapshots({ tool: 'plan', scope: S.sectionId, title: 'توزيع الحصص — ' + A.section().name,
       getData: async () => { const r = (await api.list('section_plans', { section_id: S.sectionId }))[0]; return (A._planState && A._planState()) || (r && r.data) || null; },
-      apply: async d => { await api.ups('section_plans', [{ section_id: S.sectionId, data: d }], 'section_id'); if (A._planReload) A._planReload(); V.plan(root); } });
+      apply: async d => {
+        // يحفظ توزيعات الفصول الأخرى (alt) عند الاسترجاع ولا يخلط فصلاً بآخر
+        const cr = (await api.list('section_plans', { section_id: S.sectionId }))[0], cur = (cr && cr.data) || {}; let nd = Object.assign({}, d); delete nd.alt;
+        const alt = Object.assign({}, cur.alt || {});
+        if (A.planTermsOn && A.planTermsOn() && A.planTermOf(d) !== A.planTermOf(cur)) {
+          const ct = A.planTermOf(cur), dt = A.planTermOf(d), cc = Object.assign({}, cur); delete cc.alt; cc.term = ct; alt[ct] = cc;
+          if (alt[dt]) { try { await addSnap('plan', S.sectionId, `توزيع ${A.planTermName(dt)} قبل الاستبدال — ${today()}`, alt[dt], true); } catch (_) { } delete alt[dt]; }
+        }
+        if (Object.keys(alt).length) nd.alt = alt;
+        await api.ups('section_plans', [{ section_id: S.sectionId, data: nd }], 'section_id'); if (A._planReload) A._planReload(); V.plan(root); } });
   };
 
   // ---------- أداة النصاب: حفظ سحابي تلقائي + نسخ ----------

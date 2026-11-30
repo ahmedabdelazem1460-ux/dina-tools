@@ -34,7 +34,7 @@
 | 26 | `src/core/drive-folders.js` | app13.js | 5 | مجلدات Google Drive لكل معلم | roles | driveDialog |
 | 27 | `src/assess/records.js` | app14.js | 10 | سجل المتابعة (سجلات برو) داخل المنصة | records | — |
 | 28 | `src/schedule/tt-engine.js` | — | 34 | محرك الجداول الموحّد DinaTT: قيود إلزامية وتفضيلية بمستوى ووزن، مشتركة ومتوازية، سعة القاعات، توليد جزئي، بدائل التعديل وأثره | — | — |
-| 29 | `src/schedule/distribution.js` | app15.js | 103 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan |
+| 29 | `src/schedule/distribution.js` | app15.js | 111 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan planSlotSwap planTermName planTermOf planTermsOn planViewTerm |
 | 30 | `omr.js` | — | 33 | محرك ورقة التظليل والقراءة الآلية | — | — |
 | 31 | `src/assess/paper-exams.js` | app16.js | 131 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | — |
 | 32 | `lijan3d.js` | — | 18 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
@@ -43,7 +43,7 @@
 | 35 | `src/core/activity.js` | app17.js | 10 | النشاط والدخول (للمالك) | activity reports | — |
 | 36 | `src/core/home.js` | app18.js | 16 | الصفحة الرئيسية V.home | home | HOME_ACT HOME_GROUPS HOME_ICO |
 | 37 | `src/schedule/studio.js` | app19.js | 12 | استوديو الجداول والأنصبة V.studio (حاوية تبويبات) | studio | — |
-| 38 | `src/schedule/saved-versions.js` | app20.js | 10 | النسخ المحفوظة والحفظ السحابي للنصاب والتوزيع | nisab plan | addSnapshot readNisabAny snapshots |
+| 38 | `src/schedule/saved-versions.js` | app20.js | 11 | النسخ المحفوظة والحفظ السحابي للنصاب والتوزيع | nisab plan | addSnapshot readNisabAny snapshots |
 | 39 | `src/schedule/term-bridge.js` | — | 67 | ربط أدوات الجداول: نقل النصاب إلى التوزيع بمعالج (الفصل الأول/الثاني، مطابقة الفصول والمواد)، اقتراح المعلمين من إسناد الفصل الأول، استيراد معلمي المنصة للأداة الكلاسيكية، طباعة التوزيع والجداول A4 طولي/عرضي، ودليل إكمال جداول الفصل الثاني | builder nisab plan | _tbSuggest builderImport nisabTransfer planPrint planSuggest term2View |
 | 40 | `src/schedule/bell.js` | app21.js | 65 | اليوم الدراسي والجدول الزمني V.bell + A.bell + التحكم في الجدول المعتمد pin + فحص التوقيت | bell | bell ptime |
 | 41 | `src/schedule/import-timetable.js` | app22.js | 20 | استيراد الجداول الجاهزة (Excel/CSV/PDF من aSc) | — | ttImport ttMatch ttParsePdf |

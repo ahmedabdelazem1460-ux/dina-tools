@@ -52,9 +52,9 @@
   .su-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
   @media(max-width:900px){.su-two{grid-template-columns:minmax(0,1fr)}}
   .su-pv{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:#F6F9FD;position:sticky;top:12px}
-  .su-pv .bar{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
-  .su-pv .bar img{height:38px;max-width:120px;object-fit:contain}
-  .su-pv .bar b{font-size:15px;display:block}.su-pv .bar small{opacity:.8}
+  .su-pv .su-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
+  .su-pv .su-bar img{height:38px;max-width:120px;object-fit:contain}
+  .su-pv .su-bar b{font-size:15px;display:block}.su-pv .su-bar small{opacity:.8}
   .su-pv .body{padding:14px}.su-pv .rep{background:#fff;border-radius:12px;padding:10px;border:1px solid var(--border)}
   .su-pv .rh{border-radius:10px;padding:10px 12px;color:#fff;display:flex;justify-content:space-between;align-items:center}
   .su-pv .chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.su-pv .chips span{border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800;color:#fff}
@@ -140,7 +140,7 @@
       <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">${[['principal', 'مدير المدرسة'], ['deputy', 'وكيل المدرسة'], ['academic', 'المدير الأكاديمي']].map(([k, n]) => `<div class="field"><label for="sg${k}">${n}</label><input class="in" id="sg${k}" data-sg="${k}" value="${esc(b.signers[k] != null ? b.signers[k] : BR().sig(k))}"></div>`).join('')}</div>
       <div class="acts" style="justify-content:flex-start"><button class="btn" id="bSv">حفظ الهوية</button><button class="btn ghost" id="bNx">التالي: الأقسام ←</button></div></div>
       <div class="su-pv" id="bPv" aria-label="معاينة الهوية"></div></div>`;
-    const pv = () => { const p = BR().preview(b), c = p.colors; $('#bPv', box).innerHTML = `<div class="bar" style="background:linear-gradient(135deg,${c.navy},${c.blue})"><img src="${esc(p.logoWhite || p.logo)}" alt=""><div><b>${esc(p.platform)}</b><small>${esc(p.name)}</small></div></div>
+    const pv = () => { const p = BR().preview(b), c = p.colors; $('#bPv', box).innerHTML = `<div class="su-bar" style="background:linear-gradient(135deg,${c.navy},${c.blue})"><img src="${esc(p.logoWhite || p.logo)}" alt=""><div><b>${esc(p.platform)}</b><small>${esc(p.name)}</small></div></div>
       <div class="body"><div class="rep"><div class="rh" style="background:${c.navy}"><div><b>تقرير تجريبي</b><div class="small" style="opacity:.8">${esc(p.name)}</div></div><img src="${esc(p.logoWhite || p.logo)}" alt="" style="height:34px;max-width:100px;object-fit:contain"></div>
       <table class="tbl" style="margin-top:8px;font-size:12px"><tr><th style="color:${c.navy}">البند</th><th style="color:${c.navy}">القيمة</th></tr><tr><td>مثال</td><td><b style="color:${c.blue}">١٢٣</b></td></tr></table>
       <div class="small" style="margin-top:8px;color:#4D6A8F">${['principal', 'deputy', 'academic'].map(k => (p.signers || {})[k]).filter(Boolean).map(esc).join(' · ') || 'بلا موقّعين افتراضيين'}</div></div>

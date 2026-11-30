@@ -5489,8 +5489,8 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     .enc-c{border-radius:18px;background:linear-gradient(160deg,#E8F4FB,#fff);border:1px solid #CFE3F3;box-shadow:0 6px 18px rgba(8,43,90,.1);overflow:hidden;display:flex;flex-direction:column}
     .enc-c.off{opacity:.55}.enc-c .ic{font-size:34px;padding:14px 14px 0}.enc-c h4{margin:4px 14px 8px;color:#082B5A;font-size:16px}
     .enc-c .ls{padding:0 14px;display:grid;gap:6px}.enc-c .ls a{background:#005499;color:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;text-decoration:none;display:block}
-    .enc-c .bar{margin-top:auto;display:flex;gap:6px;padding:10px 12px;background:#082B5A}.enc-c .bar button{flex:1;min-height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
-    .enc-c .bar button:focus-visible{outline:3px solid #3AB1DB}@media (prefers-reduced-motion:reduce){.enc-c *{transition:none!important}}`; document.head.appendChild(s); }
+    .enc-c .enc-bar{margin-top:auto;display:flex;gap:6px;padding:10px 12px;background:#082B5A}.enc-c .enc-bar button{flex:1;min-height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+    .enc-c .enc-bar button:focus-visible{outline:3px solid #3AB1DB}@media (prefers-reduced-motion:reduce){.enc-c *{transition:none!important}}`; document.head.appendChild(s); }
 
   const gradeOf = c => DATA.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
   const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
@@ -5507,7 +5507,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
       ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — تُحفظ البنود لكنها لن تظهر لأحد حتى تُضاف فصوله.</div>`}
       <div class="enc-grid">${mine.map(it => { const a = (it.att || []).filter(x => x.url), off = it.status !== 'published'; return `<div class="enc-c ${off ? 'off' : ''}"><div class="ic" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><h4>${esc(it.title)}${off ? ' <small>(' + (it.status === 'pending' ? 'بانتظار الاعتماد' : 'مخفي') + ')</small>' : ''}</h4>
         <div class="ls">${a.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name || 'فتح المجلد')}</a>`).join('') || '<span class="small muted">لا رابط</span>'}</div>
-        <div class="bar"><button data-ed="${it.id}">✎ تعديل</button><button data-vi="${it.id}">${off ? '👁 إظهار' : '🙈 إخفاء'}</button><button data-dl="${it.id}" aria-label="حذف ${esc(it.title)}">🗑</button></div></div>`; }).join('') || A.emptyBox('لا بنود لهذا الصف بعد', 'اضغط «استيراد من الملف الأصلي» أو «+ مادة/رابط».')}</div>`;
+        <div class="enc-bar"><button data-ed="${it.id}">✎ تعديل</button><button data-vi="${it.id}">${off ? '👁 إظهار' : '🙈 إخفاء'}</button><button data-dl="${it.id}" aria-label="حذف ${esc(it.title)}">🗑</button></div></div>`; }).join('') || A.emptyBox('لا بنود لهذا الصف بعد', 'اضغط «استيراد من الملف الأصلي» أو «+ مادة/رابط».')}</div>`;
     const re = () => V.enc(root);
     $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('enc_g', b.dataset.g); re(); });
     $('#eImp', root).onclick = () => A.run($('#eImp', root), async () => {
@@ -7450,6 +7450,26 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
 
   let P = null, PSEC = null, tab = 'hours', dirty = false, lastGen = null;
   const blank = () => ({ groups: [], hours: {}, teachers: {}, maxDay: 2, blocks: {}, noDouble: false });
+
+  // ---------- فصل التوزيع: يتبع الفصل المختار في الشريط العلوي ولا يختلط توزيع فصل بآخر ----------
+  // البنية (بلا ترحيل): الحقول العليا = توزيع الفصل «العامل» (term أو nisab.term، وبلا وسم = الأول)، و alt = {رقم الفصل: توزيعه المحفوظ}
+  const ORD = ['', 'الأول', 'الثاني', 'الثالث'];
+  const termsOn = () => (S.terms || []).length > 1;
+  const viewTerm = () => { const t = A.termCur && A.termCur(); return (t && +t.ord) || 1; };
+  const planTerm = d => +((d && (d.term || (d.nisab && d.nisab.term))) || 1) || 1;
+  const tName = o => { const t = (S.terms || []).find(x => +x.ord === o); return (t && t.name) || ('الفصل الدراسي ' + (ORD[o] || AR(o))); };
+  const planHrs = d => Object.values((d && d.hours) || {}).reduce((a, m) => a + Object.values(m || {}).reduce((b, x) => b + (+x || 0), 0), 0);
+  const planAsg = d => Object.values((d && d.teachers) || {}).reduce((a, m) => a + Object.values(m || {}).filter(Boolean).length, 0);
+  // يحفظ التوزيع العامل في alt باسم فصله ويفتح توزيع الفصل المطلوب (من alt أو من البذرة) — لا يضيع شيء
+  function slotSwap(d, want, seed) {
+    const have = planTerm(d), alt = Object.assign({}, d.alt || {}), cur = Object.assign({}, d); delete cur.alt; cur.term = have;
+    alt[have] = cur;
+    let nxt = alt[want]; delete alt[want];
+    if (!nxt) nxt = Object.assign(blank(), seed || {});
+    nxt = Object.assign({}, nxt); delete nxt.alt; nxt.term = want; if (nxt.nisab && +nxt.nisab.term !== want) delete nxt.nisab;
+    nxt.alt = alt; return nxt;
+  }
+  A.planTermOf = planTerm; A.planViewTerm = viewTerm; A.planSlotSwap = slotSwap; A.planTermsOn = termsOn; A.planTermName = tName;
   const allSubs = () => P.groups.flatMap(g => g.subs);
   const sName = id => A.subjName(id) || '؟';
   const secClasses = () => S.classes.filter(c => c.active);
@@ -7525,14 +7545,62 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
   }
   const touch = () => { dirty = true; const st = $('#plSt'); if (st) st.textContent = 'تعديلات غير محفوظة'; clearTimeout(touch.t); touch.t = setTimeout(() => save(true).catch(() => {}), 1500); };
 
+  async function swapTo(want, seed) {
+    if (dirty) { try { await save(true); } catch (_) { } }
+    const r = (await api.list('section_plans', { section_id: S.sectionId }))[0];
+    const d = Object.assign(blank(), r ? r.data : {});
+    if (planTerm(d) !== want) await api.ups('section_plans', [{ section_id: S.sectionId, data: slotSwap(d, want, seed) }], 'section_id');
+    PSEC = null; P = null; await load();
+  }
+  // لا يوجد توزيع محفوظ للفصل المعروض: لا نعرض توزيع فصل آخر مكانه، بل نعرض الخيارات صراحةً
+  async function planGate(root, want) {
+    const have = planTerm(P), sec = A.section();
+    let snaps = []; try { snaps = await api.list('tool_snapshots', { school_id: S.school.id, tool: 'plan', scope: S.sectionId }, { order: 'created_at', desc: true }); } catch (_) { }
+    const rows = snaps.map(x => { const d = x.data || {}; return { id: x.id, name: x.name, at: x.created_at, tag: planTerm(d), n: Object.keys(d.hours || {}).length, h: planHrs(d), a: planAsg(d) }; }).filter(x => x.n);
+    const fit = rows.filter(x => x.tag === want), oth = rows.filter(x => x.tag !== want);
+    const opt = x => `<option value="${x.id}">${esc(x.name)} — ${A.fmtDT(x.at)} · ${AR(x.n)} فصلاً · ${AR(x.h)} حصة · ${AR(x.a)} إسناداً</option>`;
+    const other = (S.terms || []).find(t => +t.ord === have);
+    root.innerHTML = `<div class="card pl-gate"><div class="head"><div class="grow"><h2>توزيع الحصص والجدول المرن</h2>
+        <p class="sub" style="margin:2px 0 0"><span class="tb-tag">${esc(tName(want))}</span> ${esc(sec.name)}</p></div></div>
+      <div class="notice warn" role="status" style="margin:10px 0"><b>لا يوجد توزيع محفوظ لـ«${esc(tName(want))}» في هذا القسم.</b> المحفوظ حالياً هو توزيع «${esc(tName(have))}»، ولا يُعرض توزيع فصل في فصل آخر حتى لا يختلط. اختر ما تريد (لا يُحذف أي توزيع في كل الخيارات؛ يبقى توزيع «${esc(tName(have))}» محفوظاً ويظهر عند اختياره من الشريط العلوي):</div>
+      <div class="pl-gopts">
+        <section class="sec-box"><h3 style="margin:0 0 6px">استعادة من نسخة محفوظة</h3>
+          ${rows.length ? `<p class="small muted" style="margin:0 0 8px">${fit.length ? 'النسخ المناسبة لهذا الفصل في أعلى القائمة والمقترحة مختارة.' : 'لا توجد نسخة موسومة بهذا الفصل — النسخ الأخرى قد تكون لفصل مختلف، راجع التاريخ والأعداد.'}</p>
+          <select class="in" id="pgSnap" aria-label="النسخة المحفوظة">${fit.length ? `<optgroup label="مناسبة لـ${esc(tName(want))}">${fit.map(opt).join('')}</optgroup>` : ''}${oth.length ? `<optgroup label="نسخ أخرى">${oth.map(opt).join('')}</optgroup>` : ''}</select>
+          <div class="acts" style="margin-top:8px"><button class="btn sky" id="pgRestore">اعتمدها توزيعاً لـ${esc(tName(want))}</button></div>`
+          : '<p class="small muted" style="margin:0">لا توجد نسخ محفوظة لهذا القسم.</p>'}
+        </section>
+        <section class="sec-box"><h3 style="margin:0 0 6px">نسخة من توزيع ${esc(tName(have))} للتعديل عليها</h3><p class="small muted" style="margin:0 0 8px">يبدأ توزيع ${esc(tName(want))} بنسخة مستقلة من الحالي؛ تعديلك عليه لا يمس توزيع ${esc(tName(have))}.</p><button class="btn ghost" id="pgCopy">ابدأ بنسخة</button></section>
+        <section class="sec-box"><h3 style="margin:0 0 6px">توزيع فارغ</h3><p class="small muted" style="margin:0 0 8px">ابدأ من الصفر أو انقل الحصص من النصاب بعد الفتح.</p><button class="btn ghost" id="pgBlank">ابدأ فارغاً</button></section>
+        ${other ? `<section class="sec-box"><h3 style="margin:0 0 6px">عرض ${esc(tName(have))}</h3><p class="small muted" style="margin:0 0 8px">يبدّل الفصل المعروض في الشريط العلوي إلى ${esc(tName(have))}.</p><button class="btn ghost" id="pgGo">عرض ${esc(tName(have))}</button></section>` : ''}
+      </div></div>`;
+    const done = msg => { A.toast(msg, 'ok'); V.plan(root); };
+    const ask = (what, fn) => async ev => { const b = ev.currentTarget; if (!(await A.confirmBox(`${what}<br><span class="small muted">يُحفظ توزيع «${esc(tName(have))}» الحالي كما هو ويعود عند اختيار ذلك الفصل.</span>`, 'متابعة'))) return; await A.run(b, fn); };
+    const clone = o => JSON.parse(JSON.stringify(o || {}));
+    const r1 = $('#pgRestore', root); if (r1) r1.onclick = ask(`فتح «${esc(tName(want))}» بتوزيع النسخة المختارة؟`, async () => { const sn = snaps.find(x => x.id === $('#pgSnap', root).value); if (!sn) throw new Error('اختر نسخة'); const d = clone(sn.data); delete d.alt; await swapTo(want, d); done('فُتح توزيع ' + tName(want) + ' من النسخة المحفوظة'); });
+    $('#pgCopy', root).onclick = ask(`بدء «${esc(tName(want))}» بنسخة من توزيع «${esc(tName(have))}»؟`, async () => { const d = clone(P); delete d.alt; delete d.nisab; delete d.term; await swapTo(want, d); done('بدأ توزيع ' + tName(want) + ' بنسخة مستقلة'); });
+    $('#pgBlank', root).onclick = ask(`بدء «${esc(tName(want))}» بتوزيع فارغ؟`, async () => { await swapTo(want, {}); done('فُتح توزيع فارغ لـ' + tName(want)); });
+    const g = $('#pgGo', root); if (g) g.onclick = () => A.termSwitch(other.id);
+  }
+
   V.plan = async function (root) {
     if (!can()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     root.innerHTML = '<div class="spinner"></div>';
     try { if (PSEC !== S.sectionId || !P) await load(); } catch (e) { root.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+    if (termsOn()) {
+      const want = viewTerm();
+      if (planTerm(P) !== want) {
+        try {
+          if (P.alt && P.alt[want]) await swapTo(want);                                   // توزيع هذا الفصل محفوظ: يُفتح تلقائياً
+          else if (!Object.keys(P.hours || {}).length) { P.term = want; delete P.nisab; }  // الحالي فارغ: لا شيء يُحمى
+          else return await planGate(root, want);
+        } catch (e) { root.innerHTML = `<div class="card">${A.emptyBox('تعذّر فتح توزيع هذا الفصل', esc(e.message))}</div>`; return; }
+      }
+    }
     const sec = A.section();
     const tabs = [['hours', 'الحصص لكل فصل'], ['teachers', 'المعلمون'], ['rules', 'القيود'], ['load', 'أحمال المعلمين'], ['gen', 'توليد الجدول'], ['rep', 'التقارير والتحليلات']];
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>توزيع الحصص والجدول المرن</h2>
-        <p class="sub" style="margin:2px 0 0">${esc(sec.name)} · ${AR(sec.days)} أيام × ${AR(sec.periods)} حصص = ${AR(cap())} حصة أسبوعياً لكل فصل. عدّل المواد والمجموعات والحصص والمعلمين بحرية، ثم ولّد الجدول ليصل مسودةً تراجعها وتعدّلها وتعتمدها.</p></div>
+        <p class="sub" style="margin:2px 0 0">${termsOn() ? `<span class="tb-tag" title="يتبع الفصل المختار في الشريط العلوي">${esc(tName(planTerm(P)))}</span> ` : ''}${esc(sec.name)} · ${AR(sec.days)} أيام × ${AR(sec.periods)} حصص = ${AR(cap())} حصة أسبوعياً لكل فصل. عدّل المواد والمجموعات والحصص والمعلمين بحرية، ثم ولّد الجدول ليصل مسودةً تراجعها وتعدّلها وتعتمدها.</p></div>
         <span class="small muted" id="plSt" role="status" aria-live="polite">${dirty ? 'تعديلات غير محفوظة' : 'محفوظ'}</span></div>
       <div class="row pl-bar">
         <button class="btn ghost sm" id="plSub">${I.plus} مادة</button><button class="btn ghost sm" id="plGrp">${I.plus} مجموعة</button>
@@ -10292,7 +10360,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
   const stamp = () => new Date().toLocaleString('ar-SA-u-nu-latn-ca-gregory', { dateStyle: 'short', timeStyle: 'short' });
 
   async function listSnaps(tool, scope) { try { return await api.list('tool_snapshots', { school_id: S.school.id, tool, scope }, { order: 'created_at', desc: true }); } catch (_) { return []; } }
-  async function addSnap(tool, scope, name, data, auto) { return (await api.ins('tool_snapshots', { school_id: S.school.id, tool, scope, name, data, auto: !!auto, created_by: S.me.id }))[0]; }
+  async function addSnap(tool, scope, name, data, auto) { if (tool === 'plan' && data && data.alt) { data = Object.assign({}, data); delete data.alt; } return (await api.ins('tool_snapshots', { school_id: S.school.id, tool, scope, name, data, auto: !!auto, created_by: S.me.id }))[0]; }
   A.addSnapshot = addSnap;
 
   // نافذة النسخ: حفظ نسخة باسم، استرجاع، إعادة تسمية، حذف، تنزيل/رفع ملف
@@ -10326,7 +10394,16 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     bar.insertAdjacentHTML('afterbegin', `<button class="btn ghost sm" id="plSnap">النسخ المحفوظة</button>`);
     $('#plSnap', bar).onclick = () => A.snapshots({ tool: 'plan', scope: S.sectionId, title: 'توزيع الحصص — ' + A.section().name,
       getData: async () => { const r = (await api.list('section_plans', { section_id: S.sectionId }))[0]; return (A._planState && A._planState()) || (r && r.data) || null; },
-      apply: async d => { await api.ups('section_plans', [{ section_id: S.sectionId, data: d }], 'section_id'); if (A._planReload) A._planReload(); V.plan(root); } });
+      apply: async d => {
+        // يحفظ توزيعات الفصول الأخرى (alt) عند الاسترجاع ولا يخلط فصلاً بآخر
+        const cr = (await api.list('section_plans', { section_id: S.sectionId }))[0], cur = (cr && cr.data) || {}; let nd = Object.assign({}, d); delete nd.alt;
+        const alt = Object.assign({}, cur.alt || {});
+        if (A.planTermsOn && A.planTermsOn() && A.planTermOf(d) !== A.planTermOf(cur)) {
+          const ct = A.planTermOf(cur), dt = A.planTermOf(d), cc = Object.assign({}, cur); delete cc.alt; cc.term = ct; alt[ct] = cc;
+          if (alt[dt]) { try { await addSnap('plan', S.sectionId, `توزيع ${A.planTermName(dt)} قبل الاستبدال — ${today()}`, alt[dt], true); } catch (_) { } delete alt[dt]; }
+        }
+        if (Object.keys(alt).length) nd.alt = alt;
+        await api.ups('section_plans', [{ section_id: S.sectionId, data: nd }], 'section_id'); if (A._planReload) A._planReload(); V.plan(root); } });
   };
 
   // ---------- أداة النصاب: حفظ سحابي تلقائي + نسخ ----------
@@ -10412,7 +10489,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
   }
   const nisabGroups = st => { const m = {}; if (st) Object.values(LIST).forEach(k => (st[k] || []).forEach(x => { if (x.group) m[A.normKey(x.name)] = x.group; })); return m; };
   // الفصل الدراسي المتوقَّع: الثاني إن كان مفعّلاً أو قيد التجهيز
-  const termGuess = () => { const L = S.terms || []; const t2 = L.find(t => t.ord === 2 && t.status !== 'closed'); const act = L.find(t => t.status === 'active'); return (act && act.ord === 2) || (t2 && t2.status === 'prep') ? 2 : +(A.LS.get('tb_term') || 1) || 1; };
+  const termGuess = () => { if (A.planTermsOn && A.planTermsOn()) return A.planViewTerm(); const L = S.terms || []; const t2 = L.find(t => t.ord === 2 && t.status !== 'closed'); const act = L.find(t => t.status === 'active'); return (act && act.ord === 2) || (t2 && t2.status === 'prep') ? 2 : +(A.LS.get('tb_term') || 1) || 1; };
 
   // ---------- مصادر الإسناد السابق (الفصل الأول) ----------
   async function sources() {
@@ -10492,6 +10569,8 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     const mk = 'tb_map_' + S.sectionId, saved = LSJ(mk, {});
     const srcs = await sources(); const P0 = await loadPlan();
     const S0 = { term: term0, hours: A.LS.get('tb_hm') || 'nisab', sug: A.LS.get('tb_sg') !== '0', rep: false, src: (srcs.find(x => x.ap) || srcs[0] || {}).id || 'plan', max: +(A.LS.get('tb_max') || 0), snap: true, after: A.LS.get('tb_after') || 'teachers' };
+    // توزيع الفصل المستهدف: إن كان الحالي لفصل آخر يُحفظ في alt ويبدأ الفصل المستهدف من محفوظه أو فارغاً (لا يختلط فصلان)
+    const aligned = P => { const c = JSON.parse(JSON.stringify(P)); return (A.planTermsOn && A.planTermsOn() && A.planTermOf(c) !== S0.term) ? A.planSlotSwap(c, S0.term, {}) : c; };
     const gsel = c => saved['c:' + c.id] !== undefined ? saved['c:' + c.id] : gradeKey(c);
     const m = A.modal(`<h3>نقل النصاب إلى «التوزيع والقيود والتوليد» — ${esc(sec.name)}</h3>
       <p class="sub">يُنقل عدد حصص كل مادة لكل فصل من أداة النصاب، ويُقترح معلم كل مادة من إسناد الفصل السابق. يُحفظ التوزيع الحالي نسخةً قبل النقل، ولا يتغير الجدول المعتمد ولا خطط المعلمين حتى تولّد جدولاً وتعتمده.</p>
@@ -10548,7 +10627,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     }
     async function preview() {
       const box = Q('#tbPv'); box.innerHTML = '<div class="spinner"></div>';
-      const P = buildPlan(JSON.parse(JSON.stringify(P0))).P; let sg = null;
+      const P = buildPlan(aligned(P0)).P; let sg = null;
       if (Q('#tbSg').checked) { try { const rows = await sourceRows(Q('#tbSrc').value, P0, srcs); sg = suggest(P, rows, { st, replace: Q('#tbRep').checked, max: +Q('#tbMax').value, tiers: { same: 1, grade: 1, sec: 1, spec: 1 } }); } catch (e) { sg = null; } }
       const g = gmap(), CC = C.filter(c => g[c.id]), subs = [...new Set(CC.flatMap(c => Object.keys(P.hours[c.id] || {})))];
       const sn = id => id.startsWith('__new:') ? id.slice(6) + ' ✚' : A.subjName(id);
@@ -10559,8 +10638,9 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     Q('#tbGo').onclick = ev => A.run(ev.currentTarget, async () => {
       const pr = Q('#tbPr'), g = gmap(); if (!C.some(c => g[c.id])) throw new Error('اختر صفاً من النصاب لفصل واحد على الأقل');
       const map = {}; C.forEach(c => { map['c:' + c.id] = g[c.id]; }); Object.entries(smap).forEach(([k, v]) => { map['s:' + k] = v; });
-      const P = await loadPlan();
+      let P = await loadPlan();
       if (Q('#tbSnap').checked) { pr.textContent = 'حفظ نسخة من التوزيع الحالي…'; await snapshot(P, `قبل النقل من النصاب (${S0.term === 2 ? 'الفصل الثاني' : 'الفصل الأول'}) — ${today()}`); }
+      P = aligned(P);
       // المواد الجديدة
       const ids = {};
       for (const nm of names().map(x => x.name).filter(n => smap[n] === '__new')) { pr.textContent = 'إضافة مادة: ' + nm; let r = null; try { r = await api.addSubject({ school_id: S.school.id, name: A.norm ? A.norm(nm) : nm }); } catch (_) { } if (!r) { S.subjects = await api.reloadSubjects(); r = S.subjects.find(x => A.normKey(x.name) === A.normKey(nm)); } if (r) { ids[nm] = r.id; smap[nm] = r.id; map['s:' + nm] = r.id; } }
@@ -23192,9 +23272,9 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
 .sl-pres{position:fixed;inset:0;z-index:9100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .sl-pres .stage{width:min(100vw,177.78vh);}
 .sl-pres .sl{border-radius:0;box-shadow:none}
-.sl-pres .bar{position:fixed;bottom:12px;inset-inline:0;display:flex;justify-content:center;gap:8px;opacity:.15;transition:opacity .2s}.sl-pres .bar:hover,.sl-pres .bar:focus-within{opacity:1}
-.sl-pres .bar button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 14px;background:rgba(255,255,255,.9);color:#082B5A;cursor:pointer}
-.sl-pres .bar span{color:#fff;align-self:center;font-weight:800}
+.sl-pres .sl-bar{position:fixed;bottom:12px;inset-inline:0;display:flex;justify-content:center;gap:8px;opacity:.15;transition:opacity .2s}.sl-pres .sl-bar:hover,.sl-pres .sl-bar:focus-within{opacity:1}
+.sl-pres .sl-bar button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 14px;background:rgba(255,255,255,.9);color:#082B5A;cursor:pointer}
+.sl-pres .sl-bar span{color:#fff;align-self:center;font-weight:800}
 `; document.head.appendChild(st); }
 
   function deco(t) {
@@ -23345,7 +23425,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     let i = start || 0, reveal = false;
     const o = document.createElement('div'); o.className = 'sl-pres'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'عرض الشرائح'); document.body.appendChild(o);
     const draw = () => { const s = d.slides[i];
-      o.innerHTML = `<div class="stage">${slideHTML(s, d.theme, { n: i + 1, reveal })}</div><div class="bar"><button data-a="prev" aria-label="السابق">›</button><span>${AR(i + 1)} / ${AR(d.slides.length)}</span><button data-a="next" aria-label="التالي">‹</button>${s.t === 'question' ? `<button data-a="rev">${reveal ? 'إخفاء الإجابة' : 'إظهار الإجابة'}</button>${A.livePollStart && A.tfeat('poll') ? '<button data-a="poll">سؤال لحظي للطلاب</button>' : ''}` : ''}<button data-a="fs">⛶</button><button data-a="x">إنهاء</button></div>`;
+      o.innerHTML = `<div class="stage">${slideHTML(s, d.theme, { n: i + 1, reveal })}</div><div class="sl-bar"><button data-a="prev" aria-label="السابق">›</button><span>${AR(i + 1)} / ${AR(d.slides.length)}</span><button data-a="next" aria-label="التالي">‹</button>${s.t === 'question' ? `<button data-a="rev">${reveal ? 'إخفاء الإجابة' : 'إظهار الإجابة'}</button>${A.livePollStart && A.tfeat('poll') ? '<button data-a="poll">سؤال لحظي للطلاب</button>' : ''}` : ''}<button data-a="fs">⛶</button><button data-a="x">إنهاء</button></div>`;
       $$('[data-a]', o).forEach(b => b.onclick = e => { e.stopPropagation(); act(b.dataset.a); }); };
     const act = a => { if (a === 'next' && i < d.slides.length - 1) { i++; reveal = false; } if (a === 'prev' && i > 0) { i--; reveal = false; } if (a === 'rev') reveal = !reveal;
       if (a === 'x') { close(); return; } if (a === 'fs') { (o.requestFullscreen || o.webkitRequestFullscreen || (() => { })).call(o); return; }
@@ -23353,7 +23433,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
       draw(); };
     const key = e => { if (document.querySelector('.lp-ovl')) return; if (['ArrowLeft', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); act('next'); } if (['ArrowRight', 'PageUp'].includes(e.key)) act('prev'); if (e.key === 'Escape') act('x'); if (e.key.toLowerCase() === 'a') act('rev'); };
     const close = () => { document.removeEventListener('keydown', key); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); o.remove(); };
-    document.addEventListener('keydown', key); o.addEventListener('click', e => { if (e.target.closest('.bar')) return; act('next'); });
+    document.addEventListener('keydown', key); o.addEventListener('click', e => { if (e.target.closest('.sl-bar')) return; act('next'); });
     draw();
   }
   A.presentDeck = present;
@@ -25961,9 +26041,9 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
   .su-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
   @media(max-width:900px){.su-two{grid-template-columns:minmax(0,1fr)}}
   .su-pv{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:#F6F9FD;position:sticky;top:12px}
-  .su-pv .bar{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
-  .su-pv .bar img{height:38px;max-width:120px;object-fit:contain}
-  .su-pv .bar b{font-size:15px;display:block}.su-pv .bar small{opacity:.8}
+  .su-pv .su-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
+  .su-pv .su-bar img{height:38px;max-width:120px;object-fit:contain}
+  .su-pv .su-bar b{font-size:15px;display:block}.su-pv .su-bar small{opacity:.8}
   .su-pv .body{padding:14px}.su-pv .rep{background:#fff;border-radius:12px;padding:10px;border:1px solid var(--border)}
   .su-pv .rh{border-radius:10px;padding:10px 12px;color:#fff;display:flex;justify-content:space-between;align-items:center}
   .su-pv .chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.su-pv .chips span{border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800;color:#fff}
@@ -26049,7 +26129,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
       <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">${[['principal', 'مدير المدرسة'], ['deputy', 'وكيل المدرسة'], ['academic', 'المدير الأكاديمي']].map(([k, n]) => `<div class="field"><label for="sg${k}">${n}</label><input class="in" id="sg${k}" data-sg="${k}" value="${esc(b.signers[k] != null ? b.signers[k] : BR().sig(k))}"></div>`).join('')}</div>
       <div class="acts" style="justify-content:flex-start"><button class="btn" id="bSv">حفظ الهوية</button><button class="btn ghost" id="bNx">التالي: الأقسام ←</button></div></div>
       <div class="su-pv" id="bPv" aria-label="معاينة الهوية"></div></div>`;
-    const pv = () => { const p = BR().preview(b), c = p.colors; $('#bPv', box).innerHTML = `<div class="bar" style="background:linear-gradient(135deg,${c.navy},${c.blue})"><img src="${esc(p.logoWhite || p.logo)}" alt=""><div><b>${esc(p.platform)}</b><small>${esc(p.name)}</small></div></div>
+    const pv = () => { const p = BR().preview(b), c = p.colors; $('#bPv', box).innerHTML = `<div class="su-bar" style="background:linear-gradient(135deg,${c.navy},${c.blue})"><img src="${esc(p.logoWhite || p.logo)}" alt=""><div><b>${esc(p.platform)}</b><small>${esc(p.name)}</small></div></div>
       <div class="body"><div class="rep"><div class="rh" style="background:${c.navy}"><div><b>تقرير تجريبي</b><div class="small" style="opacity:.8">${esc(p.name)}</div></div><img src="${esc(p.logoWhite || p.logo)}" alt="" style="height:34px;max-width:100px;object-fit:contain"></div>
       <table class="tbl" style="margin-top:8px;font-size:12px"><tr><th style="color:${c.navy}">البند</th><th style="color:${c.navy}">القيمة</th></tr><tr><td>مثال</td><td><b style="color:${c.blue}">١٢٣</b></td></tr></table>
       <div class="small" style="margin-top:8px;color:#4D6A8F">${['principal', 'deputy', 'academic'].map(k => (p.signers || {})[k]).filter(Boolean).map(esc).join(' · ') || 'بلا موقّعين افتراضيين'}</div></div>
@@ -26500,7 +26580,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
   .pl-card h4{margin:0;color:var(--navy);font-size:18px}
   .pl-st{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}
   .pl-st.on{background:#E5F4EA;color:#1D5E3B}.pl-st.off{background:#FFF4DC;color:#6B4510}
-  .pl-bar{height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:4px}.pl-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--sky))}
+  .plk-bar{height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden;margin-top:4px}.plk-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--sky))}
   .pl-card .pc-kp{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.pl-card .pc-kp div{padding:8px}.pl-card .pc-kp b{font-size:20px}
   .pl-sc{overflow-x:auto;-webkit-overflow-scrolling:touch}.pl-sc .pl-tbl{min-width:520px}
   .pl-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.pl-tbl th,.pl-tbl td{border-bottom:1px solid var(--pale);padding:6px;text-align:start}.pl-tbl th{color:var(--muted);font-weight:800}
@@ -26598,7 +26678,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     const k = (v, t, c) => `<div class="${c || ''}"><b>${v == null ? '—' : AR(v)}</b><span>${t}</span></div>`;
     return (o.schools || []).map(s => `<div class="sec-box" style="margin-top:8px"><b style="color:var(--navy)">${esc(s.name)}</b>
       <div class="pc-kp" style="margin-top:8px">${k(s.staff, 'موظفاً')}${k(s.accounts, 'حساباً مفعّلاً')}${k(s.students, 'طالباً')}${k(s.logins, 'دخولاً (٣٠ يوماً)')}${k(s.att, 'رصد حضور اليوم')}${k(s.absent, 'غائباً اليوم', s.absent ? 'bad' : '')}${k(s.late, 'متأخراً اليوم')}${k(s.beh, 'سلوكاً (٧ أيام)')}${k(s.behNeg, 'سلوكاً سلبياً (٧ أيام)', s.behNeg ? 'bad' : '')}${k(s.quizzes, 'اختباراً إلكترونياً (٣٠ يوماً)')}${k(s.preps, 'تحضيراً (٣٠ يوماً)')}${k(s.forms, 'نموذجاً (٣٠ يوماً)')}${k(s.questions, 'سؤالاً في البنك')}</div>
-      <div class="pl-sc"><table class="pl-tbl"><thead><tr><th>القسم</th><th>الفصول</th><th>الأسبوع الحالي</th><th>إنجاز الخطط</th><th>معتمد</th><th>نُفّذ</th></tr></thead><tbody>${(s.sections || []).map(x => { const w = x.week; return `<tr><td>${esc(x.name)}</td><td>${AR(x.classes || 0)}</td><td>${w ? 'الأسبوع ' + esc(w.word) : '—'}</td><td>${w ? `${AR(pctOf(w.sent, w.total))}٪ <span class="small muted">(${AR(w.sent)} من ${AR(w.total)})</span><div class="pl-bar"><i style="width:${pctOf(w.sent, w.total)}%"></i></div>` : '—'}</td><td>${w ? AR(pctOf(w.approved, w.total)) + '٪' : '—'}</td><td>${w ? AR(pctOf(w.done, w.total)) + '٪' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="pl-sc"><table class="pl-tbl"><thead><tr><th>القسم</th><th>الفصول</th><th>الأسبوع الحالي</th><th>إنجاز الخطط</th><th>معتمد</th><th>نُفّذ</th></tr></thead><tbody>${(s.sections || []).map(x => { const w = x.week; return `<tr><td>${esc(x.name)}</td><td>${AR(x.classes || 0)}</td><td>${w ? 'الأسبوع ' + esc(w.word) : '—'}</td><td>${w ? `${AR(pctOf(w.sent, w.total))}٪ <span class="small muted">(${AR(w.sent)} من ${AR(w.total)})</span><div class="plk-bar"><i style="width:${pctOf(w.sent, w.total)}%"></i></div>` : '—'}</td><td>${w ? AR(pctOf(w.approved, w.total)) + '٪' : '—'}</td><td>${w ? AR(pctOf(w.done, w.total)) + '٪' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
       ${(s.top || []).length ? `<table class="pl-tbl"><thead><tr><th>الأكثر إرسالاً للخطط (٧ أيام)</th><th>حصص</th></tr></thead><tbody>${s.top.map(t => `<tr><td>${esc(t.name)}</td><td>${AR(t.n)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`).join('') +
       `<div class="small muted" style="margin-top:6px">آخر تحديث ${esc(A.fmtDT ? A.fmtDT(o.at) : o.at)}${o.cached ? ' (محفوظ مؤقتاً — يتجدد كل ٥ دقائق)' : ''}</div>`;
   }
@@ -26663,7 +26743,7 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     } catch (_) { } }
     return `<div class="small muted">${esc((sc || []).map(s => s.name).join('، '))} · ${esc((secs || []).map(s => s.name).join('، '))} · دخلت باسم ${esc(me.full_name)}${me.is_owner ? ' (مالك)' : ''}</div>
       <div class="pc-kp" style="margin-top:8px">${k(staff, 'موظفاً')}${k(accts, 'حساباً مفعّلاً')}${k(students, 'طالباً')}${k(classes, 'فصلاً')}${k(logins, 'دخولاً (٣٠ يوماً)')}${k(att, 'رصد حضور اليوم')}${k(absent, 'غائباً اليوم')}${k(beh, 'سلوكاً (٧ أيام)')}${k(quizzes, 'اختباراً إلكترونياً (٣٠ يوماً)')}${k(questions, 'سؤالاً في البنك')}${k(forms, 'نموذجاً (٣٠ يوماً)')}</div>
-      <div class="small"><b>خطط الأسبوع الحالي</b> (${esc(Object.values(cur).map(w => 'الأسبوع ' + w.word).filter((v, i, a) => a.indexOf(v) === i).join('، ') || '—')}): ${AR(done)} من ${AR(plans)} حصة مُرسلة أو معتمدة (${AR(pct)}٪)</div><div class="pl-bar"><i style="width:${pct}%"></i></div>${top}`;
+      <div class="small"><b>خطط الأسبوع الحالي</b> (${esc(Object.values(cur).map(w => 'الأسبوع ' + w.word).filter((v, i, a) => a.indexOf(v) === i).join('، ') || '—')}): ${AR(done)} من ${AR(plans)} حصة مُرسلة أو معتمدة (${AR(pct)}٪)</div><div class="plk-bar"><i style="width:${pct}%"></i></div>${top}`;
   }
 
   function addDlg(box) {

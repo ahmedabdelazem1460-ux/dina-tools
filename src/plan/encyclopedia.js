@@ -19,8 +19,8 @@
     .enc-c{border-radius:18px;background:linear-gradient(160deg,#E8F4FB,#fff);border:1px solid #CFE3F3;box-shadow:0 6px 18px rgba(8,43,90,.1);overflow:hidden;display:flex;flex-direction:column}
     .enc-c.off{opacity:.55}.enc-c .ic{font-size:34px;padding:14px 14px 0}.enc-c h4{margin:4px 14px 8px;color:#082B5A;font-size:16px}
     .enc-c .ls{padding:0 14px;display:grid;gap:6px}.enc-c .ls a{background:#005499;color:#fff;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;text-decoration:none;display:block}
-    .enc-c .bar{margin-top:auto;display:flex;gap:6px;padding:10px 12px;background:#082B5A}.enc-c .bar button{flex:1;min-height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
-    .enc-c .bar button:focus-visible{outline:3px solid #3AB1DB}@media (prefers-reduced-motion:reduce){.enc-c *{transition:none!important}}`; document.head.appendChild(s); }
+    .enc-c .enc-bar{margin-top:auto;display:flex;gap:6px;padding:10px 12px;background:#082B5A}.enc-c .enc-bar button{flex:1;min-height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+    .enc-c .enc-bar button:focus-visible{outline:3px solid #3AB1DB}@media (prefers-reduced-motion:reduce){.enc-c *{transition:none!important}}`; document.head.appendChild(s); }
 
   const gradeOf = c => DATA.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
   const classesOf = g => (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g).map(c => c.id);
@@ -37,7 +37,7 @@
       ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — تُحفظ البنود لكنها لن تظهر لأحد حتى تُضاف فصوله.</div>`}
       <div class="enc-grid">${mine.map(it => { const a = (it.att || []).filter(x => x.url), off = it.status !== 'published'; return `<div class="enc-c ${off ? 'off' : ''}"><div class="ic" aria-hidden="true">${esc((it.opts || {}).ic || '📚')}</div><h4>${esc(it.title)}${off ? ' <small>(' + (it.status === 'pending' ? 'بانتظار الاعتماد' : 'مخفي') + ')</small>' : ''}</h4>
         <div class="ls">${a.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name || 'فتح المجلد')}</a>`).join('') || '<span class="small muted">لا رابط</span>'}</div>
-        <div class="bar"><button data-ed="${it.id}">✎ تعديل</button><button data-vi="${it.id}">${off ? '👁 إظهار' : '🙈 إخفاء'}</button><button data-dl="${it.id}" aria-label="حذف ${esc(it.title)}">🗑</button></div></div>`; }).join('') || A.emptyBox('لا بنود لهذا الصف بعد', 'اضغط «استيراد من الملف الأصلي» أو «+ مادة/رابط».')}</div>`;
+        <div class="enc-bar"><button data-ed="${it.id}">✎ تعديل</button><button data-vi="${it.id}">${off ? '👁 إظهار' : '🙈 إخفاء'}</button><button data-dl="${it.id}" aria-label="حذف ${esc(it.title)}">🗑</button></div></div>`; }).join('') || A.emptyBox('لا بنود لهذا الصف بعد', 'اضغط «استيراد من الملف الأصلي» أو «+ مادة/رابط».')}</div>`;
     const re = () => V.enc(root);
     $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('enc_g', b.dataset.g); re(); });
     $('#eImp', root).onclick = () => A.run($('#eImp', root), async () => {

@@ -61,6 +61,26 @@
 
   let P = null, PSEC = null, tab = 'hours', dirty = false, lastGen = null;
   const blank = () => ({ groups: [], hours: {}, teachers: {}, maxDay: 2, blocks: {}, noDouble: false });
+
+  // ---------- فصل التوزيع: يتبع الفصل المختار في الشريط العلوي ولا يختلط توزيع فصل بآخر ----------
+  // البنية (بلا ترحيل): الحقول العليا = توزيع الفصل «العامل» (term أو nisab.term، وبلا وسم = الأول)، و alt = {رقم الفصل: توزيعه المحفوظ}
+  const ORD = ['', 'الأول', 'الثاني', 'الثالث'];
+  const termsOn = () => (S.terms || []).length > 1;
+  const viewTerm = () => { const t = A.termCur && A.termCur(); return (t && +t.ord) || 1; };
+  const planTerm = d => +((d && (d.term || (d.nisab && d.nisab.term))) || 1) || 1;
+  const tName = o => { const t = (S.terms || []).find(x => +x.ord === o); return (t && t.name) || ('الفصل الدراسي ' + (ORD[o] || AR(o))); };
+  const planHrs = d => Object.values((d && d.hours) || {}).reduce((a, m) => a + Object.values(m || {}).reduce((b, x) => b + (+x || 0), 0), 0);
+  const planAsg = d => Object.values((d && d.teachers) || {}).reduce((a, m) => a + Object.values(m || {}).filter(Boolean).length, 0);
+  // يحفظ التوزيع العامل في alt باسم فصله ويفتح توزيع الفصل المطلوب (من alt أو من البذرة) — لا يضيع شيء
+  function slotSwap(d, want, seed) {
+    const have = planTerm(d), alt = Object.assign({}, d.alt || {}), cur = Object.assign({}, d); delete cur.alt; cur.term = have;
+    alt[have] = cur;
+    let nxt = alt[want]; delete alt[want];
+    if (!nxt) nxt = Object.assign(blank(), seed || {});
+    nxt = Object.assign({}, nxt); delete nxt.alt; nxt.term = want; if (nxt.nisab && +nxt.nisab.term !== want) delete nxt.nisab;
+    nxt.alt = alt; return nxt;
+  }
+  A.planTermOf = planTerm; A.planViewTerm = viewTerm; A.planSlotSwap = slotSwap; A.planTermsOn = termsOn; A.planTermName = tName;
   const allSubs = () => P.groups.flatMap(g => g.subs);
   const sName = id => A.subjName(id) || '؟';
   const secClasses = () => S.classes.filter(c => c.active);
@@ -136,14 +156,62 @@
   }
   const touch = () => { dirty = true; const st = $('#plSt'); if (st) st.textContent = 'تعديلات غير محفوظة'; clearTimeout(touch.t); touch.t = setTimeout(() => save(true).catch(() => {}), 1500); };
 
+  async function swapTo(want, seed) {
+    if (dirty) { try { await save(true); } catch (_) { } }
+    const r = (await api.list('section_plans', { section_id: S.sectionId }))[0];
+    const d = Object.assign(blank(), r ? r.data : {});
+    if (planTerm(d) !== want) await api.ups('section_plans', [{ section_id: S.sectionId, data: slotSwap(d, want, seed) }], 'section_id');
+    PSEC = null; P = null; await load();
+  }
+  // لا يوجد توزيع محفوظ للفصل المعروض: لا نعرض توزيع فصل آخر مكانه، بل نعرض الخيارات صراحةً
+  async function planGate(root, want) {
+    const have = planTerm(P), sec = A.section();
+    let snaps = []; try { snaps = await api.list('tool_snapshots', { school_id: S.school.id, tool: 'plan', scope: S.sectionId }, { order: 'created_at', desc: true }); } catch (_) { }
+    const rows = snaps.map(x => { const d = x.data || {}; return { id: x.id, name: x.name, at: x.created_at, tag: planTerm(d), n: Object.keys(d.hours || {}).length, h: planHrs(d), a: planAsg(d) }; }).filter(x => x.n);
+    const fit = rows.filter(x => x.tag === want), oth = rows.filter(x => x.tag !== want);
+    const opt = x => `<option value="${x.id}">${esc(x.name)} — ${A.fmtDT(x.at)} · ${AR(x.n)} فصلاً · ${AR(x.h)} حصة · ${AR(x.a)} إسناداً</option>`;
+    const other = (S.terms || []).find(t => +t.ord === have);
+    root.innerHTML = `<div class="card pl-gate"><div class="head"><div class="grow"><h2>توزيع الحصص والجدول المرن</h2>
+        <p class="sub" style="margin:2px 0 0"><span class="tb-tag">${esc(tName(want))}</span> ${esc(sec.name)}</p></div></div>
+      <div class="notice warn" role="status" style="margin:10px 0"><b>لا يوجد توزيع محفوظ لـ«${esc(tName(want))}» في هذا القسم.</b> المحفوظ حالياً هو توزيع «${esc(tName(have))}»، ولا يُعرض توزيع فصل في فصل آخر حتى لا يختلط. اختر ما تريد (لا يُحذف أي توزيع في كل الخيارات؛ يبقى توزيع «${esc(tName(have))}» محفوظاً ويظهر عند اختياره من الشريط العلوي):</div>
+      <div class="pl-gopts">
+        <section class="sec-box"><h3 style="margin:0 0 6px">استعادة من نسخة محفوظة</h3>
+          ${rows.length ? `<p class="small muted" style="margin:0 0 8px">${fit.length ? 'النسخ المناسبة لهذا الفصل في أعلى القائمة والمقترحة مختارة.' : 'لا توجد نسخة موسومة بهذا الفصل — النسخ الأخرى قد تكون لفصل مختلف، راجع التاريخ والأعداد.'}</p>
+          <select class="in" id="pgSnap" aria-label="النسخة المحفوظة">${fit.length ? `<optgroup label="مناسبة لـ${esc(tName(want))}">${fit.map(opt).join('')}</optgroup>` : ''}${oth.length ? `<optgroup label="نسخ أخرى">${oth.map(opt).join('')}</optgroup>` : ''}</select>
+          <div class="acts" style="margin-top:8px"><button class="btn sky" id="pgRestore">اعتمدها توزيعاً لـ${esc(tName(want))}</button></div>`
+          : '<p class="small muted" style="margin:0">لا توجد نسخ محفوظة لهذا القسم.</p>'}
+        </section>
+        <section class="sec-box"><h3 style="margin:0 0 6px">نسخة من توزيع ${esc(tName(have))} للتعديل عليها</h3><p class="small muted" style="margin:0 0 8px">يبدأ توزيع ${esc(tName(want))} بنسخة مستقلة من الحالي؛ تعديلك عليه لا يمس توزيع ${esc(tName(have))}.</p><button class="btn ghost" id="pgCopy">ابدأ بنسخة</button></section>
+        <section class="sec-box"><h3 style="margin:0 0 6px">توزيع فارغ</h3><p class="small muted" style="margin:0 0 8px">ابدأ من الصفر أو انقل الحصص من النصاب بعد الفتح.</p><button class="btn ghost" id="pgBlank">ابدأ فارغاً</button></section>
+        ${other ? `<section class="sec-box"><h3 style="margin:0 0 6px">عرض ${esc(tName(have))}</h3><p class="small muted" style="margin:0 0 8px">يبدّل الفصل المعروض في الشريط العلوي إلى ${esc(tName(have))}.</p><button class="btn ghost" id="pgGo">عرض ${esc(tName(have))}</button></section>` : ''}
+      </div></div>`;
+    const done = msg => { A.toast(msg, 'ok'); V.plan(root); };
+    const ask = (what, fn) => async ev => { const b = ev.currentTarget; if (!(await A.confirmBox(`${what}<br><span class="small muted">يُحفظ توزيع «${esc(tName(have))}» الحالي كما هو ويعود عند اختيار ذلك الفصل.</span>`, 'متابعة'))) return; await A.run(b, fn); };
+    const clone = o => JSON.parse(JSON.stringify(o || {}));
+    const r1 = $('#pgRestore', root); if (r1) r1.onclick = ask(`فتح «${esc(tName(want))}» بتوزيع النسخة المختارة؟`, async () => { const sn = snaps.find(x => x.id === $('#pgSnap', root).value); if (!sn) throw new Error('اختر نسخة'); const d = clone(sn.data); delete d.alt; await swapTo(want, d); done('فُتح توزيع ' + tName(want) + ' من النسخة المحفوظة'); });
+    $('#pgCopy', root).onclick = ask(`بدء «${esc(tName(want))}» بنسخة من توزيع «${esc(tName(have))}»؟`, async () => { const d = clone(P); delete d.alt; delete d.nisab; delete d.term; await swapTo(want, d); done('بدأ توزيع ' + tName(want) + ' بنسخة مستقلة'); });
+    $('#pgBlank', root).onclick = ask(`بدء «${esc(tName(want))}» بتوزيع فارغ؟`, async () => { await swapTo(want, {}); done('فُتح توزيع فارغ لـ' + tName(want)); });
+    const g = $('#pgGo', root); if (g) g.onclick = () => A.termSwitch(other.id);
+  }
+
   V.plan = async function (root) {
     if (!can()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     root.innerHTML = '<div class="spinner"></div>';
     try { if (PSEC !== S.sectionId || !P) await load(); } catch (e) { root.innerHTML = `<div class="card">${A.emptyBox('تعذّر التحميل', esc(e.message))}</div>`; return; }
+    if (termsOn()) {
+      const want = viewTerm();
+      if (planTerm(P) !== want) {
+        try {
+          if (P.alt && P.alt[want]) await swapTo(want);                                   // توزيع هذا الفصل محفوظ: يُفتح تلقائياً
+          else if (!Object.keys(P.hours || {}).length) { P.term = want; delete P.nisab; }  // الحالي فارغ: لا شيء يُحمى
+          else return await planGate(root, want);
+        } catch (e) { root.innerHTML = `<div class="card">${A.emptyBox('تعذّر فتح توزيع هذا الفصل', esc(e.message))}</div>`; return; }
+      }
+    }
     const sec = A.section();
     const tabs = [['hours', 'الحصص لكل فصل'], ['teachers', 'المعلمون'], ['rules', 'القيود'], ['load', 'أحمال المعلمين'], ['gen', 'توليد الجدول'], ['rep', 'التقارير والتحليلات']];
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>توزيع الحصص والجدول المرن</h2>
-        <p class="sub" style="margin:2px 0 0">${esc(sec.name)} · ${AR(sec.days)} أيام × ${AR(sec.periods)} حصص = ${AR(cap())} حصة أسبوعياً لكل فصل. عدّل المواد والمجموعات والحصص والمعلمين بحرية، ثم ولّد الجدول ليصل مسودةً تراجعها وتعدّلها وتعتمدها.</p></div>
+        <p class="sub" style="margin:2px 0 0">${termsOn() ? `<span class="tb-tag" title="يتبع الفصل المختار في الشريط العلوي">${esc(tName(planTerm(P)))}</span> ` : ''}${esc(sec.name)} · ${AR(sec.days)} أيام × ${AR(sec.periods)} حصص = ${AR(cap())} حصة أسبوعياً لكل فصل. عدّل المواد والمجموعات والحصص والمعلمين بحرية، ثم ولّد الجدول ليصل مسودةً تراجعها وتعدّلها وتعتمدها.</p></div>
         <span class="small muted" id="plSt" role="status" aria-live="polite">${dirty ? 'تعديلات غير محفوظة' : 'محفوظ'}</span></div>
       <div class="row pl-bar">
         <button class="btn ghost sm" id="plSub">${I.plus} مادة</button><button class="btn ghost sm" id="plGrp">${I.plus} مجموعة</button>

@@ -40,7 +40,7 @@
   }
   const nisabGroups = st => { const m = {}; if (st) Object.values(LIST).forEach(k => (st[k] || []).forEach(x => { if (x.group) m[A.normKey(x.name)] = x.group; })); return m; };
   // الفصل الدراسي المتوقَّع: الثاني إن كان مفعّلاً أو قيد التجهيز
-  const termGuess = () => { const L = S.terms || []; const t2 = L.find(t => t.ord === 2 && t.status !== 'closed'); const act = L.find(t => t.status === 'active'); return (act && act.ord === 2) || (t2 && t2.status === 'prep') ? 2 : +(A.LS.get('tb_term') || 1) || 1; };
+  const termGuess = () => { if (A.planTermsOn && A.planTermsOn()) return A.planViewTerm(); const L = S.terms || []; const t2 = L.find(t => t.ord === 2 && t.status !== 'closed'); const act = L.find(t => t.status === 'active'); return (act && act.ord === 2) || (t2 && t2.status === 'prep') ? 2 : +(A.LS.get('tb_term') || 1) || 1; };
 
   // ---------- مصادر الإسناد السابق (الفصل الأول) ----------
   async function sources() {
@@ -120,6 +120,8 @@
     const mk = 'tb_map_' + S.sectionId, saved = LSJ(mk, {});
     const srcs = await sources(); const P0 = await loadPlan();
     const S0 = { term: term0, hours: A.LS.get('tb_hm') || 'nisab', sug: A.LS.get('tb_sg') !== '0', rep: false, src: (srcs.find(x => x.ap) || srcs[0] || {}).id || 'plan', max: +(A.LS.get('tb_max') || 0), snap: true, after: A.LS.get('tb_after') || 'teachers' };
+    // توزيع الفصل المستهدف: إن كان الحالي لفصل آخر يُحفظ في alt ويبدأ الفصل المستهدف من محفوظه أو فارغاً (لا يختلط فصلان)
+    const aligned = P => { const c = JSON.parse(JSON.stringify(P)); return (A.planTermsOn && A.planTermsOn() && A.planTermOf(c) !== S0.term) ? A.planSlotSwap(c, S0.term, {}) : c; };
     const gsel = c => saved['c:' + c.id] !== undefined ? saved['c:' + c.id] : gradeKey(c);
     const m = A.modal(`<h3>نقل النصاب إلى «التوزيع والقيود والتوليد» — ${esc(sec.name)}</h3>
       <p class="sub">يُنقل عدد حصص كل مادة لكل فصل من أداة النصاب، ويُقترح معلم كل مادة من إسناد الفصل السابق. يُحفظ التوزيع الحالي نسخةً قبل النقل، ولا يتغير الجدول المعتمد ولا خطط المعلمين حتى تولّد جدولاً وتعتمده.</p>
@@ -176,7 +178,7 @@
     }
     async function preview() {
       const box = Q('#tbPv'); box.innerHTML = '<div class="spinner"></div>';
-      const P = buildPlan(JSON.parse(JSON.stringify(P0))).P; let sg = null;
+      const P = buildPlan(aligned(P0)).P; let sg = null;
       if (Q('#tbSg').checked) { try { const rows = await sourceRows(Q('#tbSrc').value, P0, srcs); sg = suggest(P, rows, { st, replace: Q('#tbRep').checked, max: +Q('#tbMax').value, tiers: { same: 1, grade: 1, sec: 1, spec: 1 } }); } catch (e) { sg = null; } }
       const g = gmap(), CC = C.filter(c => g[c.id]), subs = [...new Set(CC.flatMap(c => Object.keys(P.hours[c.id] || {})))];
       const sn = id => id.startsWith('__new:') ? id.slice(6) + ' ✚' : A.subjName(id);
@@ -187,8 +189,9 @@
     Q('#tbGo').onclick = ev => A.run(ev.currentTarget, async () => {
       const pr = Q('#tbPr'), g = gmap(); if (!C.some(c => g[c.id])) throw new Error('اختر صفاً من النصاب لفصل واحد على الأقل');
       const map = {}; C.forEach(c => { map['c:' + c.id] = g[c.id]; }); Object.entries(smap).forEach(([k, v]) => { map['s:' + k] = v; });
-      const P = await loadPlan();
+      let P = await loadPlan();
       if (Q('#tbSnap').checked) { pr.textContent = 'حفظ نسخة من التوزيع الحالي…'; await snapshot(P, `قبل النقل من النصاب (${S0.term === 2 ? 'الفصل الثاني' : 'الفصل الأول'}) — ${today()}`); }
+      P = aligned(P);
       // المواد الجديدة
       const ids = {};
       for (const nm of names().map(x => x.name).filter(n => smap[n] === '__new')) { pr.textContent = 'إضافة مادة: ' + nm; let r = null; try { r = await api.addSubject({ school_id: S.school.id, name: A.norm ? A.norm(nm) : nm }); } catch (_) { } if (!r) { S.subjects = await api.reloadSubjects(); r = S.subjects.find(x => A.normKey(x.name) === A.normKey(nm)); } if (r) { ids[nm] = r.id; smap[nm] = r.id; map['s:' + nm] = r.id; } }

@@ -47,9 +47,9 @@
 .sl-pres{position:fixed;inset:0;z-index:9100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .sl-pres .stage{width:min(100vw,177.78vh);}
 .sl-pres .sl{border-radius:0;box-shadow:none}
-.sl-pres .bar{position:fixed;bottom:12px;inset-inline:0;display:flex;justify-content:center;gap:8px;opacity:.15;transition:opacity .2s}.sl-pres .bar:hover,.sl-pres .bar:focus-within{opacity:1}
-.sl-pres .bar button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 14px;background:rgba(255,255,255,.9);color:#082B5A;cursor:pointer}
-.sl-pres .bar span{color:#fff;align-self:center;font-weight:800}
+.sl-pres .sl-bar{position:fixed;bottom:12px;inset-inline:0;display:flex;justify-content:center;gap:8px;opacity:.15;transition:opacity .2s}.sl-pres .sl-bar:hover,.sl-pres .sl-bar:focus-within{opacity:1}
+.sl-pres .sl-bar button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:8px 14px;background:rgba(255,255,255,.9);color:#082B5A;cursor:pointer}
+.sl-pres .sl-bar span{color:#fff;align-self:center;font-weight:800}
 `; document.head.appendChild(st); }
 
   function deco(t) {
@@ -200,7 +200,7 @@
     let i = start || 0, reveal = false;
     const o = document.createElement('div'); o.className = 'sl-pres'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'عرض الشرائح'); document.body.appendChild(o);
     const draw = () => { const s = d.slides[i];
-      o.innerHTML = `<div class="stage">${slideHTML(s, d.theme, { n: i + 1, reveal })}</div><div class="bar"><button data-a="prev" aria-label="السابق">›</button><span>${AR(i + 1)} / ${AR(d.slides.length)}</span><button data-a="next" aria-label="التالي">‹</button>${s.t === 'question' ? `<button data-a="rev">${reveal ? 'إخفاء الإجابة' : 'إظهار الإجابة'}</button>${A.livePollStart && A.tfeat('poll') ? '<button data-a="poll">سؤال لحظي للطلاب</button>' : ''}` : ''}<button data-a="fs">⛶</button><button data-a="x">إنهاء</button></div>`;
+      o.innerHTML = `<div class="stage">${slideHTML(s, d.theme, { n: i + 1, reveal })}</div><div class="sl-bar"><button data-a="prev" aria-label="السابق">›</button><span>${AR(i + 1)} / ${AR(d.slides.length)}</span><button data-a="next" aria-label="التالي">‹</button>${s.t === 'question' ? `<button data-a="rev">${reveal ? 'إخفاء الإجابة' : 'إظهار الإجابة'}</button>${A.livePollStart && A.tfeat('poll') ? '<button data-a="poll">سؤال لحظي للطلاب</button>' : ''}` : ''}<button data-a="fs">⛶</button><button data-a="x">إنهاء</button></div>`;
       $$('[data-a]', o).forEach(b => b.onclick = e => { e.stopPropagation(); act(b.dataset.a); }); };
     const act = a => { if (a === 'next' && i < d.slides.length - 1) { i++; reveal = false; } if (a === 'prev' && i > 0) { i--; reveal = false; } if (a === 'rev') reveal = !reveal;
       if (a === 'x') { close(); return; } if (a === 'fs') { (o.requestFullscreen || o.webkitRequestFullscreen || (() => { })).call(o); return; }
@@ -208,7 +208,7 @@
       draw(); };
     const key = e => { if (document.querySelector('.lp-ovl')) return; if (['ArrowLeft', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); act('next'); } if (['ArrowRight', 'PageUp'].includes(e.key)) act('prev'); if (e.key === 'Escape') act('x'); if (e.key.toLowerCase() === 'a') act('rev'); };
     const close = () => { document.removeEventListener('keydown', key); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); o.remove(); };
-    document.addEventListener('keydown', key); o.addEventListener('click', e => { if (e.target.closest('.bar')) return; act('next'); });
+    document.addEventListener('keydown', key); o.addEventListener('click', e => { if (e.target.closest('.sl-bar')) return; act('next'); });
     draw();
   }
   A.presentDeck = present;

@@ -32,7 +32,7 @@
   } catch (_) { return []; } };
   var passed = (cid, day, p) => { if (day < today()) return true; if (day > today()) return false; const t = times(cid).find(x => x.i === p); return t ? nowMin() >= t.from : false; };
   // الحصة في ذلك اليوم: من خطة الأسبوع المحمّل إن كان اليوم داخله
-  var entryOf = (cid, day, p) => { const w = A.week(); if (!w) return null; const i = Math.round((A.parseDate(day) - A.parseDate(w.start_date)) / 864e5); if (i < 0 || i > 6) return null; return (S.allEntries || S.entries).find(e => e.class_id === cid && e.day === i && e.period === p) || null; };
+  var entryOf = (cid, day, p) => { const w = A.week(), dw = A.parseDate(day).getDay(); let e = null; if (w) { const i = Math.round((A.parseDate(day) - A.parseDate(w.start_date)) / 864e5); if (i >= 0 && i <= 6) e = (S.allEntries || S.entries).find(x => x.class_id === cid && x.day === i && x.period === p) || null; } if (e && e.subject_id) return e; const t = S.tt && S.tt.slots.find(x => x.class_id === cid && x.day === dw && x.period === p); return t ? { class_id: cid, day: dw, period: p, subject_id: t.subject_id, teacher_id: t.teacher_id, _tt: true } : e; };
   const save = (cid, day, p, rows) => api.rpc('save_period_attendance', { p_class: cid, p_day: day, p_period: p, p_rows: rows });
   const ERR = { 'no permission': 'ليست لديك صلاحية رصد هذه الحصة — يرصدها معلمها أو من مُنح صلاحية الحضور', 'future day': 'لا يمكن الرصد ليوم قادم', 'class not found': 'الفصل غير موجود' };
 

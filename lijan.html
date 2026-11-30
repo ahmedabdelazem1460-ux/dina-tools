@@ -71,9 +71,9 @@ h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 <body>
 <header class="top"><div class="top-in"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><h1 id="hT">لجان الاختبارات<small id="hS">مدارس دينا العالمية</small></h1></div></header>
 <main id="app" aria-live="polite"><div class="card load">جارٍ التحميل…</div></main>
-<script src="config.js?v=1796015946"></script>
-<script src="brand.js?v=1796015946"></script>
-<script src="lijan3d.js?v=1796015946"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="brand.js?v=0000000000"></script>
+<script src="lijan3d.js?v=0000000000"></script>
 <script>
 (function () {
   const C = window.APP_CONFIG || {}, L = window.DinaLijan, esc = L.esc, AR = L.AR;
@@ -91,6 +91,15 @@ h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
   const today = new Date().toISOString().slice(0, 10);
   const fName = f => ((st.d.map || {}).floorNames || {})[f] || (+f === 0 ? 'الدور الأرضي' : 'الدور ' + (['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'][+f] || AR(f)));
   // أرقام الجلوس داخل اللجنة تُشتق من أول رقم (البادئة + الرقم المتسلسل)
+  // خيارات رسم الغرفة: عند وجود أماكن دقيقة (الترقيم بالأعمدة أو خطة أو مقاعد معطّلة) تُرسم الأرقام في أماكنها الفعلية
+  const roomOpts = (r, f, id, sub) => {
+    const o = { id, count: r.n, highlight: f ? f.k : null, labels: labelsOf(r) };
+    if (f && !(r.pl && r.pl.length)) o.labels = o.labels.map((x, i) => i === f.k ? f.label : x);
+    if (sub) o.sub = sub;
+    if (r.pl && r.pl.length) { const N = Math.max(1, +r.rows || 1) * Math.max(1, +r.cols || 1), lb = Array(N).fill(''), oc = Array(N).fill(false); r.pl.forEach(z => { if (z.p != null && z.p < N) { lb[z.p] = z.l; oc[z.p] = true; } }); o.labels = lb; o.occ = oc; o.count = N; o.highlight = f && f.pos != null ? f.pos : null; }
+    if (r.off && r.off.length) o.off = r.off;
+    return o;
+  };
   const labelsOf = r => { const m = /^(.*?)(\d+)$/.exec(String(r.first || '')); if (!m || !r.n) return Array.from({ length: r.n || 0 }, () => ''); const w = m[2].length, z = m[2][0] === '0'; return Array.from({ length: r.n }, (_, k) => m[1] + (z ? String(+m[2] + k).padStart(w, '0') : String(+m[2] + k))); };
   const loc = r => [r.loc, ((st.d.map || {}).blds || []).length > 1 ? (st.d.map.blds[+r.b || 0] || '') : '', fName(+r.f || 0)].filter(Boolean).join(' — ');
 
@@ -111,7 +120,7 @@ h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
     app.innerHTML = `${d.msg ? `<div class="msg">${esc(d.msg)}</div>` : ''}
       ${d.lookup !== 'none' ? `<section class="card" aria-labelledby="h1"><h2 id="h1">🔎 أين يجلس ابني؟</h2><form class="find" id="ff"><label for="fq" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">رقم الطالب أو رقم الهوية</label><input id="fq" inputmode="numeric" autocomplete="off" placeholder="رقم الطالب أو رقم الهوية"><button class="btn" type="submit">عرض اللجنة والمقعد</button></form><p class="hint">يظهر اسم الطالب ولجنته ومقعده لصاحب الرقم فقط.</p>${st.err ? `<div class="err" role="alert">${esc(st.err)}</div>` : ''}
         ${f ? (() => { const r = rooms[f.room] || {}; return `<div class="res"><div class="seat"><div class="s">${esc(f.name)} · ${esc(f.cls || '')}</div><div class="r">${esc(r.name || '')}</div><div class="s">رقم الجلوس</div><div class="n">${esc(f.label)}</div><div class="s">${esc(loc(r))}</div>${r.notes ? `<div class="s" style="color:#F6E7B8;margin-top:4px">${esc(r.notes)}</div>` : ''}<div class="s" style="margin-top:6px">${r.door === 'l' ? 'عند الدخول تكون اللجنة على يسارك' : 'عند الدخول تكون اللجنة على يمينك'}</div></div>
-          <div class="view">${L.room(r, { count: r.n, highlight: f.k, id: 'f', sub: 'المقعد ' + f.label, labels: labelsOf(r).map((x, i) => i === f.k ? f.label : x) })}</div></div>${r.photo ? `<img class="photo" src="${esc(r.photo)}" alt="صورة ${esc(r.name)}" loading="lazy">` : ''}
+          <div class="view">${L.room(r, roomOpts(r, f, 'f', 'المقعد ' + f.label))}</div></div>${r.photo ? `<img class="photo" src="${esc(r.photo)}" alt="صورة ${esc(r.name)}" loading="lazy">` : ''}
           <div class="acts"><button class="btn ghost" id="pr" type="button">🖨️ طباعة</button><button class="btn ghost" id="sh" type="button">مشاركة</button></div>`; })() : ''}</section>` : ''}
       ${sch.length ? `<section class="card" aria-labelledby="h2"><h2 id="h2">🗓️ جدول الاختبارات</h2>${nx ? `<div class="next">⏰ الاختبار القادم: <span>${esc(nx.subj)} — ${esc(dayOf(nx.d))} ${esc(fmtD(nx.d))}${nx.from ? ' · ' + esc(nx.from) : ''}</span></div>` : ''}
         <table class="sched"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الصفوف</th><th>الوقت</th></tr></thead><tbody>${sch.map(x => `<tr class="${x.d === today ? 'today' : x.d && x.d < today ? 'past' : ''}"><td>${esc(dayOf(x.d))}</td><td>${esc(x.d ? fmtD(x.d) : '')}</td><td>${esc(x.subj || '')}${x.note ? `<small style="display:block;font-weight:400;color:var(--muted)">${esc(x.note)}</small>` : ''}</td><td>${esc(x.grades || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td></tr>`).join('')}</tbody></table></section>` : ''}
@@ -141,7 +150,7 @@ h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
     w.innerHTML = `<div><button class="x" aria-label="إغلاق">×</button><h2>${esc(r.name)}</h2><p style="margin:0;color:var(--muted)">${esc(loc(r))}${r.n ? ` · ${AR(r.n)} طالباً · الأرقام <b dir="ltr">${esc(r.first)} — ${esc(r.last)}</b>` : ''}</p>
       ${r.classes && r.classes.length ? `<p style="margin:4px 0">الفصول: ${esc(r.classes.join('، '))}</p>` : ''}${r.proctors && r.proctors.length ? `<p style="margin:4px 0">الملاحظون: ${esc(r.proctors.join('، '))}</p>` : ''}${r.notes ? `<p class="msg" style="margin:6px 0">${esc(r.notes)}</p>` : ''}
       <p style="margin:4px 0;font-weight:700;color:var(--green)">🚪 ${r.door === 'l' ? 'عند الدخول تكون اللجنة على يسارك' : 'عند الدخول تكون اللجنة على يمينك'}</p>
-      <div class="view">${L.room(r, { count: r.n, highlight: f ? f.k : null, id: 'd', labels: labelsOf(r) })}</div>${r.photo ? `<img class="photo" src="${esc(r.photo)}" alt="صورة ${esc(r.name)}" loading="lazy">` : ''}</div>`;
+      <div class="view">${L.room(r, roomOpts(r, f, 'd'))}</div>${r.photo ? `<img class="photo" src="${esc(r.photo)}" alt="صورة ${esc(r.name)}" loading="lazy">` : ''}</div>`;
     const close = () => { w.remove(); document.removeEventListener('keydown', kd); if (last) last.focus(); }, kd = e => { if (e.key === 'Escape') close(); };
     w.onclick = e => { if (e.target === w) close(); }; w.querySelector('.x').onclick = close; document.addEventListener('keydown', kd);
     document.body.appendChild(w); w.querySelector('.x').focus();

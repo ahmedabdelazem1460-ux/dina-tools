@@ -37,9 +37,9 @@
 | 29 | `src/schedule/distribution.js` | app15.js | 111 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan planSlotSwap planTermName planTermOf planTermsOn planViewTerm |
 | 30 | `omr.js` | — | 33 | محرك ورقة التظليل والقراءة الآلية | — | — |
 | 31 | `src/assess/paper-exams.js` | app16.js | 131 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | — |
-| 32 | `lijan3d.js` | — | 18 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
+| 32 | `lijan3d.js` | — | 20 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
 | 33 | `src/assess/exam-plan-pro.js` | — | 40 | جدول الاختبارات النهائية (مادة من مواد المدرسة، منتقي صفوف، استثناء التقويم التكويني، ربط باختبار ورقي)، توزيع الملاحظين العادل مع استبعاد معلم المادة والاحتياط، كشوف الاستلام والتسليم وجدول لكل مرحلة ومجمّع — يخدم V.lijan بلا ترحيل | — | — |
-| 34 | `src/assess/committees-pro.js` | — | 97 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
+| 34 | `src/assess/committees-pro.js` | — | 106 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
 | 35 | `src/core/activity.js` | app17.js | 10 | النشاط والدخول (للمالك) | activity reports | — |
 | 36 | `src/core/home.js` | app18.js | 16 | الصفحة الرئيسية V.home | home | HOME_ACT HOME_GROUPS HOME_ICO |
 | 37 | `src/schedule/studio.js` | app19.js | 13 | استوديو الجداول والأنصبة V.studio (حاوية تبويبات) | studio | — |

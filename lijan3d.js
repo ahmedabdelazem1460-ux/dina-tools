@@ -5,7 +5,8 @@
    - seats(room)       → مواقع المقاعد بترتيب الترقيم [{r,c,x,y}]
    - top(rooms, opts)  → مخطط علوي ثنائي الأبعاد للدور (للتحرير بالسحب)
    تعريف الغرفة: {name, w, d, x, y, f (الدور), b (المبنى), door 'r'|'l' (اللجنة يمين الداخل أو يساره),
-     board 'near'|'far' (السبورة بجانب الباب أو مقابلها), rows, cols, from 'door'|'far', snake, color}
+     board 'near'|'far' (السبورة بجانب الباب أو مقابلها), rows, cols, from 'door'|'far', snake, color,
+     nm 'row'|'col' (الترقيم بالصفوف أو بالأعمدة), cd 'board'|'back' (اتجاه العمود)، rp (خطة الخطوط)، off [مقاعد معطّلة بصيغة 'صف-عمود' مثل '2-1']}
    كل النصوص تُهرَّب؛ لا يعتمد على المنصة. */
 (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43,13 +44,26 @@
     const boardAtStart = (r.board === 'far') ? (r.door === 'l') : (r.door !== 'l'); // السبورة عند x=0 أو x=L
     return { r, R, Cn, L, D, doorX, boardAtStart };
   }
+  // ترتيب المقاعد = ترتيب الترقيم. nm 'row' (افتراضي): صفاً صفاً؛ nm 'col': عموداً عموداً.
+  // صفوف: from = من أي طرف يبدأ كل صف؛ snake = تعرّج؛ rp[i].dir = اتجاه خاص door|far.
+  // أعمدة: from = أي عمود يُرقَّم أولاً (الأقرب للباب/الأبعد)؛ cd = اتجاه العمود board|back؛ snake = تعرّج؛ rp[l].dir = board|back.
   function seats(room) {
-    const g = geom(room), out = [];
+    const g = geom(room), out = [], r = g.r, at = (i, j) => { const xr = 1.8 + i * 1.45 + 0.25; return { r: i, c: j, x: g.boardAtStart ? xr : g.L - xr - 0.9, y: 0.45 + j * 1.35 }; };
+    if (r.nm === 'col') {
+      const colsOrd = Array.from({ length: g.Cn }, (_, j) => j); if (r.from !== 'far') colsOrd.reverse(); // أول عمود = الأقرب للممر/الباب
+      colsOrd.forEach((j, l) => {
+        const rp = (r.rp || [])[l] || {}; let rev = rp.dir === 'back' ? true : rp.dir === 'board' ? false : r.cd === 'back';
+        if (r.snake && l % 2 && !rp.dir) rev = !rev;
+        const rowsOrd = Array.from({ length: g.R }, (_, i) => i); if (rev) rowsOrd.reverse();
+        rowsOrd.forEach(i => out.push(at(i, j)));
+      });
+      return out;
+    }
     for (let i = 0; i < g.R; i++) {
       let cols = Array.from({ length: g.Cn }, (_, j) => j);
       const rp = (g.r.rp || [])[i] || {}, nearDoor = rp.dir === 'door' ? true : rp.dir === 'far' ? false : g.r.from !== 'far'; if (nearDoor) cols.reverse(); // الأقرب للممر أولاً (ما لم يحدَّد اتجاه خاص للصف)
       if (g.r.snake && i % 2 && !rp.dir) cols.reverse();
-      cols.forEach(j => { const xr = 1.8 + i * 1.45 + 0.25; out.push({ r: i, c: j, x: g.boardAtStart ? xr : g.L - xr - 0.9, y: 0.45 + j * 1.35 }); });
+      cols.forEach(j => out.push(at(i, j)));
     }
     return out;
   }
@@ -59,7 +73,7 @@
     o = o || {}; const g = geom(rm), r = g.r, col = r.color || '#005499', s = o.scale || 34;
     const P0 = proj(s, 0, 0), raw = [[0, 0, 0], [g.L, 0, 0], [g.L, g.D, 0], [0, g.D, 0], [0, 0, 2.6], [g.L, 0, 2.6], [0, g.D, 2.6], [g.doorX + 0.6, g.D + 3.2, 0], [g.doorX - 1.6, g.D + 3.2, 0], [g.doorX + 2.6, g.D + 3.2, 0]].map(p => P0(...p)), bb = bounds(raw);
     const pad = 26, W = Math.ceil(bb[2] - bb[0] + pad * 2), H = Math.ceil(bb[3] - bb[1] + pad * 2 + 34), P = proj(s, pad - bb[0], pad - bb[1] + 4);
-    const SEATS = seats(r), labels = o.labels || [], hl = o.highlight == null ? -1 : +o.highlight, used = o.count == null ? SEATS.length : +o.count;
+    const SEATS = seats(r), OFF = new Set((o.off || r.off || []).map(String)), labels = o.labels || [], hl = o.highlight == null ? -1 : +o.highlight, used = o.count == null ? SEATS.length : +o.count;
     const g2 = [];
     g2.push(`<defs><linearGradient id="lj-fl${o.id || ''}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset="1" stop-color="#E2EAF4"/></linearGradient></defs>`);
     // الأرضية
@@ -79,10 +93,10 @@
     // المقاعد (ترتيب الرسم: الأبعد أولاً)
     const order = SEATS.map((p, k) => ({ p, k })).sort((a, b) => (a.p.x + a.p.y) - (b.p.x + b.p.y));
     order.forEach(({ p, k }) => {
-      const on = k === hl, empty = o.occ ? !o.occ[k] : k >= used, c0 = on ? '#C9A44C' : empty ? '#C9D5E4' : col;
+      const on = k === hl, dead = OFF.has(p.r + '-' + p.c), empty = dead || (o.occ ? !o.occ[k] : k >= used), c0 = on ? '#C9A44C' : dead ? '#EBCFCB' : empty ? '#C9D5E4' : col;
       g2.push(`<g class="lj-seat${on ? ' lj-on' : ''}" data-k="${k}">` + box(P, p.x, p.y, 0, 0.9, 0.85, 0.62, c0, { sw: on ? 2 : 1 }));
-      const t = P(p.x + 0.45, p.y + 0.42, 0.62), lab = labels[k] != null ? labels[k] : (empty ? '' : AR(k + 1));
-      if (lab !== '') g2.push(`<text x="${t[0]}" y="${t[1] + 1}" font-size="${s * (String(lab).length > 3 ? 0.27 : 0.34)}" font-weight="800" fill="${on ? '#3B2A00' : '#fff'}" text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" paint-order="stroke" stroke="${on ? '#F6E7B8' : shade(c0, -0.35)}" stroke-width="2">${esc(lab)}</text>`);
+      const t = P(p.x + 0.45, p.y + 0.42, 0.62), lab = dead ? '✕' : labels[k] != null ? labels[k] : (empty ? '' : AR(k + 1));
+      if (lab !== '') g2.push(`<text x="${t[0]}" y="${t[1] + 1}" font-size="${s * (String(lab).length > 3 ? 0.27 : 0.34)}" font-weight="800" fill="${on ? '#3B2A00' : dead ? '#9A3B30' : '#fff'}" text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" paint-order="stroke" stroke="${on ? '#F6E7B8' : dead ? '#fff' : shade(c0, -0.35)}" stroke-width="2">${esc(lab)}</text>`);
       if (on) { const top = P(p.x + 0.45, p.y + 0.42, 1.7); g2.push(`<g class="lj-pin"><path d="M${top[0]} ${top[1] + 18} l-9 -14 a11 11 0 1 1 18 0z" fill="#E0675A" stroke="#fff" stroke-width="2"/><circle cx="${top[0]}" cy="${top[1] - 3}" r="4" fill="#fff"/></g>`); }
       g2.push('</g>');
     });

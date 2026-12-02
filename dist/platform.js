@@ -5873,7 +5873,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const re = () => V.xsch(root);
     $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('xs_g', b.dataset.g); re(); });
     $$('[data-v]', root).forEach(b => b.onclick = () => { A.LS.set('xs_v', b.dataset.v); re(); });
-    const clsV = (g, xv) => { const all = (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g), m = xv ? all.filter(c => String(c.name || '').includes(xv)) : all; return (m.length ? m : all).map(c => c.id); };
+    const clsV = (g, xv) => { const all = (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g), m = xv ? all.filter(c => String(c.name || '').includes(xv.replace(/^ال/, ''))) : all; return (m.length ? m : all).map(c => c.id); };
     const row = (g, k, xv) => ({ school_id: S.school.id, section_id: S.sectionId, class_ids: xv ? clsV(g, xv) : classesOf(g), cat: 'xs', title: titleOf(g) + (xv ? ' - ' + xv : ''), body: '', sort: k, status: 'published', att: [], opts: Object.assign({ xk: g.g, ic: '🗓️', xs: mk(g) }, xv ? { xv } : {}) });
     const fromEntry = (g, e, vi) => { const v = e.v && e.v[vi] ? { ...e, ...e.v[vi] } : e; const X = { t: v.t || SEM, rows: (v.rows || []).map(r => ({ d: r.d || wd(r.g), h: r.h || '', g: r.g, s: r.s, p: r.ab ? [] : (r.p || []), ab: r.ab ? 1 : 0 })), n: (v.n || NOTES).slice() }; if (v.pr) X.pr = JSON.parse(JSON.stringify(v.pr)); return X; };
     const baseSet = () => ({ id: 'base', label: 'النموذج الافتراضي', grades: Object.fromEntries(GR.filter(g => g.r.length).map(g => [g.g, { rows: mk(g).rows }])) });

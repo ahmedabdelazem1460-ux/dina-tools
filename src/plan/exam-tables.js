@@ -18,6 +18,9 @@
   // [اليوم(0-8), المادة, [[عنوان, نص]…]]  — «ab» للقدرات العامة بلا مقرر
   const P = (d, s, p) => ({ d, s, p: Array.isArray(p) ? p : [['', p]] });
   const GR = [
+    { gw: 'الأول', st: 'ابتدائ', g: 'الأول الابتدائي', r: [] },
+    { gw: 'الثاني', st: 'ابتدائ', g: 'الثاني الابتدائي', r: [] },
+    { gw: 'الثالث', st: 'ابتدائ', g: 'الثالث الابتدائي', r: [] },
     { gw: 'الرابع', st: 'ابتدائ', g: 'الرابع الابتدائي', r: [P(0, 'الرياضيات', pg(65, 157)), P(1, 'لغتي', pg(41, 98)), P(2, 'العلوم', pg(35, 135)), P(3, 'اللغة الإنجليزية', ENG(22, 33, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(40, 53)), P(5, 'الدراسات الإسلامية', ISL([32, 36], [65, 74], [107, 115])), P(6, 'المهارات الرقمية', pg(50, 117)), P(7, 'المهارات الحياتية', pg(43, 73))] },
     { gw: 'الخامس', st: 'ابتدائ', g: 'الخامس الابتدائي', r: [P(0, 'الرياضيات', pg(68, 165)), P(1, 'لغتي', pg(51, 99)), P(2, 'العلوم', pg(35, 140)), P(3, 'اللغة الإنجليزية', ENG(22, 45, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(34, 49)), P(5, 'الدراسات الإسلامية', ISL([40, 52], [83, 97], [38, 158])), P(6, 'المهارات الرقمية', pg(50, 165)), P(7, 'المهارات الحياتية', pg(15, 69))] },
     { gw: 'السادس', st: 'ابتدائ', g: 'السادس الابتدائي', r: [P(0, 'الرياضيات', pg(62, 162)), P(1, 'لغتي', pg(47, 98)), P(2, 'العلوم', pg(29, 132)), P(3, 'اللغة الإنجليزية', ENG(22, 45, 136, 147)), P(4, 'الدراسات الاجتماعية', pg(24, 69)), P(5, 'الدراسات الإسلامية', ISL([34, 40], [63, 76], [120, 134])), P(6, 'المهارات الرقمية', pg(50, 150)), P(7, 'المهارات الحياتية', pg(37, 55))] },
@@ -28,6 +31,9 @@
     { gw: 'الثاني', st: 'ثانو', g: 'الثاني الثانوي', r: [P(0, 'الرياضيات', pg(61, 174)), P(1, 'الكفايات اللغوية', pg(14, 150)), P(2, 'الأحياء', pg(96, 171)), P(3, 'اللغة الإنجليزية', ENG(34, 81, 237, 268)), P(4, 'الكيمياء', pg(84, 166)), P(5, 'الفيزياء', pg(67, 136)), P(6, 'التاريخ', pg(72, 118)), { d: 7, s: QD, p: [], ab: 1 }] },
     { gw: 'الثالث', st: 'ثانو', g: 'الثالث الثانوي', r: [P(0, 'الرياضيات', pg(81, 169)), P(1, 'البحث ومصادر المعلومات', pg(95, 133)), P(2, 'علم الأرض والفضاء', pg(102, 177)), P(3, 'اللغة الإنجليزية', ENG(43, 81, 239, 274)), P(4, 'الكيمياء', pg(56, 108)), P(5, 'الفيزياء', pg(85, 200)), P(6, 'التقنية الرقمية', pg(50, 160)), P(7, 'المهارات الإدارية', pg(113, 162)), { d: 8, s: QD, p: [], ab: 1 }] },
   ];
+  // ===== المهارة العامة: مصادر جداول قابلة للإضافة (بلا بيانات مدرسة داخل الكود) =====
+  // A.xsAddSet({id,label,grades:{'الأول الابتدائي': {rows:[{d,h,g,s,p,ab}], n?:[ملاحظات], t?:عنوان فرعي, pr?:تصميم الطباعة, v?:[{l:'بنات',rows,n?,pr?}]}}})
+  A.xsSets = A.xsSets || []; A.xsAddSet = A.xsAddSet || (st => { A.xsSets = A.xsSets.filter(x => x.id !== st.id).concat([st]); });
   const mk = g => ({ t: SEM, rows: g.r.map(r => ({ d: DAYS[r.d][0], h: DAYS[r.d][1], g: DAYS[r.d][2], s: r.s, p: r.p, ab: r.ab ? 1 : 0 })), n: NOTES.slice() });
   const titleOf = g => 'جدول اختبارات الفترة الثانية — ' + (typeof g === 'string' ? g : g.g);
   const gradeOf = c => GR.find(g => NK(g.gw) === NK(c.grade_word || '') && NK(c.stage || '').includes(NK(g.st)));
@@ -96,7 +102,19 @@
     const re = () => V.xsch(root);
     $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('xs_g', b.dataset.g); re(); });
     const row = (g, k) => ({ school_id: S.school.id, section_id: S.sectionId, class_ids: classesOf(g), cat: 'xs', title: titleOf(g), body: '', sort: k, status: 'published', att: [], opts: { xk: g.g, ic: '🗓️', xs: mk(g) } });
+    const fromEntry = (g, e, vi) => { const v = e.v && e.v[vi || 0] ? { ...e, ...e.v[vi || 0] } : e; const X = { t: v.t || SEM, rows: (v.rows || []).map(r => ({ d: r.d || wd(r.g), h: r.h || '', g: r.g, s: r.s, p: r.ab ? [] : (r.p || []), ab: r.ab ? 1 : 0 })), n: (v.n || NOTES).slice() }; if (v.pr) X.pr = JSON.parse(JSON.stringify(v.pr)); return X; };
+    const baseSet = () => ({ id: 'base', label: 'النموذج الافتراضي', grades: Object.fromEntries(GR.filter(g => g.r.length).map(g => [g.g, { rows: mk(g).rows }])) });
     $('#xImp', root).onclick = () => A.run($('#xImp', root), async () => {
+      await A.dinaData(); if (!A.xsSets.length) return legacyImp();
+      const sets = [baseSet()].concat(A.xsSets), have = new Set(items.map(i => (i.opts || {}).xk).filter(Boolean));
+      A.importSetModal({ title: 'استيراد جداول الاختبارات', sets, order: GR.map(g => g.g), has: n => !!classesOf(GR.find(g => g.g === n)).length, exists: n => have.has(n), variants: (set, n) => (set.grades[n].v || []).map(x => x.l),
+        run: async (set, picks, replace) => { let add = 0, upd = 0;
+          for (const { n, v } of picks) { const g = GR.find(x => x.g === n), e = set.grades[n], X = fromEntry(g, e, v), old = items.find(i => gradeFromItem(i) === g);
+            if (old) { if (!replace) continue; const X0 = (old.opts || {}).xs || {}; await api.upd('parent_items', old.id, { opts: { ...(old.opts || {}), xs: { ...X0, rows: X.rows, n: X.n, t: X.t, pr: X0.pr || X.pr } } }); upd++; }
+            else { const r0 = row(g, GR.indexOf(g)); r0.opts.xs = X; await api.ins('parent_items', [r0]); add++; } }
+          if (!add && !upd) return A.toast('كل الجداول المحددة موجودة مسبقاً', 'ok'); A.toast(`أُضيف ${AR(add)} جدولاً` + (upd ? ` وتحدّث ${AR(upd)}` : ''), 'ok'); re(); } });
+    });
+    const legacyImp = () => A.run($('#xImp', root), async () => {
       const exist = new Set(items.map(i => (i.opts || {}).xk).filter(Boolean)); const rows = []; let skipped = 0;
       GR.forEach((g, k) => { if (!classesOf(g).length) { skipped++; return; } if (exist.has(g.g)) return; rows.push(row(g, k)); });
       if (!rows.length) return A.toast('كل الجداول موجودة مسبقاً' + (skipped ? ' (تُخطّي ' + AR(skipped) + ' صفوف لعدم وجود فصولها)' : ''), 'ok');

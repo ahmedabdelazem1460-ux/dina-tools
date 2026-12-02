@@ -28,7 +28,7 @@
 | 20 | `src/plan/emoji-lib.js` | — | 6 | مكتبة الأيقونات (إيموجي) المشتركة A.EMOJI وA.emojiPick: تصنيفات وبحث وآخر المستخدمة لأي استخدام لاحق | — | EMOJI emojiPick |
 | 21 | `src/plan/encyclopedia.js` | — | 36 | موسوعة دينا التعليمية V.enc: بنوك أسئلة ومراجعات (روابط Drive) لكل صف ومادة تُخزَّن بنوداً في parent_items (cat=enc) وتظهر لأولياء الأمور — مفتاح/منحة pitems | enc | dinaData encAddSet encSets importSetModal |
 | 22 | `src/core/ingest.js` | — | 14 | قارئ الملفات A.ingest: PDF/صور/Excel → بيانات منظّمة (هندسة جدول + OCR عربي محلي + قارئ أرقام هندية مدرَّب) مع سجل محلّلات A.ingest.register للاستيراد الآلي بمراجعة | — | ingest |
-| 23 | `src/plan/exam-tables.js` | — | 42 | جداول اختبارات الفترة الثانية V.xsch: جدول مميّز لكل صف يُخزَّن بنداً في parent_items (cat=xs، البيانات في opts.xs) ويظهر لأولياء الأمور — مفتاح/منحة pitems | xsch | xsAddSet xsData xsSets |
+| 23 | `src/plan/exam-tables.js` | — | 43 | جداول اختبارات الفترة الثانية V.xsch: جدول مميّز لكل صف يُخزَّن بنداً في parent_items (cat=xs، البيانات في opts.xs) ويظهر لأولياء الأمور — مفتاح/منحة pitems | xsch | xsAddSet xsData xsSets |
 | 24 | `src/core/resources-analysis-roles.js` | app10.js | 30 | المصادر (قديم)، تحليل النتائج، المسميات والصلاحيات V.roles وإظهار البنود features | analysis resources roles | fetchResources hasModule pickResource |
 | 25 | `src/attendance/attendance-behavior-supervision.js` | app11.js | 63 | الحضور والغياب والسلوك V.attendance + الإشراف التربوي V.supervision | attendance myreports supervision | _attRefresh attWho |
 | 26 | `src/assess/assess.js` | app12.js | 106 | الاختبارات V.assess: المنهج، بنك الأسئلة، المواصفات، التكليفات الإلكترونية، النتائج — يصدّر A._assess | assess | _assess _liveRes assessMode canAssess |

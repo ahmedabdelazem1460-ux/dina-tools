@@ -90,28 +90,33 @@
     if (!can()) { root.innerHTML = ''; location.hash = '#/home'; return; }
     let items = []; try { items = (await api.list('parent_items', { school_id: S.school.id, cat: 'xs' }, { order: 'sort' })).filter(x => !x.section_id || x.section_id === S.sectionId); } catch (e) { items = []; }
     const have = GR.filter(g => classesOf(g).length); let sel = A.LS.get('xs_g') || ''; if (!GR.some(g => g.g === sel)) sel = (have[0] || GR[0]).g;
-    const G = GR.find(g => g.g === sel), it = items.find(x => gradeFromItem(x) === G);
+    const G = GR.find(g => g.g === sel), its = items.filter(x => gradeFromItem(x) === G), vs0 = [...new Set(its.map(x => (x.opts || {}).xv || ''))].filter(Boolean); let curV = A.LS.get('xs_v') || ''; if (!vs0.includes(curV)) curV = vs0[0] || '';
+    const it = its.find(x => ((x.opts || {}).xv || '') === curV) || its[0];
     const DI = window.DinaItems;
     root.innerHTML = `<div class="head"><div class="grow"><h2 style="margin:0">جداول اختبارات الفترة الثانية</h2><p class="sub" style="margin:2px 0 0">جدول مميّز لكل صف يظهر لأولياء الأمور في «خطط أبنائي» — بلا رفع ملفات ولا استهلاك إضافي.</p></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="xAuto">📤 رفع ملف الجدول (قراءة تلقائية)</button><button class="btn ghost" id="xImp">📥 استيراد الجداول من النموذج</button></div></div>
       <div class="xs-g" role="group" aria-label="الصف">${GR.map(g => `<button data-g="${esc(g.g)}" aria-pressed="${g.g === sel}">${esc(g.g)}${classesOf(g).length ? '' : ' •'}</button>`).join('')}</div>
+      ${vs0.length > 1 ? `<div class="xs-g" role="group" aria-label="النسخة">${vs0.map(v => `<button data-v="${esc(v)}" aria-pressed="${v === curV}">نسخة ${esc(v)}</button>`).join('')}</div>` : ''}
       ${classesOf(G).length ? '' : `<div class="lj-left n" style="margin-bottom:8px">لا توجد فصول لهذا الصف في القسم الحالي — يُحفظ الجدول لكنه لن يظهر لأحد حتى تُضاف الفصول.</div>`}
       ${it ? `<div class="xs-bar"><button id="xEd">✎ تعديل الجدول</button><button id="xVi">${it.status === 'published' ? '🙈 إخفاء عن أولياء الأمور' : '👁 إظهار لأولياء الأمور'}</button><button id="xDs">🎨 تصميم الطباعة</button><button id="xPr">🖨 معاينة الطباعة</button><button class="dg" id="xDl" aria-label="حذف جدول ${esc(G.g)}">🗑 حذف</button></div>
         ${it.status === 'published' ? '' : '<div class="lj-left n" style="margin-bottom:8px">هذا الجدول مخفي حالياً عن أولياء الأمور.</div>'}${DI.xsCard(it, { preview: true })}`
         : `<div class="lj-left" style="margin:10px 0">لا يوجد جدول لهذا الصف بعد.</div><div class="xs-bar"><button id="xNew">+ إنشاء جدول لهذا الصف من النموذج</button></div>`}`;
     const re = () => V.xsch(root);
     $$('[data-g]', root).forEach(b => b.onclick = () => { A.LS.set('xs_g', b.dataset.g); re(); });
-    const row = (g, k) => ({ school_id: S.school.id, section_id: S.sectionId, class_ids: classesOf(g), cat: 'xs', title: titleOf(g), body: '', sort: k, status: 'published', att: [], opts: { xk: g.g, ic: '🗓️', xs: mk(g) } });
-    const fromEntry = (g, e, vi) => { const v = e.v && e.v[vi || 0] ? { ...e, ...e.v[vi || 0] } : e; const X = { t: v.t || SEM, rows: (v.rows || []).map(r => ({ d: r.d || wd(r.g), h: r.h || '', g: r.g, s: r.s, p: r.ab ? [] : (r.p || []), ab: r.ab ? 1 : 0 })), n: (v.n || NOTES).slice() }; if (v.pr) X.pr = JSON.parse(JSON.stringify(v.pr)); return X; };
+    $$('[data-v]', root).forEach(b => b.onclick = () => { A.LS.set('xs_v', b.dataset.v); re(); });
+    const clsV = (g, xv) => { const all = (S.classes || []).filter(c => c.active !== false && gradeOf(c) === g), m = xv ? all.filter(c => String(c.name || '').includes(xv.replace(/^ال/, ''))) : all; return (m.length ? m : all).map(c => c.id); };
+    const row = (g, k, xv) => ({ school_id: S.school.id, section_id: S.sectionId, class_ids: xv ? clsV(g, xv) : classesOf(g), cat: 'xs', title: titleOf(g) + (xv ? ' - ' + xv : ''), body: '', sort: k, status: 'published', att: [], opts: Object.assign({ xk: g.g, ic: '🗓️', xs: mk(g) }, xv ? { xv } : {}) });
+    const fromEntry = (g, e, vi) => { const v = e.v && e.v[vi] ? { ...e, ...e.v[vi] } : e; const X = { t: v.t || SEM, rows: (v.rows || []).map(r => ({ d: r.d || wd(r.g), h: r.h || '', g: r.g, s: r.s, p: r.ab ? [] : (r.p || []), ab: r.ab ? 1 : 0 })), n: (v.n || NOTES).slice() }; if (v.pr) X.pr = JSON.parse(JSON.stringify(v.pr)); return X; };
     const baseSet = () => ({ id: 'base', label: 'النموذج الافتراضي', grades: Object.fromEntries(GR.filter(g => g.r.length).map(g => [g.g, { rows: mk(g).rows }])) });
     $('#xImp', root).onclick = () => A.run($('#xImp', root), async () => {
-      await A.dinaData(); if (!A.xsSets.length) return legacyImp();
+      await A.dinaData(); if (!A.xsSets.length) return legacyImp(); const its0 = () => items;
       const sets = [baseSet()].concat(A.xsSets), have = new Set(items.map(i => (i.opts || {}).xk).filter(Boolean));
-      A.importSetModal({ title: 'استيراد جداول الاختبارات', sets, order: GR.map(g => g.g), has: n => !!classesOf(GR.find(g => g.g === n)).length, exists: n => have.has(n), variants: (set, n) => (set.grades[n].v || []).map(x => x.l),
+      A.importSetModal({ title: 'استيراد جداول الاختبارات', sets, order: GR.map(g => g.g), has: n => !!classesOf(GR.find(g => g.g === n)).length, exists: n => have.has(n), variants: (set, n) => (set.grades[n].v || []).map(x => x.l.replace(/^نسخة\s*/, '')),
         run: async (set, picks, replace) => { let add = 0, upd = 0;
-          for (const { n, v } of picks) { const g = GR.find(x => x.g === n), e = set.grades[n], X = fromEntry(g, e, v), old = items.find(i => gradeFromItem(i) === g);
-            if (old) { if (!replace) continue; const X0 = (old.opts || {}).xs || {}; await api.upd('parent_items', old.id, { opts: { ...(old.opts || {}), xs: { ...X0, rows: X.rows, n: X.n, t: X.t, pr: X0.pr || X.pr } } }); upd++; }
-            else { const r0 = row(g, GR.indexOf(g)); r0.opts.xs = X; await api.ins('parent_items', [r0]); add++; } }
+          for (const { n, vs } of picks) { const g = GR.find(x => x.g === n), e = set.grades[n];
+            for (const vi of (e.v && e.v.length ? (vs && vs.length ? vs : [0]) : [-1])) { const xv = vi >= 0 ? e.v[vi].l.replace(/^نسخة\s*/, '') : '', X = fromEntry(g, e, vi), old = its0().find(i => gradeFromItem(i) === g && ((i.opts || {}).xv || '') === xv);
+              if (old) { if (!replace) continue; const X0 = (old.opts || {}).xs || {}; await api.upd('parent_items', old.id, { opts: { ...(old.opts || {}), xs: { ...X0, rows: X.rows, n: X.n, t: X.t, pr: X0.pr || X.pr } } }); upd++; }
+              else { const r0 = row(g, GR.indexOf(g), xv); r0.opts.xs = X; await api.ins('parent_items', [r0]); add++; } } }
           if (!add && !upd) return A.toast('كل الجداول المحددة موجودة مسبقاً', 'ok'); A.toast(`أُضيف ${AR(add)} جدولاً` + (upd ? ` وتحدّث ${AR(upd)}` : ''), 'ok'); re(); } });
     });
     const legacyImp = () => A.run($('#xImp', root), async () => {

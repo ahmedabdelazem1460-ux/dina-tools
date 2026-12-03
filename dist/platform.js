@@ -8330,30 +8330,55 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const essayVals = p => { const half = !!p.half, mx = Math.max(1, Math.min(half ? 6.5 : 13, +p.max || 5)), v = []; for (let x = 0; x <= mx + 1e-9; x += half ? 0.5 : 1) v.push(+x.toFixed(1)); return v; };
   const fmtV = (x, lang) => { const w = Math.floor(x), h = x - w > 0; const d = lang === 'en' ? String(w) : String(w).replace(/\d/g, c => '٠١٢٣٤٥٦٧٨٩'[c]); return h ? (w ? d : '') + '½' : d; };
   function expand(spec) { const lang = spec.lang === 'en' ? 'en' : 'ar', qs = []; (spec.parts || []).forEach((p, pi) => { const t = p.type || 'mcq';
-      if (t === 'essay') { const vals = essayVals(p); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n: vals.length, lab: vals.map(x => fmtV(x, lang)), vals, type: t, part: pi, teacher: true, max: vals[vals.length - 1], title: p.label || '' }); return; }
-      const n = t === 'tf' ? 2 : Math.max(2, Math.min(t === 'match' ? 14 : 5, +p.options || 4)); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n, lab: LABELS[lang][t].slice(0, n), type: t, part: pi, title: p.label || '' }); });
-    return { lang, dir: lang === 'en' ? 'ltr' : 'rtl', qs }; }
+      if (t === 'essay') { const vals = essayVals(p); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n: vals.length, lab: vals.map(x => fmtV(x, lang)), vals, type: t, part: pi, teacher: true, max: vals[vals.length - 1], title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join }); return; }
+      const n = t === 'tf' ? 2 : Math.max(2, Math.min(t === 'match' ? 14 : 5, +p.options || 4)); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n, lab: LABELS[lang][t].slice(0, n), type: t, part: pi, title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join }); });
+    return { lang, dir: lang === 'en' ? 'ltr' : 'rtl', qs, rh: spec.rh ? Math.max(5, Math.min(7.5, +spec.rh)) : 0 }; }
   const norm = (a, b) => typeof a === 'number' ? { dir: 'rtl', qs: Array.from({ length: a }, () => ({ n: b, lab: LET.slice(0, b) })) } : (a.qs ? a : expand(a));
-  const AV = 178, Y0 = 48.5, YMAX = 277.5, HEAD = 4.6, GAP = 2.2;
-  // كل سؤال في كتلة مستقلة؛ الأعمدة تُختار لأقل عدد صفوف مع تصغير المسافة بين الدوائر عند الحاجة؛ المقالي في الأسفل
+  const AV = 178, Y0 = 48.5, YMAX = 277.5, HEAD = 4.6, GAP = 2.2, GAPX = 3.5, NUM_H = 5, VCOL = 7.8;
+  // كتلة أفقية (كل سؤال صف: الرقم ثم الدوائر): per = عدد الأسئلة في العمود قبل تكرار العمود (٠ = تلقائي)
+  function hBlock(n, maxO, per, avail, rh) {
+    const fit = C => Math.min(OPT_DX, (avail / C - NUM_W - 2.5) / maxO); let best = null;
+    if (per > 0) { const r0 = Math.min(n, per); let C = Math.ceil(n / r0); if (fit(C) >= DX_MIN) best = { C, rows: r0 }; else for (C--; C >= 1; C--) if (fit(C) >= DX_MIN) { const rows = Math.ceil(n / C); best = { C: Math.ceil(n / rows), rows }; break; } }
+    if (!best) for (let C = Math.min(n, 12); C >= 1; C--) { if (fit(C) < DX_MIN) continue; const rows = Math.ceil(n / C); if (!best || rows < best.rows || (rows === best.rows && C < best.C)) best = { C: Math.ceil(n / rows), rows }; }
+    if (!best) return { v: false, C: 1, rows: n, dx: DX_MIN, colW: NUM_W + maxO * DX_MIN + 2.5, tw: NUM_W + maxO * DX_MIN + 2.5, h: HEAD + n * rh + 0.4 };
+    const dx = Math.min(OPT_DX, (avail / best.C - NUM_W - 2.5) / maxO), colW = NUM_W + maxO * dx + 2.5;
+    return { v: false, C: best.C, rows: best.rows, dx, colW, tw: best.C * colW, h: HEAD + best.rows * rh + 0.4 };
+  }
+  // كتلة عمودية (كل سؤال عمود: رقمه في الأعلى والدوائر تحته): per = عدد الأسئلة في الصف الأفقي الواحد
+  function vBlock(n, maxO, per, avail, rh) {
+    const maxK = Math.max(1, Math.floor(avail / VCOL)); let K = Math.min(n, per > 0 ? per : maxK, maxK); const nb = Math.ceil(n / K); if (!(per > 0)) K = Math.ceil(n / nb);
+    const dy = rh * 0.86, bh = NUM_H + maxO * dy + 1.8;
+    return { v: true, K, nb, bh, dy, colW: VCOL, tw: K * VCOL, h: HEAD + nb * bh - 1.4 };
+  }
+  // كل سؤال في كتلة مستقلة؛ الكتل تُرتَّب في أشرطة أفقية (الكتلة التي تحمل «بجانب السابق» تشاركه الشريط إن اتسع) والمقالي في الأسفل
   function layout(a, b) {
-    const sp = norm(a, b), qs = sp.qs, rtl = sp.dir !== 'ltr';
+    const sp = norm(a, b), qs = sp.qs, rtl = sp.dir !== 'ltr', rh = sp.rh || ROW_H;
     let groups = []; qs.forEach((Q, q) => { const pi = Q.part || 0, g = groups[groups.length - 1]; if (g && g.part === pi) g.qs.push(q); else groups.push({ part: pi, qs: [q], teacher: !!Q.teacher }); });
     groups = groups.filter(g => !g.teacher).concat(groups.filter(g => g.teacher));
-    const P = [], N = [], local = [], heads = []; let y = Y0;
+    const P = [], N = [], local = [], heads = [], vert = [], bands = []; let y = Y0;
     groups.forEach((g, gi) => {
-      const n = g.qs.length, maxO = Math.max(2, ...g.qs.map(q => qs[q].n));
-      let best = null; for (let C = Math.min(n, 12); C >= 1; C--) { const dx = Math.min(OPT_DX, (AV / C - NUM_W - 2.5) / maxO); if (dx < DX_MIN) continue; const rows = Math.ceil(n / C); if (!best || rows < best.rows || (rows === best.rows && C < best.C)) best = { C: Math.ceil(n / rows), rows, dx }; }
-      if (!best) best = { C: 1, rows: n, dx: DX_MIN };
-      const { C, rows } = best, dx = Math.min(OPT_DX, (AV / C - NUM_W - 2.5) / maxO), colW = NUM_W + maxO * dx + 2.5, tw = C * colW, x0 = (W - tw) / 2;
-      heads.push({ y, x0, w: tw, part: g.part, idx: gi, n, type: qs[g.qs[0]].type, teacher: g.teacher, title: qs[g.qs[0]].title, h: HEAD + rows * ROW_H + 0.4 });
-      y += HEAD;
-      g.qs.forEach((q, i) => { const c = Math.floor(i / rows), r = i % rows, cy = y + r * ROW_H + ROW_H / 2; local[q] = i + 1;
-        N[q] = [rtl ? W - x0 - c * colW - NUM_W / 2 : x0 + c * colW + NUM_W / 2, cy];
-        P[q] = Array.from({ length: qs[q].n }, (_, o) => [rtl ? W - x0 - c * colW - NUM_W - (o + 0.5) * dx : x0 + c * colW + NUM_W + (o + 0.5) * dx, cy]); });
-      y += rows * ROW_H + GAP;
+      const q0 = qs[g.qs[0]], n = g.qs.length, maxO = Math.max(2, ...g.qs.map(q => qs[q].n)), cur = bands[bands.length - 1], isV = q0.orient === 'v'; let per = q0.per || 0;
+      // عند الجوار: الكتلة التي يليها جار تبقى عموداً واحداً، والجار يُوازن ارتفاعه مع الشريط
+      if (!per && !isV) { const nx = groups[gi + 1]; if (nx && qs[nx.qs[0]].join) per = n; else if (q0.join && cur) { const rmax = Math.max(1, Math.floor((cur.h - HEAD) / rh)); per = Math.ceil(n / Math.ceil(n / rmax)); } }
+      const B = isV ? vBlock(n, maxO, per, AV, rh) : hBlock(n, maxO, per, AV, rh); B.adv = B.h - 0.4;
+      Object.assign(B, { g, gi, n, maxO, q0 });
+      if (q0.join && cur) { if (!!cur.teacher === !!g.teacher && cur.w + GAPX + B.tw <= AV + 0.01) { cur.items.push(B); cur.w += GAPX + B.tw; cur.h = Math.max(cur.h, B.h); B.joined = true; return; } B.joinFail = true; }
+      bands.push({ items: [B], w: B.tw, h: B.h, teacher: !!g.teacher });
     });
-    return { pos: (q, o) => P[q][o], num: q => N[q], local, heads, qs, rtl, overflow: y - GAP > YMAX, used: y - GAP, groups: groups.length };
+    bands.forEach(bd => {
+      const bh = Math.max(...bd.items.map(B => B.h)), bx0 = (W - bd.w) / 2; let ox = 0;
+      bd.items.forEach(B => {
+        const bl = rtl ? bx0 + bd.w - ox - B.tw : bx0 + ox, tw = B.tw, g = B.g, dx = B.dx; ox += B.tw + GAPX;
+        heads.push({ y, x0: bl, w: tw, part: g.part, idx: B.gi, n: B.n, type: B.q0.type, teacher: g.teacher, title: B.q0.title, h: bh, joined: !!B.joined, joinFail: !!B.joinFail, vert: B.v });
+        g.qs.forEach((q, i) => { local[q] = i + 1; vert[q] = B.v;
+          if (!B.v) { const c = Math.floor(i / B.rows), r = i % B.rows, cy = y + HEAD + r * rh + rh / 2;
+            N[q] = [rtl ? bl + tw - c * B.colW - NUM_W / 2 : bl + c * B.colW + NUM_W / 2, cy];
+            P[q] = Array.from({ length: qs[q].n }, (_, o) => [rtl ? bl + tw - c * B.colW - NUM_W - (o + 0.5) * dx : bl + c * B.colW + NUM_W + (o + 0.5) * dx, cy]); }
+          else { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * VCOL : bl + (c + 0.5) * VCOL, top = y + HEAD + rb * B.bh;
+            N[q] = [cx, top + NUM_H / 2 - 0.6]; P[q] = Array.from({ length: qs[q].n }, (_, o) => [cx, top + NUM_H + (o + 0.5) * B.dy]); } }); });
+      y += Math.max(...bd.items.map(B => B.adv)) + GAP;
+    });
+    return { pos: (q, o) => P[q][o], num: q => N[q], local, heads, vert, qs, rtl, overflow: y - GAP > YMAX, used: y - GAP, groups: groups.length };
   }
   const capacity = spec => !layout(spec).overflow;
   const idPos = b => [ID_X0 + b * ID_STEP + ID_S / 2, ID_Y + ID_S / 2];
@@ -8383,12 +8408,14 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
     const TN = en ? { mcq: 'Multiple choice — shade the correct letter', tf: 'True / False — T = True, F = False', match: 'Matching — shade the letter of the matching item', essay: 'Essay / written — TEACHER ONLY: shade the mark awarded' }
       : { mcq: 'اختيار من متعدد — ظلّل حرف الإجابة الصحيحة', tf: 'صح وخطأ — ص = صح، خ = خطأ', match: 'مزاوجة — ظلّل حرف العبارة المناسبة', essay: 'مقالي / إكمال — خاص بالمعلم: يظلل الدرجة المستحقة' };
+    const TS = en ? { mcq: 'Multiple choice', tf: 'True / False (T/F)', match: 'Matching', essay: 'Essay — teacher only' } : { mcq: 'اختيار من متعدد', tf: 'صح وخطأ (ص / خ)', match: 'مزاوجة', essay: 'مقالي — للمعلم' };
     const qNo = {}; let k = 0; sp.qs.forEach((Q, q) => { if (!(Q.part in qNo)) qNo[Q.part] = k++; });
     L.heads.forEach(hd => { const no = qNo[hd.part]; h += `<div style="position:absolute;left:${mm(hd.x0 - 2.2)};top:${mm(hd.y - 0.7)};width:${mm(hd.w + 4.4)};height:${mm(hd.h + 0.8)};box-sizing:border-box;border:0.3mm ${hd.teacher ? 'dashed #8a97a8' : 'solid #b9c9de'};border-radius:1.8mm;background:${hd.teacher ? '#f3f5f8' : '#fbfdff'}"></div>`;
-      h += `<div style="position:absolute;left:${mm(hd.x0)};top:${mm(hd.y)};width:${mm(hd.w)};height:3.9mm;box-sizing:border-box;border-bottom:0.3mm solid ${hd.teacher ? '#8a97a8' : '#005499'};direction:${dir};text-align:${en ? 'left' : 'right'};font-size:7.4pt;font-weight:800;color:${hd.teacher ? '#5b6b82' : '#082B5A'};line-height:3.6mm;white-space:nowrap;overflow:hidden">${en ? 'Question ' + (no + 1) : 'السؤال ' + (ORD[no] || no + 1)}: <span style="font-weight:600">${hd.title ? hd.title + (hd.teacher ? (en ? ' — teacher only' : ' — خاص بالمعلم') : '') : TN[hd.type || 'mcq']}</span> <span style="color:#6b7aa3;font-weight:600">(${hd.n})</span></div>`; });
+      h += `<div style="position:absolute;left:${mm(hd.x0)};top:${mm(hd.y)};width:${mm(hd.w)};height:3.9mm;box-sizing:border-box;border-bottom:0.3mm solid ${hd.teacher ? '#8a97a8' : '#005499'};direction:${dir};text-align:${en ? 'left' : 'right'};font-size:7.4pt;font-weight:800;color:${hd.teacher ? '#5b6b82' : '#082B5A'};line-height:3.6mm;white-space:nowrap;overflow:hidden">${en ? 'Question ' + (no + 1) : 'السؤال ' + (ORD[no] || no + 1)}: <span style="font-weight:600">${hd.title ? hd.title + (hd.teacher ? (en ? ' — teacher only' : ' — خاص بالمعلم') : '') : (hd.w < 95 ? TS[hd.type || 'mcq'] : TN[hd.type || 'mcq'])}</span> <span style="color:#6b7aa3;font-weight:600">(${hd.n})</span></div>`; });
     for (let q = 0; q < sp.qs.length; q++) {
       const Q = sp.qs[q], [nx, ny] = L.num(q);
-      if (Q.teacher) { const [x1] = L.pos(q, 0), [x2] = L.pos(q, Q.n - 1), a = Math.min(nx - 4, x1 - R - 0.8, x2 - R - 0.8), b = Math.max(nx + 4, x1 + R + 0.8, x2 + R + 0.8); h += `<div style="position:absolute;left:${mm(a)};top:${mm(ny - 2.95)};width:${mm(b - a)};height:5.9mm;box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
+      if (Q.teacher && L.vert[q]) { const [, y2] = L.pos(q, Q.n - 1); h += `<div style="position:absolute;left:${mm(nx - 3.5)};top:${mm(ny - 2.7)};width:7mm;height:${mm(y2 + R + 0.9 - (ny - 2.7))};box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
+      else if (Q.teacher) { const [x1] = L.pos(q, 0), [x2] = L.pos(q, Q.n - 1), a = Math.min(nx - 4, x1 - R - 0.8, x2 - R - 0.8), b = Math.max(nx + 4, x1 + R + 0.8, x2 + R + 0.8); h += `<div style="position:absolute;left:${mm(a)};top:${mm(ny - 2.95)};width:${mm(b - a)};height:5.9mm;box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
       h += `<div style="position:absolute;left:${mm(nx - 4)};top:${mm(ny - 2.3)};width:8mm;text-align:center;font-size:8.2pt;font-weight:800">${L.local[q]}</div>`;
       for (let j = 0; j < Q.n; j++) { const [x, y] = L.pos(q, j), f = o.fill && o.fill[q] === j; h += `<div style="position:absolute;left:${mm(x - R)};top:${mm(y - R)};width:${mm(2 * R)};height:${mm(2 * R)};box-sizing:border-box;border:0.28mm solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:5.2pt;font-weight:700;line-height:1;color:#c4c4c4;${Q.teacher ? 'direction:ltr;unicode-bidi:isolate;' : ''}${f ? 'background:#111' : ''}">${f ? '' : (Q.lab[j] || '')}</div>`; }
     }
@@ -8655,30 +8682,43 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div class="field"><label for="peD">التاريخ</label><input class="in" type="date" id="peD" value="${e.exam_date || ''}"></div>
         <div class="field"><label for="peL">لغة الورقة</label><select class="in" id="peL"><option value="ar" ${sp.lang !== 'en' ? 'selected' : ''}>العربية (أ ب ج د · ص/خ · أبجد هوز)</option><option value="en" ${sp.lang === 'en' ? 'selected' : ''}>English (A B C D · T/F · A–N)</option></select></div>
         <div class="field"><label for="peM">عدد نماذج الإجابة</label><select class="in" id="peM">${[1, 2, 3, 4].map(n => `<option ${e.models.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-      <div class="sec-box"><div class="row" style="justify-content:space-between"><b>أقسام الأسئلة</b><span class="small" id="peTot"></span></div><div id="peP" style="margin-top:8px"></div><button class="btn ghost sm" id="pePA" type="button">${I.plus} قسم أسئلة</button></div>
+      <div class="sec-box"><div class="row" style="justify-content:space-between"><b>أقسام الأسئلة</b><span class="small" id="peTot"></span></div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><label class="small">كثافة الصفوف <select class="in" id="peRh" style="max-width:150px"><option value="0" ${!sp.rh ? 'selected' : ''}>عادية</option><option value="5.8" ${sp.rh === 5.8 ? 'selected' : ''}>مضغوطة</option><option value="5.4" ${sp.rh === 5.4 ? 'selected' : ''}>مضغوطة جداً</option></select></label><span class="small muted">نماذج جاهزة للورقة:</span><button class="btn ghost sm" type="button" data-pre="a">نموذج الورقة المعتمدة (٦٠ اختيار)</button><button class="btn ghost sm" type="button" data-pre="b">٤٠ اختيار + مزاوجة وصح/خطأ جنباً إلى جنب</button><button class="btn ghost sm" type="button" data-pre="c">١٥ اختيار فقط</button></div><div id="peP" style="margin-top:8px"></div><button class="btn ghost sm" id="pePA" type="button">${I.plus} قسم أسئلة</button></div>
       <div class="field"><label>الفصول</label><div class="perm-grid" id="peC">${cls.map(c => `<label class="chk small"><input type="checkbox" value="${c.id}" ${e.class_ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div></div>
       <details class="sec-box" ${(e.teachers || []).length ? 'open' : ''}><summary><b>معلمون مشاركون في الاختبار</b> <span class="small muted">(يرون الاختبار ويصححون ويحللون)</span></summary><input class="in" id="peTq" placeholder="بحث بالاسم" style="margin:8px 0 6px;max-width:260px"><div class="perm-grid" id="peTs" style="max-height:180px;overflow:auto">${staff.map(p => `<label class="chk small"><input type="checkbox" value="${p.id}" ${(e.teachers || []).includes(p.id) ? 'checked' : ''}> ${esc(p.full_name)}</label>`).join('')}</div></details>
       <div class="acts"><button class="btn" id="peGo">${isNew ? 'إنشاء' : 'حفظ'}</button></div>`, { cls: 'wide' });
     const P = m.el.querySelector('#peP');
     const drawP = () => {
       const tot = sp.parts.reduce((a, p) => a + (+p.count || 0), 0), ok = tot > 0 && tot <= 100 && DinaOMR.capacity(sp);
+      const Lx = tot ? DinaOMR.layout(sp) : null;
       P.innerHTML = sp.parts.map((p, i) => `<div class="row pe-part" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><b class="small" style="min-width:52px">القسم ${AR(i + 1)}</b>
         <select class="in" data-pt="${i}" style="max-width:170px">${Object.entries(QT).map(([k, l]) => `<option value="${k}" ${p.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="small">عدد الأسئلة <input class="in" type="number" min="1" max="100" data-pc="${i}" value="${p.count}" style="width:76px"></label>
         ${p.type === 'tf' ? '<span class="small muted">بديلان</span>' : p.type === 'essay' ? `<label class="small">الدرجة القصوى لكل سؤال <input class="in" type="number" min="1" max="${p.half ? 6.5 : 13}" step="${p.half ? 0.5 : 1}" data-pm="${i}" value="${p.max || 5}" style="width:70px"></label><label class="chk small"><input type="checkbox" data-ph="${i}" ${p.half ? 'checked' : ''}> أنصاف درجات</label><span class="small muted">يظلل المعلم الدرجة في صف رمادي خاص به</span>` : `<label class="small">${p.type === 'match' ? 'عدد البدائل (حتى ١٤)' : 'عدد الفقرات'} <input class="in" type="number" min="2" max="${p.type === 'match' ? 14 : 5}" data-po="${i}" value="${p.options || 4}" style="width:70px"></label>`}
         <input class="in" data-pl="${i}" value="${esc(p.label || '')}" placeholder="عنوان السؤال في الورقة (اختياري) — مثل: أكمل الفراغات" style="flex:1;min-width:200px">
-        ${sp.parts.length > 1 ? `<button class="btn bad sm" type="button" data-pr="${i}" aria-label="حذف القسم">×</button>` : ''}</div>`).join('');
-      const Lx = tot ? DinaOMR.layout(sp) : null, fillP = Lx ? Math.min(100, Math.round((Lx.used - 48.5) / (277.5 - 48.5) * 100)) : 0; m.el.querySelector('#peTot').innerHTML = `${AR(tot)} سؤالاً · تشغل ${AR(fillP)}٪ من الورقة ${ok ? '' : `<b style="color:var(--bad)">— ${tot > 100 ? 'الحد ١٠٠ سؤال' : 'أكبر من سعة ورقة واحدة: قلّل الأسئلة أو البدائل'}</b>`}`;
-      $$('[data-pt]', P).forEach(s => s.onchange = () => { const p = sp.parts[+s.dataset.pt]; p.type = s.value; p.options = s.value === 'match' ? Math.max(p.options || 4, 6) : s.value === 'tf' ? 2 : Math.min(p.options || 4, 5); if (s.value === 'essay') { p.max = p.max || 5; p.count = Math.min(p.count, 10); } drawP(); });
+        ${sp.parts.length > 1 ? `<button class="btn bad sm" type="button" data-pr="${i}" aria-label="حذف القسم">×</button>` : ''}
+        <div class="row pe-lay" style="gap:8px;flex-wrap:wrap;width:100%;padding:4px 8px;margin-top:-2px;background:#f4f8fd;border-radius:8px"><span class="small muted">الترتيب في الورقة:</span>
+          <label class="small">الاتجاه <select class="in" data-pv="${i}" style="max-width:190px"><option value="h" ${p.orient !== 'v' ? 'selected' : ''}>أفقي — كل سؤال صف</option><option value="v" ${p.orient === 'v' ? 'selected' : ''}>عمودي — كل سؤال عمود</option></select></label>
+          <label class="small">${p.orient === 'v' ? 'الأسئلة في الصف الواحد' : 'الأسئلة في العمود قبل تكراره'} <input class="in" type="number" min="0" max="50" data-pk="${i}" value="${+p.perCol || ''}" placeholder="تلقائي" style="width:76px"></label>
+          ${i > 0 ? `<label class="chk small"><input type="checkbox" data-pj="${i}" ${p.join ? 'checked' : ''}> بجانب القسم السابق (في المكان نفسه)</label>${p.join && Lx && Lx.heads.some(h => h.part === i && h.joinFail) ? '<b class="small" style="color:var(--bad)">لا يتسع بجانب السابق — وُضع تحته</b>' : ''}` : ''}</div></div>`).join('');
+      const fillP = Lx ? Math.min(100, Math.round((Lx.used - 48.5) / (277.5 - 48.5) * 100)) : 0; m.el.querySelector('#peTot').innerHTML = `${AR(tot)} سؤالاً · تشغل ${AR(fillP)}٪ من الورقة ${ok ? '' : `<b style="color:var(--bad)">— ${tot > 100 ? 'الحد ١٠٠ سؤال' : 'أكبر من سعة ورقة واحدة: قلّل الأسئلة أو البدائل'}</b>`}`;
+      $$('[data-pt]', P).forEach(s => s.onchange = () => { const p = sp.parts[+s.dataset.pt]; p.type = s.value; p.options = s.value === 'match' ? Math.max(p.options || 4, 6) : s.value === 'tf' ? 2 : Math.min(p.options || 4, 5); if (s.value === 'essay') { p.max = p.max || 5; p.count = Math.min(p.count, 20); } drawP(); });
       $$('[data-pc]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pc].count = Math.max(1, Math.min(100, +i.value || 1)); setTimeout(drawP); });
       $$('[data-po]', P).forEach(i => i.onchange = () => { const p = sp.parts[+i.dataset.po]; p.options = Math.max(2, Math.min(p.type === 'match' ? 14 : 5, +i.value || 4)); setTimeout(drawP); });
+      $$('[data-pv]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pv].orient = i.value === 'v' ? 'v' : 'h'; drawP(); });
+      $$('[data-pk]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pk].perCol = Math.max(0, Math.min(50, Math.round(+i.value || 0))); setTimeout(drawP); });
+      $$('[data-pj]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pj].join = i.checked; drawP(); });
       $$('[data-pr]', P).forEach(b => b.onclick = () => { sp.parts.splice(+b.dataset.pr, 1); drawP(); });
       $$('[data-pl]', P).forEach(i => i.oninput = () => { sp.parts[+i.dataset.pl].label = i.value.trim(); });
       $$('[data-pm]', P).forEach(i => i.onchange = () => { const p = sp.parts[+i.dataset.pm]; p.max = Math.max(1, Math.min(p.half ? 6.5 : 13, +i.value || 5)); setTimeout(drawP); });
       $$('[data-ph]', P).forEach(i => i.onchange = () => { const p = sp.parts[+i.dataset.ph]; p.half = i.checked; p.max = Math.min(p.max || 5, p.half ? 6.5 : 13); setTimeout(drawP); });
     };
+    const PRE = { a: [{ type: 'mcq', count: 60, options: 4, perCol: 20 }, { type: 'match', count: 10, options: 10, perCol: 10 }, { type: 'tf', count: 10, options: 2, perCol: 5, join: true }, { type: 'essay', count: 6, max: 7, perCol: 3, label: 'الأسئلة المقالية' }, { type: 'essay', count: 1, max: 9, label: 'العملي' }],
+      b: [{ type: 'mcq', count: 40, options: 4, perCol: 10 }, { type: 'match', count: 10, options: 11, perCol: 10 }, { type: 'tf', count: 12, options: 2, perCol: 6, join: true }, { type: 'essay', count: 4, max: 5, perCol: 2 }],
+      c: [{ type: 'mcq', count: 15, options: 4 }] };
+    $$('[data-pre]', m.el).forEach(b => b.onclick = () => { const pr = JSON.parse(JSON.stringify(PRE[b.dataset.pre])); sp.parts = pr; sp.rh = b.dataset.pre === 'a' ? 5.4 : 0; const rs = m.el.querySelector('#peRh'); if (rs) rs.value = String(sp.rh || 0); drawP(); });
     m.el.querySelector('#pePA').onclick = () => { sp.parts.push({ type: 'tf', count: 10, options: 2 }); drawP(); };
     m.el.querySelector('#peTq').oninput = ev => { const q = A.normKey(ev.target.value); $$('#peTs label', m.el).forEach(l => l.style.display = !q || A.normKey(l.textContent).includes(q) ? '' : 'none'); };
+    m.el.querySelector('#peRh').onchange = ev => { sp.rh = +ev.target.value || 0; drawP(); };
     drawP();
     m.el.querySelector('#peGo').onclick = ev => A.run(ev.currentTarget, async () => {
       const title = m.el.querySelector('#peT').value.trim(); if (!title) throw new Error('اكتب اسم الاختبار');

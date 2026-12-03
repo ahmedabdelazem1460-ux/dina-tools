@@ -8393,7 +8393,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       : { name: 'الاسم', cls: 'الفصل', model: 'نموذج', seat: 'الجلوس', ins: 'ظلّل دائرة واحدة لكل سؤال تظليلاً كاملاً بقلم رصاص أو أزرق داكن. لا تكتب على المربعات السوداء أو الباركود.' + (sp.qs.some(q => q.teacher) ? ' القسم الرمادي خاص بالمعلم.' : '') };
     const mm = v => v.toFixed(2) + 'mm', dir = en ? 'ltr' : 'rtl', box = 'border:0.35mm solid #082B5A;border-radius:1.6mm;padding:0 2.5mm;height:6.4mm;line-height:6mm;white-space:nowrap;overflow:hidden';
     let h = `<div class="omr-page" dir="${dir}" style="${en ? "font-family:'Myriad Pro',Arial,'GE SS Two',sans-serif" : ''}">`;
-    MARKS.forEach(([x, y]) => { h += `<div style="position:absolute;left:${mm(x)};top:${mm(y)};width:${mm(MK)};height:${mm(MK)};background:#000"></div>`; });
+    MARKS.forEach(([x, y]) => { h += `<div data-omr-mark style="position:absolute;left:${mm(x)};top:${mm(y)};width:${mm(MK)};height:${mm(MK)};box-sizing:border-box;border:${mm(MK / 2)} solid #000;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>`; });
     // الترويسة: الاختبار والمادة والفصل الدراسي في سطرين + الشعار
     h += `<div style="position:absolute;right:22mm;left:22mm;top:11mm;height:12mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;direction:${dir}"><div style="min-width:0"><div style="font-size:13pt;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.title}</div><div style="font-size:8.5pt;color:#005499;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.sub || ''}</div></div><img src="assets/logo.svg" style="height:11mm;flex:none"></div>`;
     // بيانات الطالب في سطر واحد
@@ -8422,7 +8422,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     h += `<div style="position:absolute;bottom:11mm;left:22mm;right:22mm;text-align:center;font-size:7pt;color:#777">${o.foot || ''}</div></div>`;
     return h;
   }
-  const PAGE_CSS = `@page{size:A4 portrait;margin:0}body{margin:0;font-family:'GE SS Two','Myriad Pro',sans-serif;color:#082B5A}.omr-page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff}`;
+  const PAGE_CSS = `@page{size:A4 portrait;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:'GE SS Two','Myriad Pro',sans-serif;color:#082B5A}.omr-page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff}`;
 
   // ---------- القراءة ----------
   function solve8(A, b) { const n = 8, M = A.map((r, i) => [...r, b[i]]); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]]; const d = M[c][c]; if (Math.abs(d) < 1e-12) return null; for (let k = c; k <= n; k++) M[c][k] /= d; for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map(r => r[n]); }
@@ -8609,7 +8609,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const okQ = (e, r, q) => { const Q = QS(e)[q] || {}; if (r.marks || Q.teacher) return markOf(e, r, q) >= W(e, q) / 2; return r.answers[q] >= 0 && r.answers[q] === keyOf(e, r)[q]; };
   const partScores = (e, r) => { let q0 = 0; return specOf(e).parts.map(p => { let s = 0, m = 0; for (let q = q0; q < q0 + (+p.count || 0); q++) { m += W(e, q); s += r.absent ? 0 : markOf(e, r, q); } q0 += +p.count || 0; return [Math.round(s * 100) / 100, m]; }); };
   const skey = (sid, name, cls) => sid || ('n:' + A.normKey(name || '') + '|' + (cls || ''));
-  const legend = e => { const sp = specOf(e), en = sp.lang === 'en', L = DinaOMR.LABELS[en ? 'en' : 'ar']; let q = 1; return sp.parts.map(p => { const a = q, b = q + (+p.count || 0) - 1; q = b + 1; const n = p.type === 'tf' ? 2 : +p.options || 4, ls = L[p.type || 'mcq'].slice(0, n); if (p.type === 'essay') return `${a}–${b}: ${en ? 'Essay — marked by the teacher in the grey rows' : 'مقالي — يرصد المعلم الدرجة في الصفوف الرمادية'}`; return `${a}–${b}: ${(en ? QT_EN : QT)[p.type || 'mcq']}${p.type === 'tf' ? (en ? ' (T = True, F = False)' : ' (ص = صح، خ = خطأ)') : ` (${ls[0]}–${ls[ls.length - 1]})`}`; }).join(' · '); };
+  const legend = e => { const sp = specOf(e), en = sp.lang === 'en', L = DinaOMR.LABELS[en ? 'en' : 'ar']; let q = 1; return sp.parts.map(p => { const a = q, b = q + (+p.count || 0) - 1; q = b + 1; const n = p.type === 'tf' ? 2 : +p.options || 4; if (p.type === 'essay') return `${a}–${b}: ${en ? 'Essay — marked by the teacher in the grey rows' : 'مقالي — يرصد المعلم الدرجة في الصفوف الرمادية'}`; const ls = (L[p.type || 'mcq'] || L.mcq).slice(0, n); return `${a}–${b}: ${(en ? QT_EN : QT)[p.type || 'mcq']}${p.type === 'tf' ? (en ? ' (T = True, F = False)' : ' (ص = صح، خ = خطأ)') : ` (${ls[0]}–${ls[ls.length - 1]})`}`; }).join(' · '); };
   let st = { view: 'list', exam: null, tab: 'key' };
   // ذاكرة مؤقتة للتنقل الفوري بين التبويبات (تُحدَّث بعد كل حفظ)
   const CACHE = new Map(), cget = (k, fn) => { if (!CACHE.has(k)) CACHE.set(k, fn().catch(e => { CACHE.delete(k); throw e; })); return CACHE.get(k); }, cdel = pre => [...CACHE.keys()].forEach(k => k.startsWith(pre) && CACHE.delete(k));

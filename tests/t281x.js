@@ -1,0 +1,21 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage();
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|fonts/.test(m.text())) errs.push('console: ' + m.text().slice(0, 150)); });
+  await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
+  await p.evaluate(() => { APP.LS.set('lj_open', ''); location.hash = '#/lijan'; }); await p.waitForTimeout(1000);
+  await p.click('#ljNew'); await p.click('#ljAll'); await p.waitForTimeout(500);
+  console.log('classes:', await p.evaluate(() => APP.S.classes.map(c => c.name + '/' + c.grade_word).join(' | ')));
+  await p.click('[data-tb="seat"]'); await p.waitForTimeout(300);
+  console.log('autoPlan checked:', await p.$eval('#qpAuto', e => e.checked));
+  await p.click('#sGo'); await p.waitForTimeout(800);
+  console.log('toast:', await p.evaluate(() => (document.querySelector('.toast,#toast,.toasts') || {}).textContent));
+  console.log('legend html:', await p.$eval('.lj-lg', e => e.innerText.replace(/\s+/g, ' ')));
+  console.log('svg legend:', await p.$$eval('#sV svg g.lj-lg text', t => t.map(x => x.textContent)));
+  console.log('seat fills:', await p.$$eval('#sV g.lj-seat polygon:last-child', ps => [...new Set(ps.map(x => x.getAttribute('fill')))]));
+  console.log('tfoot:', await p.$eval('.lj-mx tfoot', e => e.innerText.replace(/\s+/g, ' ')));
+  await p.screenshot({ path: 'p281/seat_1440.png', fullPage: true });
+  console.log('errs', errs);
+  await b.close();
+})();

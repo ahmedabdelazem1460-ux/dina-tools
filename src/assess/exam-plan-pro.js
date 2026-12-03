@@ -25,7 +25,7 @@
     .ex-gp>summary::-webkit-details-marker{display:none}
     .ex-gp>summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
     .ex-gp[open]>summary{border-color:var(--sky)}
-    .ex-gp .pop{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(8,43,90,.18);padding:10px;min-width:260px;max-height:320px;overflow:auto}
+    .ex-gp .pop{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(8,43,90,.18);padding:10px;min-width:240px;max-height:320px;overflow:auto;overscroll-behavior:contain}
     .ex-gp .pop h5{margin:8px 0 4px;font-size:13px;color:var(--navy)}
     .ex-sess{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;box-shadow:var(--sh1)}
     .ex-sess h4{margin:0 0 8px;font-size:15px;color:var(--navy);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -56,7 +56,7 @@
   const inStage = (x, stage, gl) => !stage || !(x.gk && x.gk.length) || x.gk.some(k => (gl.find(g => g.k === k) || {}).stage === stage);
   const sessClasses = (c, x) => (c.E().row.class_ids || []).filter(id => !(x.gk && x.gk.length) || x.gk.includes(c.gKey(c.clsOf(id))));
   const sessTitle = (c, x) => `${c.dayOf(x.d)} ${c.fmtD(x.d)} — ${rowSubjName(x)}${x.from ? ' (' + x.from + (x.to ? '–' + x.to : '') + ')' : ''}`;
-  const staffList = () => (S.staff || []).filter(p => p.active !== false).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+  const secStaff = p => !S.sectionId || (S.memberships || []).some(m => m.staff_id === p.id && m.section_id === S.sectionId), staffList = () => (S.staff || []).filter(p => p.active !== false && secStaff(p)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
   const nameOf = id => ((S.staff || []).find(p => p.id === id) || {}).full_name || '';
   const validSess = c => sessList(c).filter(x => x.d && rowSubjName(x));
   const roomsOfSess = (c, x) => { const E = c.E(), set = new Set(sessClasses(c, x)); const out = []; c.R().forEach((r, i) => { if (E.row.seating.some(s => s.room === i && set.has(s.class_id))) out.push(i); }); return out; };
@@ -64,13 +64,15 @@
 
   // حصص اليوم من التوقيت المعتمد للقسم (DinaBell.dayPlan) — لأول فصل من الصفوف المختارة
   const periodsOf = (c, x) => { try { const B = window.DinaBell; if (!B || !x.d) return []; const sec = (S.sections || []).find(z => z.id === S.sectionId) || S.section; const cl = sessClasses(c, x)[0]; const pl = B.dayPlan(sec, x.d, [], cl); return (pl.items || []).filter(i => i.k === 'p').map((i, n) => ({ n: n + 1, from: B.hhmm(i.from), to: B.hhmm(i.to) })); } catch (_) { return []; } };
-  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">الحصة (من الجدول)…</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : '<div class="small muted">لا حصص لهذا اليوم</div>'; };
+  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">بلا حصة (وقت حر)</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : ''; };
+  const exName = c => (c.ST().exName || '').trim() || 'الاختبارات النهائية';
+  const perOn = c => { const st = c.ST(); return st.perOn == null ? sessList(c).some(x => x.per) : !!st.perOn; };
 
   // إنشاء الجدول تلقائياً: صف لكل مادة ختامية (غير تكوينية في أي من الصفوف المختارة)، يوماً بعد يوم، بتوقيت الحصة الأولى المعتمدة
   function genSched(c, redraw) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c);
     const m = A.modal(`<h3>إنشاء جدول الاختبارات</h3><p class="small muted">تُضاف المواد الختامية فقط (تُستثنى التكوينية) التي ليست في الجدول بعد، يوماً لكل مادة وتُتخطى الجمعة والسبت.</p>
-      <div class="grid g2"><div class="field"><label for="gD">أول يوم اختبار</label><input class="in" type="date" id="gD"></div><div class="field"><label for="gP">الحصة</label><select class="in" id="gP"><option value="1">الحصة ١</option><option value="2">الحصة ٢</option><option value="all">كل الحصص</option><option value="0">بلا وقت</option></select></div>
+      <div class="grid g2"><div class="field"><label for="gD">أول يوم اختبار</label><input class="in" type="date" id="gD"></div><div class="field"><label for="gP">الحصة</label><select class="in" id="gP"><option value="0" ${perOn(c) ? '' : 'selected'}>بلا ربط بالحصص (اختبار داخل اليوم الدراسي)</option><option value="1" ${perOn(c) ? 'selected' : ''}>الحصة ١</option><option value="2">الحصة ٢</option><option value="all">كل الحصص</option></select></div>
       <div class="field"><label for="gG">الصفوف</label><select class="in" id="gG"><option value="">كل الصفوف</option>${gl.map(g => `<option value="${esc(g.k)}">${esc(g.name)}</option>`).join('')}</select></div></div>
       <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn ghost" id="gNo">إلغاء</button><button class="btn" id="gGo">إنشاء</button></div>`);
     $('#gNo').onclick = () => m.close();
@@ -80,13 +82,19 @@
       if (!subs.length) { m.close(); return A.toast('كل المواد الختامية موجودة في الجدول', 'warn'); }
       const d = new Date(d0 + 'T12:00:00'); let n = 0;
       subs.forEach(sb => { while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); const x = { id: uid(), d: d.toISOString().slice(0, 10), from: '', to: '', subj_id: sb.id, subj: sb.name, gk: gks.slice(), grades: gks.length ? (gl.find(g => g.k === gk) || {}).name : '', note: '', paper: '' };
-        if (per !== '0') { const P = periodsOf(c, x); const a = per === 'all' ? P[0] : P[+per - 1], z = per === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = per; } }
+        if (per !== '0') { st.perOn = true; const P = periodsOf(c, x); const a = per === 'all' ? P[0] : P[+per - 1], z = per === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = per; } }
         L.push(x); n++; d.setDate(d.getDate() + 1); });
       c.dirty(); m.close(); redraw(); A.toast(`أُنشئ ${AR(n)} يوماً من المواد الختامية`, 'ok');
     };
   }
 
   // ---------- جدول الاختبارات ----------
+  if (!window.__exGpClose) { window.__exGpClose = 1;
+    document.addEventListener('click', e => { document.querySelectorAll('.ex-gp[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ex-gp[open]').forEach(d => { d.open = false; }); });
+    document.addEventListener('scroll', e => { document.querySelectorAll('.ex-gp[open]').forEach(d => { if (d.contains(e.target)) return; if (d.__pos) d.__pos(); else d.open = false; }); }, true);
+    window.addEventListener('resize', () => document.querySelectorAll('.ex-gp[open]').forEach(d => d.__pos && d.__pos()));
+    window.addEventListener('resize', () => document.querySelectorAll('.ex-gp[open]').forEach(d => { d.open = false; })); }
   function sched(box, c) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c), subs = (S.subjects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
     st.fm = st.fm || []; let showFm = !!c.E().showFm; let papers = c.E().papers;
@@ -100,24 +108,35 @@
         <div class="small muted" style="margin-top:6px">دون تحديد = كل الصفوف</div></div></details>`; };
     function draw() {
       const stg = stagesOf(gl), fmN = st.fm.length + Object.values(st.fmg || {}).reduce((a, l) => a + l.length, 0), sc = c.E().fmScope || '', own = sc ? ((st.fmg || {})[sc] || []) : st.fm;
-      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول الاختبارات النهائية</b><span class="small muted">يظهر في رابط أولياء الأمور وبطاقات الطلاب والكشوف. مواد التقويم التكويني لا تدخل الجدول.</span><div class="grow"></div><button class="btn ghost sm" id="hAdd" ${dis}>+ يوم/مادة</button><button class="btn ghost sm" id="hSort" ${dis}>ترتيب بالتاريخ</button></div>
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول</b><input class="in" id="exName" list="exNames" value="${esc(st.exName || '')}" placeholder="الاختبارات النهائية" aria-label="مسمى الاختبار" style="max-width:240px;min-height:38px;font-weight:800"><datalist id="exNames"><option value="الاختبارات النهائية"><option value="اختبارات منتصف الفصل"><option value="اختبارات الفترة الأولى"><option value="اختبارات الفترة الثانية"><option value="الاختبارات القصيرة"><option value="اختبارات التعويض"><option value="الاختبارات التجريبية"></datalist><span class="small muted">يظهر في رابط أولياء الأمور وبطاقات الطلاب والكشوف. مواد التقويم التكويني لا تدخل الجدول.</span><div class="grow"></div><label class="chk small"><input type="checkbox" id="perShow" ${perOn(c) ? 'checked' : ''}> ربط الأوقات بحصص الجدول الدراسي</label><label class="chk small"><input type="checkbox" id="enShow" ${st.enOn ? 'checked' : ''}> مسمى مستقل لكل يوم</label><button class="btn ghost sm" id="hAdd" ${dis}>+ يوم/مادة</button><button class="btn ghost sm" id="hSort" ${dis}>ترتيب بالتاريخ</button></div>
         <details class="ex-fm" ${fmN ? '' : ''}><summary>مواد التقويم التكويني (${AR(fmN)}) — لا تدخل جدول الاختبارات</summary>
           <p class="small muted" style="margin:6px 0 0">علّم المواد التي تُقوَّم تكوينياً فتُخفى من قائمة مواد الاختبار، وتبقى محفوظة هنا لتُظهرها متى احتجت (مثلاً لإدراج مادة استثنائية بعد اعتماد الجدول).</p>
           <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><label class="small" for="fmScope"><b>تحديد المواد لـ</b></label><select class="in" id="fmScope" style="max-width:220px;min-height:36px"><option value="">كل الصفوف</option>${gl.map(g => `<option value="${esc(g.k)}" ${sc === g.k ? 'selected' : ''}>${esc(g.name)} فقط</option>`).join('')}</select><span class="small muted">${sc ? 'المواد المعلَّمة هنا تكوينية لهذا الصف فقط (المعلَّمة لكل الصفوف تظهر مقفلة).' : 'المعلَّمة تكوينية في كل الصفوف.'}</span><div class="grow"></div><button class="btn sm" id="gen">⚡ إنشاء الجدول من المواد الختامية</button></div>
           <div class="ex-chips">${subs.map(s => { const g = sc && st.fm.includes(s.id); return `<label class="ex-chip fm"><input type="checkbox" data-fm="${s.id}" ${own.includes(s.id) || g ? 'checked' : ''} ${g ? 'disabled' : ''}> ${esc(s.name)}</label>`; }).join('') || '<span class="small muted">لا توجد مواد مسجلة.</span>'}</div>
           <label class="chk small" style="margin-top:8px"><input type="checkbox" id="fmShow" ${showFm ? 'checked' : ''}> إظهار المواد التكوينية في قائمة المادة</label></details>
-        <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
+        <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th>${st.enOn ? '<th>مسمى الاختبار</th>' : ''}<th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
           <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ" ${dis}></td><td class="small">${esc(c.dayOf(x.d))}</td>
-          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"')}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOn(c) ? perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"') : ''}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          ${st.enOn ? `<td><input class="in" data-i="${i}" data-k="en" list="exNames" value="${esc(x.en || '')}" placeholder="${esc(exName(c))}" aria-label="مسمى الاختبار" style="min-width:140px" ${dis}></td>` : ''}
           <td><select class="in" data-i="${i}" data-sub aria-label="المادة" ${dis}>${subjOpts(x)}</select>${!x.subj_id && x.subj ? `<input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj)}" aria-label="اسم المادة" style="margin-top:4px" ${dis}>` : ''}</td>
           <td>${gp(x, i)}</td>
           <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
           <td><select class="in" data-i="${i}" data-paper aria-label="اختبار ورقي" ${dis} style="max-width:170px" ${papers ? '' : 'data-lazy'}><option value="">— بلا ربط —</option>${(papers || []).map(p => `<option value="${p.id}" ${p.id === x.paper ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}${x.paper && !(papers || []).some(p => p.id === x.paper) ? `<option value="${x.paper}" selected>مرتبط</option>` : ''}</select></td>
-          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-mk="${i}" aria-label="إنشاء اختبار ورقي لهذا اليوم" title="إنشاء اختبار ورقي بورقة تظليل" ${dis}>📝</button><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
+          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-mk="${i}" aria-label="إنشاء اختبار ورقي لهذا اليوم" title="إنشاء اختبار ورقي بورقة تظليل" ${dis}>📝</button><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="10">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><b class="small">الطباعة:</b>
           <select class="in" id="hSt" aria-label="المرحلة" style="max-width:200px"><option value="">كل المراحل</option>${stg.map(s => `<option>${esc(s)}</option>`).join('')}</select>
           <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
       const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
+      const nmI = $('#exName', box); if (nmI) nmI.oninput = () => { st.exName = nmI.value; c.dirty(); };
+      const psw = $('#perShow', box); if (psw) psw.onchange = () => { st.perOn = psw.checked; c.dirty(); draw(); };
+      const esw = $('#enShow', box); if (esw) esw.onchange = () => { st.enOn = esw.checked; c.dirty(); draw(); };
+      // قائمة الصفوف: تُعرض فوق كل شيء بموضع ثابت فلا يقصّها إطار الجدول الصغير
+      $$('.ex-gp', box).forEach(d => d.addEventListener('toggle', () => { const p = d.querySelector('.pop'); if (!d.open || !p) return; $$('.ex-gp[open]', box).forEach(o => { if (o !== d) o.open = false; });
+        d.__pos = () => { const r = d.querySelector('summary').getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = Math.min(340, vw - 16);
+        Object.assign(p.style, { position: 'fixed', width: w + 'px', minWidth: '0', maxHeight: Math.max(200, Math.min(440, vh - 24)) + 'px', insetInlineStart: 'auto', insetInlineEnd: 'auto', zIndex: '2000' });
+        const left = Math.min(Math.max(8, r.right - w), vw - w - 8); let top = r.bottom + 4; const h = p.offsetHeight;
+        if (top + h > vh - 8) top = r.top - 4 - h >= 8 ? r.top - 4 - h : Math.max(8, vh - 8 - h);
+        p.style.left = left + 'px'; p.style.top = top + 'px'; }; d.__pos(); }));
       $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
       $$('[data-mk]', box).forEach(b => b.onclick = () => A.run(b, async () => {
         const x = L[+b.dataset.mk]; if (!x.subj_id) throw new Error('اختر المادة أولاً');
@@ -139,8 +158,8 @@
       $$('[data-del]', box).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا اليوم من الجدول؟ (توزيع الملاحظين المرتبط به يُحذف أيضاً)', 'حذف', true))) return; const x = L[+b.dataset.del]; const o = st.obs; if (o) { Object.keys(o.assign || {}).forEach(k => { if (k.startsWith(x.id + '|')) delete o.assign[k]; }); if (o.reserve) delete o.reserve[x.id]; } L.splice(+b.dataset.del, 1); c.dirty(); draw(); });
       $('#hAdd', box).onclick = () => { const last = L[L.length - 1] || {}; L.push({ id: uid(), d: '', from: last.from || '07:30', to: last.to || '09:00', subj_id: '', subj: '', gk: (last.gk || []).slice(), grades: last.grades || '', note: '', paper: '' }); c.dirty(); draw(); };
       $('#hSort', box).onclick = () => { L.sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))); c.dirty(); draw(); };
-      $('#hPr', box).onclick = () => A.printDoc(c.E().row.title, 'جدول الاختبارات' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), schedHtml(c, { stage: $('#hSt', box).value }));
-      $('#hMx', box).onclick = () => A.printDoc(c.E().row.title, 'جدول الاختبارات المجمّع' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), matrixHtml(c, { stage: $('#hSt', box).value }), true);
+      $('#hPr', box).onclick = () => A.printDoc(c.E().row.title, 'جدول ' + exName(c) + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), schedHtml(c, { stage: $('#hSt', box).value }));
+      $('#hMx', box).onclick = () => A.printDoc(c.E().row.title, 'جدول ' + exName(c) + ' المجمّع' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), matrixHtml(c, { stage: $('#hSt', box).value }), true);
     }
     draw();
   }
@@ -148,7 +167,8 @@
   function schedHtml(c, o) {
     o = o || {}; const gl = gradeList(c), s = validSess(c).filter(x => inStage(x, o.stage, gl));
     if (!s.length) return '<p>لم يُدخل جدول الاختبارات بعد.</p>';
-    return `<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الصفوف</th><th>الوقت</th><th>ملاحظة</th></tr>${s.map((x, i) => `<tr><td>${AR(i + 1)}</td><td>${esc(c.dayOf(x.d))}</td><td>${esc(c.fmtD(x.d))}</td><td><b>${esc(rowSubjName(x))}</b></td><td>${esc(gradesText(c, x) || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
+    const en = s.some(x => x.en);
+    return `<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th>${en ? '<th>الاختبار</th>' : ''}<th>المادة</th><th>الصفوف</th><th>الوقت</th><th>ملاحظة</th></tr>${s.map((x, i) => `<tr><td>${AR(i + 1)}</td><td>${esc(c.dayOf(x.d))}</td><td>${esc(c.fmtD(x.d))}</td>${en ? `<td>${esc(x.en || exName(c))}</td>` : ''}<td><b>${esc(rowSubjName(x))}</b></td><td>${esc(gradesText(c, x) || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
   }
   function matrixHtml(c, o) {
     o = o || {}; const gl = gradeList(c).filter(g => !o.stage || g.stage === o.stage), s = validSess(c).filter(x => inStage(x, o.stage, gradeList(c)));

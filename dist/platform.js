@@ -9243,7 +9243,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 /* منصة دينا — محرك كروكي اللجان ثلاثي الأبعاد (مشترك: المنصة + lijan.html)
    window.DinaLijan:
    - map(rooms, opts)  → SVG متساوي القياس للمباني والأدوار واللجان (الباب على واجهة الممر يميناً أو يساراً)
-   - room(room, opts)  → SVG متساوي القياس للجنة من الداخل: السبورة، الباب، المقاعد مرقّمة، وتمييز مقعد طالب
+   - room(room, opts)  → SVG متساوي القياس للجنة من الداخل بهيئة الفصل الحقيقي (جدران بيضاء، بلاط بيج، سبورة منزلقة وشاشة، نوافذ بزجاج مصنفر، باب أزرق، مكتب المعلم، طاولات وكراسي)، المقاعد مرقّمة وملوّنة بالصف الدراسي
    - seats(room)       → مواقع المقاعد بترتيب الترقيم [{r,c,x,y}]
    - top(rooms, opts)  → مخطط علوي ثنائي الأبعاد للدور (للتحرير بالسحب)
    تعريف الغرفة: {name, w, d, x, y, f (الدور), b (المبنى), door 'r'|'l' (اللجنة يمين الداخل أو يساره),
@@ -9312,46 +9312,75 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
   // ============ الغرفة من الداخل ============
   function room(rm, o) {
-    o = o || {}; const g = geom(rm), r = g.r, col = r.color || '#005499', s = o.scale || 34;
-    const P0 = proj(s, 0, 0), raw = [[0, 0, 0], [g.L, 0, 0], [g.L, g.D, 0], [0, g.D, 0], [0, 0, 2.6], [g.L, 0, 2.6], [0, g.D, 2.6], [g.doorX + 0.6, g.D + 3.2, 0], [g.doorX - 1.6, g.D + 3.2, 0], [g.doorX + 2.6, g.D + 3.2, 0]].map(p => P0(...p)), bb = bounds(raw);
-    const pad = 26, W = Math.ceil(bb[2] - bb[0] + pad * 2), H = Math.ceil(bb[3] - bb[1] + pad * 2 + 34), P = proj(s, pad - bb[0], pad - bb[1] + 4);
-    const SEATS = seats(r), OFF = new Set((o.off || r.off || []).map(String)), labels = o.labels || [], hl = o.highlight == null ? -1 : +o.highlight, used = o.count == null ? SEATS.length : +o.count;
+    o = o || {}; const g = geom(rm), r = g.r, acc = r.color || '#005499', s = o.scale || 34, fine = s >= 20;
+    const P0 = proj(s, 0, 0), raw = [[0, 0, 0], [g.L, 0, 0], [g.L, g.D, 0], [0, g.D, 0], [0, 0, 2.6], [g.L, 0, 2.6], [0, g.D, 2.6], [g.doorX + 0.6, g.D + 3.2, 0], [g.doorX - 1.6, g.D + 3.2, 0], [g.doorX + 2.6, g.D + 3.2, 0], [g.doorX, g.D + 1.2, 2.1]].map(p => P0(...p)), bb = bounds(raw);
+    const pad = 26, W = Math.ceil(bb[2] - bb[0] + pad * 2), H0 = Math.ceil(bb[3] - bb[1] + pad * 2 + 34), P = proj(s, pad - bb[0], pad - bb[1] + 4);
+    // مفتاح الألوان (اختياري): o.legend = [{c لون, t اسم, n العدد, m الإجمالي}] و o.colors[k] = لون مقعد
+    const LG = Array.isArray(o.legend) ? o.legend.filter(z => z && z.t != null && z.c) : [], COLS = Array.isArray(o.colors) ? o.colors : null;
+    const lgTxt = z => String(z.t) + ': ' + AR(z.n) + (z.m != null && +z.m !== +z.n ? ' (الإجمالي ' + AR(z.m) + ')' : '');
+    const lgW = LG.length ? Math.max(...LG.map(z => lgTxt(z).length)) * 7.2 + 34 : 0, lgPer = LG.length ? Math.max(1, Math.floor((W - 12) / lgW)) : 1, lgRows = LG.length ? Math.ceil(LG.length / lgPer) : 0, lgFs = LG.length ? Math.min(12.5, 12.5 * (W - 12) / Math.max(lgW, 1)) : 12.5, H = H0 + (lgRows ? lgRows * 22 + 6 : 0);
+    const SEATS = seats(r), OFF = new Set((o.off || r.off || []).map(String)), labels = o.labels || [], hl = o.highlight == null ? -1 : +o.highlight, used = o.count == null ? SEATS.length : +o.count, id = o.id || '';
+    const WALL = '#F3F1EB', WALL2 = '#E4E1D9', BASE = '#CFC9BB', quad = (a, f, st, sw) => `<polygon points="${pts(a)}" fill="${f}" stroke="${st || 'none'}" stroke-width="${sw || 1}" stroke-linejoin="round"/>`;
+    const bar = (x, y, z, w, d, h, col) => box(P, x, y, z, w, d, h, col, { sw: 0.5, stroke: shade(col, -0.5) });
     const g2 = [];
-    g2.push(`<defs><linearGradient id="lj-fl${o.id || ''}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset="1" stop-color="#E2EAF4"/></linearGradient></defs>`);
-    // الأرضية
-    g2.push(`<polygon points="${pts([P(0, 0, 0), P(g.L, 0, 0), P(g.L, g.D, 0), P(0, g.D, 0)])}" fill="url(#lj-fl${o.id || ''})" stroke="#9FB6D2" stroke-width="1.2"/>`);
-    for (let x = 1; x < g.L; x += 1) g2.push(`<line x1="${P(x, 0, 0)[0]}" y1="${P(x, 0, 0)[1]}" x2="${P(x, g.D, 0)[0]}" y2="${P(x, g.D, 0)[1]}" stroke="#D8E2EF" stroke-width=".6"/>`);
-    // الجداران البعيدان (y=0 و x=0)
-    g2.push(`<polygon points="${pts([P(0, 0, 0), P(g.L, 0, 0), P(g.L, 0, 2.6), P(0, 0, 2.6)])}" fill="${shade(col, 0.82)}" stroke="#9FB6D2"/>`);
-    g2.push(`<polygon points="${pts([P(0, 0, 0), P(0, g.D, 0), P(0, g.D, 2.6), P(0, 0, 2.6)])}" fill="${shade(col, 0.74)}" stroke="#9FB6D2"/>`);
-    // نوافذ على الجدار البعيد
-    for (let x = 1.6; x < g.L - 1; x += 2.6) g2.push(`<polygon points="${pts([P(x, 0, 1.1), P(x + 1.5, 0, 1.1), P(x + 1.5, 0, 2.1), P(x, 0, 2.1)])}" fill="#CFE9F7" stroke="#84B7E3"/>`);
-    // السبورة
-    if (g.boardAtStart) g2.push(`<polygon points="${pts([P(0, g.D * 0.18, 0.95), P(0, g.D * 0.82, 0.95), P(0, g.D * 0.82, 2.05), P(0, g.D * 0.18, 2.05)])}" fill="#1E3A2F" stroke="#0E2219" stroke-width="2"/>`
-      + (() => { const c = P(0, g.D / 2, 1.5); return `<text x="${c[0]}" y="${c[1]}" fill="#fff" font-size="${s * 0.36}" font-family="${FONT}" font-weight="700" text-anchor="middle" dominant-baseline="middle">السبورة</text>`; })());
-    else { const a = P(g.L, g.D * 0.18, 0.02), b = P(g.L, g.D * 0.82, 0.02), c = P(g.L, g.D / 2, 0); g2.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#1E3A2F" stroke-width="7" stroke-linecap="round"/><text x="${c[0] + 8}" y="${c[1] + 16}" fill="#1E3A2F" font-size="${s * 0.34}" font-family="${FONT}" font-weight="700">السبورة</text>`); }
-    // طاولة الملاحظ قرب السبورة
-    const tx = g.boardAtStart ? 0.55 : g.L - 1.55; g2.push(box(P, tx, g.D * 0.36, 0, 1, g.D * 0.28, 0.75, '#8B6B4A'));
-    // المقاعد (ترتيب الرسم: الأبعد أولاً)
-    const order = SEATS.map((p, k) => ({ p, k })).sort((a, b) => (a.p.x + a.p.y) - (b.p.x + b.p.y));
-    order.forEach(({ p, k }) => {
-      const on = k === hl, dead = OFF.has(p.r + '-' + p.c), empty = dead || (o.occ ? !o.occ[k] : k >= used), c0 = on ? '#C9A44C' : dead ? '#EBCFCB' : empty ? '#C9D5E4' : col;
-      g2.push(`<g class="lj-seat${on ? ' lj-on' : ''}" data-k="${k}">` + box(P, p.x, p.y, 0, 0.9, 0.85, 0.62, c0, { sw: on ? 2 : 1 }));
-      const t = P(p.x + 0.45, p.y + 0.42, 0.62), lab = dead ? '✕' : labels[k] != null ? labels[k] : (empty ? '' : AR(k + 1));
-      if (lab !== '') g2.push(`<text x="${t[0]}" y="${t[1] + 1}" font-size="${s * (String(lab).length > 3 ? 0.27 : 0.34)}" font-weight="800" fill="${on ? '#3B2A00' : dead ? '#9A3B30' : '#fff'}" text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" paint-order="stroke" stroke="${on ? '#F6E7B8' : dead ? '#fff' : shade(c0, -0.35)}" stroke-width="2">${esc(lab)}</text>`);
-      if (on) { const top = P(p.x + 0.45, p.y + 0.42, 1.7); g2.push(`<g class="lj-pin"><path d="M${top[0]} ${top[1] + 18} l-9 -14 a11 11 0 1 1 18 0z" fill="#E0675A" stroke="#fff" stroke-width="2"/><circle cx="${top[0]}" cy="${top[1] - 3}" r="4" fill="#fff"/></g>`); }
-      g2.push('</g>');
+    g2.push(`<defs><linearGradient id="lj-fl${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1ECE1"/><stop offset="1" stop-color="#E0D9C9"/></linearGradient></defs>`);
+    // الأرضية: بلاط بيج كبير
+    g2.push(quad([P(0, 0, 0), P(g.L, 0, 0), P(g.L, g.D, 0), P(0, g.D, 0)], `url(#lj-fl${id})`, '#B9B2A2', 1.2));
+    for (let x = 1; x < g.L; x += 1) g2.push(`<line x1="${P(x, 0, 0)[0].toFixed(1)}" y1="${P(x, 0, 0)[1].toFixed(1)}" x2="${P(x, g.D, 0)[0].toFixed(1)}" y2="${P(x, g.D, 0)[1].toFixed(1)}" stroke="#D3CBBA" stroke-width=".6"/>`);
+    for (let y = 1; y < g.D; y += 1) g2.push(`<line x1="${P(0, y, 0)[0].toFixed(1)}" y1="${P(0, y, 0)[1].toFixed(1)}" x2="${P(g.L, y, 0)[0].toFixed(1)}" y2="${P(g.L, y, 0)[1].toFixed(1)}" stroke="#D3CBBA" stroke-width=".6"/>`);
+    // الجداران البعيدان: طلاء أبيض مائل للدفء + وزرة + شريط بلون اللجنة
+    const wallB = [P(0, 0, 0), P(g.L, 0, 0), P(g.L, 0, 2.6), P(0, 0, 2.6)], wallL = [P(0, 0, 0), P(0, g.D, 0), P(0, g.D, 2.6), P(0, 0, 2.6)];
+    g2.push(quad(wallB, WALL, '#C3C8D0'), quad(wallL, WALL2, '#C3C8D0'));
+    g2.push(quad([P(0, 0, 0), P(g.L, 0, 0), P(g.L, 0, 0.14), P(0, 0, 0.14)], BASE), quad([P(0, 0, 0), P(0, g.D, 0), P(0, g.D, 0.14), P(0, 0, 0.14)], shade(BASE, -0.08)));
+    g2.push(quad([P(0, 0, 2.42), P(g.L, 0, 2.42), P(g.L, 0, 2.6), P(0, 0, 2.6)], acc), quad([P(0, 0, 2.42), P(0, g.D, 2.42), P(0, g.D, 2.6), P(0, 0, 2.6)], shade(acc, -0.12)));
+    // نوافذ بإطار داكن: زجاج علوي شفاف وسفلي مصنفر
+    for (let x = 1.4; x + 2.2 < g.L - 0.4; x += 3.2) {
+      g2.push(quad([P(x, 0, 0.95), P(x + 2.2, 0, 0.95), P(x + 2.2, 0, 2.25), P(x, 0, 2.25)], '#2B2F36'));
+      g2.push(quad([P(x + 0.08, 0, 1.6), P(x + 2.12, 0, 1.6), P(x + 2.12, 0, 2.17), P(x + 0.08, 0, 2.17)], '#CFE6F5'), quad([P(x + 0.08, 0, 1.03), P(x + 2.12, 0, 1.03), P(x + 2.12, 0, 1.57), P(x + 0.08, 0, 1.57)], '#F5F7FA'));
+      g2.push(quad([P(x + 1.07, 0, 1.03), P(x + 1.13, 0, 1.03), P(x + 1.13, 0, 2.17), P(x + 1.07, 0, 2.17)], '#2B2F36'));
+    }
+    // السبورة المنزلقة البيضاء مع الشاشة التفاعلية في الوسط
+    if (g.boardAtStart) {
+      const y0 = g.D * 0.1, y1 = g.D * 0.9, yy = k => y0 + (y1 - y0) * k, z0 = 0.85, z1 = 2.15, face = (a, b, f, st) => quad([P(0, yy(a), z0), P(0, yy(b), z0), P(0, yy(b), z1), P(0, yy(a), z1)], f, st, 0.8);
+      g2.push(quad([P(0, y0 - 0.06, z0 - 0.06), P(0, y1 + 0.06, z0 - 0.06), P(0, y1 + 0.06, z1 + 0.06), P(0, y0 - 0.06, z1 + 0.06)], '#FFFFFF', '#BFC5CE', 1));
+      g2.push(face(0.02, 0.34, '#FCFCFE', '#D5DAE1'), face(0.66, 0.98, '#FCFCFE', '#D5DAE1'), face(0.355, 0.645, '#1F252B', '#0E1216'));
+      g2.push(quad([P(0, yy(0.02), z0 - 0.03), P(0, yy(0.98), z0 - 0.03), P(0, yy(0.98), z0 + 0.02), P(0, yy(0.02), z0 + 0.02)], '#C9CED6'));
+      const c = P(0, yy(0.5), 1.5); g2.push(`<text x="${c[0].toFixed(1)}" y="${c[1].toFixed(1)}" fill="#E6EEF5" font-size="${(s * 0.34).toFixed(1)}" font-family="${FONT}" font-weight="700" text-anchor="middle" dominant-baseline="middle">السبورة</text>`);
+    } else { const a = P(g.L, g.D * 0.1, 0.02), b = P(g.L, g.D * 0.9, 0.02), c = P(g.L, g.D / 2, 0); g2.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5A6470" stroke-width="7" stroke-linecap="round"/><text x="${c[0] + 8}" y="${c[1] + 16}" fill="#3A444F" font-size="${s * 0.34}" font-family="${FONT}" font-weight="700">السبورة</text>`); }
+    // عناصر مرتّبة من الأبعد للأقرب: مكتب المعلم وكرسيه وسلة المهملات والمقاعد
+    const items = [], TXY = 0.35, bs = g.boardAtStart;
+    { const dx = bs ? 0.3 : g.L - 1.1, cx = bs ? 1.15 : g.L - 1.6;
+      items.push({ k: dx + 0.4 + TXY + 0.65, f: () => bar(dx, TXY + 0.05, 0, 0.06, 0.06, 0.7, '#4A3426') + bar(dx + 0.74, TXY + 0.05, 0, 0.06, 0.06, 0.7, '#4A3426') + bar(dx + 0.74, TXY + 1.19, 0, 0.06, 0.06, 0.7, '#4A3426') + bar(dx, TXY + 1.19, 0, 0.06, 0.06, 0.7, '#4A3426') + box(P, dx, TXY, 0.7, 0.8, 1.3, 0.08, '#6A4A36', { top: '#7B5841', sw: 0.8 }) });
+      items.push({ k: cx + 0.22 + TXY + 0.8, f: () => bar(cx + 0.1, TXY + 0.5, 0, 0.06, 0.4, 0.3, '#9AA0A8') + box(P, cx, TXY + 0.35, 0.3, 0.45, 0.7, 0.08, '#2A2E34', { sw: 0.6 }) + box(P, bs ? cx + 0.39 : cx, TXY + 0.35, 0.38, 0.06, 0.7, 0.55, '#2A2E34', { sw: 0.6 }) });
+      items.push({ k: (bs ? 0.35 : g.L - 0.75) + 0.2 + g.D - 1.2, f: () => box(P, bs ? 0.35 : g.L - 0.75, g.D - 1.2, 0, 0.4, 0.4, 0.5, '#4DB27A', { sw: 0.6 }) }); }
+    SEATS.forEach((p, k) => {
+      items.push({ k: p.x + p.y + 0.5, f: () => {
+        const on = k === hl, dead = OFF.has(p.r + '-' + p.c), empty = dead || (o.occ ? !o.occ[k] : k >= used), top = on ? '#E2B73F' : dead ? '#EBCFCB' : empty ? '#C3CFDD' : (COLS && COLS[k]) || '#4F86B8';
+        const dxn = 0.62, ddy = 0.92, dxp = bs ? p.x : p.x + 0.38, cxp = bs ? p.x + 0.66 : p.x, py = p.y;
+        let h = `<g class="lj-seat${on ? ' lj-on' : ''}" data-k="${k}">`;
+        const chair = () => { let c = ''; if (fine) c += bar(cxp, py + 0.2, 0, 0.34, 0.05, 0.28, '#A3A9B1') + bar(cxp, py + 0.67, 0, 0.34, 0.05, 0.28, '#A3A9B1'); return c + box(P, cxp, py + 0.17, 0.28, 0.34, 0.58, 0.06, '#5B636D', { sw: 0.6 }) + box(P, bs ? cxp + 0.28 : cxp, py + 0.17, 0.34, 0.06, 0.58, 0.46, '#4A525C', { sw: 0.6 }); };
+        const desk = () => { let c = ''; if (fine) c += bar(dxp + 0.04, py + 0.03, 0, 0.54, 0.05, 0.56, '#B7BCC4') + bar(dxp + 0.04, py + 0.84, 0, 0.54, 0.05, 0.56, '#B7BCC4') + box(P, dxp + 0.05, py + 0.1, 0.34, 0.52, 0.72, 0.14, '#8E98A6', { sw: 0.5, left: '#7F8997', right: '#6E7885', top: '#9AA4B1' }); return c + box(P, dxp, py, 0.56, dxn, ddy, 0.08, top, { top, left: shade(top, -0.2), right: shade(top, -0.34), sw: on ? 1.8 : 0.9 }); };
+        h += bs ? desk() + chair() : chair() + desk();
+        const t = P(dxp + dxn / 2, py + ddy / 2, 0.64), lab = dead ? '✕' : labels[k] != null ? labels[k] : (empty ? '' : AR(k + 1));
+        if (lab !== '') h += `<text x="${t[0].toFixed(1)}" y="${(t[1] + 1).toFixed(1)}" font-size="${(s * (String(lab).length > 3 ? 0.27 : 0.34)).toFixed(1)}" font-weight="800" fill="${on ? '#3B2A00' : dead ? '#9A3B30' : '#fff'}" text-anchor="middle" dominant-baseline="middle" font-family="${FONT}" paint-order="stroke" stroke="${on ? '#F6E7B8' : dead ? '#fff' : shade(top, -0.4)}" stroke-width="2">${esc(lab)}</text>`;
+        if (on) { const tp = P(dxp + dxn / 2, py + ddy / 2, 1.7); h += `<g class="lj-pin"><path d="M${tp[0]} ${tp[1] + 18} l-9 -14 a11 11 0 1 1 18 0z" fill="#E0675A" stroke="#fff" stroke-width="2"/><circle cx="${tp[0]}" cy="${tp[1] - 3}" r="4" fill="#fff"/></g>`; }
+        return h + '</g>'; } });
     });
-    // جدار الممر (منخفض شفاف) مع فتحة الباب
+    items.sort((a, b) => a.k - b.k).forEach(it => g2.push(it.f()));
+    // مفتاح ألوان الصفوف الدراسية مع أعدادها (يظهر في الصورة نفسها فيدخل الطباعة والتصدير)
+    if (lgRows) { const rowW = Math.min(LG.length, lgPer) * lgW, x0 = Math.max(6, (W - rowW) / 2), y0 = H0 - 40; LG.forEach((z, i) => { const cx = x0 + (i % lgPer) * lgW, cy = y0 + Math.floor(i / lgPer) * 22; g2.push(`<g class="lj-lg"><rect x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" width="15" height="15" rx="4" fill="${esc(z.c)}" stroke="${shade(z.c, -0.4)}"/><text x="${(cx + 21).toFixed(1)}" y="${(cy + 8).toFixed(1)}" font-size="${lgFs.toFixed(1)}" font-weight="700" fill="#082B5A" dominant-baseline="middle" font-family="${FONT}">${esc(lgTxt(z))}</text></g>`); }); }
+    // جدار الممر المنخفض مع فتحة الباب
     const d0 = g.doorX, d1 = g.doorX + 1.2;
-    const low = (x0, x1) => `<polygon points="${pts([P(x0, g.D, 0), P(x1, g.D, 0), P(x1, g.D, 0.45), P(x0, g.D, 0.45)])}" fill="${shade(col, 0.6)}" fill-opacity=".85" stroke="#7F9CC0"/>`;
+    const low = (x0, x1) => quad([P(x0, g.D, 0), P(x1, g.D, 0), P(x1, g.D, 0.45), P(x0, g.D, 0.45)], WALL, '#B8BFC9', 1);
     if (d0 > 0.01) g2.push(low(0, d0)); g2.push(low(d1, g.L));
-    g2.push(`<polygon points="${pts([P(g.L, 0, 0), P(g.L, g.D, 0), P(g.L, g.D, 0.45), P(g.L, 0, 0.45)])}" fill="${shade(col, 0.5)}" fill-opacity=".8" stroke="#7F9CC0"/>`);
-    // الباب: فتحة + ضلفة مفتوحة + سهم الدخول
-    const dA = P(d0, g.D, 0), dB = P(d1, g.D, 0), dC = P(d0, g.D + 0.95, 0);
-    g2.push(`<path d="M${dA[0]} ${dA[1]} L${dC[0]} ${dC[1]}" stroke="#2E8B57" stroke-width="4" stroke-linecap="round"/><path d="M${dB[0]} ${dB[1]} Q${(dB[0] + dC[0]) / 2 + 6} ${(dB[1] + dC[1]) / 2 + 10} ${dC[0]} ${dC[1]}" fill="none" stroke="#2E8B57" stroke-width="1.5" stroke-dasharray="4 3"/>`);
-    const e1 = P(d0 + 0.6, g.D + 2.2, 0), e2 = P(d0 + 0.6, g.D + 0.25, 0);
-    g2.push(`<defs><marker id="lj-ar${o.id || ''}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E8B57"/></marker></defs><line x1="${e1[0]}" y1="${e1[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#2E8B57" stroke-width="3.5" marker-end="url(#lj-ar${o.id || ''})"/><text x="${e1[0]}" y="${e1[1] + 16}" font-size="${s * 0.36}" font-weight="800" fill="#2E8B57" text-anchor="middle" font-family="${FONT}">الباب — الدخول</text>`);
+    g2.push(quad([P(g.L, 0, 0), P(g.L, g.D, 0), P(g.L, g.D, 0.45), P(g.L, 0, 0.45)], WALL2, '#B8BFC9', 1));
+    // الباب الأزرق بزجاج طولي ومقبض، مفتوح نحو الممر
+    const DB = '#2F6CA6';
+    g2.push(bar(d0 - 0.08, g.D - 0.05, 0, 0.08, 0.1, 2.05, DB) + bar(d1, g.D - 0.05, 0, 0.08, 0.1, 2.05, DB));
+    g2.push(quad([P(d0, g.D, 0), P(d0, g.D + 1.15, 0), P(d0, g.D + 1.15, 2.0), P(d0, g.D, 2.0)], DB, '#1E4670', 1.2), quad([P(d0, g.D + 0.5, 0.95), P(d0, g.D + 0.68, 0.95), P(d0, g.D + 0.68, 1.75), P(d0, g.D + 0.5, 1.75)], '#D9ECF8', '#1E4670', 0.8));
+    { const hd = P(d0, g.D + 1.02, 1.0); g2.push(`<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="2.2" fill="#D8DDE3" stroke="#6B7480" stroke-width=".6"/>`); }
+    const e1 = P(d0 + 0.6, g.D + 2.4, 0), e2 = P(d0 + 0.6, g.D + 0.3, 0);
+    g2.push(`<defs><marker id="lj-ar${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E8B57"/></marker></defs><line x1="${e1[0]}" y1="${e1[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#2E8B57" stroke-width="3.5" marker-end="url(#lj-ar${id})"/><text x="${e1[0]}" y="${e1[1] + 16}" font-size="${s * 0.36}" font-weight="800" fill="#2E8B57" text-anchor="middle" font-family="${FONT}">الباب — الدخول</text>`);
     if (o.title !== false) g2.push(`<text x="${W / 2}" y="${H - 8}" font-size="15" font-weight="800" fill="#082B5A" text-anchor="middle" font-family="${FONT}">${esc(r.name || '')}${o.sub ? ' · ' + esc(o.sub) : ''}</text>`);
     return `<svg class="lj-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="direction:ltr" role="img" aria-label="${esc('مخطط ' + (r.name || 'اللجنة') + (hl >= 0 ? ' — المقعد ' + AR(hl + 1) : ''))}">${g2.join('')}</svg>`;
   }
@@ -9449,7 +9478,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     .ex-gp>summary::-webkit-details-marker{display:none}
     .ex-gp>summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
     .ex-gp[open]>summary{border-color:var(--sky)}
-    .ex-gp .pop{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(8,43,90,.18);padding:10px;min-width:260px;max-height:320px;overflow:auto}
+    .ex-gp .pop{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(8,43,90,.18);padding:10px;min-width:240px;max-height:320px;overflow:auto;overscroll-behavior:contain}
     .ex-gp .pop h5{margin:8px 0 4px;font-size:13px;color:var(--navy)}
     .ex-sess{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0;box-shadow:var(--sh1)}
     .ex-sess h4{margin:0 0 8px;font-size:15px;color:var(--navy);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -9480,7 +9509,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const inStage = (x, stage, gl) => !stage || !(x.gk && x.gk.length) || x.gk.some(k => (gl.find(g => g.k === k) || {}).stage === stage);
   const sessClasses = (c, x) => (c.E().row.class_ids || []).filter(id => !(x.gk && x.gk.length) || x.gk.includes(c.gKey(c.clsOf(id))));
   const sessTitle = (c, x) => `${c.dayOf(x.d)} ${c.fmtD(x.d)} — ${rowSubjName(x)}${x.from ? ' (' + x.from + (x.to ? '–' + x.to : '') + ')' : ''}`;
-  const staffList = () => (S.staff || []).filter(p => p.active !== false).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+  const secStaff = p => !S.sectionId || (S.memberships || []).some(m => m.staff_id === p.id && m.section_id === S.sectionId), staffList = () => (S.staff || []).filter(p => p.active !== false && secStaff(p)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
   const nameOf = id => ((S.staff || []).find(p => p.id === id) || {}).full_name || '';
   const validSess = c => sessList(c).filter(x => x.d && rowSubjName(x));
   const roomsOfSess = (c, x) => { const E = c.E(), set = new Set(sessClasses(c, x)); const out = []; c.R().forEach((r, i) => { if (E.row.seating.some(s => s.room === i && set.has(s.class_id))) out.push(i); }); return out; };
@@ -9488,13 +9517,15 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
   // حصص اليوم من التوقيت المعتمد للقسم (DinaBell.dayPlan) — لأول فصل من الصفوف المختارة
   const periodsOf = (c, x) => { try { const B = window.DinaBell; if (!B || !x.d) return []; const sec = (S.sections || []).find(z => z.id === S.sectionId) || S.section; const cl = sessClasses(c, x)[0]; const pl = B.dayPlan(sec, x.d, [], cl); return (pl.items || []).filter(i => i.k === 'p').map((i, n) => ({ n: n + 1, from: B.hhmm(i.from), to: B.hhmm(i.to) })); } catch (_) { return []; } };
-  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">الحصة (من الجدول)…</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : '<div class="small muted">لا حصص لهذا اليوم</div>'; };
+  const perOpts = (c, x) => { const P = periodsOf(c, x); return P.length ? `<select class="in" data-i="@" data-per aria-label="الحصة حسب الجدول المعتمد" style="max-width:150px;margin-top:4px"><option value="">بلا حصة (وقت حر)</option>${P.map(p => `<option value="${p.n}" ${(x.per || '') == p.n ? 'selected' : ''}>الحصة ${AR(p.n)} (${p.from}–${p.to})</option>`).join('')}${P.length > 1 ? `<option value="all" ${x.per === 'all' ? 'selected' : ''}>كل الحصص (${P[0].from}–${P[P.length - 1].to})</option>` : ''}</select>` : ''; };
+  const exName = c => (c.ST().exName || '').trim() || 'الاختبارات النهائية';
+  const perOn = c => { const st = c.ST(); return st.perOn == null ? sessList(c).some(x => x.per) : !!st.perOn; };
 
   // إنشاء الجدول تلقائياً: صف لكل مادة ختامية (غير تكوينية في أي من الصفوف المختارة)، يوماً بعد يوم، بتوقيت الحصة الأولى المعتمدة
   function genSched(c, redraw) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c);
     const m = A.modal(`<h3>إنشاء جدول الاختبارات</h3><p class="small muted">تُضاف المواد الختامية فقط (تُستثنى التكوينية) التي ليست في الجدول بعد، يوماً لكل مادة وتُتخطى الجمعة والسبت.</p>
-      <div class="grid g2"><div class="field"><label for="gD">أول يوم اختبار</label><input class="in" type="date" id="gD"></div><div class="field"><label for="gP">الحصة</label><select class="in" id="gP"><option value="1">الحصة ١</option><option value="2">الحصة ٢</option><option value="all">كل الحصص</option><option value="0">بلا وقت</option></select></div>
+      <div class="grid g2"><div class="field"><label for="gD">أول يوم اختبار</label><input class="in" type="date" id="gD"></div><div class="field"><label for="gP">الحصة</label><select class="in" id="gP"><option value="0" ${perOn(c) ? '' : 'selected'}>بلا ربط بالحصص (اختبار داخل اليوم الدراسي)</option><option value="1" ${perOn(c) ? 'selected' : ''}>الحصة ١</option><option value="2">الحصة ٢</option><option value="all">كل الحصص</option></select></div>
       <div class="field"><label for="gG">الصفوف</label><select class="in" id="gG"><option value="">كل الصفوف</option>${gl.map(g => `<option value="${esc(g.k)}">${esc(g.name)}</option>`).join('')}</select></div></div>
       <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-end"><button class="btn ghost" id="gNo">إلغاء</button><button class="btn" id="gGo">إنشاء</button></div>`);
     $('#gNo').onclick = () => m.close();
@@ -9504,13 +9535,19 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       if (!subs.length) { m.close(); return A.toast('كل المواد الختامية موجودة في الجدول', 'warn'); }
       const d = new Date(d0 + 'T12:00:00'); let n = 0;
       subs.forEach(sb => { while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); const x = { id: uid(), d: d.toISOString().slice(0, 10), from: '', to: '', subj_id: sb.id, subj: sb.name, gk: gks.slice(), grades: gks.length ? (gl.find(g => g.k === gk) || {}).name : '', note: '', paper: '' };
-        if (per !== '0') { const P = periodsOf(c, x); const a = per === 'all' ? P[0] : P[+per - 1], z = per === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = per; } }
+        if (per !== '0') { st.perOn = true; const P = periodsOf(c, x); const a = per === 'all' ? P[0] : P[+per - 1], z = per === 'all' ? P[P.length - 1] : a; if (a) { x.from = a.from; x.to = z.to; x.per = per; } }
         L.push(x); n++; d.setDate(d.getDate() + 1); });
       c.dirty(); m.close(); redraw(); A.toast(`أُنشئ ${AR(n)} يوماً من المواد الختامية`, 'ok');
     };
   }
 
   // ---------- جدول الاختبارات ----------
+  if (!window.__exGpClose) { window.__exGpClose = 1;
+    document.addEventListener('click', e => { document.querySelectorAll('.ex-gp[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ex-gp[open]').forEach(d => { d.open = false; }); });
+    document.addEventListener('scroll', e => { document.querySelectorAll('.ex-gp[open]').forEach(d => { if (d.contains(e.target)) return; if (d.__pos) d.__pos(); else d.open = false; }); }, true);
+    window.addEventListener('resize', () => document.querySelectorAll('.ex-gp[open]').forEach(d => d.__pos && d.__pos()));
+    window.addEventListener('resize', () => document.querySelectorAll('.ex-gp[open]').forEach(d => { d.open = false; })); }
   function sched(box, c) {
     const st = c.ST(), L = sessList(c), gl = gradeList(c), subs = (S.subjects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
     st.fm = st.fm || []; let showFm = !!c.E().showFm; let papers = c.E().papers;
@@ -9524,24 +9561,35 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div class="small muted" style="margin-top:6px">دون تحديد = كل الصفوف</div></div></details>`; };
     function draw() {
       const stg = stagesOf(gl), fmN = st.fm.length + Object.values(st.fmg || {}).reduce((a, l) => a + l.length, 0), sc = c.E().fmScope || '', own = sc ? ((st.fmg || {})[sc] || []) : st.fm;
-      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول الاختبارات النهائية</b><span class="small muted">يظهر في رابط أولياء الأمور وبطاقات الطلاب والكشوف. مواد التقويم التكويني لا تدخل الجدول.</span><div class="grow"></div><button class="btn ghost sm" id="hAdd" ${dis}>+ يوم/مادة</button><button class="btn ghost sm" id="hSort" ${dis}>ترتيب بالتاريخ</button></div>
+      box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>جدول</b><input class="in" id="exName" list="exNames" value="${esc(st.exName || '')}" placeholder="الاختبارات النهائية" aria-label="مسمى الاختبار" style="max-width:240px;min-height:38px;font-weight:800"><datalist id="exNames"><option value="الاختبارات النهائية"><option value="اختبارات منتصف الفصل"><option value="اختبارات الفترة الأولى"><option value="اختبارات الفترة الثانية"><option value="الاختبارات القصيرة"><option value="اختبارات التعويض"><option value="الاختبارات التجريبية"></datalist><span class="small muted">يظهر في رابط أولياء الأمور وبطاقات الطلاب والكشوف. مواد التقويم التكويني لا تدخل الجدول.</span><div class="grow"></div><label class="chk small"><input type="checkbox" id="perShow" ${perOn(c) ? 'checked' : ''}> ربط الأوقات بحصص الجدول الدراسي</label><label class="chk small"><input type="checkbox" id="enShow" ${st.enOn ? 'checked' : ''}> مسمى مستقل لكل يوم</label><button class="btn ghost sm" id="hAdd" ${dis}>+ يوم/مادة</button><button class="btn ghost sm" id="hSort" ${dis}>ترتيب بالتاريخ</button></div>
         <details class="ex-fm" ${fmN ? '' : ''}><summary>مواد التقويم التكويني (${AR(fmN)}) — لا تدخل جدول الاختبارات</summary>
           <p class="small muted" style="margin:6px 0 0">علّم المواد التي تُقوَّم تكوينياً فتُخفى من قائمة مواد الاختبار، وتبقى محفوظة هنا لتُظهرها متى احتجت (مثلاً لإدراج مادة استثنائية بعد اعتماد الجدول).</p>
           <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><label class="small" for="fmScope"><b>تحديد المواد لـ</b></label><select class="in" id="fmScope" style="max-width:220px;min-height:36px"><option value="">كل الصفوف</option>${gl.map(g => `<option value="${esc(g.k)}" ${sc === g.k ? 'selected' : ''}>${esc(g.name)} فقط</option>`).join('')}</select><span class="small muted">${sc ? 'المواد المعلَّمة هنا تكوينية لهذا الصف فقط (المعلَّمة لكل الصفوف تظهر مقفلة).' : 'المعلَّمة تكوينية في كل الصفوف.'}</span><div class="grow"></div><button class="btn sm" id="gen">⚡ إنشاء الجدول من المواد الختامية</button></div>
           <div class="ex-chips">${subs.map(s => { const g = sc && st.fm.includes(s.id); return `<label class="ex-chip fm"><input type="checkbox" data-fm="${s.id}" ${own.includes(s.id) || g ? 'checked' : ''} ${g ? 'disabled' : ''}> ${esc(s.name)}</label>`; }).join('') || '<span class="small muted">لا توجد مواد مسجلة.</span>'}</div>
           <label class="chk small" style="margin-top:8px"><input type="checkbox" id="fmShow" ${showFm ? 'checked' : ''}> إظهار المواد التكوينية في قائمة المادة</label></details>
-        <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th><th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
+        <div class="scroll"><table class="tbl lj-sched"><thead><tr><th>التاريخ</th><th>اليوم</th><th>من</th><th>إلى</th>${st.enOn ? '<th>مسمى الاختبار</th>' : ''}<th>المادة</th><th>الصفوف</th><th>ملاحظة</th><th>اختبار ورقي (تصحيح آلي)</th><th></th></tr></thead><tbody>${L.map((x, i) => `<tr>
           <td><input class="in" type="date" data-i="${i}" data-k="d" value="${esc(x.d || '')}" aria-label="التاريخ" ${dis}></td><td class="small">${esc(c.dayOf(x.d))}</td>
-          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"')}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          <td><input class="in" type="time" data-i="${i}" data-k="from" value="${esc(x.from || '')}" aria-label="من" style="width:110px" ${dis}>${perOn(c) ? perOpts(c, x).replace('data-i="@"', 'data-i="' + i + '"') : ''}</td><td><input class="in" type="time" data-i="${i}" data-k="to" value="${esc(x.to || '')}" aria-label="إلى" style="width:110px" ${dis}></td>
+          ${st.enOn ? `<td><input class="in" data-i="${i}" data-k="en" list="exNames" value="${esc(x.en || '')}" placeholder="${esc(exName(c))}" aria-label="مسمى الاختبار" style="min-width:140px" ${dis}></td>` : ''}
           <td><select class="in" data-i="${i}" data-sub aria-label="المادة" ${dis}>${subjOpts(x)}</select>${!x.subj_id && x.subj ? `<input class="in" data-i="${i}" data-k="subj" value="${esc(x.subj)}" aria-label="اسم المادة" style="margin-top:4px" ${dis}>` : ''}</td>
           <td>${gp(x, i)}</td>
           <td><input class="in" data-i="${i}" data-k="note" value="${esc(x.note || '')}" aria-label="ملاحظة" ${dis}></td>
           <td><select class="in" data-i="${i}" data-paper aria-label="اختبار ورقي" ${dis} style="max-width:170px" ${papers ? '' : 'data-lazy'}><option value="">— بلا ربط —</option>${(papers || []).map(p => `<option value="${p.id}" ${p.id === x.paper ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}${x.paper && !(papers || []).some(p => p.id === x.paper) ? `<option value="${x.paper}" selected>مرتبط</option>` : ''}</select></td>
-          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-mk="${i}" aria-label="إنشاء اختبار ورقي لهذا اليوم" title="إنشاء اختبار ورقي بورقة تظليل" ${dis}>📝</button><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="9">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
+          <td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-mk="${i}" aria-label="إنشاء اختبار ورقي لهذا اليوم" title="إنشاء اختبار ورقي بورقة تظليل" ${dis}>📝</button><button class="btn ghost sm" data-dup="${i}" aria-label="تكرار" ${dis}>⧉</button><button class="btn bad sm" data-del="${i}" aria-label="حذف" ${dis}>×</button></td></tr>`).join('') || `<tr><td colspan="10">${A.emptyBox('لا يوجد جدول بعد', 'أضف أيام الاختبار ومواده.')}</td></tr>`}</tbody></table></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><b class="small">الطباعة:</b>
           <select class="in" id="hSt" aria-label="المرحلة" style="max-width:200px"><option value="">كل المراحل</option>${stg.map(s => `<option>${esc(s)}</option>`).join('')}</select>
           <button class="btn ghost sm" id="hPr">🖨 جدول الاختبارات</button><button class="btn ghost sm" id="hMx">🖨 جدول مجمّع (صفوف × أيام)</button></div></div>`;
       const sync = x => { x.grades = gradesText(c, x); x.subj = rowSubjName(x); };
+      const nmI = $('#exName', box); if (nmI) nmI.oninput = () => { st.exName = nmI.value; c.dirty(); };
+      const psw = $('#perShow', box); if (psw) psw.onchange = () => { st.perOn = psw.checked; c.dirty(); draw(); };
+      const esw = $('#enShow', box); if (esw) esw.onchange = () => { st.enOn = esw.checked; c.dirty(); draw(); };
+      // قائمة الصفوف: تُعرض فوق كل شيء بموضع ثابت فلا يقصّها إطار الجدول الصغير
+      $$('.ex-gp', box).forEach(d => d.addEventListener('toggle', () => { const p = d.querySelector('.pop'); if (!d.open || !p) return; $$('.ex-gp[open]', box).forEach(o => { if (o !== d) o.open = false; });
+        d.__pos = () => { const r = d.querySelector('summary').getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = Math.min(340, vw - 16);
+        Object.assign(p.style, { position: 'fixed', width: w + 'px', minWidth: '0', maxHeight: Math.max(200, Math.min(440, vh - 24)) + 'px', insetInlineStart: 'auto', insetInlineEnd: 'auto', zIndex: '2000' });
+        const left = Math.min(Math.max(8, r.right - w), vw - w - 8); let top = r.bottom + 4; const h = p.offsetHeight;
+        if (top + h > vh - 8) top = r.top - 4 - h >= 8 ? r.top - 4 - h : Math.max(8, vh - 8 - h);
+        p.style.left = left + 'px'; p.style.top = top + 'px'; }; d.__pos(); }));
       $$('[data-k]', box).forEach(i => i.onchange = () => { const x = L[+i.dataset.i]; x[i.dataset.k] = i.value; if (i.dataset.k === 'subj') x.subj = i.value; c.dirty(); if (i.dataset.k === 'd') draw(); });
       $$('[data-mk]', box).forEach(b => b.onclick = () => A.run(b, async () => {
         const x = L[+b.dataset.mk]; if (!x.subj_id) throw new Error('اختر المادة أولاً');
@@ -9563,8 +9611,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       $$('[data-del]', box).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا اليوم من الجدول؟ (توزيع الملاحظين المرتبط به يُحذف أيضاً)', 'حذف', true))) return; const x = L[+b.dataset.del]; const o = st.obs; if (o) { Object.keys(o.assign || {}).forEach(k => { if (k.startsWith(x.id + '|')) delete o.assign[k]; }); if (o.reserve) delete o.reserve[x.id]; } L.splice(+b.dataset.del, 1); c.dirty(); draw(); });
       $('#hAdd', box).onclick = () => { const last = L[L.length - 1] || {}; L.push({ id: uid(), d: '', from: last.from || '07:30', to: last.to || '09:00', subj_id: '', subj: '', gk: (last.gk || []).slice(), grades: last.grades || '', note: '', paper: '' }); c.dirty(); draw(); };
       $('#hSort', box).onclick = () => { L.sort((a, b) => String(a.d).localeCompare(String(b.d)) || String(a.from).localeCompare(String(b.from))); c.dirty(); draw(); };
-      $('#hPr', box).onclick = () => A.printDoc(c.E().row.title, 'جدول الاختبارات' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), schedHtml(c, { stage: $('#hSt', box).value }));
-      $('#hMx', box).onclick = () => A.printDoc(c.E().row.title, 'جدول الاختبارات المجمّع' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), matrixHtml(c, { stage: $('#hSt', box).value }), true);
+      $('#hPr', box).onclick = () => A.printDoc(c.E().row.title, 'جدول ' + exName(c) + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), schedHtml(c, { stage: $('#hSt', box).value }));
+      $('#hMx', box).onclick = () => A.printDoc(c.E().row.title, 'جدول ' + exName(c) + ' المجمّع' + ($('#hSt', box).value ? ' — ' + $('#hSt', box).value : ''), matrixHtml(c, { stage: $('#hSt', box).value }), true);
     }
     draw();
   }
@@ -9572,7 +9620,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   function schedHtml(c, o) {
     o = o || {}; const gl = gradeList(c), s = validSess(c).filter(x => inStage(x, o.stage, gl));
     if (!s.length) return '<p>لم يُدخل جدول الاختبارات بعد.</p>';
-    return `<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الصفوف</th><th>الوقت</th><th>ملاحظة</th></tr>${s.map((x, i) => `<tr><td>${AR(i + 1)}</td><td>${esc(c.dayOf(x.d))}</td><td>${esc(c.fmtD(x.d))}</td><td><b>${esc(rowSubjName(x))}</b></td><td>${esc(gradesText(c, x) || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
+    const en = s.some(x => x.en);
+    return `<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th>${en ? '<th>الاختبار</th>' : ''}<th>المادة</th><th>الصفوف</th><th>الوقت</th><th>ملاحظة</th></tr>${s.map((x, i) => `<tr><td>${AR(i + 1)}</td><td>${esc(c.dayOf(x.d))}</td><td>${esc(c.fmtD(x.d))}</td>${en ? `<td>${esc(x.en || exName(c))}</td>` : ''}<td><b>${esc(rowSubjName(x))}</b></td><td>${esc(gradesText(c, x) || 'الجميع')}</td><td dir="ltr">${esc([x.from, x.to].filter(Boolean).join(' – '))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>`;
   }
   function matrixHtml(c, o) {
     o = o || {}; const gl = gradeList(c).filter(g => !o.stage || g.stage === o.stage), s = validSess(c).filter(x => inStage(x, o.stage, gradeList(c)));
@@ -9759,6 +9808,20 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   .lj-pr button:hover{border-color:var(--sky)}
   .lj-qr svg{width:150px;height:150px}
   .lj-locked{background:#FFF8E6!important}
+  .lj-sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-inline-end:4px;border:1px solid rgba(0,0,0,.2)}
+  .lj-lg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .lj-lgi{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:13px;line-height:1.5}
+  .lj-lgi i{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.2)}
+  .lj-lgi b{color:var(--navy)}.lj-lgi em{font-style:normal;font-weight:800;color:var(--navy);background:#EEF2F8;border-radius:10px;padding:0 7px}
+  .lj-lgi small{color:var(--muted)}
+  .lj-lgi input[type=color]{width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer;border-radius:6px}
+  .lj-lgi input[type=color]:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+  .lj-lgi.tot{background:#F4F7FB}
+  .lj-strip{display:flex;gap:3px;margin:6px 0 8px}
+  .lj-strip span{flex:1 1 0;min-width:22px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;border:1px solid rgba(0,0,0,.2);text-shadow:0 1px 2px rgba(0,0,0,.45)}
+  .lj-rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;align-items:end;margin:6px 0}
+  .lj-qp{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px dashed var(--sky);border-radius:14px;padding:8px 10px;margin:8px 0;background:#F7FBFE}
+  .lj-qp .small{flex:1 1 100%}
   @media(max-width:560px){.lj-hd .in{max-width:100%}.lj-mx input{width:44px}.lj-kp{grid-template-columns:repeat(3,1fr);gap:6px}.lj-kp div{padding:7px 8px;border-radius:12px}.lj-kp b{font-size:18px}.lj-kp span{font-size:11px}}
   @media(prefers-reduced-motion:no-preference){.lj-pin{animation:ljb 1.2s ease-in-out infinite}@keyframes ljb{50%{transform:translateY(-5px)}}}
   `; document.head.appendChild(s); }
@@ -9797,6 +9860,20 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const quotaOf = k => R().reduce((a, r) => a + (+((r.quota || {})[k]) || 0), 0);
   const dirty = () => { E.dirty = true; const b = document.getElementById('ljSave'); if (b) b.classList.add('pulse'); const d = document.getElementById('ljDirty'); if (d) d.textContent = '● تغييرات غير محفوظة'; };
   const locked = () => ST().status === 'approved';
+
+  // ===== ألوان الصفوف الدراسية + الإجماليات =====
+  const GPAL = ['#005499', '#E0675A', '#2E8B57', '#C9A44C', '#7E62C2', '#D2691E', '#C2185B', '#0E7C86', '#5B6B7D', '#3AB1DB'];
+  const gColor = (k, G) => { const m = (ST().gcol || {})[k]; if (m) return m; const i = (G || groups()).findIndex(g => g.k === k); return GPAL[(i < 0 ? 0 : i) % GPAL.length]; };
+  // أعداد كل صف دراسي: n في اللجنة (ri ≥ 0) أو في الكل (ri < 0)، m إجمالي الموزَّعين، all كل طلاب الصف
+  function legendOf(ri) {
+    const G = groups(), all = E.row.seating, X = ri < 0 ? all : all.filter(x => x.room === ri);
+    return G.map(g => ({ k: g.k, c: gColor(g.k, G), t: g.name, n: X.filter(x => keyOf(x) === g.k).length, m: all.filter(x => keyOf(x) === g.k).length, all: g.n })).filter(z => z.n);
+  }
+  function legendHtml(ri, edit) {
+    const L = legendOf(ri); if (!L.length) return '';
+    return `<div class="lj-lg" role="group" aria-label="ألوان الصفوف الدراسية وأعدادها">${L.map(z => `<span class="lj-lgi"><i style="background:${z.c}"></i><b>${esc(z.t)}</b><em>${AR(z.n)}</em>${ri >= 0 ? `<small>الإجمالي ${AR(z.m)}</small>` : ''}${edit ? `<input type="color" data-gc="${esc(z.k)}" value="${z.c}" title="تغيير لون ${esc(z.t)}" aria-label="لون ${esc(z.t)}">` : ''}</span>`).join('')}<span class="lj-lgi tot"><b>${ri >= 0 ? 'في اللجنة' : 'الإجمالي'}</b><em>${AR(L.reduce((a, z) => a + z.n, 0))}</em></span></div>`;
+  }
+  function bindLegend(box, redraw) { $$('[data-gc]', box).forEach(i => i.onchange = () => { const st = ST(); st.gcol = st.gcol || {}; st.gcol[i.dataset.gc] = i.value; dirty(); redraw(); }); }
 
   async function loadStu() {
     const ids = E.row.class_ids; if (!ids.length) { E.stu = []; return; }
@@ -9862,7 +9939,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     for (let i = 0; i < lines && rest.length; i++) while (freeIn(i) && rest.length) put(i, rest.shift());
     rest.forEach(x => { x.pos = null; });
   }
-  const roomView = (ri, L, hl) => { const rm = R()[ri]; if (!gridOn(rm)) return { labels: L.map(x => x.label), count: L.length, highlight: hl }; const n = dims(rm).N, labels = Array(n).fill(''), occ = Array(n).fill(false); L.forEach(x => { if (x.pos != null && x.pos < n) { labels[x.pos] = x.label; occ[x.pos] = true; } }); return { labels, occ, count: n, off: rm.off || [], highlight: hl >= 0 && L[hl] && L[hl].pos != null ? L[hl].pos : -1 }; };
+  const roomView = (ri, L, hl) => { const rm = R()[ri], G = groups(), col = x => gColor(keyOf(x), G), legend = legendOf(ri).map(z => ({ c: z.c, t: z.t, n: z.n, m: z.m }));
+    if (!gridOn(rm)) return { labels: L.map(x => x.label), colors: L.map(col), legend, count: L.length, highlight: hl };
+    const n = dims(rm).N, labels = Array(n).fill(''), colors = Array(n).fill(null), occ = Array(n).fill(false); L.forEach(x => { if (x.pos != null && x.pos < n) { labels[x.pos] = x.label; colors[x.pos] = col(x); occ[x.pos] = true; } });
+    return { labels, colors, legend, occ, count: n, off: rm.off || [], highlight: hl >= 0 && L[hl] && L[hl].pos != null ? L[hl].pos : -1 }; };
   // ===== التحكم اليدوي بالأماكن =====
   const seatOcc = (ri, k) => { const L = E.row.seating.filter(x => x.room === ri); return gridOn(R()[ri]) ? L.find(x => x.pos === k) : L[k]; };
   const freeze = ri => { E.row.seating.filter(x => x.room === ri).forEach((x, k) => { if (x.mp == null) { const p = gridOn(R()[ri]) ? x.pos : k; if (p != null) x.mp = p; } }); };
@@ -9891,24 +9971,92 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     // ترتيب القائمة حسب اللجنة ثم المقعد
     list.sort((a, b) => a.room - b.room || (gridOn(R()[a.room], list) ? (a.pos == null ? 1e9 : a.pos) - (b.pos == null ? 1e9 : b.pos) : a.seat - b.seat));
   }
+  // ===== قاعدة عدم تجاور الصفوف الدراسية (تُطبَّق على لجنة أو على كل اللجان) =====
+  // alt  : لا يتجاور سطران (صف/عمود مقاعد) لصف دراسي واحد قدر الإمكان؛ وعند ٣ صفوف دراسية فأكثر يأخذ أحدها الأول والأخير والباقي في الوسط
+  // block: كل صف دراسي في أسطر متتالية
+  const pRule = () => Object.assign({ rule: 'alt', edge: 'auto' }, ST().prule || {});
+  const lineCaps = rm => { const D = dims(rm), off = offK(rm); return Array.from({ length: D.lines }, (_, i) => { let c = 0; for (let t = 0; t < D.M; t++) if (!off.has(i * D.M + t)) c++; return c; }); };
+  // يرتّب أسطراً (counts = عدد أسطر كل صف دراسي) بأقل عدد من التجاورات؛ edge = صف دراسي يُثبَّت في أول سطر وآخره
+  function arrangeSeq(counts, order, edge) {
+    const keys = order.filter(k => counts[k] > 0), T = keys.reduce((s, k) => s + counts[k], 0); if (!T) return { seq: [], bad: 0 };
+    const memo = new Map(), c0 = keys.map(k => counts[k]);
+    const best = (c, prev, end) => {
+      if (!c.some(v => v > 0)) return { cost: prev === end ? 1 : 0, seq: [] };
+      const key = c.join(',') + '|' + prev + '|' + end; if (memo.has(key)) return memo.get(key);
+      let b = null;
+      for (let i = 0; i < keys.length; i++) { if (!c[i]) continue; c[i]--; const r = best(c, i, end); c[i]++; const cost = r.cost + (prev === i ? 1 : 0); if (!b || cost < b.cost) b = { cost, seq: [i].concat(r.seq) }; }
+      memo.set(key, b); return b;
+    };
+    const e = edge ? keys.indexOf(edge) : -1;
+    if (e >= 0 && c0[e] >= 2) { c0[e] -= 2; const r = best(c0, e, e); return { seq: [edge].concat(r.seq.map(i => keys[i]), [edge]), bad: r.cost }; }
+    const r = best(c0, -1, -1); return { seq: r.seq.map(i => keys[i]), bad: r.cost };
+  }
+  const blockSeq = (counts, order) => { const seq = []; order.forEach(k => { for (let i = 0; i < (counts[k] || 0); i++) seq.push(k); }); return { seq, bad: Math.max(0, seq.length - order.filter(k => counts[k] > 0).length) }; };
+  function pickEdge(counts, order, pref) {
+    const ks = order.filter(k => counts[k] > 0); if (ks.length < 2 || pref === 'none') return '';
+    if (pref && pref !== 'auto') return counts[pref] >= 2 ? pref : '';
+    if (ks.length < 3) return ''; const e = ks.slice().sort((x, y) => counts[y] - counts[x])[0]; return counts[e] >= 2 ? e : '';
+  }
+  // كم سطراً يلزم كل صف دراسي في هذه اللجنة (يُضغَط إن زادت الحاجة على الأسطر المتاحة)
+  function allocLines(rm, X) {
+    const D = dims(rm), caps = lineCaps(rm), mcap = Math.max(1, ...caps), n = {}, G = groups(); X.forEach(x => { const k = keyOf(x); n[k] = (n[k] || 0) + 1; });
+    const ks = G.map(g => g.k).filter(k => n[k]), L = {}; ks.forEach(k => L[k] = Math.max(1, Math.ceil(n[k] / mcap)));
+    let sum = ks.reduce((s, k) => s + L[k], 0);
+    while (sum > D.lines) { let pk = null, pw = -1; ks.forEach(k => { if (L[k] > 1) { const w = L[k] * mcap - n[k]; if (w > pw) { pw = w; pk = k; } } }); if (!pk) break; L[pk]--; sum--; }
+    return { L, ks, n };
+  }
+  function autoPlanRoom(ri) {
+    const rm = R()[ri], X = E.row.seating.filter(x => x.room === ri); if (!X.length) return false;
+    const D = dims(rm), ru = pRule(), al = allocLines(rm, X), order = al.ks.slice().sort((x, y) => al.L[y] - al.L[x]);
+    const r = ru.rule === 'block' ? blockSeq(al.L, al.ks) : arrangeSeq(al.L, order, pickEdge(al.L, order, ru.edge)), old = rm.rp || [], seq = r.seq.slice(0, D.lines);
+    rm.rp = Array.from({ length: D.lines }, (_, i) => ({ g: seq[i] ? [seq[i]] : [], dir: (old[i] || {}).dir || '' })); rm.rpAuto = true; return true;
+  }
+  function planStats(ri) {
+    const rm = R()[ri], D = dims(rm), rp = rm.rp || [], X = E.row.seating.filter(x => x.room === ri), gs = i => (rp[i] || {}).g || []; let adj = 0;
+    for (let i = 1; i < D.lines; i++) if (gs(i - 1).some(k => gs(i).includes(k))) adj++;
+    return { adj, foreign: X.filter(x => { if (x.pos == null) return false; const g = gs(Math.floor(x.pos / D.M)); return g.length && !g.includes(keyOf(x)); }).length };
+  }
+  function autoPlanRooms(idx) { const done = idx.filter(ri => autoPlanRoom(ri)); if (E.row.seating.length) renumber(E.row.seating); const s = { n: done.length, adj: 0, foreign: 0 }; done.forEach(ri => { const t = planStats(ri); s.adj += t.adj; s.foreign += t.foreign; }); return s; }
+  // mode: force = كل اللجان الموزَّعة، new = ما بلا خطة أو خطته تلقائية (لا تُمسّ الخطط اليدوية)، auto = ذات الخطة التلقائية فقط
+  const roomsFor = mode => R().map((rm, ri) => ri).filter(ri => { const rm = R()[ri]; if (!E.row.seating.some(x => x.room === ri)) return false; return mode === 'force' || (mode === 'auto' ? !!rm.rpAuto : (!planOn(rm) || !!rm.rpAuto)); });
+  const planMsg = s => !s.n ? 'لا توجد لجان موزَّعة لتطبيق القاعدة عليها' : `رُتّبت الصفوف الدراسية في ${AR(s.n)} لجنة` + (!s.adj && !s.foreign ? ' بلا تجاور لصف واحد ✓' : '') + (s.adj ? ` — بقي ${AR(s.adj)} تجاور لا مفرّ منه (الأسطر لا تكفي)` : '') + (s.foreign ? ` — ${AR(s.foreign)} طالباً خارج سطر صفّه لضيق المقاعد` : '');
+  function runPlan(idx, redraw) {
+    if (!idx.some(ri => E.row.seating.some(x => x.room === ri))) return void A.toast('وزّع الطلاب أولاً من التبويب ٣ ثم أعد المحاولة', 'warn');
+    const s = autoPlanRooms(idx); dirty(); kpis(); redraw(); A.toast(planMsg(s), s.adj || s.foreign ? 'warn' : 'ok');
+  }
+  async function setNm(ri, v) { // تغيير طريقة الترقيم (بالصفوف/بالأعمدة) مع تطبيق القاعدة تلقائياً إن كانت مفعّلة
+    const rm = R()[ri]; if ((rm.nm || 'row') === v) return false; const hasMp = E.row.seating.some(x => x.room === ri && x.mp != null);
+    if ((planOn(rm) || hasMp) && !(await A.confirmBox('تغيير طريقة الترقيم يُعيد تعريف الصفوف/الأعمدة، فتُمسح خطة الصفوف الدراسية وتثبيتات الأماكن اليدوية لهذه اللجنة وتُرتَّب تلقائياً. المقاعد المعطّلة تبقى. متابعة؟', 'تغيير'))) return false;
+    rm.nm = v; rm.rp = []; rm.rpAuto = false; clearMp(ri); if (E.row.seating.length) renumber(E.row.seating);
+    if (ST().autoPlan && E.row.seating.some(x => x.room === ri)) autoPlanRooms([ri]); dirty(); return true;
+  }
   // محرر خطة الصفوف: لكل صف مقاعد صفوف دراسية (يجوز دمج أكثر من صف) واتجاه ترقيم خاص
   function planHtml(rm, ri) {
-    const D = dims(rm), G = groups(), rp = rm.rp || [], w = D.col ? 'عمود' : 'صف', W = D.col ? 'الأعمدة' : 'الصفوف';
+    const D = dims(rm), G = groups(), rp = rm.rp || [], w = D.col ? 'عمود' : 'صف', W = D.col ? 'الأعمدة' : 'الصفوف', ru = pRule(), X = E.row.seating.filter(x => x.room === ri), cnt = k => X.filter(x => keyOf(x) === k).length;
     const dirs = D.col ? [['board', 'من السبورة نحو الخلف'], ['back', 'من الخلف نحو السبورة']] : [['far', 'من الخلف للأمام (من الجدار نحو الممر)'], ['door', 'من الأمام للخلف (من الممر نحو الجدار)']];
-    return `<div class="card" style="margin:8px 0;padding:10px"><b>🪑 خطة ${D.col ? 'أعمدة' : 'صفوف'} المقاعد</b><p class="small muted" style="margin:4px 0 8px">لكل ${w} مقاعد (${AR(D.M)} مقاعد) اختر الصف الدراسي الذي يجلس فيه (يجوز اختيار أكثر من صف دراسي لدمجهم) واتجاه الترقيم. الصف الدراسي الواحد يكمل ترقيمه متصلاً من ${w} إلى آخر يخصّه، والبقية تُملأ تلقائياً. ${D.col ? 'العمود ١ هو الأول في الترقيم (الأقرب للباب ما لم تغيّر جهة البدء).' : 'الصف ١ هو الأقرب للسبورة.'}</p>
-      <div class="scroll"><table class="tbl lj-plan"><thead><tr><th>${D.col ? 'عمود' : 'صف'} المقاعد</th><th>الصفوف الدراسية فيه</th><th>اتجاه الترقيم</th></tr></thead><tbody>${Array.from({ length: D.lines }, (_, i) => { const r = rp[i] || {}; return `<tr><td><b>${AR(i + 1)}</b></td><td><div class="row" style="gap:8px;flex-wrap:wrap">${G.map(g => `<label class="chk small"><input type="checkbox" data-pg="${i}" value="${esc(g.k)}" ${(r.g || []).includes(g.k) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('') || '<span class="muted small">—</span>'}</div></td>
-        <td><select class="in" data-pd="${i}" style="min-height:36px;max-width:230px" aria-label="اتجاه ترقيم ${w} ${AR(i + 1)}"><option value="">حسب إعداد اللجنة</option>${dirs.map(([v, t]) => `<option value="${v}" ${r.dir === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn ghost sm" id="pgAuto">⚡ توزيع ${W} على الصفوف الدراسية تلقائياً</button><button class="btn ghost sm" id="pgClr">مسح الخطة</button><button class="btn ghost sm" id="pgAll">تطبيق الخطة على كل اللجان</button></div></div>`;
+    const here = i => { const m = {}; X.forEach(x => { if (x.pos != null && Math.floor(x.pos / D.M) === i) m[keyOf(x)] = (m[keyOf(x)] || 0) + 1; }); return G.filter(g => m[g.k]).map(g => `<span class="lj-lgi"><i style="background:${gColor(g.k, G)}"></i>${esc(g.name)} <em>${AR(m[g.k])}</em></span>`).join('') || '<span class="muted small">—</span>'; };
+    const strip = Array.from({ length: D.lines }, (_, i) => { const gs = (rp[i] || {}).g || [], cs = gs.map(k => gColor(k, G)); return `<span style="background:${cs.length > 1 ? `linear-gradient(90deg,${cs.join(',')})` : cs[0] || '#C9D5E4'};${cs.length ? '' : 'color:#33475B;text-shadow:none'}" title="${w} ${AR(i + 1)}${gs.length ? ': ' + esc(gs.map(k => (G.find(g => g.k === k) || {}).name || '').join(' + ')) : ''}">${AR(i + 1)}</span>`; }).join('');
+    return `<div class="card" style="margin:8px 0;padding:10px"><b>🪑 خطة ${D.col ? 'أعمدة' : 'صفوف'} المقاعد</b><p class="small muted" style="margin:4px 0 8px">لكل ${w} مقاعد (${AR(D.M)} مقاعد) اختر الصف الدراسي الذي يجلس فيه (يجوز اختيار أكثر من صف دراسي لدمجهم) واتجاه الترقيم. أو اضغط «توزيع تلقائي» ليوزَّع بقاعدة عدم التجاور: لا يتجاور ${D.col ? 'عمودان' : 'صفّان'} لصف دراسي واحد، وعند ثلاثة صفوف دراسية فأكثر يأخذ أحدها الأول والأخير والباقي في الوسط، وعند صفّين دراسيين يتبادلان ${w} بـ${w}. ${D.col ? 'العمود ١ هو الأول في الترقيم (الأقرب للباب ما لم تغيّر جهة البدء).' : 'الصف ١ هو الأقرب للسبورة.'}</p>
+      <div class="lj-rule"><div class="field" style="margin:0"><label for="prRule">قاعدة التوزيع</label><select class="in" id="prRule"><option value="alt" ${ru.rule !== 'block' ? 'selected' : ''}>عدم تجاور ${D.col ? 'عمودين' : 'صفّين'} لصف دراسي واحد</option><option value="block" ${ru.rule === 'block' ? 'selected' : ''}>كل صف دراسي في ${W} متتالية</option></select></div>
+        <div class="field" style="margin:0"><label for="prEdge">الأول والأخير (٣ صفوف دراسية فأكثر)</label><select class="in" id="prEdge"><option value="auto" ${ru.edge === 'auto' ? 'selected' : ''}>تلقائي — للصف الأكثر ${W}</option><option value="none" ${ru.edge === 'none' ? 'selected' : ''}>بلا (توزيع حر)</option>${G.map(g => `<option value="${esc(g.k)}" ${ru.edge === g.k ? 'selected' : ''}>للصف: ${esc(g.name)}</option>`).join('')}</select></div>
+        <label class="chk small"><input type="checkbox" id="prAuto" ${ST().autoPlan ? 'checked' : ''}> تطبيق القاعدة تلقائياً على كل اللجان عند كل «توزيع»</label></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn sm" id="pgAuto">⚡ توزيع تلقائي لهذه اللجنة</button><button class="btn sm" id="pgAutoAll">⚡ تطبيق القاعدة على كل اللجان</button><button class="btn ghost sm" id="pgClr">مسح الخطة</button><button class="btn ghost sm" id="pgAll">نسخ هذه الخطة حرفياً إلى كل اللجان</button></div>
+      ${X.length ? `<div class="small muted">ترتيب ${W} من ${D.col ? 'الباب' : 'السبورة'} (اللون = الصف الدراسي):</div><div class="lj-strip" role="img" aria-label="ألوان ${W} المقاعد">${strip}</div>${legendHtml(ri, true)}` : ''}
+      <div class="scroll"><table class="tbl lj-plan"><thead><tr><th>${D.col ? 'عمود' : 'صف'} المقاعد</th><th>الصفوف الدراسية فيه</th><th>اتجاه الترقيم</th><th>الجالسون فيه فعلياً</th></tr></thead><tbody>${Array.from({ length: D.lines }, (_, i) => { const r = rp[i] || {}; return `<tr><td><b>${AR(i + 1)}</b></td><td><div class="row" style="gap:8px;flex-wrap:wrap">${G.map(g => `<label class="chk small" style="border-inline-start:5px solid ${gColor(g.k, G)};padding-inline-start:6px"><input type="checkbox" data-pg="${i}" value="${esc(g.k)}" ${(r.g || []).includes(g.k) ? 'checked' : ''}> ${esc(g.name)}${X.length ? ` <em class="small" style="font-style:normal;color:var(--muted)">(${AR(cnt(g.k))})</em>` : ''}</label>`).join('') || '<span class="muted small">—</span>'}</div></td>
+        <td><select class="in" data-pd="${i}" style="min-height:36px;max-width:230px" aria-label="اتجاه ترقيم ${w} ${AR(i + 1)}"><option value="">حسب إعداد اللجنة</option>${dirs.map(([v, t]) => `<option value="${v}" ${r.dir === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><div class="lj-lg" style="margin:0">${here(i)}</div></td></tr>`; }).join('')}</tbody></table></div></div>`;
   }
   function bindPlan(box, rm, ri, draw) {
     const D = dims(rm), ch = () => { if (E.row.seating.length) renumber(E.row.seating); dirty(); draw(); kpis(); };
-    const rd = () => { rm.rp = Array.from({ length: D.lines }, (_, i) => ({ g: $$(`[data-pg="${i}"]:checked`, box).map(z => z.value), dir: ($(`[data-pd="${i}"]`, box) || {}).value || '' })); };
+    const rd = () => { rm.rp = Array.from({ length: D.lines }, (_, i) => ({ g: $$(`[data-pg="${i}"]:checked`, box).map(z => z.value), dir: ($(`[data-pd="${i}"]`, box) || {}).value || '' })); rm.rpAuto = false; };
     $$('[data-pg],[data-pd]', box).forEach(i => i.onchange = () => { rd(); ch(); });
-    const a = $('#pgAuto', box); if (a) a.onclick = () => { const X = E.row.seating.filter(x => x.room === ri), ks = []; X.forEach(x => { const k = keyOf(x); if (!ks.includes(k)) ks.push(k); });
-      if (!ks.length) return A.toast('وزّع الطلاب أولاً ثم أعد المحاولة', 'warn'); const rp = Array.from({ length: D.lines }, () => ({ g: [], dir: '' })); let r = 0;
-      ks.forEach(k => { let need = Math.max(1, Math.ceil(X.filter(x => keyOf(x) === k).length / D.M)); while (need-- > 0 && r < D.lines) rp[r++].g = [k]; }); rm.rp = rp; ch(); };
-    const c = $('#pgClr', box); if (c) c.onclick = () => { rm.rp = []; ch(); };
-    const al = $('#pgAll', box); if (al) al.onclick = async () => { if (!(await A.confirmBox('نسخ هذه الخطة (الصفوف الدراسية والاتجاهات) إلى كل اللجان التي تتبع نفس طريقة الترقيم؟', 'تطبيق'))) return; R().forEach(r => { if (r !== rm && (r.nm || 'row') === (rm.nm || 'row')) r.rp = JSON.parse(JSON.stringify(rm.rp || [])); }); ch(); };
+    const a = $('#pgAuto', box); if (a) a.onclick = () => runPlan([ri], draw);
+    const aa = $('#pgAutoAll', box); if (aa) aa.onclick = async () => { const man = R().some((r, i) => planOn(r) && !r.rpAuto && E.row.seating.some(x => x.room === i)); if (man && !(await A.confirmBox('بعض اللجان لها خطة يدوية. تطبيق القاعدة على كل اللجان سيستبدلها. متابعة؟', 'تطبيق'))) return; runPlan(roomsFor('force'), draw); };
+    const rr = $('#prRule', box), re = $('#prEdge', box), au = $('#prAuto', box);
+    const rule = () => { ST().prule = { rule: rr.value, edge: re.value }; dirty(); const ix = roomsFor('auto'); if (ix.length) { const s = autoPlanRooms(ix); kpis(); draw(); A.toast(planMsg(s), s.adj || s.foreign ? 'warn' : 'ok'); } };
+    if (rr) rr.onchange = rule; if (re) re.onchange = rule; if (au) au.onchange = () => { ST().autoPlan = au.checked; dirty(); };
+    const c = $('#pgClr', box); if (c) c.onclick = () => { rm.rp = []; rm.rpAuto = false; ch(); };
+    const al = $('#pgAll', box); if (al) al.onclick = async () => { if (!(await A.confirmBox('نسخ هذه الخطة (الصفوف الدراسية والاتجاهات) إلى كل اللجان التي تتبع نفس طريقة الترقيم؟', 'تطبيق'))) return; R().forEach(r => { if (r !== rm && (r.nm || 'row') === (rm.nm || 'row')) { r.rp = JSON.parse(JSON.stringify(rm.rp || [])); r.rpAuto = !!rm.rpAuto; } }); ch(); };
+    bindLegend(box, draw);
   }
   function autoQuota() {
     const G = groups(), RS = R(), C = RS.map(r => +r.capacity || 0), tot = C.reduce((a, b) => a + b, 0) || 1;
@@ -9943,7 +10091,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       <div class="lj-cards">${list.map(c => { const s = c.settings || {}, n = (c.seating || []).length, st = s.status === 'approved' ? 'approved' : 'draft'; return `<div class="lj-card"><div class="row" style="justify-content:space-between;gap:6px"><h4>${esc(c.title)}</h4><span class="lj-st ${st}">${st === 'approved' ? 'معتمد' : 'مسودة'}</span></div>
         <div class="small muted">${AR((c.rooms || []).length)} لجنة · ${AR(n)} طالباً · ${AR((c.class_ids || []).length)} فصلاً${(s.share || {}).on ? ' · 🔗 رابط مفعّل' : ''}</div><div class="small muted">${A.fmtDT ? A.fmtDT(c.created_at) : ''}</div>
         <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn sm" data-o="${c.id}">فتح</button><button class="btn ghost sm" data-c="${c.id}">نسخ</button><button class="btn bad sm" data-d="${c.id}" aria-label="حذف ${esc(c.title)}">حذف</button></div></div>`; }).join('') || `<div class="card" style="grid-column:1/-1">${A.emptyBox('لا توجد توزيعات بعد', 'ابدأ بـ«توزيع لجان جديد».')}</div>`}</div>`;
-    $('#ljNew', root).onclick = async () => { await openRow({ title: (() => { const sc = (S.sections || []).find(x => x.id === S.sectionId) || S.section || {}, nm = sc.short_name || sc.name || ''; return 'لجان الاختبار' + (nm ? ' — ' + nm : ''); })(), class_ids: [], rooms: [Object.assign({ name: 'لجنة ١' }, RDEF), Object.assign({ name: 'لجنة ٢' }, RDEF, { x: 5 })], seating: [], settings: {} }, root); A.LS.set('lj_tab', 'cls'); editor(root); };
+    $('#ljNew', root).onclick = async () => { await openRow({ title: (() => { const sc = (S.sections || []).find(x => x.id === S.sectionId) || S.section || {}, nm = sc.short_name || sc.name || ''; return 'لجان الاختبار' + (nm ? ' — ' + nm : ''); })(), class_ids: [], rooms: [Object.assign({ name: 'لجنة ١' }, RDEF), Object.assign({ name: 'لجنة ٢' }, RDEF, { x: 5 })], seating: [], settings: { autoPlan: true } }, root); A.LS.set('lj_tab', 'cls'); editor(root); };
     $$('[data-o]', root).forEach(b => b.onclick = async () => { await openRow(list.find(c => c.id === b.dataset.o), root); editor(root); });
     $$('[data-c]', root).forEach(b => b.onclick = () => A.run(b, async () => { const c = deep(list.find(x => x.id === b.dataset.c)); delete c.id; delete c.created_at; c.title += ' (نسخة)'; c.settings = Object.assign({}, c.settings, { status: 'draft', share: Object.assign({}, (c.settings || {}).share, { on: false, token: '' }) }); c.created_by = S.me.id; await api.ins('exam_committees', c); A.toast('نُسخ التوزيع كمسودة', 'ok'); listView(root, o); }));
     $$('[data-d]', root).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا التوزيع؟ (يُنقل إلى سلة المحذوفات)', 'حذف', true))) return; await api.del('exam_committees', b.dataset.d); listView(root, o); });
@@ -10005,13 +10153,13 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
   // ---------- ٢ اللجان والأعداد ----------
   function tRooms(box) {
-    const st = ST(), staff = (S.staff || []).filter(p => p.active !== false).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+    const st = ST(), staff = (S.staff || []).filter(p => p.active !== false && (!S.sectionId || (S.memberships || []).some(m => m.staff_id === p.id && m.section_id === S.sectionId) || R().some(r0 => r0.proctor === p.id || r0.proctor2 === p.id))).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
     const dis = locked() ? 'disabled' : '';
     const draw = () => {
       const G = groups();
       box.innerHTML = `<div class="card" style="margin-top:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b>كشاف الأعداد</b><span class="small muted">اكتب كم طالباً من كل ${st.by === 'class' ? 'فصل' : 'صف'} في كل لجنة. الخانات الفارغة تُملأ تلقائياً عند التوزيع بالطريقة المختارة. المؤشرات تُظهر المتبقي في اللجنة وفي ${st.by === 'class' ? 'الفصل' : 'الصف'}.</span></div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button class="btn ghost sm" id="ljAq" ${dis}>⚖️ توزيع الأعداد بالتناسب تلقائياً</button><button class="btn ghost sm" id="ljCq" ${dis}>مسح الأعداد</button><button class="btn ghost sm" id="ljFit" ${dis}>ضبط السعة على الأعداد</button><span class="grow"></span><button class="btn ghost sm" id="ljAdd" ${dis}>+ لجنة</button><button class="btn ghost sm" id="ljBulk" ${dis}>إنشاء عدة لجان</button></div>
-        <div class="scroll" style="max-height:60vh"><table class="lj-mx"><thead><tr><th>اللجنة</th><th>السعة</th>${G.map(g => `<th title="${esc(g.stage)}">${esc(g.name)}<br><span class="small muted">${AR(g.n)} طالباً</span></th>`).join('')}<th>المحدد</th><th>المتبقي في اللجنة</th></tr></thead>
+        <div class="scroll" style="max-height:60vh"><table class="lj-mx"><thead><tr><th>اللجنة</th><th>السعة</th>${G.map(g => `<th title="${esc(g.stage)}" style="border-top:4px solid ${gColor(g.k, G)}"><i class="lj-sw" style="background:${gColor(g.k, G)}"></i>${esc(g.name)}<br><span class="small muted">${AR(g.n)} طالباً</span></th>`).join('')}<th>المحدد</th><th>المتبقي في اللجنة</th></tr></thead>
         <tbody>${R().map((r, ri) => { const q = quotaSum(ri), rem = (+r.capacity || 0) - q; return `<tr><td><b>${esc(r.name)}</b></td><td><input data-cap="${ri}" value="${AR(r.capacity)}" inputmode="numeric" aria-label="سعة ${esc(r.name)}" ${dis}></td>${G.map(g => `<td><input data-q="${ri}" data-k="${esc(g.k)}" value="${(r.quota || {})[g.k] ? AR(r.quota[g.k]) : ''}" placeholder="—" inputmode="numeric" aria-label="عدد ${esc(g.name)} في ${esc(r.name)}" ${dis}></td>`).join('')}<td><b>${AR(q)}</b></td><td><span class="lj-left ${rem < 0 ? 'n' : rem === 0 ? 'z' : 'p'}">${rem < 0 ? 'زيادة ' + AR(-rem) : rem === 0 ? 'ممتلئة' : 'متبقٍ ' + AR(rem)}</span></td></tr>`; }).join('')}</tbody>
         <tfoot><tr><td>المجموع</td><td>${AR(cap())}</td>${G.map(g => { const q = quotaOf(g.k), rem = g.n - q; return `<td>${AR(q)}<br><span class="lj-left ${rem < 0 ? 'n' : rem === 0 ? 'z' : 'p'}">${rem < 0 ? 'زيادة ' + AR(-rem) : rem === 0 ? 'اكتمل' : 'متبقٍ ' + AR(rem)}</span></td>`; }).join('')}<td>${AR(R().reduce((a, _, i) => a + quotaSum(i), 0))}</td><td>${cap() < E.stu.length ? `<span class="lj-left n">السعة أقل بـ${AR(E.stu.length - cap())}</span>` : `<span class="lj-left z">السعة كافية</span>`}</td></tr></tfoot></table></div></div>
         <div class="card"><b>بيانات اللجان</b><p class="small muted" style="margin:4px 0 10px">الاسم والموقع والملاحظون، وقصر اللجنة على فصول بعينها. موقعها في المبنى والباب والمقاعد والصورة من تبويب «الكروكي».</p>
@@ -10052,6 +10200,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   }
 
   // ---------- ٣ التوزيع والمقاعد ----------
+  const quickHtml = (rm, ri, dis) => { const col = rm.nm === 'col';
+    return `<div class="lj-qp"><b>🪑 ترقيم مقاعد «${esc(rm.name)}»</b><div class="lj-seg" role="group" aria-label="ترقيم المقاعد"><button data-qnm="row" class="${!col ? 'on' : ''}" aria-pressed="${!col}" ${dis}>بالصفوف</button><button data-qnm="col" class="${col ? 'on' : ''}" aria-pressed="${col}" ${dis}>بالأعمدة</button></div>
+      <button class="btn sm" id="qpGo" ${dis}>⚡ توزيع الصفوف الدراسية على ${col ? 'الأعمدة' : 'الصفوف'}</button><button class="btn ghost sm" id="qpAll" ${dis}>⚡ تطبيق على كل اللجان</button><label class="chk small"><input type="checkbox" id="qpAuto" ${ST().autoPlan ? 'checked' : ''} ${dis}> تلقائياً عند كل «توزيع»</label>
+      <span class="small muted">القاعدة: لا يتجاور ${col ? 'عمودان' : 'صفّان'} لصف دراسي واحد؛ وعند ثلاثة صفوف دراسية فأكثر يأخذ أحدها الأول والأخير والباقي في الوسط؛ وصفّان يتبادلان. التفاصيل والتعديل اليدوي من «٤ الكروكي».</span></div>`; };
   function tSeat(box) {
     const st = ST(), dis = locked() ? 'disabled' : '';
     const draw = () => {
@@ -10065,18 +10217,23 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           ${st.num === 'grade' ? `<div class="field" style="grid-column:1/-1"><label>رمز كل صف (يُكتب قبل الرقم) وترتيبه الخاص</label><div class="row" style="gap:8px;flex-wrap:wrap"><label class="chk small">اتجاه الترقيم <select class="in" id="sDir" style="min-height:36px" ${dis}><option value="fwd" ${st.dir !== 'rev' ? 'selected' : ''}>من الأمام</option><option value="rev" ${st.dir === 'rev' ? 'selected' : ''}>من الخلف</option></select></label>${G.map(g => `<label class="chk small">${esc(g.name)} <select class="in" data-go="${esc(g.k)}" style="min-height:36px" aria-label="ترتيب ${esc(g.name)}" ${dis}>${[['keep', 'كما وُزّعوا'], ['alpha', 'أبجدي'], ['alpha_rev', 'أبجدي عكسي'], ['number', 'رقم الطالب']].map(([v, t]) => `<option value="${v}" ${((st.gord || {})[g.k] || 'keep') === v ? 'selected' : ''}>${t}</option>`).join('')}</select> <input class="in" data-gp="${esc(g.k)}" value="${esc((st.gpre || {})[g.k] || '')}" dir="ltr" style="width:80px;min-height:36px" placeholder="مثال: 40" aria-label="رمز ${esc(g.name)}" ${dis}></label>`).join('')}</div></div>` : ''}<div class="field"><label for="sD">عدد الخانات</label><select class="in" id="sD" ${dis}>${[0, 2, 3, 4].map(n => `<option value="${n}" ${+st.pad === n ? 'selected' : ''}>${n ? AR(n) + ' (' + '0'.repeat(n - 1) + '1)' : 'بلا أصفار'}</option>`).join('')}</select></div></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="sGo" ${dis}>🎯 توزيع الآن</button><button class="btn ghost" id="sKeep" ${dis}>توزيع مع إبقاء المثبّتين</button><button class="btn ghost" id="sRe" ${dis}>إعادة الترقيم فقط</button><button class="btn bad ghost" id="sClr" ${dis}>مسح التوزيع</button>${locked() ? '<span class="small muted">التوزيع معتمد — ألغِ الاعتماد للتعديل.</span>' : ''}<button class="btn ghost" id="sPlan">🪑 خطة صفوف المقاعد…</button></div>
         ${E.left && E.left.length ? `<div class="lj-left n" style="margin-top:8px;font-size:13px">${AR(E.left.length)} طالباً بلا مقعد: ${esc(E.left.slice(0, 8).map(s => s.name).join('، '))}${E.left.length > 8 ? '…' : ''} — زِد السعة أو ألغِ «لا تُملأ إلا بالأعداد».</div>` : ''}</div>
-        ${E.row.seating.length ? `<div class="card"><b>الموزَّعون فعلياً (لجنة × ${st.by === 'class' ? 'فصل' : 'صف'})</b><div class="scroll" style="margin-top:8px"><table class="lj-mx"><thead><tr><th>اللجنة</th>${G.map(g => `<th>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>أرقام الجلوس</th></tr></thead><tbody>${R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return `<tr><td><b>${esc(r.name)}</b></td>${G.map(g => { const n = X.filter(x => keyOf(x) === g.k).length, q = (r.quota || {})[g.k]; return `<td>${n ? AR(n) : '—'}${q && q !== n ? ` <span class="lj-left n">من ${AR(q)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(X.length)}</b> / ${AR(r.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : ''}
+        ${E.row.seating.length ? `<div class="card"><b>الموزَّعون فعلياً (لجنة × ${st.by === 'class' ? 'فصل' : 'صف'})</b><div class="scroll" style="margin-top:8px"><table class="lj-mx"><thead><tr><th>اللجنة</th>${G.map(g => `<th style="border-top:4px solid ${gColor(g.k, G)}"><i class="lj-sw" style="background:${gColor(g.k, G)}"></i>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>أرقام الجلوس</th></tr></thead><tbody>${R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return `<tr><td><b>${esc(r.name)}</b></td>${G.map(g => { const n = X.filter(x => keyOf(x) === g.k).length, q = (r.quota || {})[g.k]; return `<td>${n ? AR(n) : '—'}${q && q !== n ? ` <span class="lj-left n">من ${AR(q)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(X.length)}</b> / ${AR(r.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td></tr>`; }).join('')}</tbody><tfoot><tr><td><b>إجمالي كل اللجان</b></td>${G.map(g => { const m = E.row.seating.filter(x => keyOf(x) === g.k).length; return `<td><b>${AR(m)}</b>${m !== g.n ? ` <span class="lj-left n">من ${AR(g.n)}</span>` : ''}</td>`; }).join('')}<td><b>${AR(E.row.seating.length)}</b> / ${AR(cap())}</td><td></td></tr></tfoot></table></div></div>` : ''}
         <div class="card"><div class="lj-room-chips" role="tablist" aria-label="اللجان">${R().map((r, i) => `<button data-rm="${i}" class="${i === ri ? 'on' : ''}" aria-selected="${i === ri}">${esc(r.name)} (${AR(E.row.seating.filter(x => x.room === i).length)})</button>`).join('')}</div>
-        ${rm ? `<div class="lj-two"><div><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><input class="in" id="sQ" placeholder="بحث بالاسم أو الرقم" style="max-width:220px"><span class="small muted">المثبَّت 🔒 يبقى في لجنته عند «توزيع مع إبقاء المثبّتين».</span></div>
+        ${rm ? `${quickHtml(rm, ri, dis)}<div class="lj-two"><div><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><input class="in" id="sQ" placeholder="بحث بالاسم أو الرقم" style="max-width:220px"><span class="small muted">المثبَّت 🔒 يبقى في لجنته عند «توزيع مع إبقاء المثبّتين».</span></div>
           <div class="scroll" style="max-height:62vh"><table class="tbl"><thead><tr><th>الجلوس</th><th>الطالب</th><th>الفصل</th><th>نقل إلى</th><th>تثبيت</th></tr></thead><tbody id="sB"></tbody></table></div></div>
-          <div><div class="lj-view" id="sV"></div><p class="small muted" style="margin:6px 0 0">اضغط مقعداً في الرسم لتحديده والتحكم به. عدد الصفوف والأعمدة وموقع الباب وطريقة الترقيم (بالصفوف أو الأعمدة) من تبويب «الكروكي».</p><div id="sCtl" aria-live="polite"></div></div></div>` : A.emptyBox('أضف لجنة أولاً')}</div>`;
+          <div>${legendHtml(ri, true)}<div class="lj-view" id="sV"></div><p class="small muted" style="margin:6px 0 0">اضغط مقعداً في الرسم لتحديده والتحكم به. عدد الصفوف والأعمدة وموقع الباب وطريقة الترقيم (بالصفوف أو الأعمدة) من تبويب «الكروكي».</p><div id="sCtl" aria-live="polite"></div></div></div>` : A.emptyBox('أضف لجنة أولاً')}</div>`;
       const setv = (id, k, f) => { const el = $(id, box); if (el) el.onchange = () => { st[k] = f ? f(el.value) : el.value; dirty(); if (k === 'num') { if (E.row.seating.length) renumber(E.row.seating); draw(); } else if (['start', 'prefix', 'pad'].includes(k) && E.row.seating.length) { renumber(E.row.seating); draw(); } }; };
       $$('[data-gp]', box).forEach(i => i.onchange = () => { st.gpre = st.gpre || {}; st.gpre[i.dataset.gp] = i.value.trim(); dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
       $$('[data-go]', box).forEach(i => i.onchange = () => { st.gord = st.gord || {}; st.gord[i.dataset.go] = i.value; dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } });
       const dr = $('#sDir', box); if (dr) dr.onchange = () => { st.dir = dr.value; dirty(); if (E.row.seating.length) { renumber(E.row.seating); draw(); } };
+      $$('[data-qnm]', box).forEach(b => b.onclick = async () => { if (await setNm(ri, b.dataset.qnm)) { kpis(); draw(); if (E.row.seating.some(x => x.room === ri)) A.toast(ST().autoPlan ? 'تغيّر الترقيم ورُتّبت الصفوف الدراسية تلقائياً' : 'تغيّر الترقيم — اضغط «توزيع الصفوف الدراسية» لترتيبها', 'ok'); } });
+      const qg = $('#qpGo', box); if (qg) qg.onclick = () => runPlan([ri], draw);
+      const qa = $('#qpAll', box); if (qa) qa.onclick = async () => { const man = R().some((r, i) => planOn(r) && !r.rpAuto && E.row.seating.some(x => x.room === i)); if (man && !(await A.confirmBox('بعض اللجان لها خطة يدوية. تطبيق القاعدة على كل اللجان سيستبدلها. متابعة؟', 'تطبيق'))) return; runPlan(roomsFor('force'), draw); };
+      const qc = $('#qpAuto', box); if (qc) qc.onchange = () => { ST().autoPlan = qc.checked; dirty(); };
+      bindLegend(box, draw);
       const spl = $('#sPlan', box); if (spl) spl.onclick = () => { E.room = ri; const t = document.querySelector('[data-tb="map"]'); if (t) t.click(); };
       setv('#sM', 'mode'); setv('#sI', 'inner'); setv('#sN', 'num'); setv('#sS', 'start', v => Math.max(0, parseInt(v, 10) || 1)); setv('#sP', 'prefix', v => v.trim()); setv('#sD', 'pad', v => +v);
-      const go = keep => { if (!E.stu.length) return A.toast('اختر الفصول أولاً', 'warn'); const x = distribute(keep); dirty(); kpis(); draw(); A.toast(`وُزّع ${AR(x.n)} طالباً${x.left ? ` — ${AR(x.left)} بلا مقعد` : ''}`, x.left ? 'warn' : 'ok'); };
+      const go = keep => { if (!E.stu.length) return A.toast('اختر الفصول أولاً', 'warn'); const x = distribute(keep); let pm = '', pw = false; if (ST().autoPlan) { const s = autoPlanRooms(roomsFor('new')); if (s.n) { pm = ' — ' + planMsg(s); pw = !!(s.adj || s.foreign); } } dirty(); kpis(); draw(); A.toast(`وُزّع ${AR(x.n)} طالباً${x.left ? ` — ${AR(x.left)} بلا مقعد` : ''}${pm}`, x.left || pw ? 'warn' : 'ok'); };
       const b = id => $(id, box); if (b('#sGo')) b('#sGo').onclick = () => go(false); if (b('#sKeep')) b('#sKeep').onclick = () => go(true);
       if (b('#sRe')) b('#sRe').onclick = () => { renumber(E.row.seating); dirty(); draw(); };
       if (b('#sClr')) b('#sClr').onclick = async () => { if (!(await A.confirmBox('مسح توزيع كل الطلاب؟', 'مسح', true))) return; E.row.seating = []; E.left = []; dirty(); kpis(); draw(); };
@@ -10127,7 +10284,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
             <div class="field"><label>السبورة</label><div class="lj-seg"><button data-bd="near" class="${rm.board !== 'far' ? 'on' : ''}">بجانب الباب</button><button data-bd="far" class="${rm.board === 'far' ? 'on' : ''}">مقابل الباب</button></div></div>
             <div class="field"><label for="pR">صفوف المقاعد</label><input class="in" id="pR" type="number" min="1" max="15" value="${rm.rows}"></div>
             <div class="field"><label for="pC">مقاعد في الصف</label><input class="in" id="pC" type="number" min="1" max="12" value="${rm.cols}"></div>
-            <div class="field"><label>ترقيم الطلاب</label><div class="lj-seg" role="group" aria-label="ترقيم الطلاب"><button data-nm="row" class="${rm.nm !== 'col' ? 'on' : ''}" aria-pressed="${rm.nm !== 'col'}">بالصفوف</button><button data-nm="col" class="${rm.nm === 'col' ? 'on' : ''}" aria-pressed="${rm.nm === 'col'}">بالأعمدة</button></div></div>
+            <div class="field"><label>ترقيم الطلاب</label><div class="lj-seg" role="group" aria-label="ترقيم الطلاب"><button data-nm="row" class="${rm.nm !== 'col' ? 'on' : ''}" aria-pressed="${rm.nm !== 'col'}">بالصفوف</button><button data-nm="col" class="${rm.nm === 'col' ? 'on' : ''}" aria-pressed="${rm.nm === 'col'}">بالأعمدة</button></div><button class="btn sm" id="pgQuick" style="margin-top:6px">⚡ توزيع الصفوف الدراسية على ${rm.nm === 'col' ? 'الأعمدة' : 'الصفوف'}</button></div>
             <div class="field"><label for="pF">${rm.nm === 'col' ? 'يبدأ الترقيم من العمود' : 'يبدأ الترقيم من'}</label><select class="in" id="pF"><option value="door" ${rm.from !== 'far' ? 'selected' : ''}>${rm.nm === 'col' ? 'الأقرب للباب' : 'جهة الباب'}</option><option value="far" ${rm.from === 'far' ? 'selected' : ''}>${rm.nm === 'col' ? 'الأبعد عن الباب' : 'الجهة البعيدة'}</option></select></div>
             ${rm.nm === 'col' ? `<div class="field"><label for="pCd">كل عمود يبدأ من</label><select class="in" id="pCd"><option value="board" ${rm.cd !== 'back' ? 'selected' : ''}>السبورة (الصف ١)</option><option value="back" ${rm.cd === 'back' ? 'selected' : ''}>آخر القاعة (الخلف)</option></select></div>` : ''}
             <div class="field"><label for="pSn">اتجاه التتابع</label><select class="in" id="pSn"><option value="0" ${!rm.snake ? 'selected' : ''}>${rm.nm === 'col' ? 'عموداً عموداً (نفس الاتجاه)' : 'صفاً صفاً (نفس الاتجاه)'}</option><option value="1" ${rm.snake ? 'selected' : ''}>متعرّج (ثعباني)</option></select></div>
@@ -10141,7 +10298,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
             ${planHtml(rm, sel)}
             <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm" style="cursor:pointer">📷 ${rm.photo ? 'تغيير' : 'إضافة'} صورة اللجنة<input type="file" accept="image/*" id="pPh" hidden></label>${rm.photo ? '<button class="btn ghost sm" id="pPx">حذف الصورة</button>' : ''}<button class="btn ghost sm" id="pAll">تطبيق المقاعد والباب على كل اللجان</button></div>
             ${rm.photo ? `<img class="lj-photo" src="${esc(rm.photo)}" alt="صورة ${esc(rm.name)}" loading="lazy">` : ''}
-            <div class="lj-view" id="mRoom" style="margin-top:8px"></div>` : A.emptyBox('لا توجد لجنة في هذا الدور', 'اختر لجنة من الأزرار ثم غيّر دورها، أو انتقل لدور آخر.')}</div></div></div>
+            ${legendHtml(sel, true)}<div class="lj-view" id="mRoom" style="margin-top:8px"></div>` : A.emptyBox('لا توجد لجنة في هذا الدور', 'اختر لجنة من الأزرار ثم غيّر دورها، أو انتقل لدور آخر.')}</div></div></div>
         <div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>الكروكي ثلاثي الأبعاد — ${esc(mp.blds[E.bld])}</b><span class="small muted">اضغط أي لجنة لعرضها</span></div><div class="lj-view" id="m3d" style="margin-top:8px"></div></div>`;
       // المخطط العلوي بالسحب
       const tw = $('#mTop', box), topDraw = s => { tw.innerHTML = L3().top(R(), { floor: E.floor, building: E.bld, selected: s, marks: mp.marks.map((m, i) => Object.assign({ k: i }, m)) }); }; topDraw(sel);
@@ -10161,7 +10318,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const sub = R().map((r, i) => { const X = E.row.seating.filter(x => x.room === i); return X.length ? `${AR(X.length)} · ${X[0].label}–${X[X.length - 1].label}` : ''; });
       const m3 = $('#m3d', box); m3.innerHTML = L3().map(R(), { building: E.bld, highlight: sel, sub, marks: mp.marks, clickable: true, floorName: fName }) || A.emptyBox('لا توجد لجان في هذا المبنى');
       $$('.lj-room', m3).forEach(g => g.onclick = () => { const r = R()[+g.dataset.i]; E.room = +g.dataset.i; E.floor = +r.f; draw(); });
-      if (rm) { const X = E.row.seating.filter(x => x.room === sel); $('#mRoom', box).innerHTML = L3().room(rm, Object.assign(gridOn(rm) ? roomView(sel, X, -1) : { labels: X.map(x => x.label), count: X.length || +rm.rows * +rm.cols }, { sub: X.length ? AR(X.length) + ' طالباً' : '', id: 'm' })); }
+      if (rm) { const X = E.row.seating.filter(x => x.room === sel); $('#mRoom', box).innerHTML = L3().room(rm, Object.assign(roomView(sel, X, -1), gridOn(rm) ? {} : { count: X.length || +rm.rows * +rm.cols }, { sub: X.length ? AR(X.length) + ' طالباً' : '', id: 'm' })); }
       // الأحداث
       $('#mB', box).onchange = e => { E.bld = +e.target.value; E.floor = 0; draw(); };
       $('#mBA', box).onclick = () => { const n = prompt('اسم المبنى الجديد', 'مبنى ' + AR(mp.blds.length + 1)); if (!n) return; mp.blds.push(n.trim()); E.bld = mp.blds.length - 1; E.floor = 0; dirty(); draw(); };
@@ -10181,9 +10338,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       nb('#pR', 'rows', 1, 15); nb('#pC', 'cols', 1, 12); nb('#pW', 'w', 2, 12); nb('#pD', 'd', 2, 10);
       $('#pF', box).onchange = e => upd('from', e.target.value); $('#pSn', box).onchange = e => upd('snake', e.target.value === '1');
       const pcd = $('#pCd', box); if (pcd) pcd.onchange = e => upd('cd', e.target.value);
-      $$('[data-nm]', box).forEach(b => b.onclick = async () => { const v = b.dataset.nm; if ((rm.nm || 'row') === v) return; const hasMp = E.row.seating.some(x => x.room === sel && x.mp != null);
-        if ((planOn(rm) || hasMp) && !(await A.confirmBox('تغيير طريقة الترقيم يُعيد تعريف الصفوف/الأعمدة، فتُمسح خطة الصفوف الدراسية وتثبيتات الأماكن اليدوية لهذه اللجنة وتُرتَّب تلقائياً. المقاعد المعطّلة تبقى. متابعة؟', 'تغيير'))) return;
-        rm.nm = v; rm.rp = []; clearMp(sel); if (E.row.seating.length) renumber(E.row.seating); dirty(); draw(); kpis(); });
+      $$('[data-nm]', box).forEach(b => b.onclick = async () => { if (await setNm(sel, b.dataset.nm)) { draw(); kpis(); } });
+      const pq = $('#pgQuick', box); if (pq) pq.onclick = () => runPlan([sel], draw);
       $('#pFl', box).onchange = e => { rm.f = +e.target.value; E.floor = rm.f; dirty(); draw(); };
       $('#pB', box).onchange = e => { rm.b = +e.target.value; E.bld = rm.b; dirty(); draw(); };
       $('#pCo', box).onchange = e => upd('color', e.target.value);
@@ -10242,11 +10398,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       <table style="margin-top:12px"><tr><th>الحاضرون</th><th>الغائبون</th><th>الملاحظ الأول</th><th>التوقيع</th><th>الملاحظ الثاني</th><th>التوقيع</th></tr><tr><td style="height:34px"></td><td></td><td>${esc(pn(x.proctor))}</td><td></td><td>${esc(pn(x.proctor2))}</td><td></td></tr></table></div>`; }).join('');
     else if (k === 'byclass') { const ids = r.class_ids.slice().sort((a, b) => cmpC(clsOf(a), clsOf(b))); html = ids.map((c, n) => { const L = r.seating.filter(s => s.class_id === c).sort((a, b) => byN(a, b)); if (!L.length) return ''; return `<div ${brk(0, !n)}><h3>${esc(clsName(c))} <small>— ${AR(L.length)} طالباً</small></h3><table><tr><th>م</th><th>اسم الطالب</th><th>رقم الجلوس</th><th>اللجنة</th><th>الموقع</th></tr>${L.map((s, j) => `<tr><td>${AR(j + 1)}</td><td style="text-align:right">${esc(s.name)}</td><td><b dir="ltr">${esc(s.label)}</b></td><td>${esc(RS[s.room].name)}</td><td class="small">${esc(fl(RS[s.room]))}</td></tr>`).join('')}</table>${qr ? `<div style="text-align:center;margin-top:10px">${qr}<div style="font-size:11px">امسح لمعرفة اللجنة والمقعد وجدول الاختبار</div></div>` : ''}</div>`; }).join(''); }
     else if (k === 'seats') { const L = r.seating.filter(s => rooms.includes(s.room)).slice().sort(o.sort === 'name' ? byN : o.sort === 'class' ? ((a, b) => cmpC(clsOf(a.class_id), clsOf(b.class_id)) || byN(a, b)) : ((a, b) => a.room - b.room || a.seat - b.seat)); html = `<table><tr><th>م</th><th>رقم الجلوس</th><th>اسم الطالب</th><th>الفصل</th>${o.no ? '<th>رقم الطالب</th>' : ''}<th>اللجنة</th><th>الموقع</th></tr>${L.map((s, j) => `<tr><td>${AR(j + 1)}</td><td><b dir="ltr">${esc(s.label)}</b></td><td style="text-align:right">${esc(s.name)}</td><td>${esc(clsName(s.class_id))}</td>${o.no ? `<td dir="ltr">${esc(stu(s.student_id).no || '')}</td>` : ''}<td>${esc(RS[s.room].name)}</td><td class="small">${esc(fl(RS[s.room]))}</td></tr>`).join('')}</table>`; }
-    else if (k === 'doors') { land = true; html = rooms.map((i, n) => { const L = seatsOf(i), x = RS[i]; if (!L.length) return ''; return `<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:8mm;align-items:center;min-height:165mm;page-break-before:${n ? 'always' : 'auto'};break-inside:avoid"><div style="text-align:center"><div style="font-size:64px;font-weight:900;color:#082B5A;line-height:1.1">${esc(x.name)}</div><div style="font-size:26px;margin-top:6mm">أرقام الجلوس</div><div style="font-size:44px;font-weight:900;color:#005499" dir="ltr">${esc(L[0].label)} — ${esc(L[L.length - 1].label)}</div><div style="font-size:20px;margin-top:5mm">${AR(L.length)} طالباً</div><div style="font-size:17px;margin-top:4mm;color:#2E8B57">${esc([...new Set(L.map(s => clsName(s.class_id)))].join(' · '))}</div>${profs(x) ? `<div style="font-size:15px;margin-top:4mm">الملاحظون: ${esc(profs(x))}</div>` : ''}${qr ? `<div style="margin-top:4mm">${qr}</div>` : ''}</div><div style="text-align:center">${L3().room(x, { labels: L.map(s => s.label), count: L.length, scale: 26, id: 'd' + i, title: false })}${o.photo && x.photo ? `<img src="${esc(x.photo)}" style="max-width:100%;max-height:60mm;border-radius:3mm;margin-top:3mm">` : ''}</div></div>`; }).join(''); }
+    else if (k === 'doors') { land = true; html = rooms.map((i, n) => { const L = seatsOf(i), x = RS[i]; if (!L.length) return ''; return `<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:8mm;align-items:center;min-height:165mm;page-break-before:${n ? 'always' : 'auto'};break-inside:avoid"><div style="text-align:center"><div style="font-size:64px;font-weight:900;color:#082B5A;line-height:1.1">${esc(x.name)}</div><div style="font-size:26px;margin-top:6mm">أرقام الجلوس</div><div style="font-size:44px;font-weight:900;color:#005499" dir="ltr">${esc(L[0].label)} — ${esc(L[L.length - 1].label)}</div><div style="font-size:20px;margin-top:5mm">${AR(L.length)} طالباً</div><div style="font-size:17px;margin-top:4mm;color:#2E8B57">${esc([...new Set(L.map(s => clsName(s.class_id)))].join(' · '))}</div>${profs(x) ? `<div style="font-size:15px;margin-top:4mm">الملاحظون: ${esc(profs(x))}</div>` : ''}${qr ? `<div style="margin-top:4mm">${qr}</div>` : ''}</div><div style="text-align:center">${L3().room(x, Object.assign(roomView(i, L, -1), { scale: 26, id: 'd' + i, title: false }))}${o.photo && x.photo ? `<img src="${esc(x.photo)}" style="max-width:100%;max-height:60mm;border-radius:3mm;margin-top:3mm">` : ''}</div></div>`; }).join(''); }
     else if (k === 'desks') { const per = o.desks, cols = per >= 15 ? 3 : per >= 9 ? 3 : 2; const L = r.seating.filter(s => rooms.includes(s.room)); html = `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:4mm">${L.map(s => `<div style="border:2px solid #082B5A;border-radius:4mm;padding:${per > 12 ? 2 : 4}mm;text-align:center;break-inside:avoid;min-height:${Math.floor(250 / Math.ceil(per / cols)) - 6}mm;display:flex;flex-direction:column;justify-content:center"><div style="font-size:${per > 12 ? 30 : 40}px;font-weight:900;color:#082B5A" dir="ltr">${esc(s.label)}</div><div style="font-size:${per > 12 ? 13 : 15}px;font-weight:700">${esc(s.name)}</div><div style="font-size:12px;color:#005499">${esc(clsName(s.class_id))} · ${esc(RS[s.room].name)}</div></div>`).join('')}</div>`; }
     else if (k === 'cards') { const per = o.cards, L = r.seating.filter(s => rooms.includes(s.room)), sch = (ST().sched || []); html = `<div style="display:grid;grid-template-columns:repeat(${per === 2 ? 1 : 2},1fr);gap:5mm">${L.map(s => { const x = RS[s.room], k2 = seatsOf(s.room).indexOf(s); return `<div style="border:2px solid #082B5A;border-radius:4mm;padding:3mm;break-inside:avoid;display:grid;grid-template-columns:1fr ${per === 2 ? '1.2fr' : '1fr'};gap:3mm;align-items:center"><div><div style="background:#082B5A;color:#fff;border-radius:2mm;padding:1.5mm 3mm;font-weight:800;font-size:13px">بطاقة دخول الاختبار</div><div style="font-size:${per === 6 ? 13 : 16}px;font-weight:800;margin-top:2mm">${esc(s.name)}</div><div style="font-size:12px">${esc(clsName(s.class_id))}</div><div style="font-size:12px;margin-top:1mm">${esc(x.name)} · ${esc(fl(x))}</div><div style="font-size:${per === 6 ? 22 : 30}px;font-weight:900;color:#005499" dir="ltr">${esc(s.label)}</div>${per !== 6 && sch.length ? `<table style="font-size:10px;margin-top:1mm">${sch.slice(0, 8).map(h => `<tr><td>${esc(dayOf(h.d))}</td><td>${esc(h.subj)}</td><td dir="ltr">${esc(h.from || '')}</td></tr>`).join('')}</table>` : ''}${qr ? `<div style="margin-top:1mm">${qr.replace(/width="90" height="90"/, 'width="60" height="60"')}</div>` : ''}</div><div>${L3().room(x, { labels: seatsOf(s.room).map(z => z.label), count: seatsOf(s.room).length, highlight: k2, scale: per === 2 ? 22 : 15, id: 'c' + s.student_id.slice(0, 6), title: false })}</div></div>`; }).join('')}</div>`; }
     else if (k === 'matrix') { land = true; const G = groups(); html = `<table><tr><th>اللجنة</th><th>الموقع</th>${G.map(g => `<th>${esc(g.name)}</th>`).join('')}<th>المجموع</th><th>السعة</th><th>أرقام الجلوس</th><th>الملاحظون</th></tr>${rooms.map(i => { const X = seatsOf(i), x = RS[i]; return `<tr><td><b>${esc(x.name)}</b></td><td class="small">${esc(fl(x))}</td>${G.map(g => `<td>${AR(X.filter(s => keyOf(s) === g.k).length) || '—'}</td>`).join('')}<td><b>${AR(X.length)}</b></td><td>${AR(x.capacity)}</td><td dir="ltr">${X.length ? esc(X[0].label + ' — ' + X[X.length - 1].label) : ''}</td><td class="small">${esc(profs(x))}</td></tr>`; }).join('')}<tr><th colspan="2">المجموع</th>${G.map(g => `<th>${AR(r.seating.filter(s => keyOf(s) === g.k).length)} / ${AR(g.n)}</th>`).join('')}<th>${AR(r.seating.length)}</th><th>${AR(cap())}</th><th colspan="2">بلا لجنة: ${AR(Math.max(0, E.stu.length - r.seating.length))}</th></tr></table>`; }
-    else if (k === 'map') { land = true; const mp = ST().map || {}, sb = RS.map((x, i) => { const X = seatsOf(i); return X.length ? `${AR(X.length)} · ${X[0].label}–${X[X.length - 1].label}` : ''; }); html = (mp.blds || ['']).map((b, bi) => { const sv = L3().map(RS, { building: bi, sub: sb, marks: mp.marks || [], floorName: f => (mp.floorNames || {})[f] || (f === 0 ? 'الدور الأرضي' : 'الدور ' + AR(f)), scale: 20 }); return sv ? `<div ${brk(0, !bi)}><h3>${esc(b)}</h3><div style="text-align:center">${sv.replace(/width="\d+" height="\d+"/, 'style="max-width:100%;max-height:165mm"')}</div></div>` : ''; }).join('') + rooms.map(i => { const x = RS[i], X = seatsOf(i); return `<div style="page-break-before:always"><h3>${esc(x.name)} <small>— ${esc(fl(x))} · ${AR(X.length)} طالباً · الباب: اللجنة ${x.door === 'l' ? 'يسار' : 'يمين'} الداخل</small></h3><div style="display:grid;grid-template-columns:${o.photo && x.photo ? '1.4fr 1fr' : '1fr'};gap:5mm;align-items:center"><div style="text-align:center">${L3().room(x, Object.assign(gridOn(x) ? roomView(i, X, -1) : { labels: X.map(s => s.label), count: X.length || x.rows * x.cols }, { scale: 30, id: 'p' + i, title: false })).replace(/width="\d+" height="\d+"/, 'style="max-width:100%;max-height:150mm"')}</div>${o.photo && x.photo ? `<img src="${esc(x.photo)}" style="max-width:100%;border-radius:3mm">` : ''}</div>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div>`; }).join(''); }
+    else if (k === 'map') { land = true; const mp = ST().map || {}, sb = RS.map((x, i) => { const X = seatsOf(i); return X.length ? `${AR(X.length)} · ${X[0].label}–${X[X.length - 1].label}` : ''; }); html = (mp.blds || ['']).map((b, bi) => { const sv = L3().map(RS, { building: bi, sub: sb, marks: mp.marks || [], floorName: f => (mp.floorNames || {})[f] || (f === 0 ? 'الدور الأرضي' : 'الدور ' + AR(f)), scale: 20 }); return sv ? `<div ${brk(0, !bi)}><h3>${esc(b)}</h3><div style="text-align:center">${sv.replace(/width="\d+" height="\d+"/, 'style="max-width:100%;max-height:165mm"')}</div></div>` : ''; }).join('') + rooms.map(i => { const x = RS[i], X = seatsOf(i); return `<div style="page-break-before:always"><h3>${esc(x.name)} <small>— ${esc(fl(x))} · ${AR(X.length)} طالباً · الباب: اللجنة ${x.door === 'l' ? 'يسار' : 'يمين'} الداخل</small></h3><div style="display:grid;grid-template-columns:${o.photo && x.photo ? '1.4fr 1fr' : '1fr'};gap:5mm;align-items:center"><div style="text-align:center">${L3().room(x, Object.assign(roomView(i, X, -1), gridOn(x) ? {} : { count: X.length || x.rows * x.cols }, { scale: 30, id: 'p' + i, title: false })).replace(/width="\d+" height="\d+"/, 'style="max-width:100%;max-height:150mm"')}</div>${o.photo && x.photo ? `<img src="${esc(x.photo)}" style="max-width:100%;border-radius:3mm">` : ''}</div>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div>`; }).join(''); }
     else if (k === 'proctors') html = `<table><tr><th>م</th><th>اللجنة</th><th>الموقع</th><th>عدد الطلاب</th><th>الملاحظ الأول</th><th>التوقيع</th><th>الملاحظ الثاني</th><th>التوقيع</th></tr>${rooms.map((i, j) => { const x = RS[i]; return `<tr><td>${AR(j + 1)}</td><td><b>${esc(x.name)}</b></td><td class="small">${esc(fl(x))}</td><td>${AR(seatsOf(i).length)}</td><td>${esc(pn(x.proctor))}</td><td style="width:13%"></td><td>${esc(pn(x.proctor2))}</td><td style="width:13%"></td></tr>`; }).join('')}</table>`;
     else if (k === 'sched') html = schedHtml();
     else if (DEP() && DEP().KEYS.includes(k)) { const x = DEP().html(k, xctx(), o); html = x.html; land = !!x.land; if (x.sub) sub = x.sub; }

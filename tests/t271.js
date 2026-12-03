@@ -23,7 +23,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   // ٣) تبويب الكروكي: التبديل إلى الأعمدة
   await p.click('[data-tb="map"]'); await p.waitForTimeout(500);
   const f0 = await p.$eval('#pF', e => e.options[0].textContent); ok(/جهة الباب/.test(f0), 'نصوص الصفوف قبل التبديل');
-  await p.click('[data-nm="col"]'); await p.waitForTimeout(500);
+  await p.click('[data-nm="col"]'); await p.waitForTimeout(300); { const y = await p.$('[data-yes]'); if (y) await y.click(); } await p.waitForTimeout(500);
   ok(await p.$('#pCd') !== null, 'ظهر خيار اتجاه العمود');
   ok(/الأقرب للباب/.test(await p.$eval('#pF', e => e.options[0].textContent)), 'نصوص الأعمدة');
   ok(/عمود المقاعد/.test(await p.$eval('.lj-plan', t => t.textContent)), 'خطة الأعمدة');
@@ -52,7 +52,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   L = await labelsBy('#sV'); ok(L[5].t !== '✕', 'تفعيل المقعد');
   // العودة إلى الصفوف
   await p.click('[data-tb="map"]'); await p.waitForTimeout(300); p.once('dialog', d => d.accept());
-  await p.click('[data-nm="row"]'); await p.waitForTimeout(300);
+  await p.click('[data-nm="row"]'); await p.waitForTimeout(300); { const y = await p.$('[data-yes]'); if (y) await y.click(); } await p.waitForTimeout(300);
   const cf = await p.$('.modal button.danger, .modal .btn.bad, [data-ok]'); if (cf) await cf.click(); await p.waitForTimeout(500);
   console.log('errs', errs);
   ok(errs.length === 0, 'بلا أخطاء JS');

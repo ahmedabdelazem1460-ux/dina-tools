@@ -26,6 +26,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   const nm = await p.$eval(`.lj-plan tbody tr:nth-child(1) input[data-pg][value="${K}"]`, i => i.parentElement.childNodes[1].textContent.trim().split('(')[0].trim());
   const act = await p.$$eval('.lj-plan tbody tr', (trs, nm) => trs.map(tr => { const e = [...tr.querySelectorAll('td:last-child .lj-lgi')].find(x => x.textContent.includes(nm)); return e ? e.querySelector('em').textContent.trim() : '-'; }), nm);
   console.log('actual', nm, JSON.stringify(act)); ok(act[0] === '٣' && act[1] !== '-', 'التوزيع الفعلي للصف ' + nm + ': ٣ في العمود ١ و١ في العمود ٢ والباقي حيث يتبقى مكان');
+  ok(/بقي/.test(await p.$eval('.lj-plan', e => e.closest('.card').textContent)), 'ملخص المتبقي لكل صف دراسي');
   // تجاوز السعة يُقيَّد
   await p.fill('.lj-plan tbody tr:nth-child(1) input[data-pn]', '99'); await p.dispatchEvent('.lj-plan tbody tr:nth-child(1) input[data-pn]', 'change'); await p.waitForTimeout(300);
   ok((await info())[0].n[0] === '4', 'العدد يُقيَّد بسعة الخط');

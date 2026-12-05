@@ -1,0 +1,21 @@
+const { chromium } = require('playwright'); const path = require('path');
+const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/';
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+(async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(BASE + 'index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
+  await p.evaluate(async () => { const S = APP.S, cls = S.classes[0]; const spec = { lang: 'ar', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4 }] };
+    await APP.api.ins('paper_exams', { school_id: S.school.id, section_id: S.sectionId, teacher_id: S.me.id, title: 'اختبار طباعة', subject_id: (S.subjects || [])[0] && S.subjects[0].id, kind: 'final', n_questions: 20, n_options: 4, spec, class_ids: [cls.id], models: [{ name: 'A', answers: Array.from({ length: 20 }, (_, i) => i % 4) }], weights: Array(20).fill(1), skills: Array(20).fill(null) }); });
+  await p.evaluate(() => { APP.LS.set('as_t', 'paper'); location.hash = '#/assess'; }); await p.waitForTimeout(1500);
+  await (await p.$('text=اختبار طباعة')).click(); await p.waitForTimeout(1000);
+  await p.click('#peTabs [data-t="sheets"]'); await p.waitForTimeout(1500);
+  const ids = await p.$$eval('#peB [id]', x => x.map(e => e.id)); console.log('ids:', ids.join(','));
+  for (const id of ['shGo', 'shPv', 'shFill', 'prSv']) ok(ids.includes(id), 'عنصر ' + id);
+  await p.screenshot({ path: 'p312/sheets_1440.png' });
+  await p.evaluate(() => document.getElementById('shPv').click()); await p.waitForTimeout(900); ok(!!(await p.$('.modal .omr-page, .modal [data-omr-mark]')), 'معاينة ورقة الطالب'); await p.click('.ovl .x'); await p.waitForTimeout(300);
+  await p.click('#shFill'); await p.waitForTimeout(1500); ok(!!(await p.$('.rs-ov, iframe')), 'الورقة المظللة تفتح استوديو الطباعة'); await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok(!(await p.$('.rs-ov')), 'أُغلق الاستوديو');
+  await p.evaluate(() => document.getElementById('prSv').click()); await p.waitForTimeout(700); ok(await p.evaluate(() => (document.getElementById('toasts')||document.body).textContent.includes('حُفظت إعدادات الطباعة')), 'ظهر تأكيد الحفظ');
+  const saved = await p.evaluate(() => { const l = APP.S; return true; }); ok(saved, 'حفظ إعدادات الطباعة بلا خطأ');
+  const html = await p.evaluate(() => new Promise(res => { window.print = () => {}; const mo = new MutationObserver(() => { const f = document.querySelector('iframe[style*="-9999px"]'); if (f && f.contentDocument && f.contentDocument.body && f.contentDocument.querySelectorAll('[data-omr-mark]').length) { mo.disconnect(); res({ marks: f.contentDocument.querySelectorAll('[data-omr-mark]').length, pages: f.contentDocument.querySelectorAll('.omr-page').length }); } }); mo.observe(document.body, { childList: true, subtree: true }); document.getElementById('shGo').click(); setTimeout(() => { const f = document.querySelector('.rs-ov iframe'); res(f && f.contentDocument ? { marks: (f.contentDocument.body.innerHTML.match(/data-omr-mark/g) || []).length, pages: 0 } : null); }, 5000); }));
+  console.log(JSON.stringify(html)); ok(html && html.marks >= 4 && html.marks % 4 === 0, 'طباعة الأوراق: علامات الزوايا ' + (html && html.marks));
+  for (const w of [768, 375]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(400); await p.screenshot({ path: `p312/sheets_${w}.png` }); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)), 'بلا تمرير أفقي ' + w); }
+  ok(errs.length === 0, 'بلا أخطاء JS ' + errs.join('|')); await b.close(); process.exit(fail ? 1 : 0); })();

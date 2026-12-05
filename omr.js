@@ -20,57 +20,85 @@
     en: { mcq: ['A', 'B', 'C', 'D', 'E'], tf: ['T', 'F'], match: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'] } };
   const essayVals = p => { const half = !!p.half, mx = Math.max(1, Math.min(half ? 6.5 : 13, +p.max || 5)), v = []; for (let x = 0; x <= mx + 1e-9; x += half ? 0.5 : 1) v.push(+x.toFixed(1)); return v; };
   const fmtV = (x, lang) => { const w = Math.floor(x), h = x - w > 0; const d = lang === 'en' ? String(w) : String(w).replace(/\d/g, c => '٠١٢٣٤٥٦٧٨٩'[c]); return h ? (w ? d : '') + '½' : d; };
-  function expand(spec) { const lang = spec.lang === 'en' ? 'en' : 'ar', qs = []; (spec.parts || []).forEach((p, pi) => { const t = p.type || 'mcq';
-      if (t === 'essay') { const vals = essayVals(p); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n: vals.length, lab: vals.map(x => fmtV(x, lang)), vals, type: t, part: pi, teacher: true, max: vals[vals.length - 1], title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join }); return; }
-      const n = t === 'tf' ? 2 : Math.max(2, Math.min(t === 'match' ? 14 : 5, +p.options || 4)); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n, lab: LABELS[lang][t].slice(0, n), type: t, part: pi, title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join }); });
-    return { lang, dir: lang === 'en' ? 'ltr' : 'rtl', qs, rh: spec.rh ? Math.max(5, Math.min(7.5, +spec.rh)) : 0 }; }
-  const norm = (a, b) => typeof a === 'number' ? { dir: 'rtl', qs: Array.from({ length: a }, () => ({ n: b, lab: LET.slice(0, b) })) } : (a.qs ? a : expand(a));
+  // خيارات التخطيط (كلها اختيارية؛ الفراغ = السلوك الافتراضي القديم حرفياً). تُقصّ هنا لحدود آمنة للقراءة الآلية.
+  const num = (v, lo, hi, d) => { if (v === '' || v == null) return d; const x = +v; return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+  const SEPS = ['none', 'line', 'group', 'zebra'];
+  const pickSep = v => SEPS.includes(v) ? v : '';
+  function partOpts(p, g) { return { rh: num(p.rh, 5, 9, 0), dx: num(p.dx, 5.3, 9, 0), cpad: num(p.cpad, 0.5, 14, 2.5), numw: num(p.numw, 6, 14, NUM_W), vcol: num(p.vcol, 6.8, 13, VCOL), nohead: !!p.nohead, sep: pickSep(p.sep) || g.sep, sepN: Math.round(num(p.sepN, 2, 20, 0)) || g.sepN, colLine: p.colLine == null ? g.colLine : !!p.colLine }; }
+  function globalOpts(spec) { return { br: num(spec.br, 1.9, 2.8, R), gap: num(spec.gap, 0.8, 9, GAP), gapx: num(spec.gapx, 1, 14, GAPX), align: ['s', 'e'].includes(spec.align) ? spec.align : 'c', nolab: !!spec.nolab, sep: pickSep(spec.sep) || 'none', sepN: Math.round(num(spec.sepN, 2, 20, 5)), colLine: !!spec.colLine }; }
+  function expand(spec) { const lang = spec.lang === 'en' ? 'en' : 'ar', qs = [], g = globalOpts(spec); (spec.parts || []).forEach((p, pi) => { const t = p.type || 'mcq', po = partOpts(p, g);
+      if (t === 'essay') { const vals = essayVals(p); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n: vals.length, lab: vals.map(x => fmtV(x, lang)), vals, type: t, part: pi, teacher: true, max: vals[vals.length - 1], title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join, po }); return; }
+      const n = t === 'tf' ? 2 : Math.max(2, Math.min(t === 'match' ? 14 : 5, +p.options || 4)); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n, lab: LABELS[lang][t].slice(0, n), type: t, part: pi, title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join, po }); });
+    return { lang, dir: lang === 'en' ? 'ltr' : 'rtl', qs, rh: spec.rh ? Math.max(5, Math.min(7.5, +spec.rh)) : 0, g }; }
+  const norm = (a, b) => typeof a === 'number' ? { dir: 'rtl', qs: Array.from({ length: a }, () => ({ n: b, lab: LET.slice(0, b) })), g: globalOpts({}) } : (a.qs ? a : expand(a));
   const AV = 178, Y0 = 48.5, YMAX = 277.5, HEAD = 4.6, GAP = 2.2, GAPX = 3.5, NUM_H = 5, VCOL = 7.8;
   // كتلة أفقية (كل سؤال صف: الرقم ثم الدوائر): per = عدد الأسئلة في العمود قبل تكرار العمود (٠ = تلقائي)
-  function hBlock(n, maxO, per, avail, rh) {
-    const fit = C => Math.min(OPT_DX, (avail / C - NUM_W - 2.5) / maxO); let best = null;
-    if (per > 0) { const r0 = Math.min(n, per); let C = Math.ceil(n / r0); if (fit(C) >= DX_MIN) best = { C, rows: r0 }; else for (C--; C >= 1; C--) if (fit(C) >= DX_MIN) { const rows = Math.ceil(n / C); best = { C: Math.ceil(n / rows), rows }; break; } }
-    if (!best) for (let C = Math.min(n, 12); C >= 1; C--) { if (fit(C) < DX_MIN) continue; const rows = Math.ceil(n / C); if (!best || rows < best.rows || (rows === best.rows && C < best.C)) best = { C: Math.ceil(n / rows), rows }; }
-    if (!best) return { v: false, C: 1, rows: n, dx: DX_MIN, colW: NUM_W + maxO * DX_MIN + 2.5, tw: NUM_W + maxO * DX_MIN + 2.5, h: HEAD + n * rh + 0.4 };
-    const dx = Math.min(OPT_DX, (avail / best.C - NUM_W - 2.5) / maxO), colW = NUM_W + maxO * dx + 2.5;
-    return { v: false, C: best.C, rows: best.rows, dx, colW, tw: best.C * colW, h: HEAD + best.rows * rh + 0.4 };
+  function hBlock(n, maxO, per, avail, rh, o) {
+    o = o || { dx: 0, cpad: 2.5, numw: NUM_W, head: HEAD, br: R }; const nw = o.numw, cp = o.cpad, hd = o.head, optDx = Math.max(o.dx || OPT_DX, o.minDx || 0), minDx = Math.max(Math.min(DX_MIN, optDx), o.minDx || 0);
+    const fit = C => Math.min(optDx, (avail / C - nw - cp) / maxO); let best = null;
+    if (per > 0) { const r0 = Math.min(n, per); let C = Math.ceil(n / r0); if (fit(C) >= minDx) best = { C, rows: r0 }; else for (C--; C >= 1; C--) if (fit(C) >= minDx) { const rows = Math.ceil(n / C); best = { C: Math.ceil(n / rows), rows }; break; } }
+    if (!best) for (let C = Math.min(n, 12); C >= 1; C--) { if (fit(C) < minDx) continue; const rows = Math.ceil(n / C); if (!best || rows < best.rows || (rows === best.rows && C < best.C)) best = { C: Math.ceil(n / rows), rows }; }
+    if (!best) return { v: false, C: 1, rows: n, dx: minDx, colW: nw + maxO * minDx + cp, tw: nw + maxO * minDx + cp, h: hd + n * rh + 0.4, nw, cp, hd };
+    const dx = Math.min(optDx, (avail / best.C - nw - cp) / maxO), colW = nw + maxO * dx + cp;
+    return { v: false, C: best.C, rows: best.rows, dx, colW, tw: best.C * colW, h: hd + best.rows * rh + 0.4, nw, cp, hd };
   }
   // كتلة عمودية (كل سؤال عمود: رقمه في الأعلى والدوائر تحته): per = عدد الأسئلة في الصف الأفقي الواحد
-  function vBlock(n, maxO, per, avail, rh) {
-    const maxK = Math.max(1, Math.floor(avail / VCOL)); let K = Math.min(n, per > 0 ? per : maxK, maxK); const nb = Math.ceil(n / K); if (!(per > 0)) K = Math.ceil(n / nb);
-    const dy = rh * 0.86, bh = NUM_H + maxO * dy + 1.8;
-    return { v: true, K, nb, bh, dy, colW: VCOL, tw: K * VCOL, h: HEAD + nb * bh - 1.4 };
+  function vBlock(n, maxO, per, avail, rh, o) {
+    o = o || { vcol: VCOL, head: HEAD }; const vc = o.vcol, hd = o.head;
+    const maxK = Math.max(1, Math.floor(avail / vc)); let K = Math.min(n, per > 0 ? per : maxK, maxK); const nb = Math.ceil(n / K); if (!(per > 0)) K = Math.ceil(n / nb);
+    const dy = o.br > R + 1e-9 ? Math.max(rh * 0.86, 2 * o.br + 0.4) : rh * 0.86, bh = NUM_H + maxO * dy + 1.8;
+    return { v: true, K, nb, bh, dy, colW: vc, tw: K * vc, h: hd + nb * bh - 1.4, hd };
   }
-  // كل سؤال في كتلة مستقلة؛ الكتل تُرتَّب في أشرطة أفقية (الكتلة التي تحمل «بجانب السابق» تشاركه الشريط إن اتسع) والمقالي في الأسفل
+  // كل سؤال في كتلة مستقلة؛ الكتل تُرتَّب في أشرطة أفقية (الكتلة التي تحمل «بجانب السابق» تشاركه الشريط إن اتسع) والمقالي في الأسفل.
+  // الأبعاد (ارتفاع الصف، المسافة بين الدوائر، عرض عمود الرقم، الفراغ بين الأعمدة، حجم الدائرة، الفواصل) اختيارية لكل قسم، والفراغ = المعتاد.
   function layout(a, b) {
-    const sp = norm(a, b), qs = sp.qs, rtl = sp.dir !== 'ltr', rh = sp.rh || ROW_H;
+    const sp = norm(a, b), qs = sp.qs, rtl = sp.dir !== 'ltr', rh0 = sp.rh || ROW_H, G = sp.g || globalOpts({}), Rb = G.br, big = Rb > R + 1e-9;
     let groups = []; qs.forEach((Q, q) => { const pi = Q.part || 0, g = groups[groups.length - 1]; if (g && g.part === pi) g.qs.push(q); else groups.push({ part: pi, qs: [q], teacher: !!Q.teacher }); });
     groups = groups.filter(g => !g.teacher).concat(groups.filter(g => g.teacher));
-    const P = [], N = [], local = [], heads = [], vert = [], bands = []; let y = Y0;
+    const P = [], N = [], local = [], heads = [], vert = [], bands = [], seps = []; let y = Y0;
     groups.forEach((g, gi) => {
-      const q0 = qs[g.qs[0]], n = g.qs.length, maxO = Math.max(2, ...g.qs.map(q => qs[q].n)), cur = bands[bands.length - 1], isV = q0.orient === 'v'; let per = q0.per || 0;
+      const q0 = qs[g.qs[0]], po = q0.po || partOpts({}, G), n = g.qs.length, maxO = Math.max(2, ...g.qs.map(q => qs[q].n)), cur = bands[bands.length - 1], isV = q0.orient === 'v'; let per = q0.per || 0;
+      let rh = po.rh || rh0; if (big) rh = Math.max(rh, 2 * Rb + 0.9);
+      const hd = po.nohead ? 0 : HEAD;
       // عند الجوار: الكتلة التي يليها جار تبقى عموداً واحداً، والجار يُوازن ارتفاعه مع الشريط
-      if (!per && !isV) { const nx = groups[gi + 1]; if (nx && qs[nx.qs[0]].join) per = n; else if (q0.join && cur) { const rmax = Math.max(1, Math.floor((cur.h - HEAD) / rh)); per = Math.ceil(n / Math.ceil(n / rmax)); } }
-      const B = isV ? vBlock(n, maxO, per, AV, rh) : hBlock(n, maxO, per, AV, rh); B.adv = B.h - 0.4;
-      Object.assign(B, { g, gi, n, maxO, q0 });
-      if (q0.join && cur) { if (!!cur.teacher === !!g.teacher && cur.w + GAPX + B.tw <= AV + 0.01) { cur.items.push(B); cur.w += GAPX + B.tw; cur.h = Math.max(cur.h, B.h); B.joined = true; return; } B.joinFail = true; }
+      if (!per && !isV) { const nx = groups[gi + 1]; if (nx && qs[nx.qs[0]].join) per = n; else if (q0.join && cur) { const rmax = Math.max(1, Math.floor((cur.h - hd) / rh)); per = Math.ceil(n / Math.ceil(n / rmax)); } }
+      let dxo = po.dx; if (big) dxo = Math.max(dxo || OPT_DX, 2 * Rb + 0.8);
+      const B = isV ? vBlock(n, maxO, per, AV, rh, { vcol: big ? Math.max(po.vcol, 2 * Rb + 1) : po.vcol, head: hd, br: Rb }) : hBlock(n, maxO, per, AV, rh, { dx: dxo, cpad: po.cpad, numw: po.numw, head: hd, br: Rb, minDx: big ? 2 * Rb + 0.7 : 0 }); B.adv = B.h - 0.4;
+      Object.assign(B, { g, gi, n, maxO, q0, po, rh });
+      if (q0.join && cur) { if (!!cur.teacher === !!g.teacher && cur.w + G.gapx + B.tw <= AV + 0.01) { cur.items.push(B); cur.w += G.gapx + B.tw; cur.h = Math.max(cur.h, B.h); B.joined = true; return; } B.joinFail = true; }
       bands.push({ items: [B], w: B.tw, h: B.h, teacher: !!g.teacher });
     });
+    const sepLine = (k, x, yy, w, h) => seps.push({ k, x, y: yy, w, h });
     bands.forEach(bd => {
-      const bh = Math.max(...bd.items.map(B => B.h)), bx0 = (W - bd.w) / 2; let ox = 0;
+      const bh = Math.max(...bd.items.map(B => B.h)), bx0 = G.align === 'c' ? (W - bd.w) / 2 : (G.align === 's') === rtl ? (W + AV) / 2 - bd.w : (W - AV) / 2; let ox = 0;
       bd.items.forEach(B => {
-        const bl = rtl ? bx0 + bd.w - ox - B.tw : bx0 + ox, tw = B.tw, g = B.g, dx = B.dx; ox += B.tw + GAPX;
-        heads.push({ y, x0: bl, w: tw, part: g.part, idx: B.gi, n: B.n, type: B.q0.type, teacher: g.teacher, title: B.q0.title, h: bh, joined: !!B.joined, joinFail: !!B.joinFail, vert: B.v });
+        const bl = rtl ? bx0 + bd.w - ox - B.tw : bx0 + ox, tw = B.tw, g = B.g, dx = B.dx, rh = B.rh, hd = B.hd, po = B.po; ox += B.tw + G.gapx;
+        heads.push({ y, x0: bl, w: tw, part: g.part, idx: B.gi, n: B.n, type: B.q0.type, teacher: g.teacher, title: B.q0.title, h: bh, joined: !!B.joined, joinFail: !!B.joinFail, vert: B.v, nohead: !B.hd, C: B.C, rows: B.rows, dx: B.dx, K: B.K, nb: B.nb });
         g.qs.forEach((q, i) => { local[q] = i + 1; vert[q] = B.v;
-          if (!B.v) { const c = Math.floor(i / B.rows), r = i % B.rows, cy = y + HEAD + r * rh + rh / 2;
-            N[q] = [rtl ? bl + tw - c * B.colW - NUM_W / 2 : bl + c * B.colW + NUM_W / 2, cy];
-            P[q] = Array.from({ length: qs[q].n }, (_, o) => [rtl ? bl + tw - c * B.colW - NUM_W - (o + 0.5) * dx : bl + c * B.colW + NUM_W + (o + 0.5) * dx, cy]); }
-          else { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * VCOL : bl + (c + 0.5) * VCOL, top = y + HEAD + rb * B.bh;
-            N[q] = [cx, top + NUM_H / 2 - 0.6]; P[q] = Array.from({ length: qs[q].n }, (_, o) => [cx, top + NUM_H + (o + 0.5) * B.dy]); } }); });
-      y += Math.max(...bd.items.map(B => B.adv)) + GAP;
+          if (!B.v) { const c = Math.floor(i / B.rows), r = i % B.rows, cy = y + hd + r * rh + rh / 2;
+            N[q] = [rtl ? bl + tw - c * B.colW - B.nw / 2 : bl + c * B.colW + B.nw / 2, cy];
+            P[q] = Array.from({ length: qs[q].n }, (_, o) => [rtl ? bl + tw - c * B.colW - B.nw - (o + 0.5) * dx : bl + c * B.colW + B.nw + (o + 0.5) * dx, cy]); }
+          else { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * B.colW : bl + (c + 0.5) * B.colW, top = y + hd + rb * B.bh;
+            N[q] = [cx, top + NUM_H / 2 - 0.6]; P[q] = Array.from({ length: qs[q].n }, (_, o) => [cx, top + NUM_H + (o + 0.5) * B.dy]); } });
+        // الفواصل بين الأسئلة (للرسم فقط — لا تدخل في القراءة): خطوط خفيفة، أو خطوط بتمييز كل N سؤالاً، أو تظليل متناوب، وخط بين الأعمدة المتكررة
+        if (po.sep && po.sep !== 'none' || po.colLine) {
+          if (!B.v) { const cw = B.nw + B.maxO * dx, N5 = po.sepN || 5;
+            g.qs.forEach((q, i) => { const c = Math.floor(i / B.rows), r = i % B.rows, xr = bl + tw - c * B.colW, xl = rtl ? xr - cw : bl + c * B.colW, top = y + hd + r * rh, last = r === B.rows - 1 || i === B.n - 1;
+              if (po.sep === 'zebra' && !g.teacher && r % 2 === 1) sepLine('z', xl - 0.3, top + 0.2, cw + 0.6, rh - 0.4);
+              if ((po.sep === 'line' || po.sep === 'group') && !last) sepLine(po.sep === 'group' && (r + 1) % N5 === 0 ? 'ha' : 'hl', xl + 0.4, top + rh - 0.1, cw - 0.8, po.sep === 'group' && (r + 1) % N5 === 0 ? 0.35 : 0.2); });
+            if (po.colLine) for (let c = 0; c < B.C - 1; c++) { const xr = bl + tw - c * B.colW, xl = rtl ? xr - cw : bl + c * B.colW, mid = rtl ? xl - B.cp / 2 : xl + cw + B.cp / 2; sepLine('va', mid - 0.15, y + hd + 0.4, 0.3, B.rows * rh - 0.8); } }
+          else { const N5 = po.sepN || 5;
+            g.qs.forEach((q, i) => { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * B.colW : bl + (c + 0.5) * B.colW, top = y + hd + rb * B.bh, hh = NUM_H + B.maxO * B.dy + 0.6, last = c === B.K - 1 || i === B.n - 1;
+              if (po.sep === 'zebra' && !g.teacher && c % 2 === 1) sepLine('z', cx - B.colW / 2 + 0.2, top, B.colW - 0.4, hh);
+              if ((po.sep === 'line' || po.sep === 'group') && !last) { const acc = po.sep === 'group' && (c + 1) % N5 === 0; sepLine(acc ? 'va' : 'vl', cx + (rtl ? -B.colW / 2 : B.colW / 2) - (acc ? 0.17 : 0.1), top + 0.2, acc ? 0.35 : 0.2, hh - 0.4); }
+              if (po.colLine && c === 0 && rb > 0) sepLine('ha', bl + 0.4, top - 0.9, tw - 0.8, 0.3); }); } }
+      });
+      y += Math.max(...bd.items.map(B => B.adv)) + G.gap;
     });
-    return { pos: (q, o) => P[q][o], num: q => N[q], local, heads, vert, qs, rtl, overflow: y - GAP > YMAX, used: y - GAP, groups: groups.length };
+    return { pos: (q, o) => P[q][o], num: q => N[q], local, heads, vert, qs, rtl, overflow: y - G.gap > YMAX, used: y - G.gap, groups: groups.length, R: Rb, G, seps };
   }
+  // بصمة التخطيط: كل ما يغيّر مواضع الدوائر (لا الفواصل ولا الحروف ولا الشعار) — لتنبيه المعلم إن عدّل التخطيط بعد طباعة أوراق
+  function sig(spec) { const sp = expand(spec || {}), G = sp.g, str = JSON.stringify([sp.lang, sp.rh, G.br, G.gap, G.gapx, G.align, sp.qs.map(q => [q.type, q.n, q.part, q.orient, q.per, q.join ? 1 : 0, q.teacher ? q.max : 0, q.po && [q.po.rh, q.po.dx, q.po.cpad, q.po.numw, q.po.vcol, q.po.nohead ? 1 : 0]])]); let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + str.length; }
   const capacity = spec => !layout(spec).overflow;
   const idPos = b => [ID_X0 + b * ID_STEP + ID_S / 2, ID_Y + ID_S / 2];
   function encode(idx, model) { const bits = []; for (let i = 0; i < 12; i++) bits.push((idx >> i) & 1); bits.push(model & 1, (model >> 1) & 1); bits.push(bits.reduce((a, b) => a ^ b, 0)); return bits; }
@@ -86,7 +114,7 @@
     let h = `<div class="omr-page" dir="${dir}" style="${en ? "font-family:'Myriad Pro',Arial,'GE SS Two',sans-serif" : ''}">`;
     MARKS.forEach(([x, y]) => { h += `<div data-omr-mark style="position:absolute;left:${mm(x)};top:${mm(y)};width:${mm(MK)};height:${mm(MK)};box-sizing:border-box;border:${mm(MK / 2)} solid #000;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>`; });
     // الترويسة: الاختبار والمادة والفصل الدراسي في سطرين + الشعار
-    h += `<div style="position:absolute;right:22mm;left:22mm;top:11mm;height:12mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;direction:${dir}"><div style="min-width:0"><div style="font-size:13pt;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.title}</div><div style="font-size:8.5pt;color:#005499;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.sub || ''}</div></div><img src="assets/logo.svg" style="height:11mm;flex:none"></div>`;
+    h += `<div style="position:absolute;right:22mm;left:22mm;top:11mm;height:12mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;direction:${dir}"><div style="min-width:0"><div style="font-size:13pt;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.title}</div><div style="font-size:8.5pt;color:#005499;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.sub || ''}</div></div>${o.noLogo ? '' : '<img src="assets/logo.svg" style="height:11mm;flex:none">'}</div>`;
     // بيانات الطالب في سطر واحد
     h += `<div style="position:absolute;right:22mm;left:22mm;top:25.5mm;display:flex;gap:2.5mm;direction:${dir};font-size:9.5pt"><div style="flex:2.4;${box}">${T.name}: <b>${o.name || ''}</b></div><div style="flex:1;${box}">${T.cls}: <b>${o.cls || ''}</b></div>${o.seat ? `<div style="flex:1.3;${box}">${T.seat}: <b>${o.seat}</b></div>` : ''}<div style="width:20mm;${box};text-align:center">${T.model} <b>${o.modelName || 'A'}</b></div></div>`;
     // شريط التعريف + باركود رقم الهوية
@@ -94,7 +122,7 @@
     h += `<div style="position:absolute;left:${mm(ABS_X)};top:${mm(ABS_Y)};width:${mm(ABS_S)};height:${mm(ABS_S)};box-sizing:border-box;border:0.3mm solid #333;border-radius:50%;${o.absent ? 'background:#000' : ''}"></div><div style="position:absolute;left:${mm(ABS_X - 3)};top:${mm(ABS_Y + ABS_S + 0.3)};width:${mm(ABS_S + 6)};text-align:center;font-size:5.6pt;color:#333;white-space:nowrap">${en ? 'Absent' : 'غائب'}</div>`;
     if (nid) h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)}">${barcodeSVG(nid)}<div style="font:700 7pt/1.15 Arial,sans-serif;letter-spacing:1.2pt;text-align:center;direction:ltr;margin-top:0.4mm">${nid}</div></div>`;
     else h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)};height:${mm(BC_H + 2.6)};box-sizing:border-box;border:0.3mm dashed #9aa8bc;border-radius:1.2mm;font-size:7pt;color:#6b7aa3;text-align:center;line-height:${mm(BC_H + 2.2)};direction:${dir}">${en ? 'Write your name above — the teacher links this sheet' : 'ورقة احتياطية — اكتب اسمك أعلاه ويربطها المعلم'}</div>`;
-    h += `<div style="position:absolute;right:22mm;left:22mm;top:44.2mm;font-size:6.6pt;color:#555;direction:${dir};text-align:${en ? 'left' : 'right'};white-space:nowrap;overflow:hidden">${T.ins}${o.legend ? ` <b style="color:#082B5A">${o.legend}</b>` : ''}</div>`;
+    if (!o.noIns) h += `<div style="position:absolute;right:22mm;left:22mm;top:44.2mm;font-size:6.6pt;color:#555;direction:${dir};text-align:${en ? 'left' : 'right'};white-space:nowrap;overflow:hidden">${T.ins}${o.legend ? ` <b style="color:#082B5A">${o.legend}</b>` : ''}</div>`;
     // عناوين الكتل
     const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
     const TN = en ? { mcq: 'Multiple choice — shade the correct letter', tf: 'True / False — T = True, F = False', match: 'Matching — shade the letter of the matching item', essay: 'Essay / written — TEACHER ONLY: shade the mark awarded' }
@@ -102,13 +130,16 @@
     const TS = en ? { mcq: 'Multiple choice', tf: 'True / False (T/F)', match: 'Matching', essay: 'Essay — teacher only' } : { mcq: 'اختيار من متعدد', tf: 'صح وخطأ (ص / خ)', match: 'مزاوجة', essay: 'مقالي — للمعلم' };
     const qNo = {}; let k = 0; sp.qs.forEach((Q, q) => { if (!(Q.part in qNo)) qNo[Q.part] = k++; });
     L.heads.forEach(hd => { const no = qNo[hd.part]; h += `<div style="position:absolute;left:${mm(hd.x0 - 2.2)};top:${mm(hd.y - 0.7)};width:${mm(hd.w + 4.4)};height:${mm(hd.h + 0.8)};box-sizing:border-box;border:0.3mm ${hd.teacher ? 'dashed #8a97a8' : 'solid #b9c9de'};border-radius:1.8mm;background:${hd.teacher ? '#f3f5f8' : '#fbfdff'}"></div>`;
-      h += `<div style="position:absolute;left:${mm(hd.x0)};top:${mm(hd.y)};width:${mm(hd.w)};height:3.9mm;box-sizing:border-box;border-bottom:0.3mm solid ${hd.teacher ? '#8a97a8' : '#005499'};direction:${dir};text-align:${en ? 'left' : 'right'};font-size:7.4pt;font-weight:800;color:${hd.teacher ? '#5b6b82' : '#082B5A'};line-height:3.6mm;white-space:nowrap;overflow:hidden">${en ? 'Question ' + (no + 1) : 'السؤال ' + (ORD[no] || no + 1)}: <span style="font-weight:600">${hd.title ? hd.title + (hd.teacher ? (en ? ' — teacher only' : ' — خاص بالمعلم') : '') : (hd.w < 95 ? TS[hd.type || 'mcq'] : TN[hd.type || 'mcq'])}</span> <span style="color:#6b7aa3;font-weight:600">(${hd.n})</span></div>`; });
+      if (!hd.nohead) h += `<div style="position:absolute;left:${mm(hd.x0)};top:${mm(hd.y)};width:${mm(hd.w)};height:3.9mm;box-sizing:border-box;border-bottom:0.3mm solid ${hd.teacher ? '#8a97a8' : '#005499'};direction:${dir};text-align:${en ? 'left' : 'right'};font-size:7.4pt;font-weight:800;color:${hd.teacher ? '#5b6b82' : '#082B5A'};line-height:3.6mm;white-space:nowrap;overflow:hidden">${en ? 'Question ' + (no + 1) : 'السؤال ' + (ORD[no] || no + 1)}: <span style="font-weight:600">${hd.title ? hd.title + (hd.teacher ? (en ? ' — teacher only' : ' — خاص بالمعلم') : '') : (hd.w < 95 ? TS[hd.type || 'mcq'] : TN[hd.type || 'mcq'])}</span> <span style="color:#6b7aa3;font-weight:600">(${hd.n})</span></div>`; });
+    const SEPC = { z: 'background:#eef4fb', hl: 'background:#d3dcea', ha: 'background:#a9bad3', vl: 'background:#d3dcea', va: 'background:#a9bad3' };
+    L.seps.forEach(s => { h += `<div data-omr-sep style="position:absolute;left:${mm(s.x)};top:${mm(s.y)};width:${mm(s.w)};height:${mm(s.h)};${SEPC[s.k]};${s.k === 'z' ? 'border-radius:1mm;' : ''}"></div>`; });
+    const RB = L.R, nolab = !!(sp.g && sp.g.nolab);
     for (let q = 0; q < sp.qs.length; q++) {
       const Q = sp.qs[q], [nx, ny] = L.num(q);
-      if (Q.teacher && L.vert[q]) { const [, y2] = L.pos(q, Q.n - 1); h += `<div style="position:absolute;left:${mm(nx - 3.5)};top:${mm(ny - 2.7)};width:7mm;height:${mm(y2 + R + 0.9 - (ny - 2.7))};box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
-      else if (Q.teacher) { const [x1] = L.pos(q, 0), [x2] = L.pos(q, Q.n - 1), a = Math.min(nx - 4, x1 - R - 0.8, x2 - R - 0.8), b = Math.max(nx + 4, x1 + R + 0.8, x2 + R + 0.8); h += `<div style="position:absolute;left:${mm(a)};top:${mm(ny - 2.95)};width:${mm(b - a)};height:5.9mm;box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
+      if (Q.teacher && L.vert[q]) { const [, y2] = L.pos(q, Q.n - 1); h += `<div style="position:absolute;left:${mm(nx - 3.5)};top:${mm(ny - 2.7)};width:7mm;height:${mm(y2 + RB + 0.9 - (ny - 2.7))};box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
+      else if (Q.teacher) { const [x1] = L.pos(q, 0), [x2] = L.pos(q, Q.n - 1), a = Math.min(nx - 4, x1 - RB - 0.8, x2 - RB - 0.8), b = Math.max(nx + 4, x1 + RB + 0.8, x2 + RB + 0.8); h += `<div style="position:absolute;left:${mm(a)};top:${mm(ny - 2.95)};width:${mm(b - a)};height:5.9mm;box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
       h += `<div style="position:absolute;left:${mm(nx - 4)};top:${mm(ny - 2.3)};width:8mm;text-align:center;font-size:8.2pt;font-weight:800">${L.local[q]}</div>`;
-      for (let j = 0; j < Q.n; j++) { const [x, y] = L.pos(q, j), f = o.fill && o.fill[q] === j; h += `<div style="position:absolute;left:${mm(x - R)};top:${mm(y - R)};width:${mm(2 * R)};height:${mm(2 * R)};box-sizing:border-box;border:0.28mm solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:5.2pt;font-weight:700;line-height:1;color:#c4c4c4;${Q.teacher ? 'direction:ltr;unicode-bidi:isolate;' : ''}${f ? 'background:#111' : ''}">${f ? '' : (Q.lab[j] || '')}</div>`; }
+      for (let j = 0; j < Q.n; j++) { const [x, y] = L.pos(q, j), f = o.fill && o.fill[q] === j; h += `<div style="position:absolute;left:${mm(x - RB)};top:${mm(y - RB)};width:${mm(2 * RB)};height:${mm(2 * RB)};box-sizing:border-box;border:0.28mm solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${(5.2 * RB / R).toFixed(2)}pt;font-weight:700;line-height:1;color:#c4c4c4;${Q.teacher ? 'direction:ltr;unicode-bidi:isolate;' : ''}${f ? 'background:#111' : ''}">${f || (nolab && !Q.teacher) ? '' : (Q.lab[j] || '')}</div>`; }
     }
     h += `<div style="position:absolute;bottom:11mm;left:22mm;right:22mm;text-align:center;font-size:7pt;color:#777">${o.foot || ''}</div></div>`;
     return h;
@@ -205,7 +236,7 @@
         const absent = (() => { const a = sampleRaw(H2, ...ABS_C, ABS_S * 0.3, px); return a.f > 0.55; })();
         // خط أساس الورقة: متوسط الدوائر غير المظللة يُحسب عند القراءة
         const read = (a, b) => { const L = layout(a, b), nq = L.qs.length, raw = [];
-          for (let q = 0; q < nq; q++) { const f = []; for (let k = 0; k < L.qs[q].n; k++) { const r0 = sampleRaw(H2, ...L.pos(q, k), R * 0.62, px); f.push(r0.f * 0.7 + r0.s * 0.9); } raw.push(f); }
+          for (let q = 0; q < nq; q++) { const f = []; for (let k = 0; k < L.qs[q].n; k++) { const r0 = sampleRaw(H2, ...L.pos(q, k), L.R * 0.62, px); f.push(r0.f * 0.7 + r0.s * 0.9); } raw.push(f); }
           const flat = raw.flat().sort((x, y) => x - y), base = flat[Math.floor(flat.length * 0.35)] || 0, hi = flat[flat.length - 1] || 1;
           const mark = Math.max(0.28, base + Math.max(0.16, (hi - base) * 0.38));
           const ans = [], conf = [], unsure = [], str = [];
@@ -235,7 +266,7 @@
   }
   // علامات التصحيح على ورقة مقوَّمة: دائرة خضراء على الإجابة الصحيحة، وحمراء على اختيار الطالب الخاطئ، وبرتقالية حول رقم الفارغ/المتعدد
   function drawMarks(ctx, wd, spec, ans, key) {
-    if (!ans) return; const L = layout(spec), p = wd / W, rr = R * 1.3 * p, ring = (x, y, rad, col, fill) => { ctx.beginPath(); ctx.arc(x * p, y * p, rad, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.5, rad * 0.26); ctx.strokeStyle = col; ctx.stroke(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } };
+    if (!ans) return; const L = layout(spec), p = wd / W, rr = L.R * 1.3 * p, ring = (x, y, rad, col, fill) => { ctx.beginPath(); ctx.arc(x * p, y * p, rad, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.5, rad * 0.26); ctx.strokeStyle = col; ctx.stroke(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } };
     L.qs.forEach((Q, q) => { if (Q.teacher) return; const a = ans ? ans[q] : -1, k = key ? key[q] : -1;
       if (k >= 0 && k < Q.n) ring(...L.pos(q, k), rr, '#2E8B57', a === k ? 'rgba(46,139,87,.30)' : null);
       if (a >= 0 && k >= 0 && a !== k) ring(...L.pos(q, a), rr, '#d92d20', 'rgba(217,45,32,.20)');
@@ -260,5 +291,5 @@
     const bmp = await createImageBitmap(file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); return [{ cv: c, label: file.name }];
   }
   const thumb = (cv, wd = 620) => { const s = wd / cv.width, c = document.createElement('canvas'); c.width = wd; c.height = Math.round(cv.height * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6); };
-  window.DinaOMR = { annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout };
+  window.DinaOMR = { sig, annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout };
 })();

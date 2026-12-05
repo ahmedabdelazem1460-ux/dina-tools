@@ -8329,57 +8329,85 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     en: { mcq: ['A', 'B', 'C', 'D', 'E'], tf: ['T', 'F'], match: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'] } };
   const essayVals = p => { const half = !!p.half, mx = Math.max(1, Math.min(half ? 6.5 : 13, +p.max || 5)), v = []; for (let x = 0; x <= mx + 1e-9; x += half ? 0.5 : 1) v.push(+x.toFixed(1)); return v; };
   const fmtV = (x, lang) => { const w = Math.floor(x), h = x - w > 0; const d = lang === 'en' ? String(w) : String(w).replace(/\d/g, c => '٠١٢٣٤٥٦٧٨٩'[c]); return h ? (w ? d : '') + '½' : d; };
-  function expand(spec) { const lang = spec.lang === 'en' ? 'en' : 'ar', qs = []; (spec.parts || []).forEach((p, pi) => { const t = p.type || 'mcq';
-      if (t === 'essay') { const vals = essayVals(p); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n: vals.length, lab: vals.map(x => fmtV(x, lang)), vals, type: t, part: pi, teacher: true, max: vals[vals.length - 1], title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join }); return; }
-      const n = t === 'tf' ? 2 : Math.max(2, Math.min(t === 'match' ? 14 : 5, +p.options || 4)); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n, lab: LABELS[lang][t].slice(0, n), type: t, part: pi, title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join }); });
-    return { lang, dir: lang === 'en' ? 'ltr' : 'rtl', qs, rh: spec.rh ? Math.max(5, Math.min(7.5, +spec.rh)) : 0 }; }
-  const norm = (a, b) => typeof a === 'number' ? { dir: 'rtl', qs: Array.from({ length: a }, () => ({ n: b, lab: LET.slice(0, b) })) } : (a.qs ? a : expand(a));
+  // خيارات التخطيط (كلها اختيارية؛ الفراغ = السلوك الافتراضي القديم حرفياً). تُقصّ هنا لحدود آمنة للقراءة الآلية.
+  const num = (v, lo, hi, d) => { if (v === '' || v == null) return d; const x = +v; return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+  const SEPS = ['none', 'line', 'group', 'zebra'];
+  const pickSep = v => SEPS.includes(v) ? v : '';
+  function partOpts(p, g) { return { rh: num(p.rh, 5, 9, 0), dx: num(p.dx, 5.3, 9, 0), cpad: num(p.cpad, 0.5, 14, 2.5), numw: num(p.numw, 6, 14, NUM_W), vcol: num(p.vcol, 6.8, 13, VCOL), nohead: !!p.nohead, sep: pickSep(p.sep) || g.sep, sepN: Math.round(num(p.sepN, 2, 20, 0)) || g.sepN, colLine: p.colLine == null ? g.colLine : !!p.colLine }; }
+  function globalOpts(spec) { return { br: num(spec.br, 1.9, 2.8, R), gap: num(spec.gap, 0.8, 9, GAP), gapx: num(spec.gapx, 1, 14, GAPX), align: ['s', 'e'].includes(spec.align) ? spec.align : 'c', nolab: !!spec.nolab, sep: pickSep(spec.sep) || 'none', sepN: Math.round(num(spec.sepN, 2, 20, 5)), colLine: !!spec.colLine }; }
+  function expand(spec) { const lang = spec.lang === 'en' ? 'en' : 'ar', qs = [], g = globalOpts(spec); (spec.parts || []).forEach((p, pi) => { const t = p.type || 'mcq', po = partOpts(p, g);
+      if (t === 'essay') { const vals = essayVals(p); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n: vals.length, lab: vals.map(x => fmtV(x, lang)), vals, type: t, part: pi, teacher: true, max: vals[vals.length - 1], title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join, po }); return; }
+      const n = t === 'tf' ? 2 : Math.max(2, Math.min(t === 'match' ? 14 : 5, +p.options || 4)); for (let i = 0; i < (+p.count || 0); i++) qs.push({ n, lab: LABELS[lang][t].slice(0, n), type: t, part: pi, title: p.label || '', orient: p.orient === 'v' ? 'v' : 'h', per: Math.max(0, +p.perCol || 0), join: !!p.join, po }); });
+    return { lang, dir: lang === 'en' ? 'ltr' : 'rtl', qs, rh: spec.rh ? Math.max(5, Math.min(7.5, +spec.rh)) : 0, g }; }
+  const norm = (a, b) => typeof a === 'number' ? { dir: 'rtl', qs: Array.from({ length: a }, () => ({ n: b, lab: LET.slice(0, b) })), g: globalOpts({}) } : (a.qs ? a : expand(a));
   const AV = 178, Y0 = 48.5, YMAX = 277.5, HEAD = 4.6, GAP = 2.2, GAPX = 3.5, NUM_H = 5, VCOL = 7.8;
   // كتلة أفقية (كل سؤال صف: الرقم ثم الدوائر): per = عدد الأسئلة في العمود قبل تكرار العمود (٠ = تلقائي)
-  function hBlock(n, maxO, per, avail, rh) {
-    const fit = C => Math.min(OPT_DX, (avail / C - NUM_W - 2.5) / maxO); let best = null;
-    if (per > 0) { const r0 = Math.min(n, per); let C = Math.ceil(n / r0); if (fit(C) >= DX_MIN) best = { C, rows: r0 }; else for (C--; C >= 1; C--) if (fit(C) >= DX_MIN) { const rows = Math.ceil(n / C); best = { C: Math.ceil(n / rows), rows }; break; } }
-    if (!best) for (let C = Math.min(n, 12); C >= 1; C--) { if (fit(C) < DX_MIN) continue; const rows = Math.ceil(n / C); if (!best || rows < best.rows || (rows === best.rows && C < best.C)) best = { C: Math.ceil(n / rows), rows }; }
-    if (!best) return { v: false, C: 1, rows: n, dx: DX_MIN, colW: NUM_W + maxO * DX_MIN + 2.5, tw: NUM_W + maxO * DX_MIN + 2.5, h: HEAD + n * rh + 0.4 };
-    const dx = Math.min(OPT_DX, (avail / best.C - NUM_W - 2.5) / maxO), colW = NUM_W + maxO * dx + 2.5;
-    return { v: false, C: best.C, rows: best.rows, dx, colW, tw: best.C * colW, h: HEAD + best.rows * rh + 0.4 };
+  function hBlock(n, maxO, per, avail, rh, o) {
+    o = o || { dx: 0, cpad: 2.5, numw: NUM_W, head: HEAD, br: R }; const nw = o.numw, cp = o.cpad, hd = o.head, optDx = Math.max(o.dx || OPT_DX, o.minDx || 0), minDx = Math.max(Math.min(DX_MIN, optDx), o.minDx || 0);
+    const fit = C => Math.min(optDx, (avail / C - nw - cp) / maxO); let best = null;
+    if (per > 0) { const r0 = Math.min(n, per); let C = Math.ceil(n / r0); if (fit(C) >= minDx) best = { C, rows: r0 }; else for (C--; C >= 1; C--) if (fit(C) >= minDx) { const rows = Math.ceil(n / C); best = { C: Math.ceil(n / rows), rows }; break; } }
+    if (!best) for (let C = Math.min(n, 12); C >= 1; C--) { if (fit(C) < minDx) continue; const rows = Math.ceil(n / C); if (!best || rows < best.rows || (rows === best.rows && C < best.C)) best = { C: Math.ceil(n / rows), rows }; }
+    if (!best) return { v: false, C: 1, rows: n, dx: minDx, colW: nw + maxO * minDx + cp, tw: nw + maxO * minDx + cp, h: hd + n * rh + 0.4, nw, cp, hd };
+    const dx = Math.min(optDx, (avail / best.C - nw - cp) / maxO), colW = nw + maxO * dx + cp;
+    return { v: false, C: best.C, rows: best.rows, dx, colW, tw: best.C * colW, h: hd + best.rows * rh + 0.4, nw, cp, hd };
   }
   // كتلة عمودية (كل سؤال عمود: رقمه في الأعلى والدوائر تحته): per = عدد الأسئلة في الصف الأفقي الواحد
-  function vBlock(n, maxO, per, avail, rh) {
-    const maxK = Math.max(1, Math.floor(avail / VCOL)); let K = Math.min(n, per > 0 ? per : maxK, maxK); const nb = Math.ceil(n / K); if (!(per > 0)) K = Math.ceil(n / nb);
-    const dy = rh * 0.86, bh = NUM_H + maxO * dy + 1.8;
-    return { v: true, K, nb, bh, dy, colW: VCOL, tw: K * VCOL, h: HEAD + nb * bh - 1.4 };
+  function vBlock(n, maxO, per, avail, rh, o) {
+    o = o || { vcol: VCOL, head: HEAD }; const vc = o.vcol, hd = o.head;
+    const maxK = Math.max(1, Math.floor(avail / vc)); let K = Math.min(n, per > 0 ? per : maxK, maxK); const nb = Math.ceil(n / K); if (!(per > 0)) K = Math.ceil(n / nb);
+    const dy = o.br > R + 1e-9 ? Math.max(rh * 0.86, 2 * o.br + 0.4) : rh * 0.86, bh = NUM_H + maxO * dy + 1.8;
+    return { v: true, K, nb, bh, dy, colW: vc, tw: K * vc, h: hd + nb * bh - 1.4, hd };
   }
-  // كل سؤال في كتلة مستقلة؛ الكتل تُرتَّب في أشرطة أفقية (الكتلة التي تحمل «بجانب السابق» تشاركه الشريط إن اتسع) والمقالي في الأسفل
+  // كل سؤال في كتلة مستقلة؛ الكتل تُرتَّب في أشرطة أفقية (الكتلة التي تحمل «بجانب السابق» تشاركه الشريط إن اتسع) والمقالي في الأسفل.
+  // الأبعاد (ارتفاع الصف، المسافة بين الدوائر، عرض عمود الرقم، الفراغ بين الأعمدة، حجم الدائرة، الفواصل) اختيارية لكل قسم، والفراغ = المعتاد.
   function layout(a, b) {
-    const sp = norm(a, b), qs = sp.qs, rtl = sp.dir !== 'ltr', rh = sp.rh || ROW_H;
+    const sp = norm(a, b), qs = sp.qs, rtl = sp.dir !== 'ltr', rh0 = sp.rh || ROW_H, G = sp.g || globalOpts({}), Rb = G.br, big = Rb > R + 1e-9;
     let groups = []; qs.forEach((Q, q) => { const pi = Q.part || 0, g = groups[groups.length - 1]; if (g && g.part === pi) g.qs.push(q); else groups.push({ part: pi, qs: [q], teacher: !!Q.teacher }); });
     groups = groups.filter(g => !g.teacher).concat(groups.filter(g => g.teacher));
-    const P = [], N = [], local = [], heads = [], vert = [], bands = []; let y = Y0;
+    const P = [], N = [], local = [], heads = [], vert = [], bands = [], seps = []; let y = Y0;
     groups.forEach((g, gi) => {
-      const q0 = qs[g.qs[0]], n = g.qs.length, maxO = Math.max(2, ...g.qs.map(q => qs[q].n)), cur = bands[bands.length - 1], isV = q0.orient === 'v'; let per = q0.per || 0;
+      const q0 = qs[g.qs[0]], po = q0.po || partOpts({}, G), n = g.qs.length, maxO = Math.max(2, ...g.qs.map(q => qs[q].n)), cur = bands[bands.length - 1], isV = q0.orient === 'v'; let per = q0.per || 0;
+      let rh = po.rh || rh0; if (big) rh = Math.max(rh, 2 * Rb + 0.9);
+      const hd = po.nohead ? 0 : HEAD;
       // عند الجوار: الكتلة التي يليها جار تبقى عموداً واحداً، والجار يُوازن ارتفاعه مع الشريط
-      if (!per && !isV) { const nx = groups[gi + 1]; if (nx && qs[nx.qs[0]].join) per = n; else if (q0.join && cur) { const rmax = Math.max(1, Math.floor((cur.h - HEAD) / rh)); per = Math.ceil(n / Math.ceil(n / rmax)); } }
-      const B = isV ? vBlock(n, maxO, per, AV, rh) : hBlock(n, maxO, per, AV, rh); B.adv = B.h - 0.4;
-      Object.assign(B, { g, gi, n, maxO, q0 });
-      if (q0.join && cur) { if (!!cur.teacher === !!g.teacher && cur.w + GAPX + B.tw <= AV + 0.01) { cur.items.push(B); cur.w += GAPX + B.tw; cur.h = Math.max(cur.h, B.h); B.joined = true; return; } B.joinFail = true; }
+      if (!per && !isV) { const nx = groups[gi + 1]; if (nx && qs[nx.qs[0]].join) per = n; else if (q0.join && cur) { const rmax = Math.max(1, Math.floor((cur.h - hd) / rh)); per = Math.ceil(n / Math.ceil(n / rmax)); } }
+      let dxo = po.dx; if (big) dxo = Math.max(dxo || OPT_DX, 2 * Rb + 0.8);
+      const B = isV ? vBlock(n, maxO, per, AV, rh, { vcol: big ? Math.max(po.vcol, 2 * Rb + 1) : po.vcol, head: hd, br: Rb }) : hBlock(n, maxO, per, AV, rh, { dx: dxo, cpad: po.cpad, numw: po.numw, head: hd, br: Rb, minDx: big ? 2 * Rb + 0.7 : 0 }); B.adv = B.h - 0.4;
+      Object.assign(B, { g, gi, n, maxO, q0, po, rh });
+      if (q0.join && cur) { if (!!cur.teacher === !!g.teacher && cur.w + G.gapx + B.tw <= AV + 0.01) { cur.items.push(B); cur.w += G.gapx + B.tw; cur.h = Math.max(cur.h, B.h); B.joined = true; return; } B.joinFail = true; }
       bands.push({ items: [B], w: B.tw, h: B.h, teacher: !!g.teacher });
     });
+    const sepLine = (k, x, yy, w, h) => seps.push({ k, x, y: yy, w, h });
     bands.forEach(bd => {
-      const bh = Math.max(...bd.items.map(B => B.h)), bx0 = (W - bd.w) / 2; let ox = 0;
+      const bh = Math.max(...bd.items.map(B => B.h)), bx0 = G.align === 'c' ? (W - bd.w) / 2 : (G.align === 's') === rtl ? (W + AV) / 2 - bd.w : (W - AV) / 2; let ox = 0;
       bd.items.forEach(B => {
-        const bl = rtl ? bx0 + bd.w - ox - B.tw : bx0 + ox, tw = B.tw, g = B.g, dx = B.dx; ox += B.tw + GAPX;
-        heads.push({ y, x0: bl, w: tw, part: g.part, idx: B.gi, n: B.n, type: B.q0.type, teacher: g.teacher, title: B.q0.title, h: bh, joined: !!B.joined, joinFail: !!B.joinFail, vert: B.v });
+        const bl = rtl ? bx0 + bd.w - ox - B.tw : bx0 + ox, tw = B.tw, g = B.g, dx = B.dx, rh = B.rh, hd = B.hd, po = B.po; ox += B.tw + G.gapx;
+        heads.push({ y, x0: bl, w: tw, part: g.part, idx: B.gi, n: B.n, type: B.q0.type, teacher: g.teacher, title: B.q0.title, h: bh, joined: !!B.joined, joinFail: !!B.joinFail, vert: B.v, nohead: !B.hd, C: B.C, rows: B.rows, dx: B.dx, K: B.K, nb: B.nb });
         g.qs.forEach((q, i) => { local[q] = i + 1; vert[q] = B.v;
-          if (!B.v) { const c = Math.floor(i / B.rows), r = i % B.rows, cy = y + HEAD + r * rh + rh / 2;
-            N[q] = [rtl ? bl + tw - c * B.colW - NUM_W / 2 : bl + c * B.colW + NUM_W / 2, cy];
-            P[q] = Array.from({ length: qs[q].n }, (_, o) => [rtl ? bl + tw - c * B.colW - NUM_W - (o + 0.5) * dx : bl + c * B.colW + NUM_W + (o + 0.5) * dx, cy]); }
-          else { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * VCOL : bl + (c + 0.5) * VCOL, top = y + HEAD + rb * B.bh;
-            N[q] = [cx, top + NUM_H / 2 - 0.6]; P[q] = Array.from({ length: qs[q].n }, (_, o) => [cx, top + NUM_H + (o + 0.5) * B.dy]); } }); });
-      y += Math.max(...bd.items.map(B => B.adv)) + GAP;
+          if (!B.v) { const c = Math.floor(i / B.rows), r = i % B.rows, cy = y + hd + r * rh + rh / 2;
+            N[q] = [rtl ? bl + tw - c * B.colW - B.nw / 2 : bl + c * B.colW + B.nw / 2, cy];
+            P[q] = Array.from({ length: qs[q].n }, (_, o) => [rtl ? bl + tw - c * B.colW - B.nw - (o + 0.5) * dx : bl + c * B.colW + B.nw + (o + 0.5) * dx, cy]); }
+          else { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * B.colW : bl + (c + 0.5) * B.colW, top = y + hd + rb * B.bh;
+            N[q] = [cx, top + NUM_H / 2 - 0.6]; P[q] = Array.from({ length: qs[q].n }, (_, o) => [cx, top + NUM_H + (o + 0.5) * B.dy]); } });
+        // الفواصل بين الأسئلة (للرسم فقط — لا تدخل في القراءة): خطوط خفيفة، أو خطوط بتمييز كل N سؤالاً، أو تظليل متناوب، وخط بين الأعمدة المتكررة
+        if (po.sep && po.sep !== 'none' || po.colLine) {
+          if (!B.v) { const cw = B.nw + B.maxO * dx, N5 = po.sepN || 5;
+            g.qs.forEach((q, i) => { const c = Math.floor(i / B.rows), r = i % B.rows, xr = bl + tw - c * B.colW, xl = rtl ? xr - cw : bl + c * B.colW, top = y + hd + r * rh, last = r === B.rows - 1 || i === B.n - 1;
+              if (po.sep === 'zebra' && !g.teacher && r % 2 === 1) sepLine('z', xl - 0.3, top + 0.2, cw + 0.6, rh - 0.4);
+              if ((po.sep === 'line' || po.sep === 'group') && !last) sepLine(po.sep === 'group' && (r + 1) % N5 === 0 ? 'ha' : 'hl', xl + 0.4, top + rh - 0.1, cw - 0.8, po.sep === 'group' && (r + 1) % N5 === 0 ? 0.35 : 0.2); });
+            if (po.colLine) for (let c = 0; c < B.C - 1; c++) { const xr = bl + tw - c * B.colW, xl = rtl ? xr - cw : bl + c * B.colW, mid = rtl ? xl - B.cp / 2 : xl + cw + B.cp / 2; sepLine('va', mid - 0.15, y + hd + 0.4, 0.3, B.rows * rh - 0.8); } }
+          else { const N5 = po.sepN || 5;
+            g.qs.forEach((q, i) => { const c = i % B.K, rb = Math.floor(i / B.K), cx = rtl ? bl + tw - (c + 0.5) * B.colW : bl + (c + 0.5) * B.colW, top = y + hd + rb * B.bh, hh = NUM_H + B.maxO * B.dy + 0.6, last = c === B.K - 1 || i === B.n - 1;
+              if (po.sep === 'zebra' && !g.teacher && c % 2 === 1) sepLine('z', cx - B.colW / 2 + 0.2, top, B.colW - 0.4, hh);
+              if ((po.sep === 'line' || po.sep === 'group') && !last) { const acc = po.sep === 'group' && (c + 1) % N5 === 0; sepLine(acc ? 'va' : 'vl', cx + (rtl ? -B.colW / 2 : B.colW / 2) - (acc ? 0.17 : 0.1), top + 0.2, acc ? 0.35 : 0.2, hh - 0.4); }
+              if (po.colLine && c === 0 && rb > 0) sepLine('ha', bl + 0.4, top - 0.9, tw - 0.8, 0.3); }); } }
+      });
+      y += Math.max(...bd.items.map(B => B.adv)) + G.gap;
     });
-    return { pos: (q, o) => P[q][o], num: q => N[q], local, heads, vert, qs, rtl, overflow: y - GAP > YMAX, used: y - GAP, groups: groups.length };
+    return { pos: (q, o) => P[q][o], num: q => N[q], local, heads, vert, qs, rtl, overflow: y - G.gap > YMAX, used: y - G.gap, groups: groups.length, R: Rb, G, seps };
   }
+  // بصمة التخطيط: كل ما يغيّر مواضع الدوائر (لا الفواصل ولا الحروف ولا الشعار) — لتنبيه المعلم إن عدّل التخطيط بعد طباعة أوراق
+  function sig(spec) { const sp = expand(spec || {}), G = sp.g, str = JSON.stringify([sp.lang, sp.rh, G.br, G.gap, G.gapx, G.align, sp.qs.map(q => [q.type, q.n, q.part, q.orient, q.per, q.join ? 1 : 0, q.teacher ? q.max : 0, q.po && [q.po.rh, q.po.dx, q.po.cpad, q.po.numw, q.po.vcol, q.po.nohead ? 1 : 0]])]); let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + str.length; }
   const capacity = spec => !layout(spec).overflow;
   const idPos = b => [ID_X0 + b * ID_STEP + ID_S / 2, ID_Y + ID_S / 2];
   function encode(idx, model) { const bits = []; for (let i = 0; i < 12; i++) bits.push((idx >> i) & 1); bits.push(model & 1, (model >> 1) & 1); bits.push(bits.reduce((a, b) => a ^ b, 0)); return bits; }
@@ -8395,7 +8423,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     let h = `<div class="omr-page" dir="${dir}" style="${en ? "font-family:'Myriad Pro',Arial,'GE SS Two',sans-serif" : ''}">`;
     MARKS.forEach(([x, y]) => { h += `<div data-omr-mark style="position:absolute;left:${mm(x)};top:${mm(y)};width:${mm(MK)};height:${mm(MK)};box-sizing:border-box;border:${mm(MK / 2)} solid #000;background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>`; });
     // الترويسة: الاختبار والمادة والفصل الدراسي في سطرين + الشعار
-    h += `<div style="position:absolute;right:22mm;left:22mm;top:11mm;height:12mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;direction:${dir}"><div style="min-width:0"><div style="font-size:13pt;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.title}</div><div style="font-size:8.5pt;color:#005499;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.sub || ''}</div></div><img src="assets/logo.svg" style="height:11mm;flex:none"></div>`;
+    h += `<div style="position:absolute;right:22mm;left:22mm;top:11mm;height:12mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;direction:${dir}"><div style="min-width:0"><div style="font-size:13pt;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.title}</div><div style="font-size:8.5pt;color:#005499;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.sub || ''}</div></div>${o.noLogo ? '' : '<img src="assets/logo.svg" style="height:11mm;flex:none">'}</div>`;
     // بيانات الطالب في سطر واحد
     h += `<div style="position:absolute;right:22mm;left:22mm;top:25.5mm;display:flex;gap:2.5mm;direction:${dir};font-size:9.5pt"><div style="flex:2.4;${box}">${T.name}: <b>${o.name || ''}</b></div><div style="flex:1;${box}">${T.cls}: <b>${o.cls || ''}</b></div>${o.seat ? `<div style="flex:1.3;${box}">${T.seat}: <b>${o.seat}</b></div>` : ''}<div style="width:20mm;${box};text-align:center">${T.model} <b>${o.modelName || 'A'}</b></div></div>`;
     // شريط التعريف + باركود رقم الهوية
@@ -8403,7 +8431,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     h += `<div style="position:absolute;left:${mm(ABS_X)};top:${mm(ABS_Y)};width:${mm(ABS_S)};height:${mm(ABS_S)};box-sizing:border-box;border:0.3mm solid #333;border-radius:50%;${o.absent ? 'background:#000' : ''}"></div><div style="position:absolute;left:${mm(ABS_X - 3)};top:${mm(ABS_Y + ABS_S + 0.3)};width:${mm(ABS_S + 6)};text-align:center;font-size:5.6pt;color:#333;white-space:nowrap">${en ? 'Absent' : 'غائب'}</div>`;
     if (nid) h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)}">${barcodeSVG(nid)}<div style="font:700 7pt/1.15 Arial,sans-serif;letter-spacing:1.2pt;text-align:center;direction:ltr;margin-top:0.4mm">${nid}</div></div>`;
     else h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)};height:${mm(BC_H + 2.6)};box-sizing:border-box;border:0.3mm dashed #9aa8bc;border-radius:1.2mm;font-size:7pt;color:#6b7aa3;text-align:center;line-height:${mm(BC_H + 2.2)};direction:${dir}">${en ? 'Write your name above — the teacher links this sheet' : 'ورقة احتياطية — اكتب اسمك أعلاه ويربطها المعلم'}</div>`;
-    h += `<div style="position:absolute;right:22mm;left:22mm;top:44.2mm;font-size:6.6pt;color:#555;direction:${dir};text-align:${en ? 'left' : 'right'};white-space:nowrap;overflow:hidden">${T.ins}${o.legend ? ` <b style="color:#082B5A">${o.legend}</b>` : ''}</div>`;
+    if (!o.noIns) h += `<div style="position:absolute;right:22mm;left:22mm;top:44.2mm;font-size:6.6pt;color:#555;direction:${dir};text-align:${en ? 'left' : 'right'};white-space:nowrap;overflow:hidden">${T.ins}${o.legend ? ` <b style="color:#082B5A">${o.legend}</b>` : ''}</div>`;
     // عناوين الكتل
     const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
     const TN = en ? { mcq: 'Multiple choice — shade the correct letter', tf: 'True / False — T = True, F = False', match: 'Matching — shade the letter of the matching item', essay: 'Essay / written — TEACHER ONLY: shade the mark awarded' }
@@ -8411,13 +8439,16 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const TS = en ? { mcq: 'Multiple choice', tf: 'True / False (T/F)', match: 'Matching', essay: 'Essay — teacher only' } : { mcq: 'اختيار من متعدد', tf: 'صح وخطأ (ص / خ)', match: 'مزاوجة', essay: 'مقالي — للمعلم' };
     const qNo = {}; let k = 0; sp.qs.forEach((Q, q) => { if (!(Q.part in qNo)) qNo[Q.part] = k++; });
     L.heads.forEach(hd => { const no = qNo[hd.part]; h += `<div style="position:absolute;left:${mm(hd.x0 - 2.2)};top:${mm(hd.y - 0.7)};width:${mm(hd.w + 4.4)};height:${mm(hd.h + 0.8)};box-sizing:border-box;border:0.3mm ${hd.teacher ? 'dashed #8a97a8' : 'solid #b9c9de'};border-radius:1.8mm;background:${hd.teacher ? '#f3f5f8' : '#fbfdff'}"></div>`;
-      h += `<div style="position:absolute;left:${mm(hd.x0)};top:${mm(hd.y)};width:${mm(hd.w)};height:3.9mm;box-sizing:border-box;border-bottom:0.3mm solid ${hd.teacher ? '#8a97a8' : '#005499'};direction:${dir};text-align:${en ? 'left' : 'right'};font-size:7.4pt;font-weight:800;color:${hd.teacher ? '#5b6b82' : '#082B5A'};line-height:3.6mm;white-space:nowrap;overflow:hidden">${en ? 'Question ' + (no + 1) : 'السؤال ' + (ORD[no] || no + 1)}: <span style="font-weight:600">${hd.title ? hd.title + (hd.teacher ? (en ? ' — teacher only' : ' — خاص بالمعلم') : '') : (hd.w < 95 ? TS[hd.type || 'mcq'] : TN[hd.type || 'mcq'])}</span> <span style="color:#6b7aa3;font-weight:600">(${hd.n})</span></div>`; });
+      if (!hd.nohead) h += `<div style="position:absolute;left:${mm(hd.x0)};top:${mm(hd.y)};width:${mm(hd.w)};height:3.9mm;box-sizing:border-box;border-bottom:0.3mm solid ${hd.teacher ? '#8a97a8' : '#005499'};direction:${dir};text-align:${en ? 'left' : 'right'};font-size:7.4pt;font-weight:800;color:${hd.teacher ? '#5b6b82' : '#082B5A'};line-height:3.6mm;white-space:nowrap;overflow:hidden">${en ? 'Question ' + (no + 1) : 'السؤال ' + (ORD[no] || no + 1)}: <span style="font-weight:600">${hd.title ? hd.title + (hd.teacher ? (en ? ' — teacher only' : ' — خاص بالمعلم') : '') : (hd.w < 95 ? TS[hd.type || 'mcq'] : TN[hd.type || 'mcq'])}</span> <span style="color:#6b7aa3;font-weight:600">(${hd.n})</span></div>`; });
+    const SEPC = { z: 'background:#eef4fb', hl: 'background:#d3dcea', ha: 'background:#a9bad3', vl: 'background:#d3dcea', va: 'background:#a9bad3' };
+    L.seps.forEach(s => { h += `<div data-omr-sep style="position:absolute;left:${mm(s.x)};top:${mm(s.y)};width:${mm(s.w)};height:${mm(s.h)};${SEPC[s.k]};${s.k === 'z' ? 'border-radius:1mm;' : ''}"></div>`; });
+    const RB = L.R, nolab = !!(sp.g && sp.g.nolab);
     for (let q = 0; q < sp.qs.length; q++) {
       const Q = sp.qs[q], [nx, ny] = L.num(q);
-      if (Q.teacher && L.vert[q]) { const [, y2] = L.pos(q, Q.n - 1); h += `<div style="position:absolute;left:${mm(nx - 3.5)};top:${mm(ny - 2.7)};width:7mm;height:${mm(y2 + R + 0.9 - (ny - 2.7))};box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
-      else if (Q.teacher) { const [x1] = L.pos(q, 0), [x2] = L.pos(q, Q.n - 1), a = Math.min(nx - 4, x1 - R - 0.8, x2 - R - 0.8), b = Math.max(nx + 4, x1 + R + 0.8, x2 + R + 0.8); h += `<div style="position:absolute;left:${mm(a)};top:${mm(ny - 2.95)};width:${mm(b - a)};height:5.9mm;box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
+      if (Q.teacher && L.vert[q]) { const [, y2] = L.pos(q, Q.n - 1); h += `<div style="position:absolute;left:${mm(nx - 3.5)};top:${mm(ny - 2.7)};width:7mm;height:${mm(y2 + RB + 0.9 - (ny - 2.7))};box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
+      else if (Q.teacher) { const [x1] = L.pos(q, 0), [x2] = L.pos(q, Q.n - 1), a = Math.min(nx - 4, x1 - RB - 0.8, x2 - RB - 0.8), b = Math.max(nx + 4, x1 + RB + 0.8, x2 + RB + 0.8); h += `<div style="position:absolute;left:${mm(a)};top:${mm(ny - 2.95)};width:${mm(b - a)};height:5.9mm;box-sizing:border-box;background:#e9ecf1;border:0.22mm dashed #8a97a8;border-radius:1.2mm"></div>`; }
       h += `<div style="position:absolute;left:${mm(nx - 4)};top:${mm(ny - 2.3)};width:8mm;text-align:center;font-size:8.2pt;font-weight:800">${L.local[q]}</div>`;
-      for (let j = 0; j < Q.n; j++) { const [x, y] = L.pos(q, j), f = o.fill && o.fill[q] === j; h += `<div style="position:absolute;left:${mm(x - R)};top:${mm(y - R)};width:${mm(2 * R)};height:${mm(2 * R)};box-sizing:border-box;border:0.28mm solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:5.2pt;font-weight:700;line-height:1;color:#c4c4c4;${Q.teacher ? 'direction:ltr;unicode-bidi:isolate;' : ''}${f ? 'background:#111' : ''}">${f ? '' : (Q.lab[j] || '')}</div>`; }
+      for (let j = 0; j < Q.n; j++) { const [x, y] = L.pos(q, j), f = o.fill && o.fill[q] === j; h += `<div style="position:absolute;left:${mm(x - RB)};top:${mm(y - RB)};width:${mm(2 * RB)};height:${mm(2 * RB)};box-sizing:border-box;border:0.28mm solid #333;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${(5.2 * RB / R).toFixed(2)}pt;font-weight:700;line-height:1;color:#c4c4c4;${Q.teacher ? 'direction:ltr;unicode-bidi:isolate;' : ''}${f ? 'background:#111' : ''}">${f || (nolab && !Q.teacher) ? '' : (Q.lab[j] || '')}</div>`; }
     }
     h += `<div style="position:absolute;bottom:11mm;left:22mm;right:22mm;text-align:center;font-size:7pt;color:#777">${o.foot || ''}</div></div>`;
     return h;
@@ -8514,7 +8545,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         const absent = (() => { const a = sampleRaw(H2, ...ABS_C, ABS_S * 0.3, px); return a.f > 0.55; })();
         // خط أساس الورقة: متوسط الدوائر غير المظللة يُحسب عند القراءة
         const read = (a, b) => { const L = layout(a, b), nq = L.qs.length, raw = [];
-          for (let q = 0; q < nq; q++) { const f = []; for (let k = 0; k < L.qs[q].n; k++) { const r0 = sampleRaw(H2, ...L.pos(q, k), R * 0.62, px); f.push(r0.f * 0.7 + r0.s * 0.9); } raw.push(f); }
+          for (let q = 0; q < nq; q++) { const f = []; for (let k = 0; k < L.qs[q].n; k++) { const r0 = sampleRaw(H2, ...L.pos(q, k), L.R * 0.62, px); f.push(r0.f * 0.7 + r0.s * 0.9); } raw.push(f); }
           const flat = raw.flat().sort((x, y) => x - y), base = flat[Math.floor(flat.length * 0.35)] || 0, hi = flat[flat.length - 1] || 1;
           const mark = Math.max(0.28, base + Math.max(0.16, (hi - base) * 0.38));
           const ans = [], conf = [], unsure = [], str = [];
@@ -8544,7 +8575,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   }
   // علامات التصحيح على ورقة مقوَّمة: دائرة خضراء على الإجابة الصحيحة، وحمراء على اختيار الطالب الخاطئ، وبرتقالية حول رقم الفارغ/المتعدد
   function drawMarks(ctx, wd, spec, ans, key) {
-    if (!ans) return; const L = layout(spec), p = wd / W, rr = R * 1.3 * p, ring = (x, y, rad, col, fill) => { ctx.beginPath(); ctx.arc(x * p, y * p, rad, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.5, rad * 0.26); ctx.strokeStyle = col; ctx.stroke(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } };
+    if (!ans) return; const L = layout(spec), p = wd / W, rr = L.R * 1.3 * p, ring = (x, y, rad, col, fill) => { ctx.beginPath(); ctx.arc(x * p, y * p, rad, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.5, rad * 0.26); ctx.strokeStyle = col; ctx.stroke(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } };
     L.qs.forEach((Q, q) => { if (Q.teacher) return; const a = ans ? ans[q] : -1, k = key ? key[q] : -1;
       if (k >= 0 && k < Q.n) ring(...L.pos(q, k), rr, '#2E8B57', a === k ? 'rgba(46,139,87,.30)' : null);
       if (a >= 0 && k >= 0 && a !== k) ring(...L.pos(q, a), rr, '#d92d20', 'rgba(217,45,32,.20)');
@@ -8569,7 +8600,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const bmp = await createImageBitmap(file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); return [{ cv: c, label: file.name }];
   }
   const thumb = (cv, wd = 620) => { const s = wd / cv.width, c = document.createElement('canvas'); c.width = wd; c.height = Math.round(cv.height * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6); };
-  window.DinaOMR = { annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout };
+  window.DinaOMR = { sig, annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout };
 })();
 }catch(e){console.error('[dina] omr.js',e)}
 
@@ -8582,6 +8613,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 (function () {
   const A = window.APP, V = window.VIEWS, { S, api, $, $$, esc, AR, I } = A;
   A.I.paper = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><circle cx="15" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/><circle cx="15" cy="15" r="1.6"/></svg>';
+  if (!document.getElementById('paper-lay-css')) { const st0 = document.createElement('style'); st0.id = 'paper-lay-css'; st0.textContent = `.pe-lay2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start;margin-top:8px}.pe-vw{position:relative;overflow:hidden;border:1px solid #c9d6e8;border-radius:10px;background:#fff;box-shadow:0 4px 14px rgba(8,43,90,.12);max-width:100%;justify-self:end}.pe-vw-in{transform-origin:top left;width:210mm;direction:ltr;pointer-events:none}.pe-vw .omr-page{position:relative;width:210mm;height:297mm;overflow:hidden;background:#fff;color:#082B5A;font-family:'GE SS Two','Myriad Pro',sans-serif}.pe-adv{width:100%}.pe-adv>summary{cursor:pointer;padding:2px 4px}.pe-adv>summary:focus-visible{outline:2px solid var(--blue,#005499);outline-offset:2px}@media(max-width:820px){.pe-lay2{grid-template-columns:1fr}.pe-vw{justify-self:center}}@media(prefers-reduced-motion:no-preference){.pe-vw{transition:box-shadow .2s}}`; document.head.appendChild(st0); }
   const KINDS = { diagnostic: 'تشخيصي', periodic: 'فتري', final: 'نهائي', quiz: 'قصير' };
   const QT = { mcq: 'اختيار من متعدد', tf: 'صح وخطأ', match: 'مزاوجة', essay: 'مقالي (يصححه المعلم)' }, QT_EN = { mcq: 'Multiple choice', tf: 'True / False', match: 'Matching', essay: 'Essay (teacher-marked)' };
   const LEVELS = [['ممتاز', 90, '#1fa35a'], ['جيد جداً', 80, '#2d9cf0'], ['جيد', 65, '#f2b600'], ['مقبول', 50, '#f0a35e'], ['يحتاج دعماً', 0, '#e5382f']];
@@ -8671,7 +8703,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- إنشاء / تعديل الاختبار ----------
   function editExam(e, root, opt = {}) {
     const cls = S.classes.filter(c => c.active), isNew = !e;
-    e = e || { title: '', kind: 'diagnostic', n_questions: 20, n_options: 4, class_ids: [], models: [{ name: 'A', answers: [] }], weights: [], skills: [], teachers: [], subject_id: (S.subjects[0] || {}).id, spec: { lang: 'ar', parts: [{ type: 'mcq', count: 20, options: 4 }] } };
+    e = e || { title: '', kind: 'diagnostic', n_questions: 20, n_options: 4, class_ids: [], models: [{ name: 'A', answers: [] }], weights: [], skills: [], teachers: [], subject_id: (S.subjects[0] || {}).id, spec: { lang: 'ar', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4 }] } };
     const sp = JSON.parse(JSON.stringify(specOf(e)));
     const staff = S.staff.filter(p => p.active && !p.is_owner && p.id !== S.me.id).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
     const m = A.modal(`<h3>${isNew ? (opt.import ? 'تحليل اختبار جاهز' : 'اختبار ورقي جديد') : 'تعديل الاختبار'}</h3>
@@ -8683,13 +8715,43 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div class="field"><label for="peL">لغة الورقة</label><select class="in" id="peL"><option value="ar" ${sp.lang !== 'en' ? 'selected' : ''}>العربية (أ ب ج د · ص/خ · أبجد هوز)</option><option value="en" ${sp.lang === 'en' ? 'selected' : ''}>English (A B C D · T/F · A–N)</option></select></div>
         <div class="field"><label for="peM">عدد نماذج الإجابة</label><select class="in" id="peM">${[1, 2, 3, 4].map(n => `<option ${e.models.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="sec-box"><div class="row" style="justify-content:space-between"><b>أقسام الأسئلة</b><span class="small" id="peTot"></span></div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><label class="small">كثافة الصفوف <select class="in" id="peRh" style="max-width:150px"><option value="0" ${!sp.rh ? 'selected' : ''}>عادية</option><option value="5.8" ${sp.rh === 5.8 ? 'selected' : ''}>مضغوطة</option><option value="5.4" ${sp.rh === 5.4 ? 'selected' : ''}>مضغوطة جداً</option></select></label><span class="small muted">نماذج جاهزة للورقة:</span><button class="btn ghost sm" type="button" data-pre="a">نموذج الورقة المعتمدة (٦٠ اختيار)</button><button class="btn ghost sm" type="button" data-pre="b">٤٠ اختيار + مزاوجة وصح/خطأ جنباً إلى جنب</button><button class="btn ghost sm" type="button" data-pre="c">١٥ اختيار فقط</button></div><div id="peP" style="margin-top:8px"></div><button class="btn ghost sm" id="pePA" type="button">${I.plus} قسم أسئلة</button></div>
+      <div class="sec-box" id="peLay"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>أبعاد الورقة والفواصل بين الأسئلة</b><span class="row" style="gap:6px"><label class="chk small"><input type="checkbox" id="peFill" checked> تظليل تجريبي في المعاينة</label><button class="btn ghost sm" type="button" id="peRst">إعادة الأبعاد للافتراضي</button></span></div>
+        <div class="pe-lay2"><div><div class="pe-gl" id="peG"></div><div class="small" id="peWarn" style="margin-top:8px"></div></div><div class="pe-vw" id="peVw" aria-label="معاينة ورقة التظليل"><div class="pe-vw-in" id="peVi"></div></div></div></div>
       <div class="field"><label>الفصول</label><div class="perm-grid" id="peC">${cls.map(c => `<label class="chk small"><input type="checkbox" value="${c.id}" ${e.class_ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div></div>
       <details class="sec-box" ${(e.teachers || []).length ? 'open' : ''}><summary><b>معلمون مشاركون في الاختبار</b> <span class="small muted">(يرون الاختبار ويصححون ويحللون)</span></summary><input class="in" id="peTq" placeholder="بحث بالاسم" style="margin:8px 0 6px;max-width:260px"><div class="perm-grid" id="peTs" style="max-height:180px;overflow:auto">${staff.map(p => `<label class="chk small"><input type="checkbox" value="${p.id}" ${(e.teachers || []).includes(p.id) ? 'checked' : ''}> ${esc(p.full_name)}</label>`).join('')}</div></details>
       <div class="acts"><button class="btn" id="peGo">${isNew ? 'إنشاء' : 'حفظ'}</button></div>`, { cls: 'wide' });
-    const P = m.el.querySelector('#peP');
+    const P = m.el.querySelector('#peP'), adv = new Set(), f1 = x => AR(String(+(+x).toFixed(2)).replace('.', '٫'));
+    const nf = (key, label, lo, hi, step, ph, v, attr) => `<label class="small">${label} <input class="in" type="number" min="${lo}" max="${hi}" step="${step}" ${attr}="${key}" value="${v == null || v === '' ? '' : v}" placeholder="${ph}" style="width:84px"></label>`;
+    const sepOpts = (v, inh) => `${inh ? `<option value="" ${!v ? 'selected' : ''}>كما في الإعداد العام</option>` : ''}${[['none', 'بلا فاصل'], ['line', 'خط خفيف بين الأسئلة'], ['group', 'خط خفيف + خط أوضح كل عدد'], ['zebra', 'تظليل متناوب للصفوف']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}`;
+    const advHTML = (p, i, Lx) => { const h = Lx && Lx.heads.find(x => x.part === i), v = p.orient === 'v';
+      return `<details class="pe-adv" data-adv="${i}" ${adv.has(i) ? 'open' : ''}><summary class="small"><b>تخصيص أبعاد هذا القسم وفواصله</b>${h ? `<span class="muted"> — الآن: ${v ? AR(h.K || 0) + ' سؤالاً في الصف × ' + AR(h.nb || 0) + ' صفوف' : AR(h.C || 1) + ' عمود × ' + AR(h.rows || 0) + ' صفاً · المسافة ' + f1(h.dx || 0) + ' مم'}</span>` : ''}</summary>
+        <div class="row" style="gap:8px;flex-wrap:wrap;padding:8px;background:#f4f8fd;border-radius:8px;margin-top:4px">
+          ${nf('rh', 'ارتفاع الصف (مم)', 5, 9, 0.1, 'تلقائي', p.rh, 'data-pp')}
+          ${v ? nf('vcol', 'عرض عمود السؤال (مم)', 6.8, 13, 0.1, '٧٫٨', p.vcol, 'data-pp') : nf('dx', 'المسافة بين الدوائر (مم)', 5.3, 9, 0.1, '٦٫٤', p.dx, 'data-pp') + nf('cpad', 'الفراغ بين الأعمدة (مم)', 0.5, 14, 0.1, '٢٫٥', p.cpad, 'data-pp') + nf('numw', 'عرض خانة الرقم (مم)', 6, 14, 0.1, '٨', p.numw, 'data-pp')}
+          <label class="small">الفاصل بين الأسئلة <select class="in" data-ps="sep" style="max-width:230px">${sepOpts(p.sep || '', true)}</select></label>
+          ${nf('sepN', 'تمييز كل (سؤال)', 2, 20, 1, 'الإعداد العام', p.sepN, 'data-pp')}
+          <label class="small">${v ? 'خط بين صفوف الأسئلة' : 'خط بين الأعمدة'} <select class="in" data-ps="colLine" style="max-width:150px"><option value="" ${p.colLine == null ? 'selected' : ''}>كما في العام</option><option value="1" ${p.colLine === true ? 'selected' : ''}>نعم</option><option value="0" ${p.colLine === false ? 'selected' : ''}>لا</option></select></label>
+          <label class="chk small"><input type="checkbox" data-pb="nohead" ${p.nohead ? 'checked' : ''}> إخفاء عنوان القسم (يوفّر مساحة)</label>
+          <button class="btn ghost sm" type="button" data-prst="${i}">إعادة أبعاد القسم</button></div></details>`; };
+    const GK = ['br', 'gap', 'gapx', 'align', 'sep', 'sepN', 'colLine'], PK = ['rh', 'dx', 'cpad', 'numw', 'vcol', 'sep', 'sepN', 'colLine', 'nohead'];
+    const drawG = () => { const G = m.el.querySelector('#peG'); if (!G) return;
+      G.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap">${nf('br', 'حجم الدائرة (مم)', 1.9, 2.8, 0.05, '٢٫٢٥', sp.br, 'data-g')}${nf('gap', 'الفراغ الرأسي بين الأقسام (مم)', 0.8, 9, 0.2, '٢٫٢', sp.gap, 'data-g')}${nf('gapx', 'الفراغ بين الأقسام المتجاورة (مم)', 1, 14, 0.5, '٣٫٥', sp.gapx, 'data-g')}</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><label class="small">محاذاة الأقسام <select class="in" data-gs="align" style="max-width:160px"><option value="" ${!sp.align || sp.align === 'c' ? 'selected' : ''}>وسط الورقة</option><option value="s" ${sp.align === 's' ? 'selected' : ''}>بداية السطر</option><option value="e" ${sp.align === 'e' ? 'selected' : ''}>نهاية السطر</option></select></label>
+          <label class="small">الفاصل بين الأسئلة (كل الأقسام) <select class="in" data-gs="sep" style="max-width:250px">${sepOpts(sp.sep || 'none', false)}</select></label>${nf('sepN', 'تمييز كل (سؤال)', 2, 20, 1, '٥', sp.sepN, 'data-g')}
+          <label class="chk small"><input type="checkbox" data-gb="colLine" ${sp.colLine ? 'checked' : ''}> خط فاصل بين الأعمدة المتكررة</label></div>
+        <p class="small muted" style="margin:8px 0 0">القيم الفارغة = الافتراضي. تُقصّ القيم لحدود آمنة للقراءة الآلية؛ والفواصل شكلية لا تؤثر على القراءة. غيّر الأبعاد <b>قبل</b> الطباعة: تعديلها بعد طباعة الأوراق يمنع قراءة المطبوع سابقاً.</p>`;
+      $$('[data-g]', G).forEach(i => i.onchange = () => { if (i.value === '') delete sp[i.dataset.g]; else sp[i.dataset.g] = +i.value; setTimeout(drawP); });
+      $$('[data-gs]', G).forEach(i => i.onchange = () => { const k = i.dataset.gs; if (!i.value || (k === 'align' && i.value === 'c')) delete sp[k]; else sp[k] = i.value; setTimeout(drawP); });
+      $$('[data-gb]', G).forEach(i => i.onchange = () => { if (i.checked) sp[i.dataset.gb] = true; else delete sp[i.dataset.gb]; setTimeout(drawP); }); };
+    let vwT = 0; const drawVw = () => { cancelAnimationFrame(vwT); vwT = requestAnimationFrame(() => { const vw = m.el.querySelector('#peVw'), vi = m.el.querySelector('#peVi'); if (!vw || !vi) return;
+      let h = ''; try { const tot = sp.parts.reduce((a, p) => a + (+p.count || 0), 0); if (!tot) { vi.innerHTML = ''; return; } const qs = DinaOMR.expand(sp).qs, fill = m.el.querySelector('#peFill').checked ? qs.map((Q, q) => Q.teacher ? q % Q.n : (q * 7 + 3) % Q.n) : null;
+        h = DinaOMR.sheetHTML({ spec: sp, idx: 1, model: 0, modelName: 'A', name: 'اسم الطالب هنا', cls: 'الفصل', nid: '1234567890', fill, title: (m.el.querySelector('#peT').value || 'اسم الاختبار'), sub: 'المادة · نوع الاختبار', foot: S.school.name }); } catch (err) { h = ''; }
+      vi.innerHTML = h; vw.style.width = ''; const w = Math.max(160, Math.min(330, (vw.parentElement.clientWidth || 330) - 2)), sc = w / 793.7; vi.style.transform = 'scale(' + sc + ')'; vw.style.width = w + 'px'; vw.style.height = (1122.5 * sc) + 'px'; }); };
     const drawP = () => {
       const tot = sp.parts.reduce((a, p) => a + (+p.count || 0), 0), ok = tot > 0 && tot <= 100 && DinaOMR.capacity(sp);
       const Lx = tot ? DinaOMR.layout(sp) : null;
+      drawG(); drawVw(); const wr = m.el.querySelector('#peWarn');
+      if (wr && Lx) { const w = []; if (Lx.heads.some(h => !h.vert && h.dx && h.dx < 5.6)) w.push('مسافة الدوائر أقل من ٥٫٦ مم في قسم أو أكثر — قد تقلّ دقة القراءة الآلية'); if (Lx.R < 2.05) w.push('الدوائر صغيرة جداً — يفضّل ٢٫٢ مم فأكثر'); if (sp.parts.some(p => +p.rh && +p.rh < 5.4) || (sp.rh && sp.rh < 5.4)) w.push('ارتفاع الصف أقل من ٥٫٤ مم يقارب حجم الدائرة'); const pr = (e.spec || {}).printed; if (pr && DinaOMR.sig(sp) !== pr) w.push('<b style="color:var(--bad)">التخطيط تغيّر عمّا طُبعت به أوراق سابقة — لن تُقرأ تلك الأوراق صحيحة</b>'); wr.innerHTML = w.map(x => `<div class="notice warn" style="display:block;margin-top:4px">${x}</div>`).join(''); }
       P.innerHTML = sp.parts.map((p, i) => `<div class="row pe-part" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><b class="small" style="min-width:52px">القسم ${AR(i + 1)}</b>
         <select class="in" data-pt="${i}" style="max-width:170px">${Object.entries(QT).map(([k, l]) => `<option value="${k}" ${p.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="small">عدد الأسئلة <input class="in" type="number" min="1" max="100" data-pc="${i}" value="${p.count}" style="width:76px"></label>
@@ -8699,7 +8761,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div class="row pe-lay" style="gap:8px;flex-wrap:wrap;width:100%;padding:4px 8px;margin-top:-2px;background:#f4f8fd;border-radius:8px"><span class="small muted">الترتيب في الورقة:</span>
           <label class="small">الاتجاه <select class="in" data-pv="${i}" style="max-width:190px"><option value="h" ${p.orient !== 'v' ? 'selected' : ''}>أفقي — كل سؤال صف</option><option value="v" ${p.orient === 'v' ? 'selected' : ''}>عمودي — كل سؤال عمود</option></select></label>
           <label class="small">${p.orient === 'v' ? 'الأسئلة في الصف الواحد' : 'الأسئلة في العمود قبل تكراره'} <input class="in" type="number" min="0" max="50" data-pk="${i}" value="${+p.perCol || ''}" placeholder="تلقائي" style="width:76px"></label>
-          ${i > 0 ? `<label class="chk small"><input type="checkbox" data-pj="${i}" ${p.join ? 'checked' : ''}> بجانب القسم السابق (في المكان نفسه)</label>${p.join && Lx && Lx.heads.some(h => h.part === i && h.joinFail) ? '<b class="small" style="color:var(--bad)">لا يتسع بجانب السابق — وُضع تحته</b>' : ''}` : ''}</div></div>`).join('');
+          ${i > 0 ? `<label class="chk small"><input type="checkbox" data-pj="${i}" ${p.join ? 'checked' : ''}> بجانب القسم السابق (في المكان نفسه)</label>${p.join && Lx && Lx.heads.some(h => h.part === i && h.joinFail) ? '<b class="small" style="color:var(--bad)">لا يتسع بجانب السابق — وُضع تحته</b>' : ''}` : ''}</div>${advHTML(p, i, Lx)}</div>`).join('');
       const fillP = Lx ? Math.min(100, Math.round((Lx.used - 48.5) / (277.5 - 48.5) * 100)) : 0; m.el.querySelector('#peTot').innerHTML = `${AR(tot)} سؤالاً · تشغل ${AR(fillP)}٪ من الورقة ${ok ? '' : `<b style="color:var(--bad)">— ${tot > 100 ? 'الحد ١٠٠ سؤال' : 'أكبر من سعة ورقة واحدة: قلّل الأسئلة أو البدائل'}</b>`}`;
       $$('[data-pt]', P).forEach(s => s.onchange = () => { const p = sp.parts[+s.dataset.pt]; p.type = s.value; p.options = s.value === 'match' ? Math.max(p.options || 4, 6) : s.value === 'tf' ? 2 : Math.min(p.options || 4, 5); if (s.value === 'essay') { p.max = p.max || 5; p.count = Math.min(p.count, 20); } drawP(); });
       $$('[data-pc]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pc].count = Math.max(1, Math.min(100, +i.value || 1)); setTimeout(drawP); });
@@ -8707,7 +8769,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       $$('[data-pv]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pv].orient = i.value === 'v' ? 'v' : 'h'; drawP(); });
       $$('[data-pk]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pk].perCol = Math.max(0, Math.min(50, Math.round(+i.value || 0))); setTimeout(drawP); });
       $$('[data-pj]', P).forEach(i => i.onchange = () => { sp.parts[+i.dataset.pj].join = i.checked; drawP(); });
-      $$('[data-pr]', P).forEach(b => b.onclick = () => { sp.parts.splice(+b.dataset.pr, 1); drawP(); });
+      $$('[data-pr]', P).forEach(b => b.onclick = () => { sp.parts.splice(+b.dataset.pr, 1); adv.clear(); drawP(); });
+      $$('[data-adv]', P).forEach(d => d.ontoggle = () => { d.open ? adv.add(+d.dataset.adv) : adv.delete(+d.dataset.adv); });
+      $$('[data-pp]', P).forEach(inp => inp.onchange = () => { const i = +inp.closest('[data-adv]').dataset.adv, k = inp.dataset.pp, p = sp.parts[i]; if (inp.value === '') delete p[k]; else p[k] = +inp.value; setTimeout(drawP); });
+      $$('[data-ps]', P).forEach(sel => sel.onchange = () => { const i = +sel.closest('[data-adv]').dataset.adv, k = sel.dataset.ps, p = sp.parts[i]; if (sel.value === '') delete p[k]; else p[k] = k === 'colLine' ? sel.value === '1' : sel.value; setTimeout(drawP); });
+      $$('[data-pb]', P).forEach(c => c.onchange = () => { const i = +c.closest('[data-adv]').dataset.adv; if (c.checked) sp.parts[i][c.dataset.pb] = true; else delete sp.parts[i][c.dataset.pb]; setTimeout(drawP); });
+      $$('[data-prst]', P).forEach(b => b.onclick = () => { PK.forEach(k => delete sp.parts[+b.dataset.prst][k]); drawP(); });
       $$('[data-pl]', P).forEach(i => i.oninput = () => { sp.parts[+i.dataset.pl].label = i.value.trim(); });
       $$('[data-pm]', P).forEach(i => i.onchange = () => { const p = sp.parts[+i.dataset.pm]; p.max = Math.max(1, Math.min(p.half ? 6.5 : 13, +i.value || 5)); setTimeout(drawP); });
       $$('[data-ph]', P).forEach(i => i.onchange = () => { const p = sp.parts[+i.dataset.ph]; p.half = i.checked; p.max = Math.min(p.max || 5, p.half ? 6.5 : 13); setTimeout(drawP); });
@@ -8719,12 +8786,15 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     m.el.querySelector('#pePA').onclick = () => { sp.parts.push({ type: 'tf', count: 10, options: 2 }); drawP(); };
     m.el.querySelector('#peTq').oninput = ev => { const q = A.normKey(ev.target.value); $$('#peTs label', m.el).forEach(l => l.style.display = !q || A.normKey(l.textContent).includes(q) ? '' : 'none'); };
     m.el.querySelector('#peRh').onchange = ev => { sp.rh = +ev.target.value || 0; drawP(); };
+    m.el.querySelector('#peRst').onclick = () => { GK.forEach(k => delete sp[k]); delete sp.rh; sp.parts.forEach(p => PK.forEach(k => delete p[k])); m.el.querySelector('#peRh').value = '0'; drawP(); };
+    m.el.querySelector('#peFill').onchange = drawVw; window.addEventListener('resize', drawVw); m.el.querySelector('#peT').addEventListener('input', drawVw);
     drawP();
     m.el.querySelector('#peGo').onclick = ev => A.run(ev.currentTarget, async () => {
       const title = m.el.querySelector('#peT').value.trim(); if (!title) throw new Error('اكتب اسم الاختبار');
       sp.lang = m.el.querySelector('#peL').value;
       const n = sp.parts.reduce((a, p) => a + (+p.count || 0), 0); if (!n || n > 100) throw new Error('عدد الأسئلة بين ١ و١٠٠'); if (!DinaOMR.capacity(sp)) throw new Error('الأسئلة أكبر من سعة ورقة تظليل واحدة — قلّل عدد الأسئلة أو بدائل المزاوجة');
       const ids = $$('#peC input:checked', m.el).map(i => i.value); if (!ids.length) throw new Error('اختر فصلاً واحداً على الأقل');
+      { const pr = (e.spec || {}).printed; if (!isNew && pr && DinaOMR.sig(sp) !== pr) { if (!(await A.confirmBox('غيّرتَ <b>تخطيط الورقة</b> (الأبعاد أو الأعمدة أو عدد الأسئلة) بعد أن طُبعت أوراق بالتخطيط السابق.<br>الأوراق المطبوعة سابقاً <b>لن تُقرأ آلياً بشكل صحيح</b> بعد هذا التعديل، وتحتاج إعادة طباعة.<br>هل تريد المتابعة؟', 'متابعة التعديل', true))) return; delete sp.printed; } }
       const qs = DinaOMR.expand(sp).qs, nm = +m.el.querySelector('#peM').value;
       const models = MODELS.slice(0, nm).map((x, i) => ({ name: x, answers: Array.from({ length: n }, (_, q) => { const v = ((e.models[i] || {}).answers || [])[q]; return !qs[q].teacher && v != null && v >= 0 && v < qs[q].n ? v : -1; }) }));
       const mcq = sp.parts.filter(p => p.type === 'mcq').map(p => +p.options || 4);
@@ -8765,7 +8835,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ===================== صفحة الاختبار =====================
   async function examView(root) {
     const e = st.exam, ed = canEdit(e);
-    const tabs = [['key', 'نماذج الإجابة'], ['sheets', 'طباعة الأوراق'], ['grade', 'التصحيح والاستيراد'], ['results', 'النتائج'], ['items', 'تحليل الأسئلة'], ['skills', 'تحليل المهارات'], ['report', 'التقرير والإرسال'], ['share', 'أولياء الأمور']].concat(A.tfeat('examvoid') ? [['log', 'سجل الدرجات']] : []);
+    const tabs = [['key', 'نماذج الإجابة'], ['sheets', 'طباعة الأوراق'], ['grade', 'التصحيح والاستيراد'], ['results', 'النتائج'], ['items', 'تحليل البنود'], ['skills', 'تحليل المهارات'], ['report', 'التقرير والإرسال'], ['share', 'أولياء الأمور']].concat(A.tfeat('examvoid') ? [['log', 'سجل الدرجات']] : []);
     root.innerHTML = `<div class="pp-wrap"><div class="head" style="margin-top:6px"><div class="grow"><button class="btn ghost sm" id="peBack">→ كل الاختبارات</button><h2 style="margin:8px 0 0">${esc(e.title)}</h2><p class="sub" style="margin:2px 0 0">${esc(A.subjName(e.subject_id) || '')} · ${KINDS[e.kind] || ''} · ${AR(e.n_questions)} سؤالاً (${esc(specOf(e).parts.map(p => `${QT[p.type || 'mcq']} ${AR(p.count)}`).join('، '))})${isEn(e) ? ' · English' : ''} · ${esc(e.class_ids.map(clsName).join('، '))}${e.exam_date ? ' · ' + AR(e.exam_date) : ''}</p></div>${ed ? '<button class="btn ghost sm" id="peEd">تعديل البيانات والأقسام والمعلمين</button>' : ''}</div>
       <div class="tabs" id="peTabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="peB"><div class="spinner"></div></div></div>`;
     $('#peBack', root).onclick = () => { st = { view: 'list' }; V.paper(root); };
@@ -8811,27 +8881,57 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- طباعة أوراق التظليل ----------
   async function tSheets(box, e, root) {
     let comms = []; try { comms = (await cget('cm', () => api.list('exam_committees', { school_id: S.school.id }, { order: 'created_at', desc: true }))).filter(c => c.class_ids.some(x => e.class_ids.includes(x))); } catch (_) {}
+    const PR = Object.assign({ order: 'class', copies: 1, cover: false, noLogo: false, noIns: false, nolab: false, foot: '' }, specOf(e).print || {}); let pick = null;
     const [R] = await Promise.all([roster(e)]), by = Object.fromEntries(e.class_ids.map(c => [c, R.filter(s => s.class_id === c).length])), empty = e.class_ids.filter(c => !by[c]);
     box.innerHTML = `<div class="sec-box" style="margin-top:12px"><b>ورقة تظليل لكل طالب باسمه من قاعدة البيانات</b><p class="small muted" style="margin:4px 0 8px">كل ورقة تحمل رقم الطالب ونموذجه في شريط التعريف فيتعرّف عليها التصحيح الآلي مباشرة. ${AR(R.length)} طالباً: ${e.class_ids.map(c => `${esc(clsName(c))} (${AR(by[c] || 0)})`).join('، ')}.</p>
       <div class="small" style="margin-bottom:8px;color:#082B5A">${esc(legend(e))}</div>
+      <details class="pe-adv" id="prD" style="margin:0 0 10px"><summary class="small"><b>إعدادات الطباعة المتقدمة</b> <span class="muted">— الترتيب، النسخ، اختيار طلاب، أغلفة الفصول، الشعار والتذييل</span></summary>
+        <div class="row" style="gap:10px;flex-wrap:wrap;padding:8px;background:#f4f8fd;border-radius:8px;margin-top:4px;align-items:flex-end">
+          <label class="small">ترتيب الأوراق <select class="in" id="prO" style="max-width:210px">${[['class', 'بالفصل ثم الاسم (الافتراضي)'], ['name', 'أبجدي لكل الطلاب'], ['nid', 'برقم الهوية'], ['seat', 'برقم الجلوس']].map(([k, l]) => `<option value="${k}" ${PR.order === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="small">نسخ لكل طالب <input class="in" type="number" min="1" max="5" id="prN" value="${PR.copies}" style="width:70px"></label>
+          <button class="btn ghost sm" type="button" id="prPick">اختيار طلاب محددين <span id="prPc"></span></button>
+          <label class="chk small"><input type="checkbox" id="prCv" ${PR.cover ? 'checked' : ''}> ورقة غلاف لكل فصل (للتسليم والتوزيع)</label>
+          <label class="chk small"><input type="checkbox" id="prNl" ${PR.noLogo ? 'checked' : ''}> إخفاء الشعار</label>
+          <label class="chk small"><input type="checkbox" id="prNi" ${PR.noIns ? 'checked' : ''}> إخفاء سطر التعليمات</label>
+          <label class="chk small"><input type="checkbox" id="prLb" ${PR.nolab ? 'checked' : ''}> إخفاء الحروف داخل الدوائر</label>
+          <label class="small grow" style="min-width:200px">نص التذييل <input class="in" id="prF" value="${esc(PR.foot || '')}" placeholder="الافتراضي: اسم المدرسة والمنصة"></label>
+          <button class="btn ghost sm" type="button" id="prSv">حفظ هذه الإعدادات للاختبار</button></div>
+        <p class="small muted" style="margin:6px 0 0">اطبع بحجم ١٠٠٪ (بلا «ملاءمة الصفحة») على ورق A4. القراءة الآلية تعتمد المربعات السوداء الأربعة فتتحمّل اختلاف المسح والتصوير. تغيير أبعاد الورقة بعد الطباعة من «تعديل البيانات والأقسام» ينبّهك لأن المطبوع سابقاً لن يُقرأ.</p></details>
       <div class="row" style="gap:10px;flex-wrap:wrap"><label class="small">توزيع النماذج <select class="in" id="shM" style="max-width:200px">${e.models.map((m, i) => `<option value="${i}">نموذج ${m.name} للجميع</option>`).join('')}${e.models.length > 1 ? '<option value="alt">بالتناوب بين النماذج</option>' : ''}</select></label>
         <label class="small">الفصل <select class="in" id="shC" style="max-width:200px"><option value="">كل الفصول</option>${e.class_ids.map(c => `<option value="${c}">${esc(clsName(c))}</option>`).join('')}</select></label>
         ${comms.length ? `<label class="small">رقم الجلوس من <select class="in" id="shCm" style="max-width:220px"><option value="">— بلا رقم جلوس —</option>${comms.map(c => `<option value="${c.id}" ${c.exam_id === e.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></label>` : ''}
         <label class="small">أوراق احتياطية بلا اسم <input class="in" type="number" min="0" max="80" id="shX" value="${R.length ? 0 : 30}" style="width:80px"></label>
-        <button class="btn" id="shGo">${I.print} طباعة الأوراق</button><button class="btn ghost" id="shOne">ورقة نموذجية فارغة</button></div>
+        <button class="btn" id="shGo">${I.print} طباعة الأوراق</button><button class="btn ghost" id="shPv">معاينة الورقة</button><button class="btn ghost" id="shOne">ورقة نموذجية فارغة</button><button class="btn ghost" id="shFill">ورقة نموذجية مظلّلة للتدريب</button></div>
       ${empty.length ? `<div class="notice warn" style="margin-top:8px;display:block">فصول بلا طلاب في قاعدة البيانات: <b>${esc(empty.map(clsName).join('، '))}</b>. ${realMe().is_owner ? 'أضف أسماءهم الآن لتُطبع الأوراق بأسمائهم:' : 'اطلب من الإدارة إضافة الطلاب، أو اطبع أوراقاً احتياطية بلا اسم واربطها بالطالب عند التصحيح.'} ${realMe().is_owner ? `<button class="btn sm" id="shAdd">إضافة طلاب</button>` : ''}</div>` : ''}
       <p class="small muted" style="margin-top:8px">${R.filter(x => nidOf(x)).length < R.length ? `<b style="color:var(--warn)">${AR(R.length - R.filter(x => nidOf(x)).length)} طالباً بلا رقم هوية في قاعدة البيانات</b> — تُطبع أوراقهم بلا باركود وتُربط بترتيب الورقة. أضف أرقام الهوية من «الحضور والسلوك ← الطلاب». ` : 'كل الطلاب لهم رقم هوية: يُطبع باركود الهوية تحت الاسم ويُقرأ آلياً للربط. '}الورقة الاحتياطية بلا اسم تُصحَّح آلياً أيضاً، ويُختار اسم الطالب لها من قائمة الفصل في شاشة المراجعة قبل الحفظ.</p></div>`;
     const print = (pages) => { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-9999px;width:900px;height:1200px;border:0'; document.body.appendChild(f); const base = location.href.replace(/[^/]*$/, '').split('#')[0];
       f.contentDocument.write(`<!doctype html><html lang="${isEn(e) ? 'en' : 'ar'}" dir="${isEn(e) ? 'ltr' : 'rtl'}"><head><meta charset="utf-8"><base href="${base}"><style>@font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2)}@font-face{font-family:'GE SS Two';font-weight:600 900;src:url(fonts/gess-two-bold.woff2)}${DinaOMR.PAGE_CSS}</style></head><body>${pages.join('')}</body></html>`); f.contentDocument.close();
       const doc = f.contentDocument, ready = Promise.all([doc.fonts ? doc.fonts.ready : null, ...[...doc.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; }))]);
       Promise.race([ready, new Promise(r => setTimeout(r, 1500))]).then(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 4000); }); };
-    const common = { spec: specOf(e), legend: specOf(e).parts.length > 1 ? '' : legend(e), title: e.title, sub: `${A.subjName(e.subject_id) || ''} · ${isEn(e) ? ({ diagnostic: 'Diagnostic', periodic: 'Periodic', final: 'Final', quiz: 'Quiz' }[e.kind] || '') : (KINDS[e.kind] || '')}${e.exam_date ? ' · ' + e.exam_date : ''}`, foot: S.school.name + (isEn(e) ? ' — Dina Study Planning Platform' : ' — منصة دينا للتخطيط الدراسي') };
+    const readPr = () => ({ order: $('#prO', box).value, copies: Math.max(1, Math.min(5, Math.round(+$('#prN', box).value || 1))), cover: $('#prCv', box).checked, noLogo: $('#prNl', box).checked, noIns: $('#prNi', box).checked, nolab: $('#prLb', box).checked, foot: $('#prF', box).value.trim() });
+    const mkCommon = () => { const P2 = readPr(), sp0 = specOf(e), sp2 = { ...sp0 }; if (P2.nolab) sp2.nolab = true; else delete sp2.nolab;
+      return { P2, common: { spec: sp2, legend: sp0.parts.length > 1 ? '' : legend(e), noLogo: P2.noLogo, noIns: P2.noIns, title: e.title, sub: `${A.subjName(e.subject_id) || ''} · ${isEn(e) ? ({ diagnostic: 'Diagnostic', periodic: 'Periodic', final: 'Final', quiz: 'Quiz' }[e.kind] || '') : (KINDS[e.kind] || '')}${e.exam_date ? ' · ' + e.exam_date : ''}`, foot: P2.foot || (S.school.name + (isEn(e) ? ' — Dina Study Planning Platform' : ' — منصة دينا للتخطيط الدراسي')) } }; };
     const seatOf = s => { const cm = comms.find(c => c.id === ($('#shCm', box) || {}).value); if (!cm) return ''; const x = cm.seating.find(z => z.student_id === s.id); return x ? `${x.label || x.seat} · ${cm.rooms[x.room] ? cm.rooms[x.room].name : ''}` : ''; };
-    $('#shGo', box).onclick = () => { A.toast('يجهّز الأوراق للطباعة…'); const mm = $('#shM', box).value, fc = $('#shC', box).value, extra = Math.max(0, Math.min(80, +$('#shX', box).value || 0)); const L = R.map((s, i) => [s, i]).filter(([s]) => !fc || s.class_id === fc); if (!L.length && !extra) return A.toast('لا توجد أوراق للطباعة', 'warn');
-      const pages = L.map(([s, i], j) => { const mi = mm === 'alt' ? j % e.models.length : +mm; return DinaOMR.sheetHTML({ ...common, idx: i + 1, model: mi, modelName: e.models[mi].name, name: s.full_name, cls: clsName(s.class_id), nid: nidOf(s), seat: seatOf(s) }); });
+    const updPc = () => { $('#prPc', box).textContent = pick ? `(${AR(pick.size)})` : ''; }; updPc();
+    const cover = (cn, n, title) => `<div class="omr-page" dir="rtl" style="display:flex;align-items:center;justify-content:center;text-align:center"><div><div style="font-size:34pt;font-weight:800">${esc(cn || 'بلا فصل')}</div><div style="font-size:17pt;color:#005499;margin-top:4mm">${esc(title)}</div><div style="font-size:15pt;margin-top:10mm">${AR(n)} ورقة</div></div></div>`;
+    $('#shGo', box).onclick = () => { A.toast('يجهّز الأوراق للطباعة…'); const { P2, common } = mkCommon(), mm = $('#shM', box).value, fc = $('#shC', box).value, extra = Math.max(0, Math.min(80, +$('#shX', box).value || 0));
+      let L = R.map((s, i) => [s, i]).filter(([s]) => (!fc || s.class_id === fc) && (!pick || pick.has(s.id)));
+      if (P2.order === 'name') L.sort((a, b) => a[0].full_name.localeCompare(b[0].full_name, 'ar')); else if (P2.order === 'nid') L.sort((a, b) => nz(nidOf(a[0])).localeCompare(nz(nidOf(b[0])), 'en', { numeric: true })); else if (P2.order === 'seat') L.sort((a, b) => seatOf(a[0]).localeCompare(seatOf(b[0]), 'ar', { numeric: true }));
+      if (!L.length && !extra) return A.toast('لا توجد أوراق للطباعة', 'warn');
+      const pages = []; let j = 0, lastC = null; L.forEach(([s, i], k) => { if (P2.cover && P2.order === 'class' && s.class_id !== lastC) { lastC = s.class_id; pages.push(cover(clsName(s.class_id), L.filter(x => x[0].class_id === s.class_id).length * P2.copies, e.title)); }
+        for (let c = 0; c < P2.copies; c++) { const mi = mm === 'alt' ? j % e.models.length : +mm; j++; pages.push(DinaOMR.sheetHTML({ ...common, idx: i + 1, model: mi, modelName: e.models[mi].name, name: s.full_name, cls: clsName(s.class_id), nid: nidOf(s), seat: seatOf(s) })); } });
       for (let k = 0; k < extra; k++) { const mi = mm === 'alt' ? k % e.models.length : +mm; pages.push(DinaOMR.sheetHTML({ ...common, idx: 4095, model: mi, modelName: e.models[mi].name, cls: fc ? clsName(fc) : '' })); }
-      print(pages); };
-    $('#shOne', box).onclick = () => print([DinaOMR.sheetHTML({ ...common, idx: 4095, model: 0, modelName: e.models[0].name })]);
+      const sg = DinaOMR.sig(specOf(e)); if (specOf(e).printed !== sg) saveExam(e, { spec: { ...specOf(e), printed: sg } }).catch(() => {});
+      A.toast(`${AR(pages.length)} صفحة`, 'ok'); print(pages); };
+    $('#shOne', box).onclick = () => { const { common } = mkCommon(); print([DinaOMR.sheetHTML({ ...common, idx: 4095, model: 0, modelName: e.models[0].name })]); };
+    $('#shFill', box).onclick = () => { const { common } = mkCommon(), qs = QS(e); print([DinaOMR.sheetHTML({ ...common, idx: 4095, model: 0, modelName: e.models[0].name, name: isEn(e) ? 'Sample student' : 'نموذج توضيحي', fill: qs.map((Q, q) => Q.teacher ? -1 : (q * 3 + 1) % Q.n) })]); };
+    $('#shPv', box).onclick = () => { const { common } = mkCommon(), s0 = R[0] || {}, mi = 0; const m2 = A.modal(`<h3>معاينة الورقة</h3><div style="display:flex;justify-content:center"><div class="pe-vw" id="pvW" style="max-width:100%"><div class="pe-vw-in" id="pvI"></div></div></div><p class="small muted" style="text-align:center">معاينة الصفحة الأولى بحسب الإعدادات الحالية</p>`, {});
+      const vw = m2.el.querySelector('#pvW'), vi = m2.el.querySelector('#pvI'); vi.innerHTML = DinaOMR.sheetHTML({ ...common, idx: 1, model: mi, modelName: e.models[mi].name, name: s0.full_name || 'اسم الطالب', cls: s0.class_id ? clsName(s0.class_id) : 'الفصل', nid: nidOf(s0) || '1234567890', seat: seatOf(s0) }); const w = Math.min(520, (m2.el.clientWidth || 520) - 40), sc = w / 793.7; vi.style.transform = 'scale(' + sc + ')'; vw.style.width = w + 'px'; vw.style.height = (1122.5 * sc) + 'px'; };
+    $('#prSv', box).onclick = ev => A.run(ev.currentTarget, async () => { await saveExam(e, { spec: { ...specOf(e), print: readPr() } }); A.toast('حُفظت إعدادات الطباعة لهذا الاختبار', 'ok'); });
+    $('#prPick', box).onclick = () => { const sel = new Set(pick || R.map(x => x.id)); const m3 = A.modal(`<h3>اختيار الطلاب للطباعة</h3><div class="row" style="gap:6px;margin-bottom:6px"><input class="in" id="pkQ" placeholder="بحث بالاسم" style="max-width:240px"><button class="btn ghost sm" id="pkA">تحديد الكل</button><button class="btn ghost sm" id="pkN">إلغاء الكل</button></div><div class="perm-grid" id="pkL" style="max-height:50vh;overflow:auto">${R.map(x => `<label class="chk small"><input type="checkbox" value="${x.id}" ${sel.has(x.id) ? 'checked' : ''}> ${esc(x.full_name)} <span class="faint">— ${esc(clsName(x.class_id))}</span></label>`).join('')}</div><div class="acts"><button class="btn" id="pkOk">اعتماد</button></div>`, { cls: 'wide' });
+      const q = m3.el.querySelector('#pkQ'); q.oninput = () => { const k = A.normKey(q.value); $$('#pkL label', m3.el).forEach(l => l.style.display = !k || A.normKey(l.textContent).includes(k) ? '' : 'none'); };
+      m3.el.querySelector('#pkA').onclick = () => $$('#pkL input', m3.el).forEach(i => i.checked = true); m3.el.querySelector('#pkN').onclick = () => $$('#pkL input', m3.el).forEach(i => i.checked = false);
+      m3.el.querySelector('#pkOk').onclick = () => { const ids = $$('#pkL input:checked', m3.el).map(i => i.value); pick = ids.length === R.length ? null : new Set(ids); updPc(); m3.close(); }; };
     const add = $('#shAdd', box); if (add) add.onclick = () => addStudents(e, empty, () => tSheets(box, e, root));
   }
   function addStudents(e, cids, done) {
@@ -9046,15 +9146,54 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const parts = specOf(e).parts.map((pp, i) => { const v = pres.map(r => partScores(e, r)[i]); const m = v.length ? v[0][1] : 0; return { type: pp.type || 'mcq', count: pp.count, max: m, avg: v.length && m ? Math.round(v.reduce((a, x) => a + x[0], 0) / v.length / m * 1000) / 10 : 0 }; });
     const bins = Array(10).fill(0); sc.forEach(p => bins[Math.min(9, Math.floor(p / 10))]++);
     const S2 = pres.slice().sort((a, b) => pct(b.score, b.max_score) - pct(a.score, a.max_score)), g = Math.max(1, Math.round(S2.length * 0.27)), up = S2.slice(0, g), lo = S2.slice(-g);
-    const items = qs.map((Q, q) => { const dist = Array(Q.n).fill(0); let blank = 0; pres.forEach(r => { const a = r.answers[q]; if (!r.marks && a >= 0) dist[a]++; else if (!r.marks) blank++; });
-      const p = !pres.length ? 0 : Q.teacher ? pres.reduce((a, r) => a + markOf(e, r, q), 0) / pres.length / (W(e, q) || 1) : pres.filter(r => okQ(e, r, q)).length / pres.length, D = up.length ? up.filter(r => okQ(e, r, q)).length / up.length - lo.filter(r => okQ(e, r, q)).length / lo.length : 0;
-      const k = e.models[0].answers[q]; const distr = Q.teacher ? [] : dist.map((n, j) => ({ j, n })).filter(x => x.j !== k && pres.length && x.n / pres.length < 0.05 && !pres.every(r => r.marks)).map(x => Q.lab[x.j]);
-      return { q, Q, dist, blank, p, D, k, weak: distr }; });
+    const multiM = e.models.length > 1, mean = v => v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0, vari = v => { if (v.length < 2) return 0; const m = mean(v); return v.reduce((x, y) => x + (y - m) ** 2, 0) / v.length; };
+    const pear = (x, y) => { if (x.length < 3) return null; const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null; };
+    const vdOf = q => VD(e, q), isVal = q => !vdOf(q) && W(e, q) > 0;
+    const tot = pres.map(r => qs.reduce((a, _, q) => a + markOf(e, r, q), 0));
+    const items = qs.map((Q, q) => { const w = W(e, q), vd = vdOf(q), dist = Array(Q.n).fill(0), dU = Array(Q.n).fill(0), dL = Array(Q.n).fill(0), ofd = Array(Q.n).fill(0), chd = Array(Q.n).fill(0); let blank = 0, multi = 0;
+      pres.forEach(r => { if (r.marks) return; const a = r.answers[q], k = keyOf(e, r)[q]; if (a >= 0) dist[a]++; else if (a === -2) multi++; else blank++; if (!Q.teacher) for (let j = 0; j < Q.n; j++) if (j !== k) { ofd[j]++; if (a === j) chd[j]++; } });
+      up.forEach(r => { const a = r.answers[q]; if (!r.marks && a >= 0) dU[a]++; }); lo.forEach(r => { const a = r.answers[q]; if (!r.marks && a >= 0) dL[a]++; });
+      const sc2 = pres.map(r => markOf(e, r, q)), pOf = list => !list.length ? 0 : Q.teacher ? list.reduce((a, r) => a + markOf(e, r, q), 0) / list.length / (w || 1) : list.filter(r => okQ(e, r, q)).length / list.length;
+      const p = pOf(pres), cU = up.filter(r => okQ(e, r, q)).length, cL = lo.filter(r => okQ(e, r, q)).length, D = up.length ? cU / up.length - cL / lo.length : 0;
+      const rest = pres.map((r, i) => tot[i] - sc2[i]), pb = pear(sc2, rest), k = e.models[0].answers[q];
+      const weak = Q.teacher || pres.every(r => r.marks) ? [] : ofd.map((of, j) => ({ j, of })).filter(x => x.of >= 5 && chd[x.j] / x.of < 0.05).map(x => Q.lab[x.j]);
+      const cls = e.class_ids.map(c => ({ c, p: pOf(pres.filter(r => r.class_id === c)), n: pres.filter(r => r.class_id === c).length })).filter(x => x.n), mod = multiM ? e.models.map(m => ({ m: m.name, p: pOf(pres.filter(r => r.model === m.name)), n: pres.filter(r => r.model === m.name).length })).filter(x => x.n) : [];
+      const fl = [], nP = pres.length || 1, objective = !Q.teacher && !pres.every(r => r.marks); let grade = 'ok', rec = '', suspect = false;
+      if (vd) { grade = 'void'; fl.push(vd === 'full' ? 'ملغى — تُمنح درجته كاملة للجميع' : 'ملغى — مستبعد من الدرجة الكلية'); }
+      else if (pres.length < 3) { grade = 'na'; fl.push('عدد الأوراق قليل للحكم'); }
+      else {
+        if (D < 0) fl.push('تمييز سالب: المتفوقون أخطأوا أكثر من الضعاف'); else if (D < 0.2) fl.push('تمييز ضعيف');
+        if (pb != null && pb < 0) fl.push('ارتباط سالب بالدرجة الكلية');
+        if (p >= 0.9) fl.push('سهل جداً'); if (p < 0.2) fl.push('صعب جداً');
+        if (objective && !multiM && k >= 0) { const bj = dist.map((n, j) => [n, j]).filter(x => x[1] !== k).sort((x, y) => y[0] - x[0])[0]; if (bj && bj[0] > dist[k] && bj[0] / nP >= 0.2) { suspect = true; fl.unshift(`بديل «${Q.lab[bj[1]]}» اختاره أكثر من الصحيح — تحقق من المفتاح`); } else if (bj && up.length && dU[bj[1]] > cU && dU[bj[1]] >= 2) fl.push(`بديل «${Q.lab[bj[1]]}» جذب المتفوقين أكثر من الصحيح`); }
+        if (weak.length) fl.push(`مموّهات ضعيفة (<٥٪): ${weak.join('، ')}`);
+        if (blank / nP > 0.15) fl.push(`ترك ${Math.round(blank / nP * 100)}٪ — غموض أو ضيق وقت`); if (multi / nP > 0.05) fl.push(`تظليل متعدد ${Math.round(multi / nP * 100)}٪`);
+        grade = D < 0 || suspect || (pb != null && pb < -0.05) ? 'bad' : D >= 0.4 && p >= 0.2 && p < 0.9 ? 'great' : D >= 0.3 ? 'good' : D >= 0.2 ? 'ok' : 'weak';
+        rec = grade === 'bad' ? 'راجع المفتاح وصياغة السؤال، أو ألغِه من التقدير' : grade === 'weak' ? (p >= 0.9 ? 'سؤال سهل: يصلح للتدرّج لا للتمييز' : p < 0.2 ? 'راجع الصياغة أو ركّز تعليم المهارة' : weak.length ? 'استبدل المموّهات الضعيفة' : 'أعد صياغته ليميّز أفضل') : weak.length ? 'حسّن المموّهات الضعيفة' : '';
+      }
+      return { q, Q, w, voided: vd, dist, blank, multi, p, D, k, weak, pb, mean: mean(sc2), sd: Math.sqrt(vari(sc2)), dU, dL, cU, cL, cls, mod, fl, grade, rec }; });
+    const valid = items.filter(it => isVal(it.q)), kV = valid.length, totV = pres.map(r => valid.reduce((a, it) => a + markOf(e, r, it.q), 0)), vT = vari(totV), sumVi = valid.reduce((a, it) => a + vari(pres.map(r => markOf(e, r, it.q))), 0), maxPts = valid.reduce((a, it) => a + it.w, 0);
+    const alpha = kV > 1 && vT > 0 && pres.length > 2 ? kV / (kV - 1) * (1 - sumVi / vT) : null, sdPts = Math.sqrt(vT), sem = alpha != null ? sdPts * Math.sqrt(Math.max(0, 1 - alpha)) : null;
+    const rated = valid.filter(it => it.grade !== 'na'), gc = { great: 0, good: 0, ok: 0, weak: 0, bad: 0 }; rated.forEach(it => gc[it.grade]++);
+    const ist = { g: up.length, k: kV, alpha, sem, semPct: sem != null && maxPts ? sem / maxPts * 100 : null, sdPts, maxPts, meanP: mean(rated.map(it => it.p)), meanD: mean(rated.map(it => it.D)), meanPb: mean(rated.filter(it => it.pb != null).map(it => it.pb)), gc, rated: rated.length, voided: items.length - kV,
+      dBands: [['صعب جداً (<٠٫٢)', rated.filter(it => it.p < 0.2).length], ['صعب (٠٫٢–٠٫٤)', rated.filter(it => it.p >= 0.2 && it.p < 0.4).length], ['متوسط (٠٫٤–٠٫٨)', rated.filter(it => it.p >= 0.4 && it.p < 0.8).length], ['سهل (٠٫٨–٠٫٩)', rated.filter(it => it.p >= 0.8 && it.p < 0.9).length], ['سهل جداً (≥٠٫٩)', rated.filter(it => it.p >= 0.9).length]],
+      tBands: [['سالب', rated.filter(it => it.D < 0).length], ['ضعيف (<٠٫٢)', rated.filter(it => it.D >= 0 && it.D < 0.2).length], ['مقبول (٠٫٢–٠٫٣)', rated.filter(it => it.D >= 0.2 && it.D < 0.3).length], ['جيد (٠٫٣–٠٫٤)', rated.filter(it => it.D >= 0.3 && it.D < 0.4).length], ['ممتاز (≥٠٫٤)', rated.filter(it => it.D >= 0.4).length]] };
+    ist.relLabel = alpha == null ? 'غير محسوب' : alpha >= 0.9 ? 'ممتاز' : alpha >= 0.8 ? 'جيد جداً' : alpha >= 0.7 ? 'جيد' : alpha >= 0.6 ? 'مقبول' : 'ضعيف';
+    const R2 = []; const nm = list => list.map(it => qNum(e, it.q)).join('، ');
+    if (pres.length < 30) R2.push(['warn', `عدد الأوراق (${pres.length}) أقل من ٣٠: تُقرأ مؤشرات الصعوبة والتمييز والثبات بحذر.`]);
+    if (alpha != null) R2.push([alpha >= 0.7 ? 'ok' : 'warn', `ثبات الاختبار ${alpha.toFixed(2)} (${ist.relLabel}) والخطأ المعياري للقياس ≈ ${sem.toFixed(2)} درجة (${ist.semPct.toFixed(1)}٪ من الدرجة الكلية).${alpha < 0.7 ? ' لرفعه: زد عدد الأسئلة الجيدة وعالج الأسئلة الضعيفة التمييز.' : ''}`]);
+    const bad = rated.filter(it => it.grade === 'bad'); if (bad.length) R2.push(['bad', `أسئلة معيبة تحتاج قراراً (تمييز سالب أو احتمال خطأ في المفتاح): ${nm(bad)}.`]);
+    const weakI = rated.filter(it => it.grade === 'weak'); if (weakI.length) R2.push(['warn', `أسئلة ضعيفة التمييز: ${nm(weakI)}.`]);
+    const easy = rated.filter(it => it.p >= 0.9), hard = rated.filter(it => it.p < 0.2); if (easy.length) R2.push(['warn', `أسئلة سهلة جداً (٩٠٪ فأكثر أجابوا): ${nm(easy)}.`]); if (hard.length) R2.push(['warn', `أسئلة صعبة جداً (أقل من ٢٠٪): ${nm(hard)}.`]);
+    const wk = rated.filter(it => it.weak.length); if (wk.length) R2.push(['warn', `مموّهات ضعيفة لم يختَرها أحد تقريباً في: ${nm(wk)} — استبدلها لتزيد قوة التمييز.`]);
+    const bl = rated.filter(it => it.blank / (pres.length || 1) > 0.15); if (bl.length) R2.push(['warn', `أسئلة تُركت كثيراً (>١٥٪): ${nm(bl)} — قد تكون غامضة أو ضاق الوقت في نهاية الورقة.`]);
+    if (rated.length && ist.meanP > 0.8) R2.push(['warn', 'الاختبار سهل عموماً (متوسط الصعوبة فوق ٠٫٨): أضف أسئلة تقيس مستويات أعلى.']); else if (rated.length && ist.meanP < 0.4) R2.push(['warn', 'الاختبار صعب عموماً (متوسط الصعوبة دون ٠٫٤): راجع مناسبته للمنهج الذي دُرّس.']);
+    if (!R2.some(x => x[0] !== 'ok') && rated.length) R2.push(['ok', 'لا ملاحظات جوهرية على بنود الاختبار.']); ist.recs = R2;
     const groups = {}; e.skills.forEach((s, q) => { if (!s) return; const k = s.lesson_id || 'n:' + s.name; (groups[k] = groups[k] || { name: s.name || 'مهارة', lesson_id: s.lesson_id || null, qs: [] }).qs.push(q); });
     const mast = (r, G) => { let s = 0, m = 0; G.qs.forEach(q => { const w = W(e, q); m += w; if (r.marks) s += Math.min(w, +r.marks[q] || 0); else if (okQ(e, r, q)) s += w; }); return m ? Math.round(s / m * 100) : 0; };
     const skills = Object.values(groups).map(G => ({ ...G, p: pres.length ? Math.round(pres.reduce((a, r) => a + mast(r, G), 0) / pres.length) : 0 })).sort((a, b) => a.p - b.p);
     const classes = e.class_ids.map(c => { const l = pres.filter(r => r.class_id === c), v = l.map(r => pct(r.score, r.max_score)); return { c, n: l.length, abs: all.filter(r => r.class_id === c && r.absent).length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : 0, pass: v.filter(p => p >= 50).length }; }).filter(x => x.n || x.abs);
-    return { pres, sc, avg, mx, mn, sd, med, pass, bins, items, skills, mast, classes, S2, levels, parts };
+    return { pres, sc, avg, mx, mn, sd, med, pass, bins, items, skills, mast, classes, S2, levels, parts, ist };
   }
   const lvl = p => p >= 0.8 ? ['سهل', 'st-approved'] : p >= 0.4 ? ['متوسط', 'st-submitted'] : ['صعب', 'st-returned'];
   function histCanvas(bins) { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 260; const x = cv.getContext('2d'), mxB = Math.max(1, ...bins), bw = 90; x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 260); x.font = '13px "GE SS Two",sans-serif'; x.textAlign = 'center'; bins.forEach((n, i) => { const hgt = n / mxB * 190, X = (9 - i) * bw; x.fillStyle = i >= 8 ? '#2E9E5B' : i >= 5 ? '#3AB1DB' : '#E0574F'; x.fillRect(X + 14, 210 - hgt, bw - 28, hgt); x.fillStyle = '#082B5A'; x.fillText(String(n), X + bw / 2, 204 - hgt); x.fillStyle = '#5b6b82'; x.fillText(`${i * 10}–${i * 10 + 10}%`, X + bw / 2, 236); }); return cv; }
@@ -9092,7 +9231,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   function exportXlsx(e, all, Z) {
     const wb = XLSX.utils.book_new(), add = (rows, n) => { const ws = XLSX.utils.json_to_sheet(rows); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, n); };
     add(all.map(r => ({ الطالب: r.student_name, الفصل: clsName(r.class_id), النموذج: r.model, الدرجة: r.absent ? '' : r.score, 'من': r.max_score, 'النسبة %': r.absent ? '' : pct(r.score, r.max_score), المستوى: r.absent ? '' : levelOf(pct(r.score, r.max_score))[0], الحضور: r.absent ? 'غائب' : 'حاضر', ...Object.fromEntries(partScores(e, r).map(([a, b], i) => ['القسم ' + (i + 1) + ' (' + b + ')', r.absent ? '' : a])), ...Object.fromEntries(QS(e).map((Q, q) => ['س' + qNum(e, q), r.absent ? '' : r.marks ? r.marks[q] : Q.teacher ? markOf(e, r, q) : (r.answers[q] >= 0 ? Q.lab[r.answers[q]] : '')])) })), 'النتائج');
-    add(Z.items.map(it => ({ السؤال: qNum(e, it.q), النوع: QT[it.Q.type || 'mcq'], الصحيحة: it.k >= 0 ? it.Q.lab[it.k] : '', ...Object.fromEntries(it.Q.lab.map((L, k) => [L + ' %', Z.pres.length ? Math.round(it.dist[k] / Z.pres.length * 100) : 0])), 'فارغ %': Z.pres.length ? Math.round(it.blank / Z.pres.length * 100) : 0, 'معامل الصعوبة': +it.p.toFixed(2), 'معامل التمييز': +it.D.toFixed(2) })), 'تحليل الأسئلة');
+    itemSheets(e, Z).forEach(([rows, nm]) => add(rows, nm));
     add(Z.skills.map(s => ({ المهارة: s.name, 'عدد الأسئلة': s.qs.length, 'الإتقان %': s.p })), 'المهارات');
     add(Z.parts.map((pp, i) => ({ القسم: i + 1, النوع: QT[pp.type], 'عدد الأسئلة': pp.count, 'الدرجة': pp.max, 'المتوسط %': pp.avg })).concat(Z.levels.map(([l, n]) => ({ القسم: '', النوع: 'مستوى: ' + l[0], 'عدد الأسئلة': n }))), 'الأقسام والمستويات');
     add(Z.classes.map(x => ({ الفصل: clsName(x.c), حاضر: x.n, غائب: x.abs, 'المتوسط %': x.avg, 'النجاح %': pct(x.pass, x.n) })), 'الفصول');
@@ -9101,13 +9240,49 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   }
 
   // ---------- تحليل الأسئلة ----------
+  const GR = { great: ['ممتاز', 'st-approved'], good: ['جيد', 'st-approved'], ok: ['مقبول', 'st-submitted'], weak: ['ضعيف', 'st-returned'], bad: ['معيب', 'st-returned'], void: ['ملغى', 'st-empty'], na: ['—', 'st-empty'] };
+  const f2 = v => v == null ? '—' : (+v).toFixed(2), itSt = { f: '', o: 'q', open: new Set() };
+  (function () { if (document.getElementById('pe-it-css')) return; const st = document.createElement('style'); st.id = 'pe-it-css'; st.textContent = `.it-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}.it-k>div{background:var(--card,#fff);border:1px solid var(--line,#dbe3ef);border-radius:12px;padding:10px 12px}.it-k b{display:block;font-size:20px;color:#082B5A}.it-k span{font-size:12px;color:#5b6b82}.it-rec{margin:6px 0;padding:8px 12px;border-radius:10px;border-inline-start:4px solid #3AB1DB;background:#f1f8fc;font-size:13px}.it-rec.warn{border-color:#d98a00;background:#fff8e8}.it-rec.bad{border-color:#c0392b;background:#fdeeee}.it-rec.ok{border-color:#2E8B57;background:#eef8f1}.it-bd{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.it-bd{grid-template-columns:1fr}}.it-bd .r{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}.it-bd .r i{display:block;height:8px;border-radius:4px;background:#005499;min-width:2px}.it-bd .r em{flex:0 0 120px;font-style:normal}.it-row{cursor:pointer}.it-row:focus-visible{outline:2px solid #005499;outline-offset:-2px}.it-det td{background:#f7fafd}.it-det table{width:100%;font-size:12px}.it-fl{display:block;font-size:11px;color:#8a3b2f;margin-top:2px}`; document.head.appendChild(st); })();
+  function itemsSummaryText(e, Z) { const t = Z.ist; return `تحليل بنود «${e.title}» — ${AR(Z.pres.length)} ورقة · ${AR(t.k)} سؤالاً محسوباً${t.voided ? ' (+' + AR(t.voided) + ' ملغى)' : ''}\nالثبات (ألفا) ${t.alpha == null ? '—' : f2(t.alpha) + ' (' + t.relLabel + ')'} · الخطأ المعياري ${t.sem == null ? '—' : f2(t.sem)} درجة · متوسط الصعوبة ${f2(t.meanP)} · متوسط التمييز ${f2(t.meanD)}\nممتاز ${t.gc.great} · جيد ${t.gc.good} · مقبول ${t.gc.ok} · ضعيف ${t.gc.weak} · معيب ${t.gc.bad}\n` + t.recs.map(r => '• ' + r[1]).join('\n'); }
+  function itemsPrintHtml(e, Z, full) {
+    const t = Z.ist, n = Z.pres.length, bar = (pairs, tot) => pairs.map(([l, c]) => `<tr><td style="text-align:right">${l}</td><td style="width:60%"><div style="background:#005499;height:9px;width:${tot ? Math.max(c ? 2 : 0, Math.round(c / tot * 100)) : 0}%"></div></td><td>${c}</td></tr>`).join('');
+    return `<table><tr><th>الأوراق</th><th>الأسئلة المحسوبة</th><th>الثبات α</th><th>الخطأ المعياري</th><th>متوسط الصعوبة</th><th>متوسط التمييز</th><th>معيبة</th></tr><tr><td>${n}</td><td>${t.k}${t.voided ? ' (+' + t.voided + ' ملغى)' : ''}</td><td>${t.alpha == null ? '—' : f2(t.alpha) + ' ' + t.relLabel}</td><td>${t.sem == null ? '—' : f2(t.sem) + ' درجة'}</td><td>${f2(t.meanP)}</td><td>${f2(t.meanD)}</td><td>${t.gc.bad}</td></tr></table>
+      <h3>التوصيات</h3><ul style="text-align:right;font-size:12px">${t.recs.map(r => `<li>${esc(r[1])}</li>`).join('')}</ul>
+      <div style="display:flex;gap:16px"><div style="flex:1"><h3>توزيع الصعوبة</h3><table>${bar(t.dBands, t.rated)}</table></div><div style="flex:1"><h3>توزيع التمييز</h3><table>${bar(t.tBands, t.rated)}</table></div></div>
+      <h3 style="page-break-before:${full ? 'auto' : 'always'}">تفصيل البنود</h3><table style="font-size:10.5px"><tr><th>س</th><th>النوع</th><th>الدرجة</th><th>الصحيحة</th><th>توزيع الإجابات</th><th>فارغ</th><th>الصعوبة</th><th>التمييز</th><th>ر</th><th>الحكم</th><th>ملاحظات وتوصية</th></tr>${Z.items.map(it => `<tr><td>${qNum(e, it.q)}</td><td>${QT[it.Q.type || 'mcq']}</td><td>${it.w}</td><td>${it.Q.teacher ? 'يدوي' : it.k >= 0 ? it.Q.lab[it.k] : ''}</td><td style="font-size:9.5px">${it.Q.teacher ? '' : Z.pres.every(r => r.marks) ? 'درجات مستوردة' : it.Q.lab.map((L, k) => `${L} ${n ? Math.round(it.dist[k] / n * 100) : 0}%`).join(' · ')}</td><td>${n ? Math.round(it.blank / n * 100) : 0}%</td><td>${f2(it.p)}</td><td>${f2(it.D)}</td><td>${f2(it.pb)}</td><td>${GR[it.grade][0]}</td><td style="text-align:right;font-size:9.5px">${esc(it.fl.join(' · '))}${it.rec ? ' ← ' + esc(it.rec) : ''}</td></tr>`).join('')}</table>
+      <p style="font-size:10px;color:#555;text-align:right">الصعوبة = نسبة الإجابة الصحيحة · التمييز = الفرق بين أعلى ٢٧٪ وأدنى ٢٧٪ · ر = ارتباط السؤال بمجموع بقية الأسئلة · الثبات: كودر-ريتشاردسون/ألفا كرونباخ على الأسئلة المعتمدة فقط.</p>`;
+  }
+  function itemSheets(e, Z) {
+    const n = Z.pres.length, g = Z.ist.g || 1, t = Z.ist;
+    const rows = Z.items.map(it => ({ السؤال: qNum(e, it.q), النوع: QT[it.Q.type || 'mcq'], الدرجة: it.w, الحالة: it.voided ? (it.voided === 'full' ? 'ملغى — درجة كاملة' : 'ملغى — مستبعد') : 'معتمد', الصحيحة: it.Q.teacher ? 'يدوي' : it.k >= 0 ? it.Q.lab[it.k] : '', ...Object.fromEntries(it.Q.teacher ? [] : it.Q.lab.map((L, k) => [L + ' %', n ? Math.round(it.dist[k] / n * 100) : 0])), 'فارغ %': n ? Math.round(it.blank / n * 100) : 0, 'تظليل متعدد %': n ? Math.round(it.multi / n * 100) : 0, 'الصعوبة': +it.p.toFixed(3), 'التمييز': +it.D.toFixed(3), 'الارتباط بالمجموع': it.pb == null ? '' : +it.pb.toFixed(3), 'صحيح في العليا %': Math.round(it.cU / g * 100), 'صحيح في الدنيا %': Math.round(it.cL / g * 100), 'الحكم': GR[it.grade][0], 'ملاحظات': it.fl.join(' · '), 'التوصية': it.rec }));
+    const sum = [['عدد الأوراق الحاضرة', n], ['الأسئلة المحسوبة', t.k], ['الأسئلة الملغاة', t.voided], ['مجموع الدرجات المحسوبة', t.maxPts], ['الثبات (ألفا/كودر-ريتشاردسون)', t.alpha == null ? '' : +t.alpha.toFixed(3)], ['تفسير الثبات', t.relLabel], ['الانحراف المعياري (درجات)', +t.sdPts.toFixed(2)], ['الخطأ المعياري للقياس (درجات)', t.sem == null ? '' : +t.sem.toFixed(2)], ['متوسط الصعوبة', +t.meanP.toFixed(3)], ['متوسط التمييز', +t.meanD.toFixed(3)], ['متوسط الارتباط بالمجموع', +t.meanPb.toFixed(3)], ...Object.entries(t.gc).map(([k, v]) => ['أسئلة ' + GR[k][0], v]), ...t.dBands.map(([l, c]) => ['صعوبة: ' + l, c]), ...t.tBands.map(([l, c]) => ['تمييز: ' + l, c]), ...t.recs.map((r, i) => ['توصية ' + (i + 1), r[1]])].map(([a, b]) => ({ البند: a, القيمة: b }));
+    return [[rows, 'تحليل البنود'], [sum, 'الثبات والملخص']];
+  }
   async function tItems(box, e, root) {
     const all = await loadRes(e), Z = analyze(e, all);
     if (!Z.pres.length) { box.innerHTML = filterUI(e) + A.emptyBox('لا توجد نتائج بعد'); bindF(box, () => tItems(box, e, root)); return; }
-    const n = Z.pres.length;
-    box.innerHTML = filterUI(e) + `<p class="small muted">معامل الصعوبة = نسبة من أجاب صحيحاً (كلما ارتفع كان أسهل). معامل التمييز = الفرق بين أعلى ٢٧٪ وأدنى ٢٧٪ (٠٫٣ فأكثر جيد، وأقل من ٠٫٢ يحتاج مراجعة). البديل المظلل بالأخضر هو الصحيح، و«مموّه ضعيف» بديل خاطئ اختاره أقل من ٥٪.</p>
-      <div class="scroll"><table class="tbl"><thead><tr><th>س</th><th>النوع</th><th>الصحيحة</th><th>توزيع الإجابات</th><th>فارغ</th><th>الصعوبة</th><th>التمييز</th><th>المستوى</th><th>ملاحظة</th></tr></thead><tbody>${Z.items.map(it => `<tr><td><b>${qN(e, it.q)}</b></td><td class="small">${QT[it.Q.type || 'mcq']}</td><td>${it.Q.teacher ? 'يدوي' : it.k >= 0 ? it.Q.lab[it.k] : '—'}</td><td><div class="it-dist">${it.Q.teacher ? `<span class="small">متوسط ${AR(Math.round(it.p * W(e, it.q) * 10) / 10)} من ${AR(W(e, it.q))}</span>` : Z.pres.every(r => r.marks) ? '<span class="faint small">درجات مستوردة</span>' : it.Q.lab.map((L, k) => `<span class="${k === it.k ? 'it-ok' : ''}">${L} ${AR(Math.round(it.dist[k] / n * 100))}٪</span>`).join('')}</div></td><td class="faint">${AR(Math.round(it.blank / n * 100))}٪</td><td><b>${AR(it.p.toFixed(2))}</b></td><td style="${it.D < 0.2 ? 'color:var(--bad)' : ''}">${AR(it.D.toFixed(2))}</td><td><span class="pill ${lvl(it.p)[1]}">${lvl(it.p)[0]}</span></td><td class="small">${it.D < 0 ? '<b style="color:var(--bad)">تمييز سالب — راجع المفتاح</b>' : it.D < 0.2 ? 'يحتاج مراجعة' : ''}${it.weak.length ? ` مموّه ضعيف: ${esc(it.weak.join('، '))}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    const n = Z.pres.length, t = Z.ist, objAll = Z.pres.every(r => r.marks);
+    const flt = it => !itSt.f || (itSt.f === 'review' ? ['weak', 'bad'].includes(it.grade) || it.fl.length && !['void', 'na'].includes(it.grade) && it.grade !== 'great' && it.grade !== 'good' : it.grade === itSt.f);
+    const view = () => { const list = Z.items.filter(flt); const k = itSt.o; return k === 'p' ? list.slice().sort((a, b) => a.p - b.p) : k === 'D' ? list.slice().sort((a, b) => a.D - b.D) : list; };
+    const det = it => { const g = t.g || 1, hasO = !it.Q.teacher && !objAll;
+      return `<tr class="it-det"><td colspan="9">${hasO ? `<table class="tbl"><thead><tr><th>البديل</th><th>الكل</th><th>الفئة العليا</th><th>الفئة الدنيا</th><th></th></tr></thead><tbody>${it.Q.lab.map((L, j) => `<tr><td><b>${L}</b>${j === it.k ? ' ✓' : ''}</td><td>${AR(Math.round(it.dist[j] / n * 100))}٪</td><td>${AR(Math.round(it.dU[j] / g * 100))}٪</td><td>${AR(Math.round(it.dL[j] / g * 100))}٪</td><td class="small">${j === it.k ? 'الصحيح' : it.weak.includes(L) ? '<span style="color:var(--bad)">مموّه ضعيف</span>' : ''}</td></tr>`).join('')}<tr><td>فارغ</td><td>${AR(Math.round(it.blank / n * 100))}٪</td><td colspan="3" class="small">${it.multi ? 'تظليل متعدد: ' + AR(it.multi) + ' ورقة' : ''}</td></tr></tbody></table>` : ''}
+        <div class="small" style="margin-top:6px">${it.cls.length > 1 ? 'الصعوبة بالفصول: ' + it.cls.map(x => `${esc(clsName(x.c))} ${AR(f2(x.p))}`).join('، ') + '<br>' : ''}${it.mod.length > 1 ? 'بالنماذج: ' + it.mod.map(x => `${esc(x.m)} ${AR(f2(x.p))}`).join('، ') + '<br>' : ''}الارتباط بالمجموع: ${AR(f2(it.pb))} · متوسط الدرجة ${AR(f2(it.mean))} من ${AR(it.w)}${it.rec ? '<br><b>التوصية:</b> ' + esc(it.rec) : ''}</div></td></tr>`; };
+    const tbl = () => view().map(it => `<tr class="it-row" tabindex="0" data-q="${it.q}" aria-expanded="${itSt.open.has(it.q)}"><td><b>${qN(e, it.q)}</b></td><td class="small">${QT[it.Q.type || 'mcq']}</td><td>${it.Q.teacher ? 'يدوي' : it.k >= 0 ? it.Q.lab[it.k] : '—'}</td><td><div class="it-dist">${it.Q.teacher ? `<span class="small">متوسط ${AR(Math.round(it.mean * 10) / 10)} من ${AR(it.w)}</span>` : objAll ? '<span class="faint small">درجات مستوردة</span>' : it.Q.lab.map((L, k) => `<span class="${k === it.k ? 'it-ok' : ''}">${L} ${AR(Math.round(it.dist[k] / n * 100))}٪</span>`).join('')}</div></td><td class="faint">${AR(Math.round(it.blank / n * 100))}٪</td><td><b>${AR(f2(it.p))}</b></td><td style="${it.D < 0.2 && !it.voided ? 'color:var(--bad)' : ''}">${AR(f2(it.D))}</td><td><span class="pill ${GR[it.grade][1]}">${GR[it.grade][0]}</span></td><td class="small">${it.fl.slice(0, 2).map(x => `<span class="it-fl">${esc(x)}</span>`).join('')}</td></tr>${itSt.open.has(it.q) ? det(it) : ''}`).join('');
+    const paint = () => { $('#itB', box).innerHTML = tbl(); $('#itN', box).textContent = AR(view().length) + ' من ' + AR(Z.items.length); $$('.it-row', box).forEach(r => { const tg = () => { const q = +r.dataset.q; itSt.open.has(q) ? itSt.open.delete(q) : itSt.open.add(q); paint(); const nr = $(`.it-row[data-q="${q}"]`, box); if (nr) nr.focus(); }; r.onclick = tg; r.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tg(); } }; }); };
+    const bands = (pairs) => { const mx = Math.max(1, ...pairs.map(x => x[1])); return pairs.map(([l, c]) => `<div class="r"><em>${l}</em><i style="width:${Math.round(c / mx * 100)}%"></i><b>${AR(c)}</b></div>`).join(''); };
+    box.innerHTML = filterUI(e) + `<div class="it-k"><div><b>${AR(t.k)}${t.voided ? `<small style="font-size:12px"> +${AR(t.voided)} ملغى</small>` : ''}</b><span>أسئلة محسوبة</span></div><div><b>${t.alpha == null ? '—' : AR(f2(t.alpha))}</b><span>الثبات α — ${t.relLabel}</span></div><div><b>${t.sem == null ? '—' : AR(f2(t.sem))}</b><span>الخطأ المعياري (درجة)</span></div><div><b>${AR(f2(t.meanP))}</b><span>متوسط الصعوبة</span></div><div><b>${AR(f2(t.meanD))}</b><span>متوسط التمييز</span></div><div><b style="color:${t.gc.bad ? 'var(--bad)' : '#2E8B57'}">${AR(t.gc.bad)}</b><span>أسئلة معيبة</span></div></div>
+      <div id="itRec">${t.recs.map(r => `<div class="it-rec ${r[0]}">${esc(r[1])}</div>`).join('')}</div>
+      <details class="sec-box" style="margin:10px 0"><summary><b>توزيع الأسئلة حسب الصعوبة والتمييز</b></summary><div class="it-bd"><div><div class="small muted">الصعوبة</div>${bands(t.dBands)}</div><div><div class="small muted">التمييز</div>${bands(t.tBands)}</div></div></details>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0"><label class="small">عرض <select class="in" id="itF" style="max-width:170px"><option value="">كل الأسئلة</option><option value="review">تحتاج مراجعة</option><option value="bad">معيبة</option><option value="weak">ضعيفة</option><option value="ok">مقبولة</option><option value="good">جيدة</option><option value="great">ممتازة</option><option value="void">ملغاة</option></select></label><label class="small">ترتيب <select class="in" id="itO" style="max-width:170px"><option value="q">رقم السؤال</option><option value="p">الأصعب أولاً</option><option value="D">الأضعف تمييزاً أولاً</option></select></label><span class="small muted" id="itN"></span><span style="flex:1"></span><button class="btn" id="itP">${I.print} طباعة / PDF</button><button class="btn ghost" id="itX">${I.down} Excel</button><button class="btn ghost sm" id="itC">نسخ الملخص</button></div>
+      <p class="small muted">الصعوبة = نسبة من أجاب صحيحاً (كلما ارتفعت كان أسهل). التمييز = الفرق بين أعلى ٢٧٪ وأدنى ٢٧٪ (٠٫٣٠ فأكثر جيد، ٠٫٤٠ ممتاز، وأقل من ٠٫٢٠ يحتاج مراجعة). الأسئلة الملغاة لا تدخل في حساب الثبات. اضغط أي سؤال لعرض تفصيله.</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>س</th><th>النوع</th><th>الصحيحة</th><th>توزيع الإجابات</th><th>فارغ</th><th>الصعوبة</th><th>التمييز</th><th>الحكم</th><th>ملاحظة</th></tr></thead><tbody id="itB"></tbody></table></div>`;
     bindF(box, () => tItems(box, e, root));
+    $('#itF', box).value = itSt.f; $('#itO', box).value = itSt.o;
+    $('#itF', box).onchange = ev => { itSt.f = ev.target.value; paint(); }; $('#itO', box).onchange = ev => { itSt.o = ev.target.value; paint(); };
+    $('#itC', box).onclick = () => navigator.clipboard.writeText(itemsSummaryText(e, Z)).then(() => A.toast('نُسخ الملخص', 'ok'));
+    $('#itX', box).onclick = () => { const wb = XLSX.utils.book_new(); itemSheets(e, Z).forEach(([rows, nm]) => { const ws = XLSX.utils.json_to_sheet(rows); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, nm); }); XLSX.writeFile(wb, `تحليل بنود ${e.title}.xlsx`); };
+    $('#itP', box).onclick = () => A.printDoc('تقرير تحليل البنود: ' + e.title, `${A.subjName(e.subject_id) || ''} · ${KINDS[e.kind] || ''}${e.exam_date ? ' · ' + e.exam_date : ''} · ${e.class_ids.map(clsName).join('، ')}`, itemsPrintHtml(e, Z), true);
+    paint();
   }
 
   // ---------- تحليل المهارات + خطط علاجية ----------
@@ -9138,7 +9313,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- التقرير الشامل والإرسال ----------
   async function tReport(box, e, root) {
     const all = await loadRes(e, true), Z = analyze(e, all);
-    const summary = () => `تقرير اختبار «${e.title}» — ${A.subjName(e.subject_id) || ''}${e.exam_date ? ' (' + e.exam_date + ')' : ''}\nالطلاب: ${all.length} (غائب ${all.length - Z.pres.length}) · المتوسط ${Z.avg}% · النجاح ${pct(Z.pass, Z.pres.length)}% · الأعلى ${Z.mx}% · الأدنى ${Z.mn}%\n${Z.classes.length > 1 ? 'الفصول: ' + Z.classes.map(x => `${clsName(x.c)} ${x.avg}%`).join('، ') + '\n' : ''}${Z.skills.length ? 'أضعف المهارات: ' + Z.skills.slice(0, 3).map(s => `${s.name} ${s.p}%`).join('، ') + '\n' : ''}أسئلة تحتاج مراجعة: ${Z.items.filter(it => it.D < 0.2 || it.p < 0.3).map(it => qNum(e, it.q)).join('، ') || 'لا يوجد'}`;
+    const summary = () => `تقرير اختبار «${e.title}» — ${A.subjName(e.subject_id) || ''}${e.exam_date ? ' (' + e.exam_date + ')' : ''}\nالطلاب: ${all.length} (غائب ${all.length - Z.pres.length}) · المتوسط ${Z.avg}% · النجاح ${pct(Z.pass, Z.pres.length)}% · الأعلى ${Z.mx}% · الأدنى ${Z.mn}%\n${Z.classes.length > 1 ? 'الفصول: ' + Z.classes.map(x => `${clsName(x.c)} ${x.avg}%`).join('، ') + '\n' : ''}${Z.skills.length ? 'أضعف المهارات: ' + Z.skills.slice(0, 3).map(s => `${s.name} ${s.p}%`).join('، ') + '\n' : ''}${Z.ist.alpha != null ? 'الثبات ' + Z.ist.alpha.toFixed(2) + ' (' + Z.ist.relLabel + ')\n' : ''}أسئلة تحتاج مراجعة: ${Z.items.filter(it => ['weak', 'bad'].includes(it.grade)).map(it => qNum(e, it.q)).join('، ') || 'لا يوجد'}`;
     box.innerHTML = `<div class="grid g2" style="margin-top:12px;align-items:start"><div class="sec-box"><b>التقرير الشامل</b><p class="small muted" style="margin:4px 0 8px">ملخص النتائج، توزيع الدرجات، مقارنة الفصول، تحليل الأسئلة والمهارات، والطلاب الأعلى والأحوج للدعم — بهوية دينا.</p>
         <textarea class="in" id="rpS" rows="7" readonly dir="rtl">${esc(summary())}</textarea>
         <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="rpP">${I.print} طباعة / PDF</button><button class="btn ghost" id="rpX">${I.down} Excel شامل</button><button class="btn ghost sm" id="rpC">نسخ الملخص</button><a class="btn ghost sm" id="rpW" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(summary())}">واتساب</a></div></div>
@@ -9158,7 +9333,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <h3>توزيع الدرجات</h3><img src="${img}" style="width:100%">
         ${Z.classes.length ? `<h3>مقارنة الفصول</h3><table><tr><th>الفصل</th><th>حاضر</th><th>غائب</th><th>المتوسط</th><th>النجاح</th></tr>${Z.classes.map(x => `<tr><td>${esc(clsName(x.c))}</td><td>${x.n}</td><td>${x.abs}</td><td>${x.avg}%</td><td>${pct(x.pass, x.n)}%</td></tr>`).join('')}</table>` : ''}
         ${Z.skills.length ? `<h3>إتقان المهارات</h3><table><tr><th>المهارة</th><th>الأسئلة</th><th>الإتقان</th></tr>${Z.skills.map(s => `<tr><td style="text-align:right">${esc(s.name)}</td><td>${s.qs.map(q => qNum(e, q)).join('، ')}</td><td>${s.p}%</td></tr>`).join('')}</table>` : ''}
-        <h3 style="page-break-before:always">تحليل الأسئلة</h3><table><tr><th>س</th><th>النوع</th><th>الصحيحة</th><th>توزيع الإجابات</th><th>الصعوبة</th><th>التمييز</th><th>المستوى</th></tr>${Z.items.map(it => `<tr><td>${qNum(e, it.q)}</td><td>${QT[it.Q.type || 'mcq']}</td><td>${it.k >= 0 ? it.Q.lab[it.k] : ''}</td><td style="font-size:10px">${Z.pres.length ? it.Q.lab.map((L, k) => `${L} ${Math.round(it.dist[k] / Z.pres.length * 100)}%`).join(' · ') : ''}</td><td>${it.p.toFixed(2)}</td><td>${it.D.toFixed(2)}</td><td>${lvl(it.p)[0]}</td></tr>`).join('')}</table>
+        <h3 style="page-break-before:always">تقرير تحليل البنود</h3>${itemsPrintHtml(e, Z, true)}
         <h3>الأعلى درجات</h3><table><tr><th>الطالب</th><th>الفصل</th><th>النسبة</th></tr>${top.map(r => `<tr><td style="text-align:right">${esc(r.student_name)}</td><td>${esc(clsName(r.class_id))}</td><td>${pct(r.score, r.max_score)}%</td></tr>`).join('')}</table>
         <h3>الأحوج للدعم</h3><table><tr><th>الطالب</th><th>الفصل</th><th>النسبة</th><th>مهارات تحتاج دعماً</th></tr>${low.map(r => `<tr><td style="text-align:right">${esc(r.student_name)}</td><td>${esc(clsName(r.class_id))}</td><td>${pct(r.score, r.max_score)}%</td><td style="font-size:10px">${esc(Z.skills.filter(g => Z.mast(r, g) < 60).map(g => g.name).join('، '))}</td></tr>`).join('')}</table>`);
     };

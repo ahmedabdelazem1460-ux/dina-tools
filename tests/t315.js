@@ -11,6 +11,9 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     notes: mk({ grader: true, notes: { on: true } }), qt: mk({ qt: QT, grader: true }), qtNotes: mk({ qt: QT, hand: true, seat: true, grader: true, notes: { on: true } }),
     side: mk({ qt: QT, grader: true, notes: { on: true, pos: 'side' } }), qt3: mk({ qt: QT, qtCols: 3, qtFs: 7, grader: true }),
     en: { lang: 'en', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4, perCol: 10 }], x: { hand: true, seat: true, grader: true, qt: QT.map(q => ({ b: 'Question text number ' + q.b.length + ' about the lesson?', o: ['one', 'two', 'three', 'four'] })), notes: { on: true } } },
+    htop: mk({ hand: true, handPos: 'top', seat: true, grader: true, gW: 70 }), htopRev: mk({ hand: true, handPos: 'top', grader: true, rev: true, notes: { on: true } }),
+    enTop: { lang: 'en', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4, perCol: 10 }], x: { hand: true, handPos: 'top', seat: true, grader: true, rev: true } },
+    gCenter: mk({ grader: true, graderPos: 'center', gW: 90, gH: 20 }), gFull: mk({ grader: true, graderPos: 'full', hand: true }), gStart: mk({ grader: true, graderPos: 'start' }),
     full: mk({ hand: true, seat: true, grader: true, rev: true, notes: { on: true } }, [{ type: 'mcq', count: 60, options: 4, perCol: 20 }, { type: 'tf', count: 10, options: 2, perCol: 5 }])
   };
   const res = await p.evaluate(async (SPECS) => {

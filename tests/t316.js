@@ -8,7 +8,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   await p.click('#ppNew'); await p.waitForTimeout(600); await p.click('[data-pre="b"]'); await p.waitForTimeout(600);
   ok(!!(await p.$('#peXt')), 'صندوق الإضافات');
   const cnt = () => p.$$eval('#peVi [data-omr-x]', x => x.length);
-  ok((await cnt()) === 0, 'لا إضافات افتراضياً');
+  ok((await cnt()) === 2, 'اسم اليد والمصحح مفعّلان افتراضياً');
   for (const k of ['hand', 'seat', 'grader', 'notes']) { await p.check(`#peXt [data-xk="${k}"]`); await p.waitForTimeout(300); }
   ok((await cnt()) >= 3, 'الإضافات تظهر في المعاينة: ' + await cnt());
   await p.click('#xtPaste'); await p.waitForTimeout(300);

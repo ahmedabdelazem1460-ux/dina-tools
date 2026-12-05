@@ -1,0 +1,16 @@
+const { chromium } = require('playwright'); const path = require('path');
+const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/';
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+(async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(BASE + 'index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
+  await p.evaluate(() => { APP.LS.set('as_t', 'paper'); location.hash = '#/assess'; }); await p.waitForTimeout(1500);
+  await p.click('#ppNew'); await p.waitForTimeout(600); await p.click('[data-pre="b"]'); await p.waitForTimeout(600);
+  for (const k of ['hand', 'seat', 'grader']) await p.check(`#peXt [data-xk="${k}"]`);
+  await p.fill('#peT', 'اختبار طباعة'); await p.evaluate(() => document.querySelector('#peC input').click()); await p.evaluate(() => document.getElementById('peGo').click()); await p.waitForTimeout(1500);
+  await p.click('text=طباعة الأوراق'); await p.waitForTimeout(1200);
+  const ex = await p.$$eval('select', x => x.map(e => e.id).join(','));console.log('selects', ex);
+  const fillBtn = await p.$('#shFill'); if (fillBtn) await fillBtn.evaluate(e => e.click());
+  await p.evaluate(() => { const b = document.getElementById('shPv'); if (b) b.click(); }); await p.waitForTimeout(1500);
+  const n = await p.evaluate(() => { const hosts = [document, ...[...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument; } catch (e) { return null; } }).filter(Boolean)]; return hosts.map(d => [d.querySelectorAll('[data-omr-x]').length, d.querySelectorAll('.omr-page').length]); });
+  console.log('x/pages', JSON.stringify(n)); ok(n.some(r => r[0] > 0), 'الإضافات تظهر في معاينة طباعة الأوراق');
+  await b.close(); process.exit(fail ? 1 : 0); })();

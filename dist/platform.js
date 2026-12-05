@@ -8778,7 +8778,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- إنشاء / تعديل الاختبار ----------
   function editExam(e, root, opt = {}) {
     const cls = S.classes.filter(c => c.active), isNew = !e;
-    e = e || { title: '', kind: 'diagnostic', n_questions: 20, n_options: 4, class_ids: [], models: [{ name: 'A', answers: [] }], weights: [], skills: [], teachers: [], subject_id: (S.subjects[0] || {}).id, spec: { lang: 'ar', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4 }] } };
+    e = e || { title: '', kind: 'diagnostic', n_questions: 20, n_options: 4, class_ids: [], models: [{ name: 'A', answers: [] }], weights: [], skills: [], teachers: [], subject_id: (S.subjects[0] || {}).id, spec: { lang: 'ar', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4 }], x: { hand: true, grader: true } } };
     const sp = JSON.parse(JSON.stringify(specOf(e)));
     const staff = S.staff.filter(p => p.active && !p.is_owner && p.id !== S.me.id).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
     const m = A.modal(`<h3>${isNew ? (opt.import ? 'تحليل اختبار جاهز' : 'اختبار ورقي جديد') : 'تعديل الاختبار'}</h3>

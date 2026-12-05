@@ -1,0 +1,22 @@
+// بيانات ترويسة الورقة: الفصل/الفترة والعام والزمن والدرجة — node t318.js
+const { chromium } = require('playwright'); const path = require('path');
+const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/';
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+(async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(BASE + 'index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
+  await p.evaluate(() => { APP.LS.set('as_t', 'paper'); location.hash = '#/assess'; }); await p.waitForTimeout(1500);
+  await p.click('#ppNew'); await p.waitForTimeout(600); await p.click('[data-pre="b"]'); await p.waitForTimeout(600);
+  const txt = () => p.$eval('#peVi', e => e.textContent);
+  ok(!(await txt()).includes('الفصل الدراسي الأول'), 'لا فصل افتراضياً');
+  await p.selectOption('[data-hk="term"]', 't1'); await p.waitForTimeout(300); ok((await txt()).includes('الفصل الدراسي الأول'), 'الفصل الدراسي الأول يظهر');
+  await p.fill('[data-hk="year"]', '١٤٤٨هـ'); await p.fill('[data-hk="dur"]', 'ساعة'); await p.fill('[data-hk="total"]', '٢٠'); await p.waitForTimeout(300);
+  let t = await txt(); ok(t.includes('١٤٤٨هـ') && t.includes('الزمن: ساعة') && t.includes('الدرجة: ٢٠'), 'العام والزمن والدرجة');
+  await p.selectOption('[data-hk="term"]', 'custom'); await p.fill('[data-hk="termTxt"]', 'اختبار منتصف الفصل'); await p.waitForTimeout(300); ok((await txt()).includes('اختبار منتصف الفصل') && !(await txt()).includes('الفصل الدراسي الأول'), 'نص مخصص');
+  await p.uncheck('[data-hs="kind"]'); await p.waitForTimeout(300); ok(!(await txt()).includes('تشخيصي'), 'إخفاء نوع الاختبار');
+  await p.selectOption('[data-hk="term"]', 'p2'); await p.waitForTimeout(300); ok((await txt()).includes('الفترة الدراسية الثانية'), 'الفترة الثانية');
+  await p.fill('#peT', 'اختبار الترويسة'); await p.evaluate(() => document.querySelector('#peC input').click()); await p.evaluate(() => document.getElementById('peGo').click()); await p.waitForTimeout(1500);
+  const h = await p.evaluate(async () => { const l = await (window.api || APP.api).list('paper_exams', {}, {}); const e = l[l.length - 1]; return JSON.stringify(e && e.spec && e.spec.h); }); console.log('saved h', h); ok(/p2/.test(h) && /1448|١٤٤٨/.test(h), 'حُفظت في spec.h');
+  await p.click('text=طباعة الأوراق'); await p.waitForTimeout(1200); await p.evaluate(() => document.getElementById('shPv') && document.getElementById('shPv').click()); await p.waitForTimeout(1500);
+  const pr = await p.evaluate(() => [document, ...[...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument; } catch (e) { return null; } }).filter(Boolean)].map(d => d.body.textContent.includes('الفترة الدراسية الثانية')));
+  ok(pr.some(Boolean), 'الترويسة في معاينة الطباعة');
+  ok(errs.length === 0, 'بلا أخطاء JS ' + errs.join('|')); await b.close(); process.exit(fail ? 1 : 0); })();

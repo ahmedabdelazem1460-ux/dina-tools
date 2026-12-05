@@ -37,7 +37,7 @@
 | 29 | `src/schedule/tt-engine.js` | — | 34 | محرك الجداول الموحّد DinaTT: قيود إلزامية وتفضيلية بمستوى ووزن، مشتركة ومتوازية، سعة القاعات، توليد جزئي، بدائل التعديل وأثره | — | — |
 | 30 | `src/schedule/distribution.js` | app15.js | 111 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan planSlotSwap planTermName planTermOf planTermsOn planViewTerm |
 | 31 | `omr.js` | — | 49 | محرك ورقة التظليل والقراءة الآلية | — | — |
-| 32 | `src/assess/paper-exams.js` | app16.js | 190 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | — |
+| 32 | `src/assess/paper-exams.js` | app16.js | 198 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | _ocrProg |
 | 33 | `lijan3d.js` | — | 25 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
 | 34 | `src/assess/exam-plan-pro.js` | — | 43 | جدول الاختبارات النهائية (مادة من مواد المدرسة، منتقي صفوف، استثناء التقويم التكويني، ربط باختبار ورقي)، توزيع الملاحظين العادل مع استبعاد معلم المادة والاحتياط، كشوف الاستلام والتسليم وجدول لكل مرحلة ومجمّع — يخدم V.lijan بلا ترحيل | — | — |
 | 35 | `src/assess/committees-pro.js` | — | 125 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
@@ -55,7 +55,7 @@
 | 47 | `live.js` | — | 44 | عرض الجدول الاستثنائي التفاعلي (مشترك مع صفحات العرض) | — | — |
 | 48 | `src/schedule/display-schedule.js` | app27.js | 67 | الجدول الاستثنائي للعرض display_schedules V.live | live my | _live _liveDetach _liveEntries _liveImport _livePlanMap _syncLiveTimes bindLive liveTable |
 | 49 | `src/schedule/remote-day.js` | app28.js | 61 | تحويل يوم/أسبوع للتعلم عن بعد | — | _liveFit _liveHue liveConvert liveEditTab liveRearrange liveRepTab liveVisTab |
-| 50 | `src/assess/import-questions.js` | app29.js | 61 | «المطلوب مني» في خطتي + استيراد الأسئلة A.importQ (Excel/Word/PDF/صور OCR) | my | _fileLines _imageLines _imageQs _ocrDone _ocrProg _parseQ _smartType importQ |
+| 50 | `src/assess/import-questions.js` | app29.js | 61 | «المطلوب مني» في خطتي + استيراد الأسئلة A.importQ (Excel/Word/PDF/صور OCR) | my | _fileLines _imageLines _imageQs _ocrDone _ocrProg _parseQ _readQFiles _smartType importQ |
 | 51 | `src/attendance/period-attendance.js` | app30.js | 27 | حضور الحصص (معلم الحصة) | — | _paLive attEntryOf attLive attPassed attPeriods attTimes curBreaks curPeriod myPeriodAtt takePeriod |
 | 52 | `src/plan/calendar.js` | app31.js | 12 | التقويم الدراسي المرن داخل الأسابيع | weeks | _calInfer _calPlan |
 | 53 | `src/core/trash.js` | app32.js | 6 | سلة المحذوفات V.trash | trash | confirmBox |

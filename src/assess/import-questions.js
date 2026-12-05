@@ -317,6 +317,7 @@
     return { qs: all, title, rep };
   }
 
+  A._readQFiles = readFiles;
   A._fileLines = async f => { const n = f.name.toLowerCase(); return /\.pdf$/.test(n) || f.type === 'application/pdf' ? pdfLines(f) : /\.docx$/.test(n) ? docxLines(f) : /\.(txt|md)$/.test(n) || (f.type || '').startsWith('text/') ? (await f.text()).split(/\r?\n/) : null; };
   A.importQ = function (after, pre) {
     const X = A._assess; if (!X) return;

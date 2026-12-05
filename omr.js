@@ -149,6 +149,14 @@
     return h; }
 
   // صفحة ورقة واحدة
+  // التحكم في شكل الأرقام داخل نصوص الورقة: ar = ٠١٢٣ ، en = 0123 بخط لاتيني حقيقي (الخط الأساسي يرسم اللاتينية بأشكال عربية)، '' = كما هو
+  // يُعالَج النص الظاهر فقط (لا الوسوم ولا الأنماط ولا الكيانات)، وما عليه data-keep (رقم الباركود) يبقى لاتينياً دائماً
+  const LAT = "font-family:'Myriad Pro',Arial,sans-serif";
+  function applyNums(html, mode) {
+    if (mode !== 'ar' && mode !== 'en') return html;
+    const AD = '٠١٢٣٤٥٦٧٨٩', toAr = t => t.replace(/[0-9]/g, d => AD[d]), toEn = t => t.replace(/[٠-٩]/g, d => AD.indexOf(d)).replace(/\d+(?:[.:\/,]\d+)*/g, v => `<span style="${LAT}">${v}</span>`);
+    return html.replace(/(<[^<>]*>)([^<>]+)/g, (all, tag, txt) => /data-keep/.test(tag) ? all : tag + txt.split(/(&#?\w+;)/).map((p, i) => i % 2 ? p : (mode === 'ar' ? toAr(p) : toEn(p))).join(''));
+  }
   function sheetHTML(o) {
     const sp = o.spec ? norm(o.spec) : norm(o.nq, o.no), L = layout(sp), bits = encode(o.idx || 0, o.model || 0), en = sp.dir === 'ltr', nid = String(o.nid || '').replace(/\D/g, '');
     const T = en ? { name: 'Name', cls: 'Class', model: 'Model', seat: 'Seat', ins: 'Shade one bubble per question completely with a dark pen or pencil. Do not mark the black squares or the barcode.' + (sp.qs.some(q => q.teacher) ? ' The grey section is for the teacher only.' : '') }
@@ -163,7 +171,7 @@
     // شريط التعريف + باركود رقم الهوية
     bits.forEach((b, i) => { const [x, y] = [ID_X0 + i * ID_STEP, ID_Y]; h += `<div style="position:absolute;left:${mm(x)};top:${mm(y)};width:${mm(ID_S)};height:${mm(ID_S)};box-sizing:border-box;border:0.3mm solid #000;${b ? 'background:#000' : ''}"></div>`; });
     h += `<div style="position:absolute;left:${mm(ABS_X)};top:${mm(ABS_Y)};width:${mm(ABS_S)};height:${mm(ABS_S)};box-sizing:border-box;border:0.3mm solid #333;border-radius:50%;${o.absent ? 'background:#000' : ''}"></div><div style="position:absolute;left:${mm(ABS_X - 3)};top:${mm(ABS_Y + ABS_S + 0.3)};width:${mm(ABS_S + 6)};text-align:center;font-size:5.6pt;color:#333;white-space:nowrap">${en ? 'Absent' : 'غائب'}</div>`;
-    if (nid) h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)}">${barcodeSVG(nid)}<div style="font:700 7pt/1.15 Arial,sans-serif;letter-spacing:1.2pt;text-align:center;direction:ltr;margin-top:0.4mm">${nid}</div></div>`;
+    if (nid) h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)}">${barcodeSVG(nid)}<div data-keep style="font:700 7pt/1.15 Arial,sans-serif;letter-spacing:1.2pt;text-align:center;direction:ltr;margin-top:0.4mm">${nid}</div></div>`;
     else h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)};height:${mm(BC_H + 2.6)};box-sizing:border-box;border:0.3mm dashed #9aa8bc;border-radius:1.2mm;font-size:7pt;color:#6b7aa3;text-align:center;line-height:${mm(BC_H + 2.2)};direction:${dir}">${en ? 'Write your name above — the teacher links this sheet' : 'ورقة احتياطية — اكتب اسمك أعلاه ويربطها المعلم'}</div>`;
     if (!o.noIns) h += `<div style="position:absolute;right:22mm;left:22mm;top:44.2mm;font-size:6.6pt;color:#555;direction:${dir};text-align:${en ? 'left' : 'right'};white-space:nowrap;overflow:hidden">${T.ins}${o.legend ? ` <b style="color:#082B5A">${o.legend}</b>` : ''}</div>`;
     // عناوين الكتل
@@ -186,7 +194,7 @@
     }
     if (o.spec && !o.noX) h += xHTML(o.spec, en);
     h += `<div style="position:absolute;bottom:11mm;left:22mm;right:22mm;text-align:center;font-size:7pt;color:#777">${o.foot || ''}</div></div>`;
-    return h;
+    return applyNums(h, (o.spec && o.spec.h && o.spec.h.num) || o.num || '');
   }
   const PAGE_CSS = `@page{size:A4 portrait;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:'GE SS Two','Myriad Pro',sans-serif;color:#082B5A}.omr-page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff}`;
 

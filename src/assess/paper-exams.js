@@ -23,10 +23,20 @@
   const isEn = e => specOf(e).lang === 'en';
   // بيانات ترويسة الورقة (الفصل/الفترة، العام، الزمن، الدرجة…) — spec.h
   const TERMS = { t1: ['الفصل الدراسي الأول', 'First Term'], t2: ['الفصل الدراسي الثاني', 'Second Term'], t3: ['الفصل الدراسي الثالث', 'Third Term'], p1: ['الفترة الدراسية الأولى', 'First Period'], p2: ['الفترة الدراسية الثانية', 'Second Period'], p3: ['الفترة الدراسية الثالثة', 'Third Period'] };
+  // تنسيق تاريخ الورقة: اللغة (عربي/English) والتقويم (ميلادي/هجري) والشهر (اسم كامل/رقم). الترتيب في العربية يوم ← شهر ← سنة من اليمين لليسار
+  const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const fmtDate = (iso, h, en) => { h = h || {}; const m0 = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(iso || ''); if (!m0) return iso || '';
+    const L = (h.dl === 'en' || h.dl === 'ar' ? h.dl : en ? 'en' : 'ar') === 'en'; let y = +m0[1], mo = +m0[2], d = +m0[3], nm = '';
+    if (h.dc === 'hijri') { try { const dt = new Date(y, mo - 1, d, 12), loc = (L ? 'en' : 'ar') + '-SA-u-ca-islamic-umalqura-nu-latn', g = (a, t) => (a.find(x => x.type === t) || {}).value;
+      const P = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(dt), N = new Intl.DateTimeFormat(loc, { month: 'long' }).formatToParts(dt);
+      d = +g(P, 'day'); mo = +g(P, 'month'); y = +g(P, 'year'); nm = g(N, 'month') || ''; } catch (_) { } }
+    if (!nm) nm = (L ? MON_EN : MON_AR)[mo - 1]; const suf = h.dc === 'hijri' ? (L ? ' AH' : 'هـ') : '', p2 = n => String(n).padStart(2, '0');
+    const s = h.dm === 'num' ? (L ? `${p2(d)} / ${p2(mo)} / ${y}` : `${d} / ${mo} / ${y}`) + suf : `${d} ${nm} ${y}${suf}`;
+    return (L ? '\u2066' : '\u2067') + s + '\u2069'; };
   const hdrSub = (sp, c) => { const h = sp.h || {}, en = sp.lang === 'en', sh = h.show || {}, a = [];
     if (sh.subject !== false && c.subj) a.push(c.subj); if (sh.kind !== false && c.kind) a.push(c.kind);
     const tm = h.term === 'custom' ? (h.termTxt || '') : h.term ? (TERMS[h.term] || [])[en ? 1 : 0] : ''; if (tm) a.push(tm); if (h.year) a.push(h.year);
-    if (sh.date !== false && c.date) a.push(c.date); if (h.dur) a.push((en ? 'Time: ' : 'الزمن: ') + h.dur); if (h.total) a.push((en ? 'Marks: ' : 'الدرجة: ') + h.total); if (h.extra) a.push(h.extra);
+    if (sh.date !== false && c.date) a.push(fmtDate(c.date, h, en)); if (h.dur) a.push((en ? 'Time: ' : 'الزمن: ') + h.dur); if (h.total) a.push((en ? 'Marks: ' : 'الدرجة: ') + h.total); if (h.extra) a.push(h.extra);
     return a.join(' · '); };
   const lab = (e, q, k) => k >= 0 ? ((QS(e)[q] || {}).lab || [])[k] || '?' : k === -2 ? '⚠' : '—';
   const keyOf = (e, r) => (e.models.find(m => m.name === (r && r.model)) || e.models[0] || { answers: [] }).answers;
@@ -156,6 +166,12 @@
           <label class="small">الزمن<input class="in" data-hk="dur" placeholder="ساعة واحدة" style="width:120px"></label>
           <label class="small">الدرجة<input class="in" data-hk="total" placeholder="٢٠" style="width:90px"></label>
           <label class="small">نص إضافي<input class="in" data-hk="extra" placeholder="اختياري" style="width:150px"></label></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px;align-items:end">
+          <label class="small">الأرقام في الورقة<select class="in" data-hk="num" style="min-width:190px"><option value="">تلقائي (حسب لغة الورقة)</option><option value="ar">عربية (٠١٢٣٤٥)</option><option value="en">إنجليزية (English digits)</option></select></label>
+          <label class="small">لغة التاريخ<select class="in" data-hk="dl" style="min-width:130px"><option value="">تلقائي</option><option value="ar">عربي</option><option value="en">English</option></select></label>
+          <label class="small">التقويم<select class="in" data-hk="dc" style="min-width:110px"><option value="">ميلادي</option><option value="hijri">هجري</option></select></label>
+          <label class="small">الشهر<select class="in" data-hk="dm" style="min-width:130px"><option value="">اسم الشهر كاملاً</option><option value="num">رقم الشهر</option></select></label>
+          <span class="small muted" id="peDp" aria-live="polite"></span></div>
         <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px"><label class="chk small"><input type="checkbox" data-hs="subject" checked> اسم المادة</label><label class="chk small"><input type="checkbox" data-hs="kind" checked> نوع الاختبار</label><label class="chk small"><input type="checkbox" data-hs="date" checked> تاريخ الاختبار</label></div></div>
       <div class="sec-box" id="peXt"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>إضافات أسفل الورقة</b><span class="small muted">تُرسم في المساحة المتبقية فقط ولا تؤثر على القراءة الآلية</span></div>
         <div class="grid g2" style="margin-top:8px;align-items:start"><div>
@@ -295,11 +311,12 @@
       const sc = m.el.querySelector('#xtDefSc'); if (sc) sc.onclick = ev => A.run(ev.currentTarget, async () => { const settings = { ...(S.school.settings || {}), paper_def: defSnap() }; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; ds(); A.toast('حُفظ كافتراضي للمدرسة', 'ok'); });
       m.el.querySelector('#xtDefRs').onclick = ev => A.run(ev.currentTarget, async () => { A.LS.set(defKey(), ''); if (S.me.is_owner && ((S.school.settings || {}).paper_def) && await A.confirmBox('إلغاء الافتراضي المحفوظ للمدرسة أيضاً؟', 'إلغاء', false)) { const settings = { ...(S.school.settings || {}) }; delete settings.paper_def; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; } ds(); A.toast('أُعيد الافتراضي — يسري على الاختبارات الجديدة', 'ok'); });
       ds(); load(); }
-    { const hq = k => m.el.querySelector(`[data-hk="${k}"]`), hs = k => m.el.querySelector(`[data-hs="${k}"]`), HK = ['term', 'termTxt', 'year', 'dur', 'total', 'extra'], HS = ['subject', 'kind', 'date'];
+    { const hq = k => m.el.querySelector(`[data-hk="${k}"]`), hs = k => m.el.querySelector(`[data-hs="${k}"]`), HK = ['term', 'termTxt', 'year', 'dur', 'total', 'extra', 'num', 'dl', 'dc', 'dm'], HS = ['subject', 'kind', 'date'];
+      const dpv = () => { const el = m.el.querySelector('#peDp'), dv = (m.el.querySelector('#peD') || {}).value || new Date().toISOString().slice(0, 10); if (el) el.innerHTML = 'مثال: <bdi>' + fmtDate(dv, sp.h || {}, sp.lang === 'en') + '</bdi>'; };
       const hload = () => { const h = sp.h || {}; HK.forEach(k => hq(k).value = h[k] || ''); HS.forEach(k => hs(k).checked = (h.show || {})[k] !== false); m.el.querySelector('#peHdT').style.display = h.term === 'custom' ? '' : 'none'; };
-      const hread = () => { const h = {}; HK.forEach(k => { const v = hq(k).value.trim(); if (v) h[k] = v; }); if (h.term !== 'custom') delete h.termTxt; const sh = {}; HS.forEach(k => { if (!hs(k).checked) sh[k] = false; }); if (Object.keys(sh).length) h.show = sh; if (Object.keys(h).length) sp.h = h; else delete sp.h; m.el.querySelector('#peHdT').style.display = h.term === 'custom' ? '' : 'none'; drawVw(); };
+      const hread = () => { const h = {}; HK.forEach(k => { const v = hq(k).value.trim(); if (v) h[k] = v; }); if (h.term !== 'custom') delete h.termTxt; const sh = {}; HS.forEach(k => { if (!hs(k).checked) sh[k] = false; }); if (Object.keys(sh).length) h.show = sh; if (Object.keys(h).length) sp.h = h; else delete sp.h; m.el.querySelector('#peHdT').style.display = h.term === 'custom' ? '' : 'none'; dpv(); drawVw(); };
       m.el.querySelectorAll('#peHd [data-hk],#peHd [data-hs]').forEach(i => { i.onchange = hread; if (i.tagName === 'INPUT' && i.type !== 'checkbox') i.oninput = hread; });
-      ['#peS', '#peK', '#peD'].forEach(id => m.el.querySelector(id).addEventListener('change', drawVw)); hload(); }
+      ['#peS', '#peK', '#peD'].forEach(id => m.el.querySelector(id).addEventListener('change', () => { dpv(); drawVw(); })); hload(); }
     m.el.querySelector('#peFill').onchange = drawVw; window.addEventListener('resize', drawVw); m.el.querySelector('#peT').addEventListener('input', drawVw);
     drawP();
     m.el.querySelector('#peGo').onclick = ev => A.run(ev.currentTarget, async () => {

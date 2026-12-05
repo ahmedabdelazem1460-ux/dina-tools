@@ -8458,6 +8458,14 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     return h; }
 
   // صفحة ورقة واحدة
+  // التحكم في شكل الأرقام داخل نصوص الورقة: ar = ٠١٢٣ ، en = 0123 بخط لاتيني حقيقي (الخط الأساسي يرسم اللاتينية بأشكال عربية)، '' = كما هو
+  // يُعالَج النص الظاهر فقط (لا الوسوم ولا الأنماط ولا الكيانات)، وما عليه data-keep (رقم الباركود) يبقى لاتينياً دائماً
+  const LAT = "font-family:'Myriad Pro',Arial,sans-serif";
+  function applyNums(html, mode) {
+    if (mode !== 'ar' && mode !== 'en') return html;
+    const AD = '٠١٢٣٤٥٦٧٨٩', toAr = t => t.replace(/[0-9]/g, d => AD[d]), toEn = t => t.replace(/[٠-٩]/g, d => AD.indexOf(d)).replace(/\d+(?:[.:\/,]\d+)*/g, v => `<span style="${LAT}">${v}</span>`);
+    return html.replace(/(<[^<>]*>)([^<>]+)/g, (all, tag, txt) => /data-keep/.test(tag) ? all : tag + txt.split(/(&#?\w+;)/).map((p, i) => i % 2 ? p : (mode === 'ar' ? toAr(p) : toEn(p))).join(''));
+  }
   function sheetHTML(o) {
     const sp = o.spec ? norm(o.spec) : norm(o.nq, o.no), L = layout(sp), bits = encode(o.idx || 0, o.model || 0), en = sp.dir === 'ltr', nid = String(o.nid || '').replace(/\D/g, '');
     const T = en ? { name: 'Name', cls: 'Class', model: 'Model', seat: 'Seat', ins: 'Shade one bubble per question completely with a dark pen or pencil. Do not mark the black squares or the barcode.' + (sp.qs.some(q => q.teacher) ? ' The grey section is for the teacher only.' : '') }
@@ -8472,7 +8480,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     // شريط التعريف + باركود رقم الهوية
     bits.forEach((b, i) => { const [x, y] = [ID_X0 + i * ID_STEP, ID_Y]; h += `<div style="position:absolute;left:${mm(x)};top:${mm(y)};width:${mm(ID_S)};height:${mm(ID_S)};box-sizing:border-box;border:0.3mm solid #000;${b ? 'background:#000' : ''}"></div>`; });
     h += `<div style="position:absolute;left:${mm(ABS_X)};top:${mm(ABS_Y)};width:${mm(ABS_S)};height:${mm(ABS_S)};box-sizing:border-box;border:0.3mm solid #333;border-radius:50%;${o.absent ? 'background:#000' : ''}"></div><div style="position:absolute;left:${mm(ABS_X - 3)};top:${mm(ABS_Y + ABS_S + 0.3)};width:${mm(ABS_S + 6)};text-align:center;font-size:5.6pt;color:#333;white-space:nowrap">${en ? 'Absent' : 'غائب'}</div>`;
-    if (nid) h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)}">${barcodeSVG(nid)}<div style="font:700 7pt/1.15 Arial,sans-serif;letter-spacing:1.2pt;text-align:center;direction:ltr;margin-top:0.4mm">${nid}</div></div>`;
+    if (nid) h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)}">${barcodeSVG(nid)}<div data-keep style="font:700 7pt/1.15 Arial,sans-serif;letter-spacing:1.2pt;text-align:center;direction:ltr;margin-top:0.4mm">${nid}</div></div>`;
     else h += `<div style="position:absolute;left:${mm(BC_X0)};top:${mm(BC_Y)};width:${mm(BC_W)};height:${mm(BC_H + 2.6)};box-sizing:border-box;border:0.3mm dashed #9aa8bc;border-radius:1.2mm;font-size:7pt;color:#6b7aa3;text-align:center;line-height:${mm(BC_H + 2.2)};direction:${dir}">${en ? 'Write your name above — the teacher links this sheet' : 'ورقة احتياطية — اكتب اسمك أعلاه ويربطها المعلم'}</div>`;
     if (!o.noIns) h += `<div style="position:absolute;right:22mm;left:22mm;top:44.2mm;font-size:6.6pt;color:#555;direction:${dir};text-align:${en ? 'left' : 'right'};white-space:nowrap;overflow:hidden">${T.ins}${o.legend ? ` <b style="color:#082B5A">${o.legend}</b>` : ''}</div>`;
     // عناوين الكتل
@@ -8495,7 +8503,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     }
     if (o.spec && !o.noX) h += xHTML(o.spec, en);
     h += `<div style="position:absolute;bottom:11mm;left:22mm;right:22mm;text-align:center;font-size:7pt;color:#777">${o.foot || ''}</div></div>`;
-    return h;
+    return applyNums(h, (o.spec && o.spec.h && o.spec.h.num) || o.num || '');
   }
   const PAGE_CSS = `@page{size:A4 portrait;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:'GE SS Two','Myriad Pro',sans-serif;color:#082B5A}.omr-page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff}`;
 
@@ -8675,10 +8683,20 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const isEn = e => specOf(e).lang === 'en';
   // بيانات ترويسة الورقة (الفصل/الفترة، العام، الزمن، الدرجة…) — spec.h
   const TERMS = { t1: ['الفصل الدراسي الأول', 'First Term'], t2: ['الفصل الدراسي الثاني', 'Second Term'], t3: ['الفصل الدراسي الثالث', 'Third Term'], p1: ['الفترة الدراسية الأولى', 'First Period'], p2: ['الفترة الدراسية الثانية', 'Second Period'], p3: ['الفترة الدراسية الثالثة', 'Third Period'] };
+  // تنسيق تاريخ الورقة: اللغة (عربي/English) والتقويم (ميلادي/هجري) والشهر (اسم كامل/رقم). الترتيب في العربية يوم ← شهر ← سنة من اليمين لليسار
+  const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const fmtDate = (iso, h, en) => { h = h || {}; const m0 = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(iso || ''); if (!m0) return iso || '';
+    const L = (h.dl === 'en' || h.dl === 'ar' ? h.dl : en ? 'en' : 'ar') === 'en'; let y = +m0[1], mo = +m0[2], d = +m0[3], nm = '';
+    if (h.dc === 'hijri') { try { const dt = new Date(y, mo - 1, d, 12), loc = (L ? 'en' : 'ar') + '-SA-u-ca-islamic-umalqura-nu-latn', g = (a, t) => (a.find(x => x.type === t) || {}).value;
+      const P = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(dt), N = new Intl.DateTimeFormat(loc, { month: 'long' }).formatToParts(dt);
+      d = +g(P, 'day'); mo = +g(P, 'month'); y = +g(P, 'year'); nm = g(N, 'month') || ''; } catch (_) { } }
+    if (!nm) nm = (L ? MON_EN : MON_AR)[mo - 1]; const suf = h.dc === 'hijri' ? (L ? ' AH' : 'هـ') : '', p2 = n => String(n).padStart(2, '0');
+    const s = h.dm === 'num' ? (L ? `${p2(d)} / ${p2(mo)} / ${y}` : `${d} / ${mo} / ${y}`) + suf : `${d} ${nm} ${y}${suf}`;
+    return (L ? '\u2066' : '\u2067') + s + '\u2069'; };
   const hdrSub = (sp, c) => { const h = sp.h || {}, en = sp.lang === 'en', sh = h.show || {}, a = [];
     if (sh.subject !== false && c.subj) a.push(c.subj); if (sh.kind !== false && c.kind) a.push(c.kind);
     const tm = h.term === 'custom' ? (h.termTxt || '') : h.term ? (TERMS[h.term] || [])[en ? 1 : 0] : ''; if (tm) a.push(tm); if (h.year) a.push(h.year);
-    if (sh.date !== false && c.date) a.push(c.date); if (h.dur) a.push((en ? 'Time: ' : 'الزمن: ') + h.dur); if (h.total) a.push((en ? 'Marks: ' : 'الدرجة: ') + h.total); if (h.extra) a.push(h.extra);
+    if (sh.date !== false && c.date) a.push(fmtDate(c.date, h, en)); if (h.dur) a.push((en ? 'Time: ' : 'الزمن: ') + h.dur); if (h.total) a.push((en ? 'Marks: ' : 'الدرجة: ') + h.total); if (h.extra) a.push(h.extra);
     return a.join(' · '); };
   const lab = (e, q, k) => k >= 0 ? ((QS(e)[q] || {}).lab || [])[k] || '?' : k === -2 ? '⚠' : '—';
   const keyOf = (e, r) => (e.models.find(m => m.name === (r && r.model)) || e.models[0] || { answers: [] }).answers;
@@ -8808,6 +8826,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           <label class="small">الزمن<input class="in" data-hk="dur" placeholder="ساعة واحدة" style="width:120px"></label>
           <label class="small">الدرجة<input class="in" data-hk="total" placeholder="٢٠" style="width:90px"></label>
           <label class="small">نص إضافي<input class="in" data-hk="extra" placeholder="اختياري" style="width:150px"></label></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px;align-items:end">
+          <label class="small">الأرقام في الورقة<select class="in" data-hk="num" style="min-width:190px"><option value="">تلقائي (حسب لغة الورقة)</option><option value="ar">عربية (٠١٢٣٤٥)</option><option value="en">إنجليزية (English digits)</option></select></label>
+          <label class="small">لغة التاريخ<select class="in" data-hk="dl" style="min-width:130px"><option value="">تلقائي</option><option value="ar">عربي</option><option value="en">English</option></select></label>
+          <label class="small">التقويم<select class="in" data-hk="dc" style="min-width:110px"><option value="">ميلادي</option><option value="hijri">هجري</option></select></label>
+          <label class="small">الشهر<select class="in" data-hk="dm" style="min-width:130px"><option value="">اسم الشهر كاملاً</option><option value="num">رقم الشهر</option></select></label>
+          <span class="small muted" id="peDp" aria-live="polite"></span></div>
         <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px"><label class="chk small"><input type="checkbox" data-hs="subject" checked> اسم المادة</label><label class="chk small"><input type="checkbox" data-hs="kind" checked> نوع الاختبار</label><label class="chk small"><input type="checkbox" data-hs="date" checked> تاريخ الاختبار</label></div></div>
       <div class="sec-box" id="peXt"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>إضافات أسفل الورقة</b><span class="small muted">تُرسم في المساحة المتبقية فقط ولا تؤثر على القراءة الآلية</span></div>
         <div class="grid g2" style="margin-top:8px;align-items:start"><div>
@@ -8947,11 +8971,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const sc = m.el.querySelector('#xtDefSc'); if (sc) sc.onclick = ev => A.run(ev.currentTarget, async () => { const settings = { ...(S.school.settings || {}), paper_def: defSnap() }; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; ds(); A.toast('حُفظ كافتراضي للمدرسة', 'ok'); });
       m.el.querySelector('#xtDefRs').onclick = ev => A.run(ev.currentTarget, async () => { A.LS.set(defKey(), ''); if (S.me.is_owner && ((S.school.settings || {}).paper_def) && await A.confirmBox('إلغاء الافتراضي المحفوظ للمدرسة أيضاً؟', 'إلغاء', false)) { const settings = { ...(S.school.settings || {}) }; delete settings.paper_def; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; } ds(); A.toast('أُعيد الافتراضي — يسري على الاختبارات الجديدة', 'ok'); });
       ds(); load(); }
-    { const hq = k => m.el.querySelector(`[data-hk="${k}"]`), hs = k => m.el.querySelector(`[data-hs="${k}"]`), HK = ['term', 'termTxt', 'year', 'dur', 'total', 'extra'], HS = ['subject', 'kind', 'date'];
+    { const hq = k => m.el.querySelector(`[data-hk="${k}"]`), hs = k => m.el.querySelector(`[data-hs="${k}"]`), HK = ['term', 'termTxt', 'year', 'dur', 'total', 'extra', 'num', 'dl', 'dc', 'dm'], HS = ['subject', 'kind', 'date'];
+      const dpv = () => { const el = m.el.querySelector('#peDp'), dv = (m.el.querySelector('#peD') || {}).value || new Date().toISOString().slice(0, 10); if (el) el.innerHTML = 'مثال: <bdi>' + fmtDate(dv, sp.h || {}, sp.lang === 'en') + '</bdi>'; };
       const hload = () => { const h = sp.h || {}; HK.forEach(k => hq(k).value = h[k] || ''); HS.forEach(k => hs(k).checked = (h.show || {})[k] !== false); m.el.querySelector('#peHdT').style.display = h.term === 'custom' ? '' : 'none'; };
-      const hread = () => { const h = {}; HK.forEach(k => { const v = hq(k).value.trim(); if (v) h[k] = v; }); if (h.term !== 'custom') delete h.termTxt; const sh = {}; HS.forEach(k => { if (!hs(k).checked) sh[k] = false; }); if (Object.keys(sh).length) h.show = sh; if (Object.keys(h).length) sp.h = h; else delete sp.h; m.el.querySelector('#peHdT').style.display = h.term === 'custom' ? '' : 'none'; drawVw(); };
+      const hread = () => { const h = {}; HK.forEach(k => { const v = hq(k).value.trim(); if (v) h[k] = v; }); if (h.term !== 'custom') delete h.termTxt; const sh = {}; HS.forEach(k => { if (!hs(k).checked) sh[k] = false; }); if (Object.keys(sh).length) h.show = sh; if (Object.keys(h).length) sp.h = h; else delete sp.h; m.el.querySelector('#peHdT').style.display = h.term === 'custom' ? '' : 'none'; dpv(); drawVw(); };
       m.el.querySelectorAll('#peHd [data-hk],#peHd [data-hs]').forEach(i => { i.onchange = hread; if (i.tagName === 'INPUT' && i.type !== 'checkbox') i.oninput = hread; });
-      ['#peS', '#peK', '#peD'].forEach(id => m.el.querySelector(id).addEventListener('change', drawVw)); hload(); }
+      ['#peS', '#peK', '#peD'].forEach(id => m.el.querySelector(id).addEventListener('change', () => { dpv(); drawVw(); })); hload(); }
     m.el.querySelector('#peFill').onchange = drawVw; window.addEventListener('resize', drawVw); m.el.querySelector('#peT').addEventListener('input', drawVw);
     drawP();
     m.el.querySelector('#peGo').onclick = ev => A.run(ev.currentTarget, async () => {

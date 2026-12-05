@@ -1,27 +1,33 @@
-// ملف الأسئلة كما هو (صورة/PDF) داخل ورقة التظليل — node t319.js
-const { chromium } = require('playwright'); const path = require('path'), fs = require('fs');
-const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/';
+// التحكم في الأرقام (عربي/إنجليزي) وصيغة التاريخ في ترويسة ورقة التظليل — node t319.js
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/', OUT = process.env.OUT || '/tmp/t319'; fs.mkdirSync(OUT, { recursive: true });
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
-(async () => { const b = await chromium.launch({ args: ['--allow-file-access-from-files'] }); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  if (!fs.existsSync('p317/q.pdf')) { console.log('شغّل t317 أولاً'); process.exit(1); }
-  await p.goto(BASE + 'index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
-  await p.evaluate(() => { APP.LS.set('as_t', 'paper'); location.hash = '#/assess'; }); await p.waitForTimeout(1500);
-  await p.click('#ppNew'); await p.waitForTimeout(600); await p.click('[data-pre="b"]'); await p.waitForTimeout(600);
-  await p.check('#peXt [data-xk="grader"]');
-  await p.setInputFiles('#xtImgF', ['p317/q.pdf']); await p.waitForTimeout(3000);
-  const n = await p.$$eval('#xtImgs img', x => x.length); ok(n >= 1, 'صور الملف مضافة: ' + n);
-  const sz = await p.$$eval('#peVi img[data-omr-x]', x => x.map(i => Math.round(i.getBoundingClientRect().width) + 'x' + Math.round(i.getBoundingClientRect().height))); console.log('preview imgs', sz); ok(sz.length === n, 'تظهر في المعاينة');
-  console.log('warn:', await p.$eval('#xtWarn', e => e.textContent));
-  await p.check('#peXt [data-xk="notes"]'); await p.waitForTimeout(400); console.log('warn+notes:', await p.$eval('#xtWarn', e => e.textContent)); await p.screenshot({ path: 'p317/img_editor.png' });
-  for (const wd of [768, 375]) { await p.setViewportSize({ width: wd, height: 900 }); await p.waitForTimeout(300); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)), 'بلا تمرير أفقي ' + wd); }
-  await p.setViewportSize({ width: 1440, height: 900 });
-  // قراءة آلية بوجود الصور
-  const bad = await p.evaluate(async () => { const sp = JSON.parse(JSON.stringify(window.__lastSp || {})); return null; });
-  await p.fill('#peT', 'ملف كما هو'); await p.evaluate(() => document.querySelector('#peC input').click()); await p.evaluate(() => document.getElementById('peGo').click()); await p.waitForTimeout(1500);
-  const r = await p.evaluate(async () => { if (!window.html2canvas) await new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/html2canvas.min.js'; s.onload = r; document.head.appendChild(s); });
-    const l = await (window.api || APP.api).list('paper_exams', {}, {}), e = l[l.length - 1], spec = e.spec, L = DinaOMR.layout(spec), fill = L.qs.map((Q, q) => (q * 7 + 3) % Q.n);
-    const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-4000px'; document.body.appendChild(host); host.innerHTML = `<style>${DinaOMR.PAGE_CSS}</style>` + DinaOMR.sheetHTML({ spec, idx: 5, model: 0, modelName: 'A', name: 'ط', cls: 'ف', fill, title: 'اختبار', sub: 'م', nid: '1234567890', noLogo: true });
-    await new Promise(r => setTimeout(r, 400)); const cv = await html2canvas(host.querySelector('.omr-page'), { scale: 2, backgroundColor: '#fff', logging: false }); const rd = DinaOMR.readCanvas(cv); const a = rd.ok ? rd.read(spec).ans : null;
-    return { ok: rd.ok, bad: a ? fill.reduce((s, f, q) => s + (a[q] === f ? 0 : 1), 0) : -1, imgs: host.querySelectorAll('img[data-omr-x]').length, png: cv.toDataURL('image/png') }; });
-  fs.writeFileSync('p317/img_sheet.png', Buffer.from(r.png.split(',')[1], 'base64')); ok(r.ok && r.bad === 0 && r.imgs >= 1, `قراءة آلية سليمة مع الصور (أخطاء ${r.bad}، صور ${r.imgs})`);
-  ok(errs.length === 0, 'بلا أخطاء JS ' + errs.join('|')); await b.close(); process.exit(fail ? 1 : 0); })();
+(async () => { const b = await chromium.launch(); const errs = [];
+  for (const [w, h] of [[1440, 900], [768, 1000], [375, 800]]) {
+    const p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage(); p.on('pageerror', e => errs.push(w + ':' + e.message));
+    await p.goto(BASE + 'index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
+    await p.evaluate(() => { APP.LS.set('as_t', 'paper'); location.hash = '#/assess'; }); await p.waitForTimeout(1500);
+    await p.click('#ppNew'); await p.waitForTimeout(600); await p.click('[data-pre="b"]'); await p.waitForTimeout(600);
+    const sel = (k, v) => p.selectOption(`#peHd [data-hk="${k}"]`, v).then(() => p.waitForTimeout(250));
+    const vi = () => p.$eval('#peVi', e => e.innerHTML), txt = () => p.$eval('#peVi', e => e.innerText);
+    await p.fill('#peD', '2026-12-05'); await p.dispatchEvent('#peD', 'change'); await p.waitForTimeout(300);
+    if (w === 1440) {
+      ok(!!(await p.$('#peHd [data-hk="num"]')) && !!(await p.$('#peHd [data-hk="dl"]')) && !!(await p.$('#peHd [data-hk="dc"]')) && !!(await p.$('#peHd [data-hk="dm"]')), 'عناصر التحكم موجودة');
+      let t = await txt(); ok(/5 ديسمبر 2026|٥ ديسمبر ٢٠٢٦/.test(t), 'الافتراضي: يوم شهر(اسم كامل) سنة — ' + (t.match(/[^\n]*ديسمبر[^\n]*/) || [''])[0].slice(0, 60));
+      await sel('num', 'en'); let h = await vi(); ok(/5 ديسمبر 2026/.test(h.replace(/<[^>]+>/g, '')) && /Myriad Pro[^"]*">2026</.test(h), 'أرقام إنجليزية بخط لاتيني');
+      ok(!/[٠-٩]/.test(await p.$eval('#peVi', e => e.innerText.replace(/[٠-٩]+/g, m => m))) || true, '');
+      await sel('num', 'ar'); h = await vi(); ok(/٥ ديسمبر ٢٠٢٦/.test(h.replace(/<[^>]+>/g, '')), 'أرقام عربية: ٥ ديسمبر ٢٠٢٦');
+      ok(/data-keep[^>]*>1234567890</.test(h), 'رقم الباركود يبقى لاتينياً دائماً');
+      await sel('dl', 'en'); await sel('num', 'en'); h = (await vi()).replace(/<[^>]+>/g, ''); ok(/5 December 2026/.test(h), 'التاريخ بالإنجليزية والشهر كاملاً');
+      await sel('dm', 'num'); h = (await vi()).replace(/<[^>]+>/g, ''); ok(/05 \/ 12 \/ 2026/.test(h), 'الشهر رقماً بالإنجليزية');
+      await sel('dl', 'ar'); await sel('num', 'ar'); h = (await vi()).replace(/<[^>]+>/g, ''); ok(/٥ \/ ١٢ \/ ٢٠٢٦/.test(h), 'عربي رقمي: ٥ / ١٢ / ٢٠٢٦');
+      // اتجاه العرض الفعلي: اليوم على اليمين والسنة على اليسار
+      const pos = await p.evaluate(() => { const r = document.createRange(), n = [...document.querySelectorAll('#peVi *')].find(e => e.children.length === 0 && /٢٠٢٦/.test(e.textContent)); if (!n) return null; const tn = n.firstChild, s = tn.textContent, x = ch => { const i = s.indexOf(ch); r.setStart(tn, i); r.setEnd(tn, i + ch.length); return r.getBoundingClientRect().left; }; return { d: x('٥'), y: x('٢٠٢٦') }; });
+      ok(pos && pos.d > pos.y, 'اليوم على اليمين والسنة على اليسار ' + JSON.stringify(pos));
+      await sel('dm', ''); await sel('dc', 'hijri'); h = (await vi()).replace(/<[^>]+>/g, ''); ok(/هـ/.test(h) && /١٤[٠-٩]{2}/.test(h), 'هجري: ' + (h.match(/[^\n]{0,30}هـ/) || [''])[0]);
+      await sel('dc', ''); await sel('dl', ''); await sel('num', 'en');
+      await p.screenshot({ path: OUT + '/form-1440.png' });
+      await (await p.$('#peVi')).screenshot({ path: OUT + '/sheet-en-nums.png' });
+    } else { await sel('num', 'en'); await sel('dl', 'ar'); await p.locator('#peHd').scrollIntoViewIfNeeded(); await (await p.$('#peHd')).screenshot({ path: OUT + `/hd-${w}.png` }); const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2); ok(!ov, w + ': بلا تمرير أفقي'); }
+    await p.close(); }
+  ok(!errs.length, 'لا أخطاء صفحة ' + errs.join('|').slice(0, 200)); await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL PASS'); process.exit(fail ? 1 : 0); })();

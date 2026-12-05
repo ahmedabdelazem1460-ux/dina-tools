@@ -113,7 +113,7 @@ def resolve_conflicts(docs_side='--theirs'):
         if f.endswith('.html'):
             blobs = [git('show', f':{i}:{f}', check=False) for i in (1, 2, 3)]
             if all(blobs):
-                norm = [STAMP.sub(lambda m: '?v=0' if m.group(0).startswith('?') else "window.DINA_V=''", b) for b in blobs]
+                norm = [STAMP.sub(lambda m: '?v=0000000000' if m.group(0).startswith('?') else "window.DINA_V=''", b) for b in blobs]
                 tmp = [f'/tmp/rel_{i}' for i in range(3)]
                 for p, b in zip(tmp, norm): open(p, 'w', encoding='utf-8').write(b + '\n')
                 r = subprocess.run(['git', 'merge-file', '-p', tmp[1], tmp[0], tmp[2]], capture_output=True, text=True)

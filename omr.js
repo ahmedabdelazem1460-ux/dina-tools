@@ -109,8 +109,12 @@
   // ---------- إضافات أسفل الورقة (لا تغيّر مواضع الدوائر ولا القراءة): اسم/جلوس بخط اليد، المصحح والتوقيع، نص الأسئلة، مساحة تدليل ----------
   const XL = 22, XR = 188, XW = XR - XL, escX = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function xOpts(spec) { const x = (spec && spec.x) || {}, nt = x.notes || {};
-    return { hand: !!x.hand, seat: !!x.seat, grader: !!x.grader, rev: !!x.rev, seatN: Math.round(num(x.seatN, 3, 8, 5)), nt: { on: !!nt.on, side: nt.pos === 'side', label: nt.label || '', lines: nt.lines !== false, h: num(nt.h, 0, 120, 0) }, qt: Array.isArray(x.qt) ? x.qt.filter(q => q && q.b).slice(0, 100) : [], qtCols: Math.round(num(x.qtCols, 0, 3, 0)), qtFs: num(x.qtFs, 0, 10, 0), qtFrom: Math.round(num(x.qtFrom, 1, 999, 1)) }; }
-  const xAny = X => X.hand || X.grader || X.nt.on || X.qt.length;
+    return { hand: !!x.hand, seat: !!x.seat, grader: !!x.grader, rev: !!x.rev, seatN: Math.round(num(x.seatN, 3, 8, 5)), nt: { on: !!nt.on, side: nt.pos === 'side', label: nt.label || '', lines: nt.lines !== false, h: num(nt.h, 0, 120, 0) }, qt: Array.isArray(x.qt) ? x.qt.filter(q => q && q.b).slice(0, 100) : [], qtCols: Math.round(num(x.qtCols, 0, 3, 0)), qtFs: num(x.qtFs, 0, 10, 0), qtFrom: Math.round(num(x.qtFrom, 1, 999, 1)), img: Array.isArray(x.img) ? x.img.filter(i => i && typeof i.u === 'string' && i.w > 0 && i.h > 0).slice(0, 6) : [] }; }
+  const xAny = X => X.hand || X.grader || X.nt.on || X.qt.length || X.img.length;
+  // ترتيب الصور (ملف الأسئلة كما هو) في شبكة ١–٣ أعمدة بأكبر مقياس يتسع في المساحة
+  function imgFit(imgs, W, H) { let best = null; for (let c = 1; c <= Math.min(3, imgs.length); c++) { const cw = (W - (c - 1) * 2) / c, rows = []; for (let i = 0; i < imgs.length; i += c) rows.push(imgs.slice(i, i + c)); const rh = rows.map(r => Math.max(...r.map(m => cw * m.h / m.w))), tot = rh.reduce((a, b) => a + b, 0) + (rows.length - 1) * 2, sc = Math.min(1, H / tot); if (!best || sc > best.sc + 1e-6) best = { c, cw, rows, rh, tot, sc }; }
+    if (!best) return null; const { c, cw, rows, rh, sc } = best, cells = []; let y = 0; rows.forEach((r, ri) => { r.forEach((m, ci) => { const w = cw * sc, h = cw * sc * m.h / m.w; cells.push({ i: ri * c + ci, x: ci * (cw + 2) + (cw - w) / 2, y: y + (rh[ri] * sc - h) / 2, w, h }); }); y += rh[ri] * sc + 2; });
+    return { cells, scale: sc, h: Math.min(H, best.tot * sc), cols: c }; }
   // تقدير ارتفاع نص الأسئلة بعدد الأعمدة وحجم الخط (تقدير متحفظ للخط العربي)
   function qtNeed(X, en, wMM, fs) { const cw = fs * 0.3528 * 0.54, cpl = Math.max(8, Math.floor(wMM / cw)), lh = fs * 0.3528 * 1.38; let lines = 0;
     X.qt.forEach(q => { const body = String(q.b).length + 4, os = (q.o || []).map(t => String(t)), per = os.length ? os.reduce((a, t) => a + t.length + 5, 0) : 0; lines += Math.ceil(body / cpl) + (per ? Math.ceil(per / cpl) : 0) + 0.55; }); return lines * lh + 1; }
@@ -121,11 +125,10 @@
     let bottom = YMAX; const keep = (k, hgt) => { if (bottom - hgt - 3 >= L.used) { bottom -= hgt; out.strips.push({ k, y: bottom, h: hgt }); bottom -= 1.6; return true; } out.miss.push(k); return false; };
     if (X.grader) keep('grader', 9.5); if (X.hand) keep('hand', 11);
     const top = L.used + 3, flexH = bottom - top; out.flex = flexH; out.top = top; out.bot = bottom;
-    if (X.nt.on || X.qt.length) { const minNt = 14, W = XW; let qh = 0, nh = 0, qx = 0, qw = W, nx = 0, nw = W;
-      if (X.qt.length && X.nt.on && X.nt.side) { qw = W * 0.62 - 1.5; nw = W - qw - 3; qx = 0; nx = qw + 3; const f = qtFit(X, en, qw, flexH); out.qt = { ...f, x: qx, w: qw, y: top, h: flexH }; out.nt = { x: nx, w: nw, y: top, h: flexH }; }
-      else { if (X.qt.length) { const f = qtFit(X, en, W, X.nt.on ? Math.max(0, flexH - minNt - 2) : flexH); qh = Math.min(flexH, Math.max(8, f.need + 1)); out.qt = { ...f, x: 0, w: W, y: top, h: qh }; if (f.over) out.miss.push('qt'); }
-        if (X.nt.on) { const ny = top + (qh ? qh + 2 : 0), hh = bottom - ny - 0.5; if (hh >= 9) out.nt = { x: 0, w: W, y: ny, h: X.nt.h ? Math.min(hh, X.nt.h) : hh }; else out.miss.push('notes'); } }
-      if (out.qt && out.qt.over && !out.miss.includes('qt')) out.miss.push('qt'); }
+    if (X.nt.on || X.qt.length || X.img.length) { const minNt = 14, W = XW, side = X.nt.on && X.nt.side && (X.qt.length || X.img.length), cw = side ? W * 0.62 - 1.5 : W, avail = flexH - (X.nt.on && !side ? minNt + 2 : 0); let cy = top;
+      if (X.qt.length) { const f = qtFit(X, en, cw, X.img.length && !side ? Math.max(0, avail * 0.6) : avail), qh = Math.min(avail, Math.max(8, f.need + 1)); out.qt = { ...f, x: 0, w: cw, y: top, h: qh }; if (f.over) out.miss.push('qt'); cy = top + qh + 2; }
+      if (X.img.length) { const ah = top + avail - cy, g = ah >= 12 ? imgFit(X.img, cw, ah) : null; if (g) { out.img = { x: 0, w: cw, y: cy, h: g.h, cells: g.cells, scale: g.scale, cols: g.cols }; cy += g.h + 2; if (g.scale < 0.5) out.miss.push('img'); } else out.miss.push('img'); }
+      if (X.nt.on) { if (side) out.nt = { x: cw + 3, w: W - cw - 3, y: top, h: flexH }; else { const hh = bottom - cy - 0.5; if (hh >= 9) out.nt = { x: 0, w: W, y: cy, h: X.nt.h ? Math.min(hh, X.nt.h) : hh }; else out.miss.push('notes'); } } }
     return out; }
   function xHTML(spec, en) { const pl = xplan(spec), X = pl.X; if (!xAny(X)) return ''; const mm = v => v.toFixed(2) + 'mm', dir = en ? 'ltr' : 'rtl', al = en ? 'left' : 'right';
     const T = en ? { hand: 'Student name (handwritten)', seat: 'Seat no.', gr: 'Marked by', sg: 'Signature', rv: 'Reviewed by', nt: 'Working / justification' } : { hand: 'اسم الطالب بخط اليد', seat: 'رقم الجلوس', gr: 'المعلم المصحح', sg: 'التوقيع', rv: 'المراجع', nt: 'مساحة للتدليل والحل' };
@@ -136,6 +139,7 @@
         h += row(st.y, st.h, f(T.gr, T.sg) + (X.rev ? `<div style="width:2mm"></div>` + f(T.rv, T.sg) : '')); } });
     if (pl.qt) { const q = pl.qt, en2 = en, L = en2 ? ['A', 'B', 'C', 'D', 'E', 'F'] : ['أ', 'ب', 'ج', 'د', 'هـ', 'و'], num = i => en2 ? String(i) : String(i).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
       h += `<div data-omr-x style="position:absolute;left:${mm(XL + q.x)};top:${mm(q.y)};width:${mm(q.w)};height:${mm(q.h)};overflow:hidden;direction:${dir};text-align:${al};box-sizing:border-box;font-size:${q.fs}pt;line-height:1.38;column-count:${q.cols};column-gap:3mm;color:#082B5A">${X.qt.map((qq, i) => `<div style="break-inside:avoid;margin-bottom:0.55em"><b>${num(X.qtFrom + i)})</b> ${escX(qq.b)}${(qq.o || []).length ? `<div style="font-size:${(q.fs * 0.93).toFixed(2)}pt;color:#33466b">${qq.o.map((t, k) => `<span style="white-space:nowrap">${L[k] || k + 1}) ${escX(t)}</span>`).join(' &nbsp; ')}</div>` : ''}</div>`).join('')}</div>`; }
+    if (pl.img) { const g = pl.img; g.cells.forEach(c => { const x = en ? c.x : g.w - c.x - c.w; h += `<img data-omr-x alt="" src="${X.img[c.i].u}" style="position:absolute;left:${mm(XL + g.x + x)};top:${mm(g.y + c.y)};width:${mm(c.w)};height:${mm(c.h)};object-fit:contain;box-sizing:border-box;border:0.2mm solid #d3dcea;background:#fff">`; }); }
     if (pl.nt) { const n = pl.nt; h += `<div data-omr-x style="position:absolute;left:${mm(XL + n.x)};top:${mm(n.y)};width:${mm(n.w)};height:${mm(n.h)};box-sizing:border-box;border:0.3mm solid #b9c9de;border-radius:1.8mm;direction:${dir};overflow:hidden;${X.nt.lines ? `background:repeating-linear-gradient(to bottom,transparent 0,transparent 6.4mm,#dbe4f0 6.4mm,#dbe4f0 6.7mm);background-position:0 7.4mm;` : ''}"><div style="font-size:7.2pt;font-weight:800;color:#5b6b82;padding:0.6mm 2mm;text-align:${al}">${escX(X.nt.label || T.nt)}</div></div>`; }
     return h; }
 

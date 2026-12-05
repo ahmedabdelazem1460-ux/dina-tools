@@ -1,0 +1,33 @@
+// أبعاد الورقة والفواصل: تطابق الأوراق القديمة + قراءة آلية مطابقة لكل خيار — node t322.js
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'); let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/';
+(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(BASE + 'index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
+  const mk = (x, parts) => ({ lang: 'ar', sep: 'line', parts: parts || [{ type: 'mcq', count: 20, options: 4, perCol: 10 }], x });
+  const QT = Array.from({ length: 20 }, (_, i) => ({ b: 'ما هو ناتج العملية الحسابية رقم ' + (i + 1) + ' في الدرس المقرر على الطلاب هذا الأسبوع؟', o: ['أولاً', 'ثانياً', 'ثالثاً', 'رابعاً'] }));
+  const SPECS = {
+    gDef: mk({ grader: true }), gTall: mk({ grader: true, gH: 24, gPt: 4, gPb: 4, gGp: 3, gFs: 9 }), gTop: mk({ grader: true, gAl: 'top', gPt: 3, gH: 20 }), gBot: mk({ grader: true, gAl: 'bottom', gPb: 3, gH: 20 }), gSpread: mk({ grader: true, gAl: 'spread', gH: 22 }),
+    gRev: mk({ grader: true, rev: true, gPt: 2.5, gPb: 2.5, gH: 20 }), gFull: mk({ grader: true, graderPos: 'full', gPt: 2, gPb: 2, gAl: 'center', hand: true, hH: 14, hW: 100, hAl: 'center', seat: true }),
+    hTop: mk({ hand: true, handPos: 'top', hH: 10, hW: 110, hFs: 10, seat: true, grader: true }), hTopWide: mk({ hand: true, handPos: 'top', hH: 14, hAl: 'end', grader: true }), hTopDef: mk({ hand: true, handPos: 'top', seat: true, grader: true }),
+    hBot: mk({ hand: true, hH: 16, hW: 90, hAl: 'center', seat: true, grader: true }),
+    enTop: { lang: 'en', sep: 'line', parts: [{ type: 'mcq', count: 20, options: 4, perCol: 10 }], x: { hand: true, handPos: 'top', hH: 11, hW: 100, hAl: 'end', seat: true, grader: true, rev: true, gPt: 3, gPb: 3 } }
+  };
+  const res = await p.evaluate(async (SPECS) => {
+    if (!window.html2canvas) await new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/html2canvas.min.js'; s.onload = r; document.head.appendChild(s); });
+    const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-4000px;top:0'; document.body.appendChild(host); const out = {};
+    for (const k in SPECS) { const spec = SPECS[k], L = DinaOMR.layout(spec), qs = L.qs; const fill = qs.map((Q, q) => Q.teacher ? (q % Q.n) : (q * 7 + 3) % Q.n);
+      host.innerHTML = `<style>${DinaOMR.PAGE_CSS}</style>` + DinaOMR.sheetHTML({ spec, idx: 5, model: 0, modelName: 'A', name: 'طالب', cls: 'ف', fill, title: 'اختبار', sub: 'مادة', nid: '1234567890', noLogo: true });
+      const pg = host.querySelector('.omr-page'); const geo = (() => { const xs = [...pg.querySelectorAll('[data-omr-x]')], pr = pg.getBoundingClientRect(), mmpx = pr.width / 210, o = {}; const gb = xs.find(e => /المصحح|Marked/.test(e.textContent) && e.style.border !== '' && e.style.borderRadius); if (gb) { const sp = [...gb.querySelectorAll('span')], inner = gb.firstElementChild, ir = inner.getBoundingClientRect(), rows = [...inner.children].map(r => r.getBoundingClientRect()); o.gTop = (rows[0].top - ir.top - parseFloat(getComputedStyle(inner).paddingTop)) / mmpx; o.gBot = (ir.bottom - parseFloat(getComputedStyle(inner).paddingBottom) - rows[rows.length - 1].bottom) / mmpx; o.gH = gb.getBoundingClientRect().height / mmpx; o.fs = getComputedStyle(sp[0]).fontSize; } const hb = xs.find(e => /بخط اليد|handwritten/.test(e.textContent)); if (hb) { o.hH = hb.getBoundingClientRect().height / mmpx; const bx = hb.firstElementChild; o.hW = bx.getBoundingClientRect().width / mmpx; } return o; })(); const cv = await html2canvas(pg, { scale: 2, backgroundColor: '#fff', logging: false });
+      // مسح مائل: دوران ٢° مع ضجيج وإضاءة غير متساوية
+      const sk = document.createElement('canvas'); sk.width = cv.width; sk.height = cv.height; const x = sk.getContext('2d'); x.fillStyle = '#eee'; x.fillRect(0, 0, sk.width, sk.height); x.translate(sk.width / 2, sk.height / 2); x.rotate(2 * Math.PI / 180); x.drawImage(cv, -cv.width / 2, -cv.height / 2); x.setTransform(1, 0, 0, 1, 0, 0);
+      const g = x.createLinearGradient(0, 0, sk.width, 0); g.addColorStop(0, 'rgba(0,0,0,.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, sk.width, sk.height);
+      const rd0 = DinaOMR.readCanvas(cv), rd1 = DinaOMR.readCanvas(sk); const bad = r => { if (!r.ok) return -1; const a = r.read(spec).ans; return fill.reduce((s, f, q) => s + (a[q] === f ? 0 : 1), 0); };
+      out[k] = { overflow: L.overflow, used: L.used, n: fill.length, bad0: bad(rd0), bad1: bad(rd1), seps: L.seps.length, joinFail: L.heads.some(h => h.joinFail), geo, png: cv.toDataURL('image/png'), plan: (() => { const pl = DinaOMR.xplan(spec); return { miss: pl.miss, strips: pl.strips.length, qt: pl.qt && [pl.qt.cols, pl.qt.fs, pl.qt.over], nt: !!pl.nt, free: pl.free }; })() }; }
+    return out; }, SPECS);
+  for (const k in res) { const r = res[k]; fs.writeFileSync(path.join(__dirname, 'p322', `x_${k}.png`), Buffer.from(r.png.split(',')[1], 'base64'));
+    console.log(k, JSON.stringify(r.geo), JSON.stringify(r.plan)); ok(!r.overflow, `${k}: داخل الورقة (${r.used.toFixed(0)}مم)`); ok(!r.plan.miss.length, `${k}: كل الإضافات تتسع`); ok(r.bad0 === 0, `${k}: قراءة نظيفة مطابقة لـ${r.n} سؤالاً (أخطاء ${r.bad0})`); ok(r.bad1 === 0, `${k}: قراءة مسح مائل ٢° مع ظل مطابقة (أخطاء ${r.bad1})`);
+    const G = r.geo; if (k === 'gDef') ok(Math.abs(G.gTop - G.gBot) < 0.6, 'الافتراضي: النص في الوسط (أعلى ' + G.gTop.toFixed(2) + ' أسفل ' + G.gBot.toFixed(2) + ')'); if (k === 'gTall') ok(Math.abs(G.gTop - G.gBot) < 0.6 && G.gH >= 23.5, 'مربع طويل: متوسط ' + G.gTop.toFixed(2) + '/' + G.gBot.toFixed(2) + ' ارتفاع ' + G.gH.toFixed(1)); if (k === 'gTop') ok(Math.abs(G.gTop) < 0.3 && G.gBot > 1.5, 'من الأعلى: ' + G.gTop.toFixed(2) + '/' + G.gBot.toFixed(2)); if (k === 'gBot') ok(Math.abs(G.gBot) < 0.3 && G.gTop > 1.5, 'من الأسفل: ' + G.gTop.toFixed(2) + '/' + G.gBot.toFixed(2)); if (k === 'hTop') ok(Math.abs(G.hH - 10) < 0.3 && Math.abs(G.hW - 110) < 0.5, 'خانة الاسم ١١٠×١٠: ' + G.hW.toFixed(1) + '×' + G.hH.toFixed(1)); if (k === 'hBot') ok(Math.abs(G.hH - 16) < 0.3, 'شريط الاسم السفلي ارتفاع ' + G.hH.toFixed(1)); if (/join/.test(k)) ok(!r.joinFail, k); }
+  ok(errs.length === 0, 'بلا أخطاء JS ' + errs.join('|'));
+  await b.close(); process.exit(fail ? 1 : 0);
+})();

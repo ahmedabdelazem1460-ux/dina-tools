@@ -227,15 +227,16 @@
   }
   // القراءة: تطبيع الإضاءة محلياً (ظلال الجوال)، اكتشاف علامات الزوايا في أي مكان من الصورة وبأي دوران (٠/٩٠/١٨٠/٢٧٠ وميل)،
   // ثم تجربة ترتيبات الزوايا حتى يُفك شريط التعريف، وقياس التظليل نسبةً إلى خلفية الورقة نفسها مع درجة ثقة لكل سؤال.
-  function readCanvas(cv) {
-    const TW = Math.min(1600, Math.max(1100, cv.width)), sc = TW / cv.width, w = TW, h = Math.round(cv.height * sc);
+  function readCanvas(cv, opt) {
+    opt = opt || {}; const KB = opt.kb || 0.72;
+    const TW = opt.tw || Math.min(1600, Math.max(1100, cv.width)), sc = TW / cv.width, w = TW, h = Math.round(cv.height * sc);
     const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const x2 = c2.getContext('2d', { willReadFrequently: true }); x2.fillStyle = '#fff'; x2.fillRect(0, 0, w, h); x2.drawImage(cv, 0, 0, w, h);
     const d = x2.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) | 0;
     // متوسط محلي بصورة تكاملية (نافذة ≈ ٤٪ من العرض) ← بكسل داكن إذا كان أغمق من محيطه بوضوح
     const S = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += g[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
     const rad = Math.max(12, Math.round(w * 0.04)), mean = (x, y) => { const x0 = Math.max(0, x - rad), y0 = Math.max(0, y - rad), x1 = Math.min(w, x + rad + 1), y1 = Math.min(h, y + rad + 1); return (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); };
     const gth = Math.min(otsu(g), 175), bin = new Uint8Array(w * h), bg = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, m = mean(x, y); bg[i] = Math.min(255, m); bin[i] = (g[i] < m * 0.72 && g[i] < 215) || g[i] < Math.min(gth, 90) ? 1 : 0; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, m = mean(x, y); bg[i] = Math.min(255, m); bin[i] = (g[i] < m * KB && g[i] < 215) || g[i] < Math.min(gth, 90) ? 1 : 0; }
     // علامات الزوايا: مكونات متصلة مربعة ممتلئة (الكبيرة جداً — خلفية أو ظل — تُستبعد)
     const cand = [], seen = new Uint8Array(w * h), minA = w * h * 0.00008, maxA = w * h * 0.012, cap = maxA * 4;
     for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i0 = y * w + x; if (!bin[i0] || seen[i0]) continue;
@@ -244,11 +245,12 @@
         if (!big) { if (jx > 0 && !seen[j - 1] && bin[j - 1]) { seen[j - 1] = 1; st.push(j - 1); } if (jx < w - 1 && !seen[j + 1] && bin[j + 1]) { seen[j + 1] = 1; st.push(j + 1); } if (jy > 0 && !seen[j - w] && bin[j - w]) { seen[j - w] = 1; st.push(j - w); } if (jy < h - 1 && !seen[j + w] && bin[j + w]) { seen[j + w] = 1; st.push(j + w); } } }
       if (big || n < minA || n > maxA) continue; const bw = mxx - mnx + 1, bh = mxy - mny + 1, ar = bw / bh, fill = n / (bw * bh);
       if (ar > 0.55 && ar < 1.8 && fill > 0.55) cand.push({ x: sx / n, y: sy / n, n, fill, side: Math.sqrt(n) }); }
-    if (cand.length < 4) return { ok: false, error: 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' };
+    const MAN = opt.corners && opt.corners.length === 4 ? opt.corners.map(p => ({ x: p[0] * sc, y: p[1] * sc })) : null; // زوايا حددها المستخدم يدوياً: أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار
+    if (!MAN && cand.length < 4) return { ok: false, noCorners: true, error: 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' };
     // أفضل رباعي: مستطيل بنسبة أضلاع الورقة وعلامات متقاربة الحجم
     const RAT = (MC[3][1] - MC[0][1]) / (MC[1][0] - MC[0][0]);
     const top = cand.sort((a, b) => b.n * b.fill - a.n * a.fill).slice(0, 14), quads = [];
-    for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) for (let c = b + 1; c < top.length; c++) for (let e = c + 1; e < top.length; e++) {
+    if (!MAN) for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) for (let c = b + 1; c < top.length; c++) for (let e = c + 1; e < top.length; e++) {
       const P = [top[a], top[b], top[c], top[e]], cx = P.reduce((s, p) => s + p.x, 0) / 4, cy = P.reduce((s, p) => s + p.y, 0) / 4;
       const o = P.slice().sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx)); // ترتيب دائري
       const L = i => Math.hypot(o[(i + 1) % 4].x - o[i].x, o[(i + 1) % 4].y - o[i].y), s = [L(0), L(1), L(2), L(3)];
@@ -262,28 +264,14 @@
       if (sideErr > 0.9) continue;
       quads.push({ o, score: par * 2 + ratErr * 3 + szErr * 0.6 + diag * 2 + sideErr - span * 0.4 });
     }
-    if (!quads.length) return { ok: false, error: 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' };
+    if (MAN) quads.push({ o: MAN, score: 0 });
+    if (!quads.length) return { ok: false, noCorners: true, error: 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' };
     quads.sort((a, b) => a.score - b.score);
     const pxOf = H2 => { const a = H2(MC[0][0], MC[0][1]), b = H2(MC[1][0], MC[1][1]); return Math.hypot(b[0] - a[0], b[1] - a[1]) / (MC[1][0] - MC[0][0]); };
     // نسبة الظلام داخل دائرة: البكسل الداكن نسبةً لخلفيته المحلية
-    const sampleRaw = (H, x, y, rmm, px) => { const [u, v] = H(x, y), r = rmm * px; let dark = 0, tot = 0, sum = 0; for (let yy = Math.round(v - r); yy <= Math.round(v + r); yy++) for (let xx = Math.round(u - r); xx <= Math.round(u + r); xx++) { if ((xx - u) ** 2 + (yy - v) ** 2 > r * r || xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const i = yy * w + xx; tot++; const rel = g[i] / Math.max(40, bg[i]); dark += rel < 0.72 ? 1 : 0; sum += Math.max(0, 1 - rel); } return tot ? { f: dark / tot, s: sum / tot } : { f: 0, s: 0 }; };
-    for (const qd of quads.slice(0, 4)) {
-      const pts = qd.o.map(p => [p.x, p.y]);
-      // الترتيب الدائري (حسب الزاوية) يعطي: أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار لصورة معتدلة؛ نجرّب البدايات الأربع (الدوران) والانعكاس
-      for (const rev of [false, true]) for (let st = 0; st < 4; st++) {
-        const seq = [0, 1, 2, 3].map(k => pts[rev ? (st - k + 8) % 4 : (st + k) % 4]); // TL, TR, BR, BL
-        const H2 = homography(MC, [seq[0], seq[1], seq[3], seq[2]]); if (!H2) continue;
-        const px = pxOf(H2); if (!(px > 0.8)) continue;
-        // الضلع العلوي (١٨٢ مم) أقصر من الجانبي (٢٦٩ مم): يستبعد الترتيب المدوَّر ٩٠°
-        const top_ = Math.hypot(seq[1][0] - seq[0][0], seq[1][1] - seq[0][1]), side_ = Math.hypot(seq[2][0] - seq[1][0], seq[2][1] - seq[1][1]);
-        if (Math.abs(side_ / top_ - RAT) / RAT > 0.25) continue;
-        const fs = Array.from({ length: ID_BITS }, (_, b) => sampleRaw(H2, ...idPos(b), ID_S * 0.32, px).f);
-        if (fs.some(f => f > 0.3 && f < 0.7)) continue; // خانات التعريف يجب أن تكون سوداء تماماً أو بيضاء تماماً
-        const bits = fs.map(f => f > 0.5 ? 1 : 0);
-        const id = decode(bits); if (!id) continue;
-        // تحقق إضافي: إطار كل خانة تعريف بيضاء مطبوع (الحافة أغمق من المركز)
-        const frameOk = fs.every((f, b) => { if (f > 0.5) return true; const [cx, cy] = idPos(b), e = sampleRaw(H2, cx - ID_S / 2 + 0.15, cy, 0.35, px).f; return e > 0.12; });
-        if (!frameOk) continue;
+    const sampleRaw = (H, x, y, rmm, px) => { const [u, v] = H(x, y), r = rmm * px; let dark = 0, tot = 0, sum = 0; for (let yy = Math.round(v - r); yy <= Math.round(v + r); yy++) for (let xx = Math.round(u - r); xx <= Math.round(u + r); xx++) { if ((xx - u) ** 2 + (yy - v) ** 2 > r * r || xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const i = yy * w + xx; tot++; const rel = g[i] / Math.max(40, bg[i]); dark += rel < KB ? 1 : 0; sum += Math.max(0, 1 - rel); } return tot ? { f: dark / tot, s: sum / tot } : { f: 0, s: 0 }; };
+    const fbs = [];
+    const finish = (H2, px, id, mode) => {
         const Hs = (x, y) => { const [u, v] = H2(x, y); return [u / sc, v / sc]; };
         const bc = readBarcode(cv, Hs, null);
         const absent = (() => { const a = sampleRaw(H2, ...ABS_C, ABS_S * 0.3, px); return a.f > 0.55; })();
@@ -294,18 +282,40 @@
           const mark = Math.max(0.28, base + Math.max(0.16, (hi - base) * 0.38));
           const ans = [], conf = [], unsure = [], str = [];
           raw.forEach((f) => { const s = f.map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]), m1 = s[0], m2 = s[1] || [0, -1];
-            let v; if (m1[0] < mark) v = -1; else if (m2[0] >= mark && m2[0] > m1[0] * 0.72) v = -2; else v = m1[1];
-            const c = v === -1 ? Math.min(1, (mark - m1[0]) / mark + 0.3) : v === -2 ? 0.4 : Math.min(1, (m1[0] - Math.max(m2[0], mark * 0.6)) / Math.max(0.05, m1[0]));
-            str.push(v >= 0 ? m1[0] : 0); ans.push(v); conf.push(+c.toFixed(2)); unsure.push(v !== -2 && (Math.abs(m1[0] - mark) < 0.07 || (m2[0] > base + 0.12 && m2[0] > m1[0] * 0.55) || (v >= 0 && c < 0.5))); });
+            let v, lite = false; if (m1[0] < mark) { lite = m1[0] >= base + 0.07 && m1[0] >= m2[0] * 1.5 + 0.02 && m1[0] >= mark * 0.4; v = lite ? m1[1] : -1; } else if (m2[0] >= mark && m2[0] > m1[0] * 0.72) v = -2; else v = m1[1];
+            const c = lite ? 0.35 : v === -1 ? Math.min(1, (mark - m1[0]) / mark + 0.3) : v === -2 ? 0.4 : Math.min(1, (m1[0] - Math.max(m2[0], mark * 0.6)) / Math.max(0.05, m1[0]));
+            str.push(v >= 0 ? m1[0] : 0); ans.push(v); conf.push(+c.toFixed(2)); unsure.push(lite || (v !== -2 && (Math.abs(m1[0] - mark) < 0.07 || (m2[0] > base + 0.12 && m2[0] > m1[0] * 0.55) || (v >= 0 && c < 0.5)))); });
           // علامة باهتة مقارنةً بباقي الورقة (وسيط قوة العلامات الواضحة) ← مراجعة بشرية لا اعتماد تلقائي
           const sv = str.filter(x => x > 0).sort((x, y) => x - y), med = sv.length >= 5 ? sv[Math.floor(sv.length / 2)] : 0;
           if (med) str.forEach((x, q) => { if (x > 0 && x < med * 0.55 && ans[q] >= 0) unsure[q] = true; });
-          return { ans, conf, unsure, raw, base, mark }; };
+          // اتساق الهندسة: نسبة الدوائر التي يظهر إطارها المطبوع فعلاً حيث تُتوقع (يكشف قراءة ورقة بزوايا خاطئة)
+          let rg = 0, rn = 0; for (let q = 0; q < nq; q += Math.max(1, Math.floor(nq / 30))) { const k = 0, [x, y] = L.pos(q, k); let d = 0; for (let t = 0; t < 12; t++) { const an = t * Math.PI / 6, r0 = sampleRaw(H2, x + Math.cos(an) * L.R, y + Math.sin(an) * L.R, 0.3, px); if (r0.s > 0.12) d++; } rn++; if (d >= 7) rg++; }
+          return { ans, conf, unsure, raw, base, mark, ring: rn ? rg / rn : 1 }; };
         const toImg = (xmm, ymm) => Hs(xmm, ymm);
-        return { ok: true, H: H2, id, barcode: bc, absent, gid: { digits: bc || '', bad: false }, read, toImg, pxmm: px / sc };
+        return { ok: true, H: H2, id, barcode: bc, absent, gid: { digits: bc || '', bad: false }, read, toImg, pxmm: px / sc, weak: mode === 'weak', soft: mode === 'soft' };
+    };
+    for (const qd of quads.slice(0, 4)) {
+      const pts = qd.o.map(p => [p.x, p.y]);
+      // الترتيب الدائري (حسب الزاوية) يعطي: أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار لصورة معتدلة؛ نجرّب البدايات الأربع (الدوران) والانعكاس
+      for (const rev of MAN ? [false] : [false, true]) for (let st = 0; st < (MAN ? 1 : 4); st++) {
+        const seq = [0, 1, 2, 3].map(k => pts[rev ? (st - k + 8) % 4 : (st + k) % 4]); // TL, TR, BR, BL
+        const H2 = homography(MC, [seq[0], seq[1], seq[3], seq[2]]); if (!H2) continue;
+        const px = pxOf(H2); if (!(px > 0.8)) continue;
+        // الضلع العلوي (١٨٢ مم) أقصر من الجانبي (٢٦٩ مم): يستبعد الترتيب المدوَّر ٩٠°
+        const top_ = Math.hypot(seq[1][0] - seq[0][0], seq[1][1] - seq[0][1]), side_ = Math.hypot(seq[2][0] - seq[1][0], seq[2][1] - seq[1][1]);
+        if (!MAN && Math.abs(side_ / top_ - RAT) / RAT > 0.25) continue;
+        const fs = Array.from({ length: ID_BITS }, (_, b) => sampleRaw(H2, ...idPos(b), ID_S * 0.32, px).f);
+        const bits = fs.map(f => f > 0.5 ? 1 : 0), idv = decode(bits), clean = fs.filter(f => f <= 0.3 || f >= 0.7).length;
+        // إطار كل خانة تعريف بيضاء مطبوع (الحافة أغمق من المركز) — أو الخانة سوداء
+        const frames = fs.filter((f, b) => { if (f > 0.5) return true; const [cx, cy] = idPos(b), e0 = sampleRaw(H2, cx - ID_S / 2 + 0.15, cy, 0.35, px).f; return e0 > 0.12; }).length;
+        if (idv && clean === ID_BITS && frames === ID_BITS) return finish(H2, px, idv, 'ok');
+        fbs.push({ H2, px, idv, clean, frames });
       }
     }
-    return { ok: false, error: 'تعذّرت قراءة شريط التعريف — قد تكون الورقة ليست من هذا الاختبار أو المسح غير واضح' };
+    // قراءة متسامحة (مسح أبيض وأسود أو إطارات باهتة): رقم تعريف سليم المجموع الاختباري ← تُقبل بعلامة «ثقة منخفضة»؛ وإلا تُقرأ الإجابات ويُحدَّد الطالب والنموذج يدوياً
+    const sc2 = x => x.clean + x.frames + (x.idv ? 6 : 0), best = fbs.slice().sort((a, b) => sc2(b) - sc2(a))[0];
+    if (best && (best.idv ? best.clean >= 11 : (MAN || best.clean >= 12))) return finish(best.H2, best.px, best.idv || { idx: -1, model: 0 }, best.idv ? 'weak' : 'soft');
+    return { ok: false, quad: true, error: 'تعذّرت قراءة شريط التعريف — قد تكون الورقة ليست من هذا الاختبار أو المسح غير واضح' };
   }
   // تقويم الورقة: صورة قائمة بمقاس A4 تماماً (بلا ميل ولا منظور) — تُحفظ هكذا فتُرسم علامات التصحيح عليها مباشرة في أي وقت
   function rectify(cv, r, wd) {
@@ -318,20 +328,20 @@
     o.putImageData(od, 0, 0); return out;
   }
   // علامات التصحيح على ورقة مقوَّمة: دائرة خضراء على الإجابة الصحيحة، وحمراء على اختيار الطالب الخاطئ، وبرتقالية حول رقم الفارغ/المتعدد
-  function drawMarks(ctx, wd, spec, ans, key) {
+  function drawMarks(ctx, wd, spec, ans, key, skip) {
     if (!ans) return; const L = layout(spec), p = wd / W, rr = L.R * 1.3 * p, ring = (x, y, rad, col, fill) => { ctx.beginPath(); ctx.arc(x * p, y * p, rad, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.5, rad * 0.26); ctx.strokeStyle = col; ctx.stroke(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } };
-    L.qs.forEach((Q, q) => { if (Q.teacher) return; const a = ans ? ans[q] : -1, k = key ? key[q] : -1;
+    L.qs.forEach((Q, q) => { if (Q.teacher || (skip && skip.has(q))) return; const a = ans ? ans[q] : -1, k = key ? key[q] : -1;
       if (k >= 0 && k < Q.n) ring(...L.pos(q, k), rr, '#2E8B57', a === k ? 'rgba(46,139,87,.30)' : null);
       if (a >= 0 && k >= 0 && a !== k) ring(...L.pos(q, a), rr, '#d92d20', 'rgba(217,45,32,.20)');
       if (a === undefined || a < 0) ring(...L.num(q), rr * 1.2, '#f79009'); });
   }
-  function annotate(cv, r, spec, ans, key, wd) { const c = rectify(cv, r, wd || 760); drawMarks(c.getContext('2d'), c.width, spec, ans, key); return c.toDataURL('image/jpeg', 0.72); }
+  function annotate(cv, r, spec, ans, key, wd, skip) { const c = rectify(cv, r, wd || 760); drawMarks(c.getContext('2d'), c.width, spec, ans, key, skip); return c.toDataURL('image/jpeg', 0.72); }
   // صورة محفوظة: إن كانت مقوَّمة (علامات الزوايا في أماكنها) تُرسم عليها العلامات، وإلا تُعاد كما هي
-  async function annotateURL(url, spec, ans, key) {
+  async function annotateURL(url, spec, ans, key, skip) {
     try { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
       if (Math.abs(c.height / c.width - H / W) > 0.01) return url; const p = c.width / W;
       const dark = MC.every(([mx, my]) => { const d = x.getImageData(Math.round(mx * p) - 2, Math.round(my * p) - 2, 5, 5).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3 < 110; });
-      if (!dark) return url; drawMarks(x, c.width, spec, ans, key); return c.toDataURL('image/jpeg', 0.8); } catch (_) { return url; }
+      if (!dark) return url; drawMarks(x, c.width, spec, ans, key, skip); return c.toDataURL('image/jpeg', 0.8); } catch (_) { return url; }
   }
   async function fileToCanvases(file) {
     if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
@@ -344,5 +354,7 @@
     const bmp = await createImageBitmap(file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); return [{ cv: c, label: file.name }];
   }
   const thumb = (cv, wd = 620) => { const s = wd / cv.width, c = document.createElement('canvas'); c.width = wd; c.height = Math.round(cv.height * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6); };
-  window.DinaOMR = { sig, annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout, xplan, xOpts };
+  // مستطيل السؤال على الورقة بالملّيمتر (لإبرازه عند نقر رقمه)
+  const qBox = (spec, q) => { const L = layout(spec), Q = L.qs[q]; if (!Q) return null; const pts = [L.num(q)]; for (let k = 0; k < Q.n; k++) pts.push(L.pos(q, k)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return { x0: Math.min(...xs) - L.R * 1.6, x1: Math.max(...xs) + L.R * 1.6, y0: Math.min(...ys) - L.R * 1.6, y1: Math.max(...ys) + L.R * 1.6, W, H }; };
+  window.DinaOMR = { qBox, sig, annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout, xplan, xOpts };
 })();

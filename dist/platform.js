@@ -8537,8 +8537,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   }
   // القراءة: تطبيع الإضاءة محلياً (ظلال الجوال)، اكتشاف علامات الزوايا في أي مكان من الصورة وبأي دوران (٠/٩٠/١٨٠/٢٧٠ وميل)،
   // ثم تجربة ترتيبات الزوايا حتى يُفك شريط التعريف، وقياس التظليل نسبةً إلى خلفية الورقة نفسها مع درجة ثقة لكل سؤال.
-  function readCanvas(cv, opt) {
-    opt = opt || {}; const KB = opt.kb || 0.72;
+  // الجديد: (١) محاذاة دقيقة بمطابقة إطارات الدوائر المطبوعة (تتحمل التمويه وضعف الزوايا)، (٢) استنتاج الزاوية الرابعة من ثلاث،
+  // (٣) بحث بإطار الصفحة كاملة عند فقد العلامات، (٤) محاولات تلقائية بعدة دقّات، (٥) تقدير الزوايا لأداة التحديد اليدوي.
+  function readOne(cv, opt) {
+    opt = opt || {}; const KB = opt.kb || 0.72, SPEC = opt.spec || null;
     const TW = opt.tw || Math.min(1600, Math.max(1100, cv.width)), sc = TW / cv.width, w = TW, h = Math.round(cv.height * sc);
     const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const x2 = c2.getContext('2d', { willReadFrequently: true }); x2.fillStyle = '#fff'; x2.fillRect(0, 0, w, h); x2.drawImage(cv, 0, 0, w, h);
     const d = x2.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) | 0;
@@ -8556,37 +8558,45 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       if (big || n < minA || n > maxA) continue; const bw = mxx - mnx + 1, bh = mxy - mny + 1, ar = bw / bh, fill = n / (bw * bh);
       if (ar > 0.55 && ar < 1.8 && fill > 0.55) cand.push({ x: sx / n, y: sy / n, n, fill, side: Math.sqrt(n) }); }
     const MAN = opt.corners && opt.corners.length === 4 ? opt.corners.map(p => ({ x: p[0] * sc, y: p[1] * sc })) : null; // زوايا حددها المستخدم يدوياً: أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار
-    if (!MAN && cand.length < 4) return { ok: false, noCorners: true, error: 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' };
-    // أفضل رباعي: مستطيل بنسبة أضلاع الورقة وعلامات متقاربة الحجم
     const RAT = (MC[3][1] - MC[0][1]) / (MC[1][0] - MC[0][0]);
-    const top = cand.sort((a, b) => b.n * b.fill - a.n * a.fill).slice(0, 14), quads = [];
-    if (!MAN) for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) for (let c = b + 1; c < top.length; c++) for (let e = c + 1; e < top.length; e++) {
-      const P = [top[a], top[b], top[c], top[e]], cx = P.reduce((s, p) => s + p.x, 0) / 4, cy = P.reduce((s, p) => s + p.y, 0) / 4;
-      const o = P.slice().sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx)); // ترتيب دائري
-      const L = i => Math.hypot(o[(i + 1) % 4].x - o[i].x, o[(i + 1) % 4].y - o[i].y), s = [L(0), L(1), L(2), L(3)];
-      const par = Math.abs(s[0] - s[2]) / Math.max(s[0], s[2]) + Math.abs(s[1] - s[3]) / Math.max(s[1], s[3]);
-      const r1 = (s[1] + s[3]) / (s[0] + s[2]), ratErr = Math.min(Math.abs(r1 - RAT), Math.abs(1 / r1 - RAT)) / RAT;
-      const sides = P.map(p => p.side), szErr = Math.max(...sides) / Math.min(...sides) - 1, span = (s[0] + s[1]) / (w + h);
-      const diag = Math.abs(Math.hypot(o[2].x - o[0].x, o[2].y - o[0].y) - Math.hypot(o[3].x - o[1].x, o[3].y - o[1].y)) / Math.hypot(o[2].x - o[0].x, o[2].y - o[0].y);
-      if (par > 0.5 || ratErr > 0.35 || szErr > 1.6 || span < 0.25) continue;
-      // حجم العلامة يناسب المسافة بينها (٨ مم من ١٨٢ مم)
-      const expSide = Math.min(s[0] + s[2], s[1] + s[3]) / 2 * (MK / (MC[1][0] - MC[0][0])), sideErr = Math.abs(Math.log(sides.reduce((x, y) => x + y, 0) / 4 / expSide));
-      if (sideErr > 0.9) continue;
-      quads.push({ o, score: par * 2 + ratErr * 3 + szErr * 0.6 + diag * 2 + sideErr - span * 0.4 });
-    }
-    if (MAN) quads.push({ o: MAN, score: 0 });
-    if (!quads.length) return { ok: false, noCorners: true, error: 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' };
-    quads.sort((a, b) => a.score - b.score);
     const pxOf = H2 => { const a = H2(MC[0][0], MC[0][1]), b = H2(MC[1][0], MC[1][1]); return Math.hypot(b[0] - a[0], b[1] - a[1]) / (MC[1][0] - MC[0][0]); };
     // نسبة الظلام داخل دائرة: البكسل الداكن نسبةً لخلفيته المحلية
     const sampleRaw = (H, x, y, rmm, px) => { const [u, v] = H(x, y), r = rmm * px; let dark = 0, tot = 0, sum = 0; for (let yy = Math.round(v - r); yy <= Math.round(v + r); yy++) for (let xx = Math.round(u - r); xx <= Math.round(u + r); xx++) { if ((xx - u) ** 2 + (yy - v) ** 2 > r * r || xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const i = yy * w + xx; tot++; const rel = g[i] / Math.max(40, bg[i]); dark += rel < KB ? 1 : 0; sum += Math.max(0, 1 - rel); } return tot ? { f: dark / tot, s: sum / tot } : { f: 0, s: 0 }; };
-    const fbs = [];
-    const finish = (H2, px, id, mode) => {
-        const Hs = (x, y) => { const [u, v] = H2(x, y); return [u / sc, v / sc]; };
-        const bc = readBarcode(cv, Hs, null);
-        const absent = (() => { const a = sampleRaw(H2, ...ABS_C, ABS_S * 0.3, px); return a.f > 0.55; })();
+    // ---- محاذاة بمطابقة إطارات الدوائر المطبوعة ----
+    const dk = (u, v) => { const x0 = Math.round(u), y0 = Math.round(v); if (x0 < 1 || y0 < 1 || x0 >= w - 1 || y0 >= h - 1) return null; let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = (y0 + j) * w + x0 + i; s += 1 - Math.min(1.2, g[k] / Math.max(40, bg[k])); } return s / 9; };
+    const AN = 12, CSN = Array.from({ length: AN }, (_, t) => [Math.cos(2 * Math.PI * t / AN), Math.sin(2 * Math.PI * t / AN)]);
+    const bev = (Hf, x, y, Rm) => { let a = 0, b = 0, n = 0; for (const [c, s] of CSN) { const p = dk(...Hf(x + c * Rm, y + s * Rm)), q = dk(...Hf(x + c * Rm * 1.3, y + s * Rm * 1.3)); if (p == null || q == null) continue; a += p; b += q; n++; } return n >= AN * 0.6 ? (a - b) / n : 0; };
+    const xform = (Hb, p) => { const cs = Math.cos(p.rot), sn = Math.sin(p.rot); return (x, y) => { const X = (x - W / 2) * p.sx, Y = (y - H / 2) * p.sy; return Hb(X * cs - Y * sn + W / 2 + p.dx, X * sn + Y * cs + H / 2 + p.dy); }; };
+    const P0 = { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0 };
+    const samplePts = L => { const out = [], nq = L.qs.length, stp = Math.max(1, Math.ceil(nq / 26)); for (let q = 0; q < nq; q += stp) { const n = L.qs[q].n; (n > 2 ? [0, n - 1] : [0, 1]).forEach(k => out.push(L.pos(q, k))); } return out; };
+    const objOf = (Hb, pts, Rm) => p => { const Hf = xform(Hb, p); let s = 0; for (const [x, y] of pts) s += bev(Hf, x, y, Rm); return s / pts.length; };
+    const descend = (obj, p0, steps) => { let p = { ...p0 }, best = obj(p); for (const lv of steps) { let imp = true, it = 0; while (imp && it++ < 6) { imp = false; for (const key of ['dx', 'dy', 'sx', 'sy', 'rot']) for (const sg of [-1, 1]) { const q = { ...p }; q[key] += sg * lv[key]; const v = obj(q); if (v > best + 1e-4) { best = v; p = q; imp = true; } } } } return { p, best }; };
+    const STEPS = [{ dx: 1.2, dy: 1.2, sx: 0.012, sy: 0.012, rot: 0.012 }, { dx: 0.6, dy: 0.6, sx: 0.006, sy: 0.006, rot: 0.006 }, { dx: 0.3, dy: 0.3, sx: 0.003, sy: 0.003, rot: 0.003 }];
+    // درجة الاتساق الهندسي: نسبة الدوائر التي يزيد إطارها المطبوع عن موضع «فارغ» مزاح عنها (مقارنة مزدوجة تتجاوز ضعف التباين العام)
+    const ringOf = (Hf, pts, Rm) => { let ok = 0, n = 0, ea = 0; pts.forEach(([x, y], i) => { const sgn = i % 2 ? -1 : 1, a = bev(Hf, x, y, Rm), b = bev(Hf, x + 3.2 * sgn, y + 3.25 * sgn, Rm); n++; ea += a; if (a - b > 0.02) ok++; }); return { ring: n ? ok / n : 0, ev: n ? ea / n : 0 }; };
+    const stripAt = (H2, px) => { const fs = Array.from({ length: ID_BITS }, (_, b) => sampleRaw(H2, ...idPos(b), ID_S * 0.32, px).f), bits = fs.map(f => f > 0.5 ? 1 : 0), idv = decode(bits), clean = fs.filter(f => f <= 0.3 || f >= 0.7).length;
+      // إطار كل خانة تعريف بيضاء مطبوع (الحافة أغمق من المركز) — أو الخانة سوداء
+      const frames = fs.filter((f, b) => { if (f > 0.5) return true; const [cx, cy] = idPos(b), e0 = sampleRaw(H2, cx - ID_S / 2 + 0.15, cy, 0.35, px).f; return e0 > 0.12; }).length; return { idv, clean, frames }; };
+    // كثافة الأشرطة السوداء في موضع الباركود: تفصل بين الاتجاهات المتماثلة (شبكة الدوائر دورية فلا تكفي لتمييز دوران ١٨٠°)
+    const bcDen = (H2) => { let dark = 0, tot = 0; for (let i = 0; i < 26; i++) for (let j = 0; j < 4; j++) { const [u, v] = H2(BC_X0 + (i + 0.5) * BC_W / 26, BC_Y + (j + 0.5) * BC_H / 4), r = dk(u, v); if (r == null) continue; tot++; if (r > 0.22) dark++; } return tot ? dark / tot : 0; };
+    const fbs = []; let guessH = null;
+    const finish = (H2, px, id, mode, extra) => {
+        const st = { H: H2, px, spec: null }, Hs = (x, y) => { const [u, v] = st.H(x, y); return [u / sc, v / sc]; };
+        const o = { ok: true, id, barcode: null, absent: false, gid: { digits: '', bad: false }, weak: mode === 'weak', soft: mode === 'soft', manual: !!MAN, fallback: !!(extra && extra.fallback), refined: false };
+        const refresh = () => { o.barcode = readBarcode(cv, Hs, null); o.gid = { digits: o.barcode || '', bad: false }; o.absent = (() => { const a = sampleRaw(st.H, ...ABS_C, ABS_S * 0.3, st.px); return a.f > 0.55; })(); o.pxmm = st.px / sc; };
+        refresh();
+        o.toImg = (xmm, ymm) => Hs(xmm, ymm); Object.defineProperty(o, 'H', { get: () => st.H }); o.corners = () => MC.map(([x, y]) => Hs(x, y));
         // خط أساس الورقة: متوسط الدوائر غير المظللة يُحسب عند القراءة
-        const read = (a, b) => { const L = layout(a, b), nq = L.qs.length, raw = [];
+        o.read = (a, b) => { const L = layout(a, b), nq = L.qs.length, raw = [], key = a;
+          const pts = samplePts(L), Rm = L.R;
+          if (st.spec !== key) { // محاذاة دقيقة مرة لكل مواصفة: تصحّح انحراف مراكز العلامات الناتج عن التمويه أو النقر اليدوي غير الدقيق
+            const Hb = st.H0 || (st.H0 = st.H), obj = objOf(Hb, pts, Rm), base = obj(P0), res = descend(obj, P0, STEPS);
+            if (res.best > base + 0.004) { st.H = xform(Hb, res.p); st.px = pxOf(st.H); o.refined = true; } else st.H = Hb; st.px = pxOf(st.H); st.spec = key;
+            refresh();
+            // بعد المحاذاة: أعد محاولة فك شريط التعريف إن لم يكن سليماً
+            if (o.soft || o.weak) { const sa = stripAt(st.H, st.px); if (sa.idv && sa.clean >= 12) { o.id = sa.idv; o.soft = false; o.weak = !(sa.clean === ID_BITS && sa.frames === ID_BITS); } }
+          }
+          const H2 = st.H, px = st.px;
           for (let q = 0; q < nq; q++) { const f = []; for (let k = 0; k < L.qs[q].n; k++) { const r0 = sampleRaw(H2, ...L.pos(q, k), L.R * 0.62, px); f.push(r0.f * 0.7 + r0.s * 0.9); } raw.push(f); }
           const flat = raw.flat().sort((x, y) => x - y), base = flat[Math.floor(flat.length * 0.35)] || 0, hi = flat[flat.length - 1] || 1;
           const mark = Math.max(0.28, base + Math.max(0.16, (hi - base) * 0.38));
@@ -8598,13 +8608,40 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           // علامة باهتة مقارنةً بباقي الورقة (وسيط قوة العلامات الواضحة) ← مراجعة بشرية لا اعتماد تلقائي
           const sv = str.filter(x => x > 0).sort((x, y) => x - y), med = sv.length >= 5 ? sv[Math.floor(sv.length / 2)] : 0;
           if (med) str.forEach((x, q) => { if (x > 0 && x < med * 0.55 && ans[q] >= 0) unsure[q] = true; });
-          // اتساق الهندسة: نسبة الدوائر التي يظهر إطارها المطبوع فعلاً حيث تُتوقع (يكشف قراءة ورقة بزوايا خاطئة)
-          let rg = 0, rn = 0; for (let q = 0; q < nq; q += Math.max(1, Math.floor(nq / 30))) { const k = 0, [x, y] = L.pos(q, k); let d = 0; for (let t = 0; t < 12; t++) { const an = t * Math.PI / 6, r0 = sampleRaw(H2, x + Math.cos(an) * L.R, y + Math.sin(an) * L.R, 0.3, px); if (r0.s > 0.12) d++; } rn++; if (d >= 7) rg++; }
-          return { ans, conf, unsure, raw, base, mark, ring: rn ? rg / rn : 1 }; };
-        const toImg = (xmm, ymm) => Hs(xmm, ymm);
-        return { ok: true, H: H2, id, barcode: bc, absent, gid: { digits: bc || '', bad: false }, read, toImg, pxmm: px / sc, weak: mode === 'weak', soft: mode === 'soft' };
+          const rg = ringOf(xform(H2, P0), pts, Rm);
+          return { ans, conf, unsure, raw, base, mark, ring: rg.ring, ev: rg.ev }; };
+        return o;
     };
-    for (const qd of quads.slice(0, 4)) {
+    // مرشحات رباعية: صارمة أولاً ثم متساهلة، ثم استنتاج الرابعة من ثلاث علامات
+    const quadsFrom = (top, lim) => { const quads = [];
+      for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) for (let c = b + 1; c < top.length; c++) for (let e = c + 1; e < top.length; e++) {
+        const P = [top[a], top[b], top[c], top[e]], cx = P.reduce((s, p) => s + p.x, 0) / 4, cy = P.reduce((s, p) => s + p.y, 0) / 4;
+        const o = P.slice().sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx)); // ترتيب دائري
+        const L = i => Math.hypot(o[(i + 1) % 4].x - o[i].x, o[(i + 1) % 4].y - o[i].y), s = [L(0), L(1), L(2), L(3)];
+        const par = Math.abs(s[0] - s[2]) / Math.max(s[0], s[2]) + Math.abs(s[1] - s[3]) / Math.max(s[1], s[3]);
+        const r1 = (s[1] + s[3]) / (s[0] + s[2]), ratErr = Math.min(Math.abs(r1 - RAT), Math.abs(1 / r1 - RAT)) / RAT;
+        const sides = P.map(p => p.side), szErr = Math.max(...sides) / Math.min(...sides) - 1, span = (s[0] + s[1]) / (w + h);
+        const diag = Math.abs(Math.hypot(o[2].x - o[0].x, o[2].y - o[0].y) - Math.hypot(o[3].x - o[1].x, o[3].y - o[1].y)) / Math.hypot(o[2].x - o[0].x, o[2].y - o[0].y);
+        if (par > lim.par || ratErr > lim.rat || szErr > lim.sz || span < lim.span) continue;
+        // حجم العلامة يناسب المسافة بينها (٨ مم من ١٨٢ مم)
+        const expSide = Math.min(s[0] + s[2], s[1] + s[3]) / 2 * (MK / (MC[1][0] - MC[0][0])), sideErr = Math.abs(Math.log(sides.reduce((x, y) => x + y, 0) / 4 / expSide));
+        if (sideErr > lim.side) continue;
+        quads.push({ o, score: par * 2 + ratErr * 3 + szErr * 0.6 + diag * 2 + sideErr - span * 0.4 + lim.pen });
+      } return quads; };
+    const infer3 = top => { const quads = [], T = top.slice(0, 9);
+      for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) for (let c = b + 1; c < T.length; c++) { const tri = [T[a], T[b], T[c]];
+        for (let v = 0; v < 3; v++) { const V = tri[v], p = tri[(v + 1) % 3], q = tri[(v + 2) % 3], ux = p.x - V.x, uy = p.y - V.y, vx = q.x - V.x, vy = q.y - V.y, lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); if (!lu || !lv) continue;
+          const cos = (ux * vx + uy * vy) / (lu * lv); if (Math.abs(cos) > 0.2) continue; const r1 = lu / lv, ratErr = Math.min(Math.abs(r1 - RAT), Math.abs(1 / r1 - RAT)) / RAT; if (ratErr > 0.3 || (lu + lv) / (w + h) < 0.3) continue;
+          const sides = [V, p, q].map(t => t.side), szErr = Math.max(...sides) / Math.min(...sides) - 1; if (szErr > 1.4) continue;
+          const F = { x: p.x + q.x - V.x, y: p.y + q.y - V.y, side: V.side, n: V.n, fill: 1 }; if (F.x < -w * 0.05 || F.y < -h * 0.05 || F.x > w * 1.05 || F.y > h * 1.05) continue;
+          const P = [V, p, q, F], cx = P.reduce((s, t) => s + t.x, 0) / 4, cy = P.reduce((s, t) => s + t.y, 0) / 4, o = P.slice().sort((m1, m2) => Math.atan2(m1.y - cy, m1.x - cx) - Math.atan2(m2.y - cy, m2.x - cx));
+          quads.push({ o, score: 1.4 + ratErr * 3 + szErr * 0.4 + Math.abs(cos) * 2, inferred: true }); } } return quads; };
+    const top = cand.sort((a, b) => b.n * b.fill - a.n * a.fill).slice(0, 14);
+    let quads = [];
+    if (MAN) quads.push({ o: MAN, score: 0 });
+    else { if (top.length >= 4) quads = quadsFrom(top, { par: 0.5, rat: 0.35, sz: 1.6, span: 0.25, side: 0.9, pen: 0 }); if (!quads.length && top.length >= 4) quads = quadsFrom(top, { par: 0.9, rat: 0.6, sz: 3.5, span: 0.15, side: 1.5, pen: 0.8 }); if (top.length >= 3) quads = quads.concat(infer3(top)); }
+    quads.sort((a, b) => a.score - b.score);
+    for (const qd of quads.slice(0, 6)) {
       const pts = qd.o.map(p => [p.x, p.y]);
       // الترتيب الدائري (حسب الزاوية) يعطي: أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار لصورة معتدلة؛ نجرّب البدايات الأربع (الدوران) والانعكاس
       for (const rev of MAN ? [false] : [false, true]) for (let st = 0; st < (MAN ? 1 : 4); st++) {
@@ -8613,20 +8650,60 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         const px = pxOf(H2); if (!(px > 0.8)) continue;
         // الضلع العلوي (١٨٢ مم) أقصر من الجانبي (٢٦٩ مم): يستبعد الترتيب المدوَّر ٩٠°
         const top_ = Math.hypot(seq[1][0] - seq[0][0], seq[1][1] - seq[0][1]), side_ = Math.hypot(seq[2][0] - seq[1][0], seq[2][1] - seq[1][1]);
-        if (!MAN && Math.abs(side_ / top_ - RAT) / RAT > 0.25) continue;
-        const fs = Array.from({ length: ID_BITS }, (_, b) => sampleRaw(H2, ...idPos(b), ID_S * 0.32, px).f);
-        const bits = fs.map(f => f > 0.5 ? 1 : 0), idv = decode(bits), clean = fs.filter(f => f <= 0.3 || f >= 0.7).length;
-        // إطار كل خانة تعريف بيضاء مطبوع (الحافة أغمق من المركز) — أو الخانة سوداء
-        const frames = fs.filter((f, b) => { if (f > 0.5) return true; const [cx, cy] = idPos(b), e0 = sampleRaw(H2, cx - ID_S / 2 + 0.15, cy, 0.35, px).f; return e0 > 0.12; }).length;
-        if (idv && clean === ID_BITS && frames === ID_BITS) return finish(H2, px, idv, 'ok');
-        fbs.push({ H2, px, idv, clean, frames });
+        if (!MAN && Math.abs(side_ / top_ - RAT) / RAT > (qd.inferred ? 0.3 : 0.25)) continue;
+        const sa = stripAt(H2, px);
+        if (!qd.inferred && sa.idv && sa.clean === ID_BITS && sa.frames === ID_BITS) return finish(H2, px, sa.idv, 'ok');
+        fbs.push({ H2, px, idv: sa.idv, clean: sa.clean, frames: sa.frames, inferred: !!qd.inferred, bd: bcDen(H2) });
       }
     }
     // قراءة متسامحة (مسح أبيض وأسود أو إطارات باهتة): رقم تعريف سليم المجموع الاختباري ← تُقبل بعلامة «ثقة منخفضة»؛ وإلا تُقرأ الإجابات ويُحدَّد الطالب والنموذج يدوياً
-    const sc2 = x => x.clean + x.frames + (x.idv ? 6 : 0), best = fbs.slice().sort((a, b) => sc2(b) - sc2(a))[0];
-    if (best && (best.idv ? best.clean >= 11 : (MAN || best.clean >= 12))) return finish(best.H2, best.px, best.idv || { idx: -1, model: 0 }, best.idv ? 'weak' : 'soft');
-    return { ok: false, quad: true, error: 'تعذّرت قراءة شريط التعريف — قد تكون الورقة ليست من هذا الاختبار أو المسح غير واضح' };
+    const sc2 = x => x.clean + x.frames + (x.idv ? 6 : 0) - (x.inferred ? 3 : 0) + 14 * x.bd, best = fbs.slice().sort((a, b) => sc2(b) - sc2(a))[0];
+    if (best) { const strong = best.idv ? best.clean >= 11 : (MAN || best.clean >= 12);
+      if (!SPEC) { if (strong) return finish(best.H2, best.px, best.idv || { idx: -1, model: 0 }, best.idv ? 'weak' : 'soft'); }
+      else { // مع وجود المواصفات: لا نقبل قراءة ضعيفة إلا إذا طابقت الدوائر المطبوعة مواضعها (وإلا نواصل الاستنتاج من علامتين أو بإطار الصفحة)
+        const o = finish(best.H2, best.px, best.idv && strong ? best.idv : { idx: -1, model: 0 }, best.idv && strong ? 'weak' : 'soft'); const rr = o.read(SPEC); if (rr.ring >= 0.6 || MAN) return o; guessH = o; } }
+    // علامتان فقط (مثلاً قُصّ أسفل الورقة): نستنتج الورقة كلها بتشابه (دوران + مقياس + إزاحة) من أي زوج متجاور، ونختار الأنسب بمطابقة الدوائر
+    if (SPEC && !MAN && cand.length >= 2) { const L = layout(SPEC), pts = samplePts(L), Rm = L.R, pp = pts.filter((_, i) => i % 2 === 0), T = cand.slice().sort((a, b) => b.n * b.fill - a.n * a.fill).slice(0, 10); let bestI = null; const seeds = [];
+      for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) for (const [i, j] of [[0, 1], [2, 3], [0, 2], [1, 3]]) for (const [A1, B1] of [[T[a], T[b]], [T[b], T[a]]]) {
+        const PA = MC[i], PB = MC[j], dm = Math.hypot(PB[0] - PA[0], PB[1] - PA[1]), di = Math.hypot(B1.x - A1.x, B1.y - A1.y), s = di / dm; if (!(s > w / W * 0.35 && s < w / W * 1.6)) continue;
+        const side = s * MK; if (A1.side < side * 0.55 || A1.side > side * 1.7 || B1.side < side * 0.55 || B1.side > side * 1.7) continue;
+        const rot = Math.atan2(B1.y - A1.y, B1.x - A1.x) - Math.atan2(PB[1] - PA[1], PB[0] - PA[0]), cs = Math.cos(rot) * s, sn = Math.sin(rot) * s;
+        const tx = A1.x - (cs * PA[0] - sn * PA[1]), ty = A1.y - (sn * PA[0] + cs * PA[1]), Hb = (x, y) => [cs * x - sn * y + tx, sn * x + cs * y + ty];
+        const ctr = Hb(W / 2, H / 2); if (ctr[0] < -w * 0.2 || ctr[0] > w * 1.2 || ctr[1] < -h * 0.2 || ctr[1] > h * 1.2) continue;
+        seeds.push({ Hb, v: objOf(Hb, pp, Rm)(P0) + 0.15 * bcDen(Hb) }); }
+      seeds.sort((a, b) => b.v - a.v);
+      for (const sd of seeds.slice(0, 4)) { const r = descend(objOf(sd.Hb, pts, Rm), P0, STEPS), Hf = xform(sd.Hb, r.p), bd = bcDen(Hf), v = r.best + 0.15 * bd; if (!bestI || v > bestI.v) bestI = { v, Hf, bd }; }
+      if (bestI) { const rg = ringOf(bestI.Hf, pts, Rm), px = pxOf(bestI.Hf), sa = stripAt(bestI.Hf, px), idOk = sa.idv && sa.clean >= 12;
+        if (rg.ring >= 0.6 && rg.ev > 0.03 && (bestI.bd >= 0.15 || idOk)) return finish(bestI.Hf, px, idOk ? sa.idv : { idx: -1, model: 0 }, idOk ? 'weak' : 'soft', { fallback: true });
+        if (!guessH) guessH = finish(bestI.Hf, px, { idx: -1, model: 0 }, 'soft', { fallback: true }); } }
+    // بحث بإطار الصفحة كاملة (عند فقد علامات الزوايا): نفترض أن الصورة هي الصفحة ثم نبحث عن أفضل مطابقة لشبكة الدوائر
+    if (SPEC && !MAN) { const L = layout(SPEC), pts = samplePts(L), Rm = L.R; let bestFB = null;
+      const base = o_ => { const fr = (x, y) => o_ === 0 ? [x / W, y / H] : o_ === 1 ? [1 - x / W, 1 - y / H] : o_ === 2 ? [1 - y / H, x / W] : [y / H, 1 - x / W];
+        return (x, y) => { const [a, b] = fr(x, y); return [a * w, b * h]; }; };
+      for (let o_ = 0; o_ < 4; o_++) { const Hb = base(o_); if (o_ >= 2 && Math.abs((w / h) - (H / W)) > 0.35) continue; if (o_ < 2 && Math.abs((w / h) - (W / H)) > 0.35) continue;
+        const pxm = pxOf(Hb), pp = pts.filter((_, i) => i % 2 === 0), obj = objOf(Hb, pp, Rm); let seeds = [];
+        for (let dx = -14; dx <= 14; dx += 2) for (let dy = -14; dy <= 14; dy += 2) for (const s of [0.93, 0.97, 1, 1.03, 1.07]) { const p = { dx, dy, sx: s, sy: s, rot: 0 }; seeds.push({ p, v: obj(p) }); }
+        seeds.sort((a, b) => b.v - a.v); seeds = seeds.slice(0, 3);
+        for (const sd of seeds) { const r = descend(objOf(Hb, pts, Rm), sd.p, STEPS.concat([{ dx: 0.15, dy: 0.15, sx: 0.0015, sy: 0.0015, rot: 0.0015 }])); if (!bestFB || r.best > bestFB.best) bestFB = { best: r.best, p: r.p, Hb, pxm }; } }
+      if (bestFB) { const Hf = xform(bestFB.Hb, bestFB.p), rg = ringOf(Hf, pts, Rm), px = pxOf(Hf);
+        if (rg.ring >= 0.6 && rg.ev > 0.03) { const sa = stripAt(Hf, px); return finish(Hf, px, sa.idv && sa.clean >= 12 ? sa.idv : { idx: -1, model: 0 }, sa.idv && sa.clean >= 12 ? 'weak' : 'soft', { fallback: true }); }
+        if (!guessH) guessH = finish(Hf, px, { idx: -1, model: 0 }, 'soft', { fallback: true }); } }
+    const gs = guessH ? guessH.corners().map(p => [Math.round(p[0]), Math.round(p[1])]) : (cand.length >= 2 ? null : null);
+    const msg = cand.length < 3 ? 'لم تُكتشف علامات الزوايا الأربع — تأكد أن الورقة كاملة وواضحة في المسح أو الصورة' : 'تعذّرت قراءة شريط التعريف — قد تكون الورقة ليست من هذا الاختبار أو المسح غير واضح';
+    return { ok: false, noCorners: cand.length < 3, quad: cand.length >= 3, error: msg, guess: gs };
   }
+  // قراءة بعدة دقّات تلقائياً (الصورة المموهة تُقرأ أفضل بدقة أقل، والمسح الباهت بحساسية أعلى): تُختار أفضل نتيجة بدرجة اتساق الدوائر
+  const OMR_AUTO = [{}, { tw: 900, kb: 0.78 }, { tw: 1400, kb: 0.8 }, { tw: 700, kb: 0.86 }, { tw: 1800, kb: 0.66 }, { tw: 1100, kb: 0.6 }, { tw: 2200, kb: 0.85 }];
+  function readCanvas(cv, opt) {
+    opt = opt || {}; if (opt.tw || opt.kb || opt.corners || !opt.spec) return readOne(cv, opt);
+    let best = null, bs = -1, fail = null;
+    for (const v of OMR_AUTO) { let r; try { r = readOne(cv, { ...opt, ...v }); } catch (_) { continue; }
+      if (!r.ok) { if (!fail || (r.guess && !fail.guess)) fail = r; continue; }
+      const rd = r.read(opt.spec), s = rd.ring * 2 + (r.soft ? 0 : r.weak ? 0.6 : 1.2); if (s > bs) { bs = s; best = r; } if (rd.ring >= 0.85 && !r.soft) break; }
+    return best || fail || readOne(cv, opt);
+  }
+  // تقدير زوايا الورقة (أعلى-يسار، أعلى-يمين، أسفل-يمين، أسفل-يسار) بالبكسل لتعبئة أداة التحديد اليدوي مسبقاً
+  function guessCorners(cv, spec) { try { const r = readCanvas(cv, { spec }); if (r.ok) return r.corners().map(p => [Math.round(p[0]), Math.round(p[1])]); return r.guess || null; } catch (_) { return null; } }
   // تقويم الورقة: صورة قائمة بمقاس A4 تماماً (بلا ميل ولا منظور) — تُحفظ هكذا فتُرسم علامات التصحيح عليها مباشرة في أي وقت
   function rectify(cv, r, wd) {
     wd = wd || 700; const hh = Math.round(wd * H / W), k = W / wd, out = document.createElement('canvas'); out.width = wd; out.height = hh;
@@ -8666,7 +8743,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const thumb = (cv, wd = 620) => { const s = wd / cv.width, c = document.createElement('canvas'); c.width = wd; c.height = Math.round(cv.height * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6); };
   // مستطيل السؤال على الورقة بالملّيمتر (لإبرازه عند نقر رقمه)
   const qBox = (spec, q) => { const L = layout(spec), Q = L.qs[q]; if (!Q) return null; const pts = [L.num(q)]; for (let k = 0; k < Q.n; k++) pts.push(L.pos(q, k)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return { x0: Math.min(...xs) - L.R * 1.6, x1: Math.max(...xs) + L.R * 1.6, y0: Math.min(...ys) - L.R * 1.6, y1: Math.max(...ys) + L.R * 1.6, W, H }; };
-  window.DinaOMR = { qBox, sig, annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout, xplan, xOpts };
+  window.DinaOMR = { qBox, sig, annotate, annotateURL, rectify, drawMarks, ABS_C, barcodeSVG, readBarcode, sheetHTML, PAGE_CSS, readCanvas, guessCorners, fileToCanvases, thumb, LET, LABELS, expand, capacity, encode, decode, layout, xplan, xOpts };
 })();
 }catch(e){console.error('[dina] omr.js',e)}
 
@@ -8736,7 +8813,24 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ذاكرة مؤقتة للتنقل الفوري بين التبويبات (تُحدَّث بعد كل حفظ)
   const CACHE = new Map(), cget = (k, fn) => { if (!CACHE.has(k)) CACHE.set(k, fn().catch(e => { CACHE.delete(k); throw e; })); return CACHE.get(k); }, cdel = pre => [...CACHE.keys()].forEach(k => k.startsWith(pre) && CACHE.delete(k));
   const resOf = e => cget('re:' + e.id, () => api.list('paper_results', { exam_id: e.id })).then(l => l.map(x => ({ ...x })));
-  let GEN = 0; const upsRes = async (e, rows) => { const r = await api.ups('paper_results', rows, 'exam_id,skey'); GEN++; cdel('re:' + e.id); return r; };
+  let GEN = 0; const upsRes = async (e, rows) => { let r; try { r = await api.ups('paper_results', rows, 'exam_id,skey'); } catch (err) { if (/reviewed_at/.test((err && err.message) || '') && rows.some(x => 'reviewed_at' in x)) r = await api.ups('paper_results', rows.map(({ reviewed_at, ...x }) => x), 'exam_id,skey'); else throw err; } GEN++; cdel('re:' + e.id); return r; };
+  // المراجعات: عدّ الأمور التي تحتاج مراجعة، وختم الاعتماد، وسجل سري يقرؤه المالك وحده
+  const reviewItems = (e, p) => { const o = []; (p.ans || []).forEach((x, q) => { if (x === -2 && !VD(e, q)) o.push({ k: 'multi', q }); }); (p.unsure || []).forEach(q => { if (!VD(e, q) && !o.some(y => y.k === 'multi' && y.q === q)) o.push({ k: 'unsure', q }); }); if (p.weak) o.push({ k: 'weak' }); if (p.soft) o.push({ k: 'noid' }); return o; };
+  const mergeItems = (a, b) => { const o = [...(a || [])]; (b || []).forEach(x => { if (!o.some(y => y.k === x.k && y.q === x.q)) o.push(x); }); return o; };
+  const revLog = async (e, list, action) => { list = (list || []).filter(x => x.items && x.items.length); if (!list.length) return; const by = A.personName ? A.personName(S.me.id) : ''; try { await api.ins('paper_review_log', list.map(x => ({ school_id: e.school_id || S.school.id, exam_id: e.id, skey: x.skey || null, student_name: x.student_name || '', class_id: x.class_id || null, items: x.items.map(i => i.q != null ? { k: i.k, q: qNum(e, i.q) } : { k: i.k }), n_items: x.items.length, action: action || 'approved', by_name: by }))); cdel('rl:' + e.id); } catch (_) {} };
+  const RVK = { multi: 'تظليل متعدد', unsure: 'قراءة غير مؤكدة', weak: 'هوية ضعيفة الثقة', noid: 'نموذج غير محدد', prelim: 'نتيجة أولية', blank: 'ورقة غير مظللة', empty: 'إجابات فارغة' };
+  const revText = it => (RVK[it.k] || it.k) + (it.q != null ? ' (س' + it.q + ')' : '');
+  const stampRv = async (e, r, items, action) => { const at = new Date().toISOString(); try { await api.upd('paper_results', r.id, { reviewed_at: at, ...(r.prelim ? { prelim: false } : {}) }); } catch (err) { if (/reviewed_at/.test((err && err.message) || '')) { if (r.prelim) await api.upd('paper_results', r.id, { prelim: false }); } else throw err; } await revLog(e, [{ skey: r.skey, student_name: r.student_name, class_id: r.class_id, items }], action); cdel('re:' + e.id); };
+  // التقرير السري: للمالك فقط
+  async function reviewReport(e) { if (!S.me || !S.me.is_owner) return; let L = []; try { L = await api.list('paper_review_log', { exam_id: e.id }, { order: 'created_at', desc: true }); } catch (_) {}
+    const dt = x => { const d = new Date(x); return isNaN(d) ? '' : d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+    const rows = L.map(x => [dt(x.created_at), x.student_name || '', clsName(x.class_id) || '', x.n_items || (x.items || []).length, (x.items || []).map(revText).join('، '), x.by_name || '']);
+    const tot = L.reduce((a, x) => a + (+x.n_items || 0), 0), H = ['التاريخ', 'الطالب', 'الفصل', 'عدد الأمور', 'التفاصيل', 'المعتمِد'];
+    const m = A.modal(`<h3 style="padding-inline-end:36px">🔒 تقرير المراجعات المعتمدة <span class="small muted">— ${esc(e.title)}</span></h3><p class="small muted" style="margin:4px 0">${AR(L.length)} ورقة اعتُمدت مراجعتها · ${AR(tot)} أمراً. هذه الأوراق لا تظهر في قوائم المراجعة بعد اعتمادها.</p>
+      <div class="row" style="gap:6px;margin:6px 0"><button class="btn ghost sm" id="rvPr">${I.print || ''} طباعة</button><button class="btn ghost sm" id="rvX">${I.down || ''} Excel</button></div>
+      <div class="scroll" style="max-height:56vh"><table class="tbl"><thead><tr>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${i === 4 ? 'small' : ''}">${i === 3 ? AR(c) : esc(String(c))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="6">${A.emptyBox('لا توجد مراجعات معتمدة بعد')}</td></tr>`}</tbody></table></div>`, { cls: 'wide' });
+    m.el.querySelector('#rvX').onclick = () => { const ws = XLSX.utils.aoa_to_sheet([H, ...rows]); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'المراجعات'); XLSX.writeFile(wb, `تقرير المراجعات - ${e.title}.xlsx`); };
+    m.el.querySelector('#rvPr').onclick = () => A.printDoc('تقرير المراجعات: ' + e.title, '', `<table style="width:100%;border-collapse:collapse" border="1" cellpadding="5"><thead><tr>${H.map(h => `<th style="background:#e8f0fa">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`, true); }
   // إعادة احتساب كل النتائج بعد تعديل المفتاح أو الدرجات أو إلغاء سؤال، مع تسجيل كل تغيّر في السجل
   const logRows = async (e, rows, reason) => { if (!rows.length) return; const by = A.personName ? A.personName(S.me.id) : ''; try { await api.ins('paper_score_log', rows.map(x => ({ school_id: e.school_id || S.school.id, exam_id: e.id, reason, by_name: by, ...x }))); cdel('lg:' + e.id); } catch (_) {} };
   async function rescore(e, reason) {
@@ -9288,7 +9382,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const gsGet = () => { let o = {}; try { o = JSON.parse(A.LS.get('pp_gs') || '{}'); } catch (_) {} return { ...GS_D, ...o }; }, gsSet = o => A.LS.set('pp_gs', JSON.stringify({ ...gsGet(), ...o }));
   const sheetRow = (e, p, prev) => { const [score, mx] = p.absent ? [0, scoreOf(e, p.model, [])[1]] : scoreOf(e, p.model, p.ans);
     const row = { exam_id: e.id, student_id: p.stu.id, skey: p.stu.id, student_name: p.stu.full_name, class_id: p.stu.class_id, model: p.model, answers: p.absent ? [] : p.ans, marks: null, score, max_score: mx, absent: !!p.absent, sheet_img: p.img || (prev && prev.sheet_img) || null, updated_at: new Date().toISOString() };
-    if (p.prelim) row.prelim = true; else if (prev && prev.prelim) row.prelim = false; return row; };
+    if (p.prelim) row.prelim = true; else if (prev && prev.prelim) row.prelim = false; if (p.rv && !p.prelim) row.reviewed_at = new Date().toISOString(); return row; };
   // يعيد { saved, skipped, replaced } أو null عند الإلغاء. dup: ask | replace | skip
   async function commitSheets(e, items, o) {
     o = o || {}; cdel('re:' + e.id); const old = await resOf(e), by = new Map(old.map(r => [r.skey, r]));
@@ -9302,13 +9396,14 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (ch === 'cancel') return null; if (ch === 'skip') rows = rows.filter(r => !by.has(r.skey)); } }
     if (!rows.length) return { saved: 0, skipped: items.length, replaced: 0 };
     await upsRes(e, rows);
+    await revLog(e, items.filter(p => p.rv && p.stu && rows.some(r => r.skey === p.stu.id)).map(p => ({ skey: p.stu.id, student_name: p.stu.full_name, class_id: p.stu.class_id, items: p.revItems })), 'approved');
     const lg = rows.filter(r => by.has(r.skey) && (+by.get(r.skey).score !== +r.score || +by.get(r.skey).max_score !== +r.max_score || by.get(r.skey).absent !== r.absent)).map(r => { const p = by.get(r.skey); return { skey: r.skey, student_name: r.student_name, old_score: p.score, new_score: r.score, old_max: p.max_score, new_max: r.max_score }; });
     await logRows(e, lg, o.reason || 'استبدال بقراءة جديدة للورقة');
     return { saved: rows.length, skipped: items.length - rows.length, replaced: rows.filter(r => by.has(r.skey)).length, keys: new Set(rows.map(r => r.skey)) }; }
   const OMR_VARS = [{}, { tw: 1100 }, { tw: 1400, kb: 0.8 }, { tw: 1800, kb: 0.66 }, { tw: 2200, kb: 0.85 }, { tw: 1300, kb: 0.58 }];
   // إعادة قراءة ورقة طالب محدد: تُقرأ ثم تُراجع ثم يُؤكَّد الاستبدال بمقارنة الدرجة السابقة والجديدة
   function rereadResult(e, r, R0, after) { if (!r) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/*'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; A.run(null, async () => {
-      const pages = await DinaOMR.fileToCanvases(f); if (!pages.length) throw new Error('الملف لا يحتوي صفحات'); const cv = pages[0].cv; let rd = null; for (const v of OMR_VARS) { const x = DinaOMR.readCanvas(cv, v); if (x.ok) { rd = x; break; } }
+      const pages = await DinaOMR.fileToCanvases(f); if (!pages.length) throw new Error('الملف لا يحتوي صفحات'); const cv = pages[0].cv; let rd = null; for (const v of OMR_VARS) { const x = DinaOMR.readCanvas(cv, { ...v, spec: specOf(e) }); if (x.ok) { if (!(x.weak || x.soft) || x.read(specOf(e)).ring >= 0.55) { rd = x; break; } } }
       if (!rd) throw new Error('تعذّرت قراءة الورقة. جرّب صورة أوضح، أو ارفعها من «التصحيح والاستيراد» لتحديد زواياها يدوياً.');
       const rr = rd.read(specOf(e)), model = rd.soft || !e.models[rd.id.model] ? r.model : e.models[rd.id.model].name;
       const stu = (R0.find(x => x.id === r.student_id)) || { id: r.student_id, full_name: r.student_name, class_id: r.class_id }, R2 = R0.some(x => x.id === stu.id) ? R0 : [stu, ...R0];
@@ -9332,13 +9427,13 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         ${R.length ? '<button class="btn sm" id="gSaveM" style="margin-top:8px">حفظ الإدخال اليدوي</button>' : ''}</div></div>`;
     const out = $('#gOut', box), pending = [], seen = new Set();
     // قراءة صفحة واحدة ← عنصر مراجعة: الطالب، النموذج، الإجابات، الغياب، الأسئلة غير المؤكدة، والورقة مقوَّمة
-    const ingest = (cv, label, bcIn, opt) => { const r = DinaOMR.readCanvas(cv, opt);
-      if (!r.ok) return { label, error: r.error, img: DinaOMR.thumb(cv, 360), cv, noCorners: !!r.noCorners };
-      const rd = r.read(specOf(e)); window.__ring = rd.ring;
-      // قراءة بثقة منخفضة لهوية الورقة لا تُقبل إلا إذا طابقت الدوائر المطبوعة مواضعها المتوقعة (وإلا فالزوايا خاطئة)
-      if ((r.weak || r.soft) && rd.ring < 0.55) return { label, error: 'تعذّر تحديد حدود الورقة بدقة (علامات الزوايا غير واضحة) — جرّب «تحديد الزوايا» يدوياً', img: DinaOMR.thumb(cv, 360), cv, noCorners: true };
+    const ingest = (cv, label, bcIn, opt) => { const r = DinaOMR.readCanvas(cv, Object.assign({ spec: specOf(e) }, opt || {}));
+      if (!r.ok) return { label, error: r.error, img: DinaOMR.thumb(cv, 360), cv, noCorners: !!r.noCorners, guess: r.guess || null };
+      const rd = r.read(specOf(e)); window.__ring = rd.ring; const gs = () => { try { return r.corners().map(c => [Math.round(c[0]), Math.round(c[1])]); } catch (_) { return null; } };
+      // الزوايا المحددة يدوياً حاسمة (لا تُرفض بفحص الدوائر إلا إذا لم تطابق الورقة إطلاقاً)؛ أما القراءة الآلية بثقة منخفضة فلا تُقبل إلا إذا طابقت الدوائر المطبوعة مواضعها
+      if (r.manual ? rd.ring < 0.3 : ((r.weak || r.soft) && rd.ring < 0.55)) return { label, error: r.manual ? 'الزوايا المحددة لا تطابق الورقة — أعد تحديد مراكز العلامات الأربع بالترتيب' : 'تعذّر تحديد حدود الورقة بدقة (علامات الزوايا غير واضحة) — جرّب «تحديد الزوايا» يدوياً', img: DinaOMR.thumb(cv, 360), cv, noCorners: true, guess: gs() };
       const ans = rd.ans, M = matchStudent(R, r, bcIn || null), model = (e.models[r.id.model] || e.models[0]).name;
-      return { label, stu: M.stu, how: M.how, conflict: M.conflict, digits: M.digits, model, ans, absent: !!r.absent, unsure: rd.unsure.map((u, q) => u ? q : -1).filter(q => q >= 0), soft: !!r.soft, weak: !!r.weak,
+      return { label, stu: M.stu, how: M.how, conflict: M.conflict, digits: M.digits, model, ans, absent: !!r.absent, unsure: rd.unsure.map((u, q) => u ? q : -1).filter(q => q >= 0), soft: !!r.soft, weak: !!r.weak && rd.ring < 0.9, manual: !!r.manual, ring: rd.ring,
         img: DinaOMR.rectify(cv, r, 700).toDataURL('image/jpeg', 0.62), sig: r.soft ? 's' + Math.random() : r.id.idx + '|' + r.id.model + '|' + (r.barcode || '') }; };
     const handle = async files => {
       out.innerHTML = '<div class="spinner"></div>'; let n = 0;
@@ -9358,8 +9453,9 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const keyFor = it => (e.models.find(m => m.name === it.model) || e.models[0] || { answers: [] }).answers;
     const flags = it => { if (!it.ans) return ['err']; const f = []; if (!it.stu) f.push('nostu'); if (it.conflict) f.push('conf');
       if (it.stu && pending.filter(p => p.ans && p.stu && p.stu.id === it.stu.id).length > 1) f.push('dup');
-      if (it.stu && bySk[it.stu.id]) f.push('old'); if (it.soft) f.push('noid'); if (it.weak) f.push('weak'); if (!it.absent && mq(it).length) f.push('multi'); if (!it.absent && usq(it).length) f.push('unsure'); if (it.absent) f.push('abs'); return f; };
+      if (it.stu && bySk[it.stu.id]) f.push('old'); if (it.soft && !it.rv) f.push('noid'); if (it.weak && !it.rv) f.push('weak'); if (!it.absent && !it.rv && mq(it).length) f.push('multi'); if (!it.absent && !it.rv && usq(it).length) f.push('unsure'); if (it.absent) f.push('abs'); return f; };
     const FL = { err: ['تعذّرت القراءة', 'bad'], nostu: ['حدّد الطالب', 'bad'], conf: ['تعارض في هوية الطالب', 'bad'], dup: ['ورقة مكررة للطالب', 'bad'], old: ['سبق تصحيحها (ستُستبدل)', 'warn'], multi: ['تظليل متعدد', 'warn'], unsure: ['أسئلة غير مؤكدة', 'warn'], abs: ['غائب', 'warn'], noid: ['النموذج غير محدد — اختره', 'bad'], weak: ['هوية الورقة بثقة منخفضة — تحقق', 'warn'] };
+    const revN = it => { if (!it.ans) return 0; const f = flags(it); return f.filter(x => ['nostu', 'conf', 'dup', 'noid', 'weak'].includes(x)).length + (f.includes('multi') ? mq(it).length : 0) + (f.includes('unsure') ? usq(it).length : 0); };
     const needs = it => flags(it).some(f => ['err', 'nostu', 'conf', 'dup', 'multi', 'unsure', 'noid', 'weak'].includes(f));
     // معالجة الأوراق المتعذّرة: إعادة القراءة بإعدادات مختلفة، ثم تحديد زوايا الورقة بالنقر
     const VARS = [{ tw: 1100 }, { tw: 1400, kb: 0.8 }, { tw: 1800, kb: 0.66 }, { tw: 2200, kb: 0.85 }, { tw: 1300, kb: 0.58 }, { tw: 1000, kb: 0.9 }];
@@ -9368,33 +9464,42 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (it.ans) { pending[i] = it; A.toast(`نجحت القراءة (محاولة ${AR(k + 1)})${it.soft ? ' — حدّد الطالب والنموذج' : ''}`, 'ok'); drawPending(); return; } }
       A.toast('لم تنجح القراءة التلقائية — استخدم «تحديد الزوايا» لتعيين العلامات الأربع بالنقر', 'warn'); drawPending(); };
     const cornerPicker = i => { const p = pending[i]; if (!p || !p.cv) return; let wk = p.cv; const pts = [], NM = ['١ — أعلى اليسار', '٢ — أعلى اليمين', '٣ — أسفل اليمين', '٤ — أسفل اليسار'];
+      let auto = false; try { const g = p.guess || DinaOMR.guessCorners(p.cv, specOf(e)); if (g && g.length === 4 && g.every(c => isFinite(c[0]) && isFinite(c[1]))) { g.forEach(c => pts.push([c[0], c[1]])); auto = true; } } catch (_) {}
       const m = A.modal(`<h3 style="padding-inline-end:36px">تحديد زوايا الورقة — <span class="small muted">${esc(p.label)}</span></h3>
-        <p class="small muted" style="margin:4px 0">اضغط على <b>مركز العلامة السوداء</b> في كل زاوية بهذا الترتيب، والورقة بوضعها الصحيح (العنوان في الأعلى). إن كانت مقلوبة فاستخدم «تدوير».</p>
-        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><span class="pill st-submitted" id="cpN" role="status"></span><button class="btn ghost sm" id="cpR" type="button">⟳ تدوير ٩٠°</button><button class="btn ghost sm" id="cpU" type="button">↶ تراجع</button><button class="btn ghost sm" id="cpC" type="button">مسح النقاط</button><button class="btn ghost sm" id="cpZ" type="button" aria-pressed="false">🔍 تكبير للدقة</button></div>
-        <div style="overflow:auto;max-height:64vh;border:1px solid var(--border);border-radius:10px;background:#f4f6f9"><canvas id="cpV" style="max-height:62vh;max-width:100%;width:auto;height:auto;display:block;margin:0 auto;cursor:crosshair;touch-action:manipulation" aria-label="صورة الورقة — انقر العلامات الأربع"></canvas></div>
+        <p class="small muted" style="margin:4px 0">${auto ? '<b>قدّرت المنصة الزوايا تلقائياً</b> — اسحب أي نقطة حمراء إلى <b>مركز العلامة السوداء</b> في ركنها ثم اضغط «قراءة الورقة».' : 'اضغط على <b>مركز العلامة السوداء</b> في كل زاوية بهذا الترتيب'} والورقة بوضعها الصحيح (العنوان في الأعلى). إن كانت مقلوبة فاستخدم «تدوير». <span class="muted">لا يلزم الإتقان: تُصحَّح الإزاحة الصغيرة تلقائياً.</span></p>
+        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><span class="pill st-submitted" id="cpN" role="status"></span><button class="btn ghost sm" id="cpR" type="button">⟳ تدوير ٩٠°</button><button class="btn ghost sm" id="cpU" type="button">↶ تراجع</button><button class="btn ghost sm" id="cpC" type="button">مسح النقاط</button><button class="btn ghost sm" id="cpA" type="button">✨ تقدير تلقائي</button><button class="btn ghost sm" id="cpZ" type="button" aria-pressed="false">🔍 تكبير للدقة</button></div>
+        <div style="overflow:auto;max-height:64vh;border:1px solid var(--border);border-radius:10px;background:#f4f6f9"><canvas id="cpV" style="max-height:62vh;max-width:100%;width:auto;height:auto;display:block;margin:0 auto;cursor:crosshair;touch-action:none" aria-label="صورة الورقة — انقر أو اسحب العلامات الأربع"></canvas></div>
         <div class="acts"><button class="btn ghost" id="cpX" type="button">إلغاء</button><button class="btn ok" id="cpG" type="button" disabled>قراءة الورقة</button></div>`, { cls: 'wide' });
-      const el = m.el, cv = el.querySelector('#cpV'), draw = () => { const sc = Math.min(1, 1500 / wk.width); cv.width = Math.round(wk.width * sc); cv.height = Math.round(wk.height * sc); const x = cv.getContext('2d'); x.drawImage(wk, 0, 0, cv.width, cv.height);
-          pts.forEach((q, k) => { const u = q[0] * sc, v = q[1] * sc; x.beginPath(); x.arc(u, v, 14, 0, 7); x.lineWidth = 3; x.strokeStyle = '#d92d20'; x.stroke(); x.fillStyle = '#d92d20'; x.font = 'bold 22px sans-serif'; x.fillText(String(k + 1), u + 18, v - 12); });
-          el.querySelector('#cpN').textContent = pts.length < 4 ? 'انقر العلامة ' + NM[pts.length] : '✓ تم تحديد الزوايا الأربع'; el.querySelector('#cpG').disabled = pts.length < 4; };
-      cv.onclick = ev => { if (pts.length >= 4) return; const r = cv.getBoundingClientRect(), k = wk.width / r.width; pts.push([(ev.clientX - r.left) * k, (ev.clientY - r.top) * k]); draw(); };
+      const el = m.el, cv = el.querySelector('#cpV'); let drag = -1, SC = 1;
+      const draw = () => { SC = Math.min(1, 1500 / wk.width); cv.width = Math.round(wk.width * SC); cv.height = Math.round(wk.height * SC); const x = cv.getContext('2d'); x.drawImage(wk, 0, 0, cv.width, cv.height);
+        if (pts.length === 4) { x.beginPath(); pts.forEach((q, k) => k ? x.lineTo(q[0] * SC, q[1] * SC) : x.moveTo(q[0] * SC, q[1] * SC)); x.closePath(); x.lineWidth = 1.5; x.strokeStyle = 'rgba(217,45,32,.6)'; x.stroke(); }
+        pts.forEach((q, k) => { const u = q[0] * SC, v = q[1] * SC; x.beginPath(); x.arc(u, v, 14, 0, 7); x.lineWidth = 3; x.strokeStyle = '#d92d20'; x.stroke(); x.beginPath(); x.moveTo(u - 5, v); x.lineTo(u + 5, v); x.moveTo(u, v - 5); x.lineTo(u, v + 5); x.lineWidth = 1.5; x.stroke(); x.fillStyle = '#d92d20'; x.font = 'bold 22px sans-serif'; x.fillText(String(k + 1), u + 18, v - 12); });
+        el.querySelector('#cpN').textContent = pts.length < 4 ? 'انقر العلامة ' + NM[pts.length] : '✓ الزوايا الأربع محددة — اسحب لتعديل أي نقطة'; el.querySelector('#cpG').disabled = pts.length < 4; };
+      const at = ev => { const r = cv.getBoundingClientRect(), k = wk.width / r.width; return [(ev.clientX - r.left) * k, (ev.clientY - r.top) * k]; };
+      const near = pt => { let b = -1, bd = 1e9; pts.forEach((q, k) => { const d2 = Math.hypot(q[0] - pt[0], q[1] - pt[1]) * SC; if (d2 < bd) { bd = d2; b = k; } }); return bd < 34 ? b : -1; };
+      cv.onpointerdown = ev => { const pt = at(ev), k = near(pt); if (k >= 0) { drag = k; try { cv.setPointerCapture(ev.pointerId); } catch (_) {} ev.preventDefault(); } else if (pts.length < 4) { pts.push(pt); draw(); } };
+      cv.onpointermove = ev => { if (drag < 0) return; pts[drag] = at(ev); draw(); }; cv.onpointerup = cv.onpointercancel = () => { drag = -1; };
       el.querySelector('#cpZ').onclick = ev => { const on = ev.currentTarget.getAttribute('aria-pressed') !== 'true'; ev.currentTarget.setAttribute('aria-pressed', on); cv.style.maxHeight = on ? 'none' : '62vh'; cv.style.width = on ? '100%' : 'auto'; };
       el.querySelector('#cpU').onclick = () => { pts.pop(); draw(); }; el.querySelector('#cpC').onclick = () => { pts.length = 0; draw(); }; el.querySelector('#cpX').onclick = m.close;
+      el.querySelector('#cpA').onclick = () => { try { const g = DinaOMR.guessCorners(wk, specOf(e)); if (g && g.length === 4) { pts.length = 0; g.forEach(c => pts.push([c[0], c[1]])); draw(); } else A.toast('تعذّر التقدير التلقائي — حدّد الزوايا بالنقر', 'warn'); } catch (_) { A.toast('تعذّر التقدير التلقائي — حدّد الزوايا بالنقر', 'warn'); } };
       el.querySelector('#cpR').onclick = () => { const c2 = document.createElement('canvas'); c2.width = wk.height; c2.height = wk.width; const x = c2.getContext('2d'); x.translate(c2.width, 0); x.rotate(Math.PI / 2); x.drawImage(wk, 0, 0); wk = c2; pts.length = 0; draw(); };
-      el.querySelector('#cpG').onclick = ev => A.run(ev.currentTarget, async () => { await new Promise(r => setTimeout(r, 30)); const it = ingest(wk, p.label, null, { corners: pts });
-        if (!it.ans) { A.toast('تعذّرت القراءة من هذه الزوايا — تأكد من نقر مراكز العلامات بالترتيب الصحيح', 'warn'); return; } pending[i] = it; m.close(); A.toast('قُرئت الورقة — راجعها وحدّد الطالب والنموذج', 'ok'); drawPending(); });
+      el.querySelector('#cpG').onclick = ev => A.run(ev.currentTarget, async () => { await new Promise(r => setTimeout(r, 30)); const it = ingest(wk, p.label, null, { corners: pts.map(q => [q[0], q[1]]) });
+        if (!it.ans) { A.toast('تعذّرت القراءة من هذه الزوايا — اسحب النقاط إلى مراكز العلامات السوداء بالترتيب الصحيح', 'warn'); return; } pending[i] = it; m.close(); A.toast('قُرئت الورقة — راجعها وحدّد الطالب والنموذج', 'ok'); drawPending(); });
       draw(); };
+    // الملاذ الأخير: إدخال الإجابات يدوياً من صورة الورقة (لا طريق مسدود)
+    const manualEntry = i => { const p = pending[i]; if (!p || !p.cv) return; const qs0 = QS(e); pending[i] = { label: p.label, stu: null, how: 'يدوي', model: (e.models[0] || {}).name, ans: qs0.map(() => -1), absent: false, unsure: [], soft: true, manualEntry: true, img: DinaOMR.thumb(p.cv, 1100), cv: p.cv, sig: 'm' + Math.random() }; drawPending(); openAtRef && openAtRef(i); };
     let pf = 'all', openAtRef = null; const notes = notesPanel($('#gNt', box), e, R, { getRes: () => res, getPending: () => pending, openPending: i => openAtRef && openAtRef(i), reload: async () => { res = await resOf(e); notes.draw(); if (pending.length) drawPending(); } });
     const drawPending = () => {
-      const ok = pending.filter(p => p.ans), bad = pending.length - ok.length, rv = ok.filter(needs).length, SKP = skipOf(e);
+      const ok = pending.filter(p => p.ans), bad = pending.length - ok.length, rv = ok.filter(needs).length, rvN = ok.reduce((a, p) => a + revN(p), 0), SKP = skipOf(e);
       const list = pending.map((p, i) => [p, i]).filter(([p]) => pf === 'all' || (pf === 'rev' ? (p.ans && needs(p)) : pf === 'ok' ? p.ans && !needs(p) : !p.ans));
-      out.innerHTML = `<div class="om-sum">${[['all', '', pending.length, 'ورقة'], ['ok', 'ok', ok.length - rv, 'جاهزة'], ['rev', 'warn', rv, 'تحتاج مراجعة'], ['bad', 'bad', bad, 'تعذّرت']].map(([k, c, n, l]) => `<button type="button" class="${c} ${pf === k ? 'on' : ''}" data-sf="${k}" aria-pressed="${pf === k}" title="عرض: ${l}"><b>${AR(n)}</b><span>${l}</span></button>`).join('')}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0"><div class="chip-filter" id="pfT" style="margin:0">${[['all', 'الكل'], ['rev', 'تحتاج مراجعة'], ['ok', 'جاهزة'], ['bad', 'تعذّرت']].map(([k, l]) => `<button data-v="${k}" class="${pf === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="grow"></div>${rv ? '<button class="btn ghost sm" id="gRev">مراجعة الأوراق المعلّمة واحدة واحدة</button>' : ''}<button class="btn ghost sm" id="gClr">مسح القائمة</button></div>
+      out.innerHTML = `<div class="om-sum">${[['all', '', pending.length, 'ورقة'], ['ok', 'ok', ok.length - rv, 'جاهزة'], ['rev', 'warn', rv, 'تحتاج مراجعة'], ['bad', 'bad', bad, 'تعذّرت']].map(([k, c, n, l]) => `<button type="button" class="${c} ${pf === k ? 'on' : ''}" data-sf="${k}" aria-pressed="${pf === k}" title="عرض: ${l}${k === 'rev' && rv ? ' — ' + AR(rvN) + ' أمراً' : ''}"><b>${AR(n)}</b><span>${l}${k === 'rev' && rv ? ' · ' + AR(rvN) + ' أمر' : ''}</span></button>`).join('')}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0"><div class="chip-filter" id="pfT" style="margin:0">${[['all', 'الكل'], ['rev', 'تحتاج مراجعة'], ['ok', 'جاهزة'], ['bad', 'تعذّرت']].map(([k, l]) => `<button data-v="${k}" class="${pf === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="grow"></div>${rv ? `<button class="btn ghost sm" id="gRev">مراجعة الأوراق المعلّمة واحدة واحدة (${AR(rvN)} أمر)</button>` : ''}<button class="btn ghost sm" id="gClr">مسح القائمة</button></div>
         <div class="om-grid">${list.map(([p, i]) => { const fl = flags(p), sc = p.ans ? (p.absent ? null : scoreOf(e, p.model, p.ans)) : null;
           return `<div class="om-card ${!p.ans ? 'bad' : needs(p) ? 'warn' : 'ok'}"><button class="om-th" data-ov="${i}" aria-label="مراجعة ${esc(p.label)}"><img data-an="${i}" src="${p.img || ''}" alt="" loading="lazy"></button>
             <div class="om-b">${p.ans ? `<select class="in" data-ps="${i}" aria-label="الطالب">${'<option value="">— اختر الطالب —</option>' + R.map(x => `<option value="${x.id}" ${p.stu && p.stu.id === x.id ? 'selected' : ''}>${esc(x.full_name)} — ${esc(clsName(x.class_id))}</option>`).join('')}</select>
               <div class="row" style="justify-content:space-between;gap:6px;margin-top:4px"><span class="small muted">${p.soft ? `<select class="in" data-pm="${i}" aria-label="النموذج" style="width:auto;padding:2px 6px">${e.models.map(m => `<option ${m.name === p.model ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>` : 'نموذج ' + esc(p.model)}${p.how ? ' · ' + esc(p.how) : ''}</span><b>${sc ? AR(sc[0]) + ' / ' + AR(sc[1]) : p.absent ? 'غائب' : ''}</b></div>` : `<b class="small">${esc(p.label)}</b><div class="small" style="color:var(--bad)">${esc(p.error || '')}</div>${p.cv ? `<div class="small muted" style="margin-top:4px">${p.noCorners ? 'لم تُكتشف علامات الزوايا — جرّب «تحديد الزوايا» وانقر العلامات الأربع.' : 'جرّب «إعادة القراءة» بإعدادات مختلفة، ثم «تحديد الزوايا» إن لزم.'}</div>` : ''}`}
-              <div class="om-fl">${fl.filter(f => f !== 'err').map(f => `<button type="button" class="pill ${FL[f][1] === 'bad' ? 'st-returned' : 'st-submitted'}" data-pf="${i}:${f}" title="اضغط للمعالجة">${FL[f][0]}${f === 'unsure' ? ` (${AR(usq(p).length)})` : f === 'multi' ? ` (${AR(mq(p).length)})` : ''}</button>`).join('')}</div>
-              ${p.ans ? `<button class="btn ghost sm" data-ov="${i}" style="margin-top:6px;width:100%">مراجعة وتعديل</button>` : `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${p.cv ? `<button class="btn sm" data-rt="${i}">↻ إعادة القراءة</button><button class="btn ghost sm" data-cr="${i}">✛ تحديد الزوايا</button>` : ''}<button class="btn bad sm" data-rm="${i}">إزالة</button></div>`}</div></div>`; }).join('') || A.emptyBox('لا توجد أوراق في هذا التصنيف')}</div>
+              <div class="om-fl">${needs(p) && revN(p) ? `<span class="pill st-submitted" style="font-weight:700">${AR(revN(p))} ${revN(p) === 1 ? 'أمر يحتاج مراجعة' : 'أمور تحتاج مراجعة'}</span>` : ''}${fl.filter(f => f !== 'err').map(f => `<button type="button" class="pill ${FL[f][1] === 'bad' ? 'st-returned' : 'st-submitted'}" data-pf="${i}:${f}" title="اضغط للمعالجة">${FL[f][0]}${f === 'unsure' ? ` (${AR(usq(p).length)})` : f === 'multi' ? ` (${AR(mq(p).length)})` : ''}</button>`).join('')}</div>
+              ${p.ans ? `<button class="btn ghost sm" data-ov="${i}" style="margin-top:6px;width:100%">مراجعة وتعديل</button>` : `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${p.cv ? `<button class="btn sm" data-cr="${i}">✛ تحديد الزوايا</button><button class="btn ghost sm" data-rt="${i}">↻ إعادة القراءة</button><button class="btn ghost sm" data-mn="${i}" title="اقرأ الورقة بعينك وأدخل الإجابات">✎ إدخال يدوي</button>` : ''}<button class="btn bad sm" data-rm="${i}">إزالة</button></div>`}</div></div>`; }).join('') || A.emptyBox('لا توجد أوراق في هذا التصنيف')}</div>
         ${ok.length ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="gSave">حفظ النتائج (${AR(ok.filter(p => p.stu).length)})</button>${rv ? `<button class="btn ghost" id="gSaveOk">حفظ الجاهزة فقط (${AR(ok.filter(p => p.stu && !needs(p)).length)})</button><button class="btn ghost" id="gSaveP" title="تُحفظ كل الأوراق، وما يحتاج مراجعة يُحفظ كتصحيح أولي غير معتمد ولا يدخل التحليل حتى تعتمده">حفظ الكل (الأولي غير معتمد)</button>` : ''}</div>` : ''}`;
       // العلامات على الصور (تُرسم بعد العرض)
       $$('img[data-an]', out).forEach(im => { const p = pending[+im.dataset.an]; if (p && p.ans && p.img) DinaOMR.annotateURL(p.img, specOf(e), p.absent ? null : p.ans, keyFor(p), SKP).then(u => { im.src = u; }); });
@@ -9403,13 +9508,14 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       $$('[data-pm]', out).forEach(s2 => s2.onchange = () => { const p = pending[+s2.dataset.pm]; p.model = s2.value; p.soft = false; drawPending(); A.toast(`اعتُمد النموذج ${s2.value} لهذه الورقة وأُعيد احتساب درجتها`, 'ok'); });
       $$('[data-rt]', out).forEach(b => b.onclick = () => retry(+b.dataset.rt, b));
       $$('[data-cr]', out).forEach(b => b.onclick = () => cornerPicker(+b.dataset.cr));
+      $$('[data-mn]', out).forEach(b => b.onclick = () => manualEntry(+b.dataset.mn));
       $$('[data-pf]', out).forEach(b => b.onclick = () => { const [ix, fg] = b.dataset.pf.split(':'), i = +ix;
         if (fg === 'nostu' || fg === 'conf' || fg === 'dup') { const sel = $(`[data-ps="${i}"]`, out); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); } return; }
         if (fg === 'noid') { const sel = $(`[data-pm="${i}"]`, out); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); } return; }
         if (pending[i] && pending[i].ans) openAt(i, { focus: fg === 'multi' ? 'multi' : 'unsure' }); });
       $$('[data-ps]', out).forEach(s => s.onchange = () => { pending[+s.dataset.ps].stu = R.find(x => x.id === s.value) || null; pending[+s.dataset.ps].how = 'يدوي'; drawPending(); });
       $$('[data-rm]', out).forEach(b => b.onclick = () => { pending.splice(+b.dataset.rm, 1); drawPending(); });
-      const openAt = (i, ox) => { const idx = pending.map((p, k) => k).filter(k => pending[k].ans); sheetEditor(e, pending[i], R, { focus: (ox || {}).focus, title: pending[i].label, onSave: async it => { Object.assign(pending[i], it, { unsure: [] }); drawPending(); },
+      const openAt = (i, ox) => { const idx = pending.map((p, k) => k).filter(k => pending[k].ans); sheetEditor(e, pending[i], R, { focus: (ox || {}).focus, title: pending[i].label, review: reviewItems(e, pending[i]), onSave: async it => { const ri = mergeItems(pending[i].revItems, reviewItems(e, pending[i])); Object.assign(pending[i], it, { unsure: [], rv: true, revItems: ri }); drawPending(); },
         nav: { prev: idx[idx.indexOf(i) - 1], next: idx[idx.indexOf(i) + 1], go: k => openAt(k) } }); };
       $$('[data-ov]', out).forEach(b => b.onclick = () => { const i = +b.dataset.ov; if (pending[i] && pending[i].ans) openAt(i); });
       const rvb = $('#gRev', out); if (rvb) rvb.onclick = () => { const i = pending.findIndex(p => p.ans && needs(p)); if (i >= 0) openAt(i); };
@@ -9492,7 +9598,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const qs = QS(e), it = JSON.parse(JSON.stringify({ model: it0.model, ans: it0.ans || qs.map(() => -1), absent: !!it0.absent })), unsure = new Set((it0.unsure || []).filter(q => !VD(e, q))); let stu = it0.stu || null;
     const visQ = qs.map((_, q) => q).filter(q => !VD(e, q)), hidN = qs.length - visQ.length; let hl = -1;
     const key = () => (e.models.find(m => m.name === it.model) || e.models[0] || { answers: [] }).answers;
-    const m = A.modal(`<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;padding-inline-end:36px">مراجعة الورقة${o.title ? ' — <span class="small muted">' + esc(o.title) + '</span>' : ''}</h3></div>
+    const m = A.modal(`<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;padding-inline-end:36px">مراجعة الورقة${o.title ? ' — <span class="small muted">' + esc(o.title) + '</span>' : ''}</h3>${o.review && o.review.length ? `<span class="pill st-submitted" style="font-weight:700" role="status">${AR(o.review.length)} ${o.review.length === 1 ? 'أمر يحتاج مراجعة' : 'أمور تحتاج مراجعة'}</span>` : ''}</div>
       <div class="om-st"><label class="small grow" style="min-width:220px">الطالب <select class="in" id="seS"><option value="">— اختر الطالب —</option>${R.map(x => `<option value="${x.id}" ${stu && stu.id === x.id ? 'selected' : ''}>${esc(x.full_name)} — ${esc(clsName(x.class_id))}</option>`).join('')}</select></label>
         <label class="small">النموذج <select class="in" id="seM" style="width:80px">${e.models.map(x => `<option ${x.name === it.model ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <label class="chk"><input type="checkbox" id="seA" ${it.absent ? 'checked' : ''}> غائب</label><span class="pill st-approved" id="seSc" style="font-size:15px"></span></div>
@@ -9548,13 +9654,13 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const compute = () => {
       const res = cx.getRes(), pend = cx.getPending(), by = new Map(); const sv = new Map(res.map(r => [r.student_id || r.skey, r]));
       const recs = R.map(s => { const pi = pend.map((p, i) => [p, i]).filter(([p]) => p.ans && p.stu && p.stu.id === s.id).pop(), r = sv.get(s.id);
-        if (pi) return { s, src: 'new', ans: pi[0].ans, absent: !!pi[0].absent, marks: null, pi: pi[1], unsure: pi[0].unsure || [] };
-        if (r) return { s, src: 'saved', ans: r.answers || [], absent: !!r.absent, marks: r.marks || null, r, unsure: [] };
+        if (pi) return { s, src: 'new', ans: pi[0].ans, absent: !!pi[0].absent, marks: null, pi: pi[1], unsure: pi[0].unsure || [], rv: !!pi[0].rv };
+        if (r) return { s, src: 'saved', ans: r.answers || [], absent: !!r.absent, marks: r.marks || null, r, unsure: [], rv: !!r.reviewed_at };
         return { s, src: null }; });
       const notes = [];
       recs.forEach(x => { const s = x.s, base = { s, src: x.src, pi: x.pi, r: x.r };
         if (!x.src) return notes.push({ ...base, kind: 'missing', det: '' });
-        if (x.absent || x.marks) return;
+        if (x.absent || x.marks || x.rv) return;
         const filled = aq.filter(q => x.ans[q] >= 0 || x.ans[q] === -2);
         if (aq.length && !filled.length) return notes.push({ ...base, kind: 'blank', det: 'لم يُظلَّل أي سؤال' });
         const mu = aq.filter(q => x.ans[q] === -2); if (mu.length) notes.push({ ...base, kind: 'multi', qs: mu, det: 'الأسئلة: ' + mu.map(q => qN(e, q)).join('، ') });
@@ -9575,34 +9681,38 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const r = n.r; sheetEditor(e, { model: r ? r.model : e.models[0].name, ans: r && r.answers && r.answers.length ? r.answers : qq, absent: r ? r.absent : false, img: r ? r.sheet_img : null, stu: s }, R,
         { title: s ? s.full_name : '', saveLabel: 'حفظ الورقة', autoNext: false, onSave: async it => { const row = mkRow(s, it, r && r.sheet_img ? { sheet_img: r.sheet_img } : null); await upsRes(e, [row]);
             if (r && (+r.score !== row.score || +r.max_score !== row.max_score)) await logRows(e, [{ skey: r.skey, student_name: r.student_name, old_score: r.score, new_score: row.score, old_max: r.max_score, new_max: row.max_score }], 'تعديل ورقة من ملاحظات التصحيح'); await cx.reload(); A.toast('حُفظت الورقة', 'ok'); } }); };
-    const vis = D => D.notes.filter(n => S2.k[n.kind] && (flt === 'all' || n.kind === flt) && (!cf || (n.s && String(n.s.class_id) === cf)) && (S2.showDone || !done.has(n.key)));
+    const noteItems = n => n.kind === 'multi' || n.kind === 'unsure' ? (n.qs || []).map(q => ({ k: n.kind, q })) : (n.kind === 'blank' || n.kind === 'empty') ? [{ k: n.kind }] : [];
+    const markReviewed = async list => { const bySk = new Map();
+      for (const n of list) { if (n.kind === 'missing' || n.kind === 'nostu' || n.kind === 'dup' || !n.s) { done.add(n.key); continue; }
+        const it = noteItems(n), p = n.src === 'new' ? cx.getPending()[n.pi] : null;
+        if (p) { p.rv = true; p.revItems = mergeItems(p.revItems, mergeItems(reviewItems(e, p), it)); continue; }
+        if (n.r) { const g = bySk.get(n.r.id) || { r: n.r, items: [] }; g.items = mergeItems(g.items, it); bySk.set(n.r.id, g); } }
+      saveD(); for (const g of bySk.values()) await stampRv(e, g.r, g.items.length ? g.items : [{ k: 'multi' }], 'approved'); await cx.reload(); };
+    const vis = D => D.notes.filter(n => S2.k[n.kind] && (flt === 'all' || n.kind === flt) && (!cf || (n.s && String(n.s.class_id) === cf)) && !done.has(n.key));
     const exportRows = D => { const L = vis(D); return [['الطالب', 'الفصل', 'رقم الطالب', 'الملاحظة', 'التفاصيل'], ...L.map(n => [n.s ? n.s.full_name : '—', n.s ? clsName(n.s.class_id) : '', n.s ? numOf(n.s) : '', NK[n.kind][0], n.det])]; };
     const draw = () => { const D = compute(); if (!live2()) return;
-      const cnt = k => D.notes.filter(n => n.kind === k && S2.k[k] && (S2.showDone || !done.has(n.key))).length, L = vis(D), nDone = D.notes.filter(n => done.has(n.key)).length;
+      const cnt = k => D.notes.filter(n => n.kind === k && S2.k[k] && !done.has(n.key)).length, L = vis(D);
       if (!D.any) { host.innerHTML = `<div class="sec-box"><b>ملاحظات التصحيح</b><p class="small muted" style="margin:4px 0 0">بعد رفع أوراق الطلاب ستظهر هنا ملاحظات كل فصل: الأوراق الناقصة وأرقام الطلاب الذين لم تُصحَّح أوراقهم، والأوراق غير المظللة، والتظليل المتعدد، والإجابات الفارغة.</p></div>`; return; }
-      host.innerHTML = `<div class="sec-box gn-box"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>ملاحظات التصحيح <span class="small muted">(${AR(L.length)} ملاحظة)</span></b><span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ghost sm" id="gnSet">⚙ الإعدادات</button><button class="btn ghost sm" id="gnPr">${I.print || ''} طباعة</button><button class="btn ghost sm" id="gnX">${I.down || ''} Excel</button></span></div>
+      host.innerHTML = `<div class="sec-box gn-box"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>ملاحظات التصحيح <span class="small muted">(${AR(L.length)} ملاحظة)</span></b><span class="row" style="gap:6px;flex-wrap:wrap">${S.me.is_owner ? '<button class="btn ghost sm" id="gnRv" title="تقرير المراجعات المعتمدة">🔒 سجل المراجعات</button>' : ''}<button class="btn ghost sm" id="gnSet">⚙ الإعدادات</button><button class="btn ghost sm" id="gnPr">${I.print || ''} طباعة</button><button class="btn ghost sm" id="gnX">${I.down || ''} Excel</button></span></div>
         <div class="gn-cls">${D.cls.map(c => `<button class="gn-c ${cf === String(c.c) ? 'on' : ''}" data-c="${c.c}" aria-pressed="${cf === String(c.c)}"><b>${esc(clsName(c.c) || 'بلا فصل')}</b><span class="small">${AR(c.n)} طالباً</span>${A.bar ? A.bar(pct(c.got + c.ab, c.n), 100) : ''}<span class="small"><span style="color:var(--ok)">صُحّح ${AR(c.got)}</span>${c.ab ? ` · غائب ${AR(c.ab)}` : ''}${c.miss ? ` · <b style="color:var(--bad)">ناقص ${AR(c.miss)}</b>` : ' · <b style="color:var(--ok)">مكتمل ✓</b>'}</span></button>`).join('')}</div>
-        ${showSet ? `<div class="gn-set"><b class="small">الملاحظات المعروضة</b><div class="row" style="gap:10px;flex-wrap:wrap;margin:6px 0">${Object.keys(NK).map(k => `<label class="chk small"><input type="checkbox" data-sk="${k}" ${S2.k[k] ? 'checked' : ''}> ${NK[k][0]}</label>`).join('')}</div><label class="small">أقل عدد أسئلة فارغة للتنبيه <input class="in" type="number" min="1" max="${Math.max(1, aq.length)}" id="gnMin" value="${S2.minEmpty}" style="width:70px"></label>
-          <label class="chk small" style="margin-inline-start:12px"><input type="checkbox" id="gnShow" ${S2.showDone ? 'checked' : ''}> إظهار ما تمت مراجعته (${AR(nDone)})</label> ${nDone ? '<button class="btn ghost sm" id="gnRst">استعادة المتجاهَل</button>' : ''}</div>` : ''}
+        ${showSet ? `<div class="gn-set"><b class="small">الملاحظات المعروضة</b><div class="row" style="gap:10px;flex-wrap:wrap;margin:6px 0">${Object.keys(NK).map(k => `<label class="chk small"><input type="checkbox" data-sk="${k}" ${S2.k[k] ? 'checked' : ''}> ${NK[k][0]}</label>`).join('')}</div><label class="small">أقل عدد أسئلة فارغة للتنبيه <input class="in" type="number" min="1" max="${Math.max(1, aq.length)}" id="gnMin" value="${S2.minEmpty}" style="width:70px"></label></div>` : ''}
         <div class="chip-filter" id="gnF" style="margin:8px 0 6px"><button data-f="all" class="${flt === 'all' ? 'on' : ''}">الكل ${AR(Object.keys(NK).reduce((a, k) => a + cnt(k), 0))}</button>${Object.keys(NK).filter(k => S2.k[k] && cnt(k)).map(k => `<button data-f="${k}" class="${flt === k ? 'on' : ''}">${NK[k][0]} ${AR(cnt(k))}</button>`).join('')}</div>
         ${L.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${L.some(n => n.kind === 'missing') ? '<button class="btn ghost sm" id="gnAbM">تسجيل الناقصين (المعروضين) غائبين</button>' : ''}${L.some(n => n.kind === 'blank') ? '<button class="btn ghost sm" id="gnAbB">تسجيل الأوراق الفارغة (المعروضة) غائبين</button>' : ''}<button class="btn ghost sm" id="gnDn">تمت مراجعة المعروض</button></div>
           <div class="scroll"><table class="tbl gn-t"><thead><tr><th>الرقم</th><th>الطالب</th><th>الفصل</th><th>الملاحظة</th><th>التفاصيل</th><th>إجراء</th></tr></thead><tbody>${L.slice(0, lim).map((n, i) => `<tr class="${done.has(n.key) ? 'gn-done' : ''}"><td>${n.s ? AR(numOf(n.s)) : '—'}</td><td><b>${esc(stuName(n.s))}</b></td><td class="small">${n.s ? esc(clsName(n.s.class_id)) : ''}</td><td><span class="pill ${NK[n.kind][1] === 'bad' ? 'st-returned' : 'st-submitted'}">${NK[n.kind][0]}</span></td><td class="small">${esc(n.det)}</td>
-            <td class="gn-a">${n.kind === 'missing' ? `<button class="btn ghost sm" data-ed="${i}">إدخال الإجابات</button><button class="btn ghost sm" data-ab="${i}">غائب</button>` : n.kind === 'blank' ? `<button class="btn ghost sm" data-ed="${i}">فتح</button><button class="btn ghost sm" data-ab="${i}">غائب</button>` : `<button class="btn ghost sm" data-ed="${i}">مراجعة وتعديل</button>`}<button class="btn ghost sm" data-dn="${i}" title="${done.has(n.key) ? 'إرجاع الملاحظة' : 'تمت المراجعة — إخفاء'}">${done.has(n.key) ? '↺' : '✓'}</button></td></tr>`).join('')}</tbody></table></div>
+            <td class="gn-a">${n.kind === 'missing' ? `<button class="btn ghost sm" data-ed="${i}">إدخال الإجابات</button><button class="btn ghost sm" data-ab="${i}">غائب</button>` : n.kind === 'blank' ? `<button class="btn ghost sm" data-ed="${i}">فتح</button><button class="btn ghost sm" data-ab="${i}">غائب</button>` : `<button class="btn ghost sm" data-ed="${i}">مراجعة وتعديل</button>`}<button class="btn ghost sm" data-dn="${i}" title="تمت المراجعة — اعتماد وإخفاء">✓</button></td></tr>`).join('')}</tbody></table></div>
           ${L.length > lim ? `<button class="btn ghost sm" id="gnMore" style="margin-top:6px">عرض المزيد (${AR(L.length - lim)})</button>` : ''}` : A.emptyBox('لا ملاحظات بهذا التصنيف ✓', 'كل الأوراق سليمة وفق الإعدادات الحالية.')}</div>`;
       $$('.gn-c', host).forEach(b => b.onclick = () => { cf = cf === b.dataset.c ? '' : b.dataset.c; lim = 30; draw(); });
       $$('#gnF button', host).forEach(b => b.onclick = () => { flt = b.dataset.f; lim = 30; draw(); });
-      $('#gnSet', host).onclick = () => { showSet = !showSet; draw(); };
+      $('#gnSet', host).onclick = () => { showSet = !showSet; draw(); }; const gv = $('#gnRv', host); if (gv) gv.onclick = () => reviewReport(e);
       $$('[data-sk]', host).forEach(c => c.onchange = () => { S2.k[c.dataset.sk] = c.checked ? 1 : 0; saveS(); draw(); });
       const mn = $('#gnMin', host); if (mn) mn.onchange = () => { S2.minEmpty = Math.max(1, +mn.value || 1); saveS(); draw(); };
-      const sh = $('#gnShow', host); if (sh) sh.onchange = () => { S2.showDone = sh.checked ? 1 : 0; saveS(); draw(); };
-      const rs = $('#gnRst', host); if (rs) rs.onclick = () => { done.clear(); saveD(); draw(); };
       const more = $('#gnMore', host); if (more) more.onclick = () => { lim += 50; draw(); };
       $$('[data-ed]', host).forEach(b => b.onclick = () => edit(L[+b.dataset.ed]));
       $$('[data-ab]', host).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { await setAbsent([L[+b.dataset.ab]]); A.toast('سُجّل غائباً', 'ok'); }));
-      $$('[data-dn]', host).forEach(b => b.onclick = () => { const n = L[+b.dataset.dn]; done.has(n.key) ? done.delete(n.key) : done.add(n.key); saveD(); draw(); });
+      $$('[data-dn]', host).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { await markReviewed([L[+b.dataset.dn]]); draw(); }));
       const bulk = (id, kind, msg) => { const b = $(id, host); if (b) b.onclick = ev => A.run(ev.currentTarget, async () => { const T = L.filter(n => n.kind === kind); if (!(await A.confirmBox(`${msg} <b>${AR(T.length)}</b> طالباً؟`, 'تأكيد'))) return; await setAbsent(T); A.toast(`سُجّل ${AR(T.length)} غائباً`, 'ok'); }); };
       bulk('#gnAbM', 'missing', 'تسجيل غياب'); bulk('#gnAbB', 'blank', 'تسجيل غياب');
-      const dn = $('#gnDn', host); if (dn) dn.onclick = () => { L.forEach(n => done.add(n.key)); saveD(); draw(); };
+      const dn = $('#gnDn', host); if (dn) dn.onclick = ev => A.run(ev.currentTarget, async () => { const T = L.slice(); if (!(await A.confirmBox(`اعتماد مراجعة <b>${AR(T.length)}</b> ملاحظة؟ لن تظهر ثانية في هذه القائمة.`, 'اعتماد'))) return; await markReviewed(T); draw(); A.toast('اعتُمدت المراجعة', 'ok'); });
       $('#gnX', host).onclick = () => { const ws = XLSX.utils.aoa_to_sheet(exportRows(D)); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'ملاحظات التصحيح'); XLSX.writeFile(wb, `ملاحظات التصحيح - ${e.title}.xlsx`); };
       $('#gnPr', host).onclick = () => { const tb = (h, rows) => `<table style="width:100%;border-collapse:collapse;margin:8px 0" border="1" cellpadding="5"><thead><tr>${h.map(x => `<th style="background:#e8f0fa">${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${esc(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
         const body = `<h3>ملخص الفصول</h3>${tb(['الفصل', 'عدد الطلاب', 'صُحّح', 'غائب', 'ناقص', 'أرقام الناقصين'], D.cls.map(c => [clsName(c.c) || '', c.n, c.got, c.ab, c.miss, c.missL.map(s => numOf(s)).join('، ')]))}<h3>الملاحظات (${L.length})</h3>${tb(exportRows(D)[0], exportRows(D).slice(1))}`;
@@ -9725,7 +9835,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div class="kpi"><div class="k">الأعلى / الأدنى</div><div class="v" style="font-size:22px">${AR(Z.mx)}٪ / ${AR(Z.mn)}٪</div><div class="d">الانحراف المعياري ${AR(Z.sd)}</div></div></div>
       <div class="grid g2" style="margin-top:12px;align-items:start"><div class="sec-box"><b>مستويات الطلاب</b><div class="lv-bar">${Z.levels.map(([l, n]) => n ? `<span style="flex:${n};background:${l[2]}" title="${l[0]}: ${n}"></span>` : '').join('')}</div><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:6px">${Z.levels.map(([l, n]) => `<span class="small"><i class="lv-dot" style="background:${l[2]}"></i>${l[0]} <b>${AR(n)}</b></span>`).join('')}</div></div>
         <div class="sec-box"><b>متوسط كل قسم</b>${Z.parts.map((pp, i) => `<div style="margin-top:6px"><div class="row" style="justify-content:space-between"><span class="small">القسم ${AR(i + 1)}: ${QT[pp.type]} (${AR(pp.count)} س · ${AR(pp.max)} درجة)</span><b>${AR(pp.avg)}٪</b></div>${A.bar(pp.avg, 100)}</div>`).join('')}</div></div>
-      <div class="grid g2" style="margin-top:12px;align-items:start"><div class="sec-box"><div class="row" style="justify-content:space-between"><b>توزيع الدرجات</b><span class="row" style="gap:6px"><button class="btn ghost sm" id="rPng">PNG</button><button class="btn sm" id="rRc">📊 مركز التقارير</button><button class="btn ghost sm" id="rX">${I.down} Excel</button><button class="btn ghost sm" id="rPa">${I.print || ""} الأوراق المصححة</button></span></div><div id="rH"></div></div>
+      <div class="grid g2" style="margin-top:12px;align-items:start"><div class="sec-box"><div class="row" style="justify-content:space-between"><b>توزيع الدرجات</b><span class="row" style="gap:6px"><button class="btn ghost sm" id="rPng">PNG</button><button class="btn sm" id="rRc">📊 مركز التقارير</button><button class="btn ghost sm" id="rX">${I.down} Excel</button><button class="btn ghost sm" id="rPa">${I.print || ""} الأوراق المصححة</button>${S.me.is_owner ? '<button class="btn ghost sm" id="rRv" title="تقرير المراجعات المعتمدة">🔒 سجل المراجعات</button>' : ''}</span></div><div id="rH"></div></div>
         <div class="sec-box"><b>مقارنة الفصول</b><div class="scroll"><table class="tbl"><thead><tr><th>الفصل</th><th>حاضر</th><th>غائب</th><th>المتوسط</th><th>النجاح</th></tr></thead><tbody>${Z.classes.map(x => `<tr><td><b>${esc(clsName(x.c) || 'بلا فصل')}</b></td><td>${AR(x.n)}</td><td>${AR(x.abs)}</td><td>${AR(x.avg)}٪</td><td>${AR(pct(x.pass, x.n))}٪</td></tr>`).join('') || `<tr><td colspan="5">${A.emptyBox('لا توجد نتائج')}</td></tr>`}</tbody></table></div></div></div>
       ${all.some(r => r.prelim) ? `<div class="sec-box" style="margin-top:12px;border-color:#f7c46c;background:#fff9ec"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>${AR(all.filter(r => r.prelim).length)} نتيجة تصحيح أولي غير معتمد</b><span class="small muted">محفوظة ولا تدخل التحليل والتقارير حتى تعتمدها. راجع كل ورقة ثم اعتمدها، أو أعد قراءتها.</span><span class="grow"></span><button class="btn ok sm" id="rApAll">اعتماد كل الأولية</button></div></div>` : ''}
       <div class="scroll" style="margin-top:12px"><table class="tbl"><thead><tr><th>#</th><th>الطالب</th><th>الفصل</th><th>النموذج</th>${specOf(e).parts.length > 1 ? specOf(e).parts.map((pp, i) => `<th class="small">ق${AR(i + 1)}</th>`).join('') : ''}<th>الدرجة</th><th>المستوى</th><th>النسبة</th><th>الحضور</th><th></th></tr></thead><tbody>${all.sort((a, b) => pct(b.score, b.max_score) - pct(a.score, a.max_score)).map((r, i) => `<tr><td>${AR(i + 1)}</td><td><b>${esc(r.student_name)}</b>${r.prelim ? ' <span class="pill st-submitted" title="تصحيح أولي غير معتمد — لا يدخل التحليل والتقارير">أولي</span>' : ''}${r.student_id ? '' : ' <span class="pill st-empty" title="غير مرتبط بطالب في قاعدة البيانات">غير مرتبط</span>'}</td><td>${esc(clsName(r.class_id))}</td><td>${r.model}</td>${specOf(e).parts.length > 1 ? partScores(e, r).map(([a, b]) => `<td class="small">${r.absent ? '—' : AR(a) + '/' + AR(b)}</td>`).join('') : ''}<td>${r.absent ? '—' : AR(r.score) + ' / ' + AR(r.max_score)}</td><td class="small">${r.absent ? '—' : levelOf(pct(r.score, r.max_score))[0]}</td><td>${r.absent ? '—' : `<span class="pill ${pct(r.score, r.max_score) >= 80 ? 'st-approved' : pct(r.score, r.max_score) >= 50 ? 'st-submitted' : 'st-returned'}">${AR(pct(r.score, r.max_score))}٪</span>`}</td><td>${r.absent ? '<span class="pill st-returned">غائب</span>' : 'حاضر'}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-img="${r.id}">${r.sheet_img ? 'الورقة والتعديل' : 'تعديل'}</button> <button class="btn ghost sm" data-rr="${r.id}" title="قراءة ورقة هذا الطالب مرة أخرى واستبدال نتيجته">↻ إعادة قراءة</button>${r.prelim ? ` <button class="btn ok sm" data-ap="${r.id}">اعتماد</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="12">${A.emptyBox('لا توجد نتائج بعد', 'صحّح الأوراق أو استورد النتائج من تبويب «التصحيح والاستيراد».')}</td></tr>`}</tbody></table></div>`;
@@ -9733,17 +9843,18 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const cv = histCanvas(Z.bins); cv.style.cssText = 'width:100%;height:auto'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'توزيع الدرجات بفئات عشرية'); $('#rH', box).appendChild(cv);
     $('#rPng', box).onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `توزيع الدرجات - ${e.title}.png`; a.click(); };
     $('#rX', box).onclick = () => exportXlsx(e, all, Z);
-    $('#rRc', box).onclick = () => reportCenter(e);
+    $('#rRc', box).onclick = () => reportCenter(e); const rrv = $('#rRv', box); if (rrv) rrv.onclick = () => reviewReport(e);
     const R0 = await roster(e);
-    $$('[data-ap]', box).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { await api.upd('paper_results', b.dataset.ap, { prelim: false }); cdel('re:' + e.id); A.toast('اعتُمدت النتيجة', 'ok'); tResults(box, e, root); }));
-    const apa = $('#rApAll', box); if (apa) apa.onclick = ev => A.run(ev.currentTarget, async () => { const L = all.filter(r => r.prelim); if (!(await A.confirmBox(`اعتماد <b>${AR(L.length)}</b> نتيجة أولية وإدخالها في التحليل والتقارير؟`, 'اعتماد'))) return; for (const r of L) await api.upd('paper_results', r.id, { prelim: false }); cdel('re:' + e.id); A.toast('اعتُمدت كل النتائج الأولية', 'ok'); tResults(box, e, root); });
+    $$('[data-ap]', box).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { { const r0 = all.find(y => y.id === b.dataset.ap); await stampRv(e, r0, mergeItems([{ k: 'prelim' }], reviewItems(e, { ans: r0.answers })), 'approved'); } cdel('re:' + e.id); A.toast('اعتُمدت النتيجة', 'ok'); tResults(box, e, root); }));
+    const apa = $('#rApAll', box); if (apa) apa.onclick = ev => A.run(ev.currentTarget, async () => { const L = all.filter(r => r.prelim); if (!(await A.confirmBox(`اعتماد <b>${AR(L.length)}</b> نتيجة أولية وإدخالها في التحليل والتقارير؟`, 'اعتماد'))) return; for (const r of L) await stampRv(e, r, mergeItems([{ k: 'prelim' }], reviewItems(e, { ans: r.answers })), 'approved'); cdel('re:' + e.id); A.toast('اعتُمدت كل النتائج الأولية', 'ok'); tResults(box, e, root); });
     $$('[data-rr]', box).forEach(b => b.onclick = () => rereadResult(e, all.find(y => y.id === b.dataset.rr), R0, () => tResults(box, e, root)));
     $$('[data-img]', box).forEach(b => b.onclick = () => { const r = all.find(y => y.id === b.dataset.img), R1 = R0.length ? R0 : [];
       const stu = R1.find(x => x.id === r.student_id) || (r.student_id ? { id: r.student_id, full_name: r.student_name, class_id: r.class_id } : null), R2 = stu && !R1.some(x => x.id === stu.id) ? [stu, ...R1] : R1;
       sheetEditor(e, { stu, model: r.model, ans: r.absent ? QS(e).map(() => -1) : (r.answers || []), absent: r.absent, img: r.sheet_img, how: '' }, R2, { title: r.student_name, saveLabel: 'حفظ التعديل', allowNoStu: !r.student_id,
         onSave: async it => { const ans = it.absent ? [] : it.ans, [score, mx] = it.absent ? [0, scoreOf(e, it.model, [])[1]] : scoreOf(e, it.model, ans, it.absent ? null : r.marks), s2 = it.stu || null;
           if (s2 && s2.id !== r.student_id) { await api.del('paper_results', r.id); }
-          await upsRes(e, [{ exam_id: e.id, student_id: s2 ? s2.id : r.student_id, skey: s2 ? s2.id : r.skey, student_name: s2 ? s2.full_name : r.student_name, class_id: s2 ? s2.class_id : r.class_id, model: it.model, answers: ans, marks: it.absent ? null : r.marks, score, max_score: mx, absent: it.absent, sheet_img: r.sheet_img || null, updated_at: new Date().toISOString() }]);
+          await upsRes(e, [{ exam_id: e.id, student_id: s2 ? s2.id : r.student_id, skey: s2 ? s2.id : r.skey, student_name: s2 ? s2.full_name : r.student_name, class_id: s2 ? s2.class_id : r.class_id, model: it.model, answers: ans, marks: it.absent ? null : r.marks, score, max_score: mx, absent: it.absent, sheet_img: r.sheet_img || null, updated_at: new Date().toISOString(), ...(r.prelim ? {} : { reviewed_at: new Date().toISOString() }) }]);
+          await revLog(e, [{ skey: s2 ? s2.id : r.skey, student_name: s2 ? s2.full_name : r.student_name, class_id: s2 ? s2.class_id : r.class_id, items: reviewItems(e, { ans: r.answers }) }], 'edited');
           if (+r.score !== score || +r.max_score !== mx) await logRows(e, [{ skey: r.skey, student_name: r.student_name, old_score: r.score, new_score: score, old_max: r.max_score, new_max: mx }], 'تعديل ورقة الطالب يدوياً');
           cdel('re:' + e.id); A.toast('حُفظ التعديل', 'ok'); tResults(box, e, root); },
         onDelete: async () => { await api.del('paper_results', r.id); cdel('re:' + e.id); A.toast('حُذفت النتيجة', 'ok'); tResults(box, e, root); } }); });

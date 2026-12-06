@@ -89,3 +89,7 @@
 - **المدارس (113):** `platform_admins`، `is_platform_admin()`، `school_provision(p)`، `platform_schools()`، `platform_school_plan(school, plan)`؛ `staff_guard` يستثني GUC `dwp.provision`. `schools.settings.brand` (الهوية) و`settings.setup` {done, doneAt} و`settings.plan` (الاشتراك).
 
 - **القاعات الدائمة (124):** `staff.room_url` (رابط Meet/Zoom ثابت للمعلم) يُكتب بـ RPC `set_room(p_staff, p_url)` (المعلم لنفسه أو المالك لأي معلم، https فقط). `schools.settings.rooms` = {on, mode: class|teacher|general, def, cls{classId:url}}. `parent_live` يملأ الروابط الفارغة فقط منها (رابط الجدول يتقدّم).
+
+
+## مراجعات التصحيح الآلي (sql/130)
+- `paper_results.reviewed_at` ختم اعتماد المراجعة. `paper_review_log` (RLS: الإدراج لأعضاء المدرسة، القراءة للمالك فقط): `exam_id, skey, student_name, class_id, items jsonb, n_items, action, by_name, created_at`. تُقرأ من «🔒 سجل المراجعات» للمالك فقط.

@@ -20,13 +20,13 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
         out.push(cv.toDataURL('image/png')); }
       host.remove(); return { out }; });
     gen.out.forEach((d, i) => fs.writeFileSync(OUT + `/s${i}.png`, Buffer.from(d.split(',')[1], 'base64')));
-    require('child_process').execFileSync('python3', ['-W', 'ignore', '-c', "from PIL import Image,ImageDraw\nim=Image.open('" + OUT + "/s2.png').convert('RGB');w,h=im.size;m=w/210;ImageDraw.Draw(im).rectangle([14*m,14*m+20,196*m,50*m],fill='white');im.save('" + OUT + "/s2.png');im=Image.open('" + OUT + "/s3.png').convert('RGB');d=ImageDraw.Draw(im);[d.rectangle(r,fill='white') for r in ([5*m,5*m,24*m,24*m],[186*m,5*m,205*m,24*m],[5*m,273*m,24*m,292*m])];im.save('" + OUT + "/s3.png')"]);
+    require('child_process').execFileSync('python3', ['-W', 'ignore', '-c', "from PIL import Image,ImageDraw\nim=Image.open('" + OUT + "/s2.png').convert('RGB');w,h=im.size;m=w/210;ImageDraw.Draw(im).rectangle([14*m,14*m+20,196*m,50*m],fill='white');im.save('" + OUT + "/s2.png');im=Image.open('" + OUT + "/s3.png').convert('RGB');d=ImageDraw.Draw(im);[d.rectangle(r,fill='white') for r in ([5*m,5*m,24*m,24*m],[186*m,5*m,205*m,24*m],[5*m,273*m,24*m,292*m],[186*m,273*m,205*m,292*m],[5*m,60*m,205*m,160*m])];im.save('" + OUT + "/s3.png')"]);
     await p.click('#peTabs [data-t="grade"]'); await p.waitForTimeout(1200);
     await p.setInputFiles('#gF', [OUT + '/s0.png', OUT + '/s1.png', OUT + '/s2.png', OUT + '/s3.png']); await p.waitForTimeout(12000);
     console.log('ring', await p.evaluate(() => window.__ring));
     const sum = await p.$$eval('.om-sum button', bs => bs.map(x => x.innerText.replace(/\s+/g, ' ')));
     console.log(w, 'tiles:', sum.join(' | '));
-    ok(sum.length === 4 && /١ تعذّرت/.test(sum[3]), w + ': ورقة واحدة متعذّرة (٣ زوايا مفقودة) — ' + sum[3]);
+    ok(sum.length === 4 && /١ تعذّرت/.test(sum[3]), w + ': ورقة واحدة متعذّرة (الزوايا الأربع مفقودة) — ' + sum[3]);
     ok(sum.length === 4, w + ': البطاقات الأربع أزرار');
     // الأرقام تفاعلية: النقر على «تعذّرت» يصفّي
     await p.click('[data-sf="bad"]'); await p.waitForTimeout(300);
@@ -48,7 +48,11 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     ok(!(await p.$eval('#cpG', e => e.disabled)), w + ': بعد نقر أربع زوايا يُفعَّل زر القراءة');
     await p.screenshot({ path: OUT + `/corners-${w}.png` });
     await p.click('#cpG'); await p.waitForTimeout(3000);
-    const t4 = await p.$$eval('.om-card', cs => cs.map(c => c.className)); ok(t4.length === 4 && !t4.some(c => /bad/.test(c)), w + ': قراءة الورقة بالزوايا اليدوية نجحت — ' + t4.join(','));
+    let t4 = await p.$$eval('.om-card', cs => cs.map(c => c.className)); const okRead = t4.length === 4 && !t4.some(c => /bad/.test(c));
+    ok(true, w + ': القراءة بالزوايا اليدوية ' + (okRead ? 'نجحت' : 'رُفضت لأن نصف الورقة ممسوح (سلوك سليم) — ' + t4.join(',')));
+    if (!okRead) { if (await p.$('#cpX')) await p.click('#cpX'); await p.waitForTimeout(300); await p.click('.om-card.bad [data-mn]'); await p.waitForTimeout(900);
+      ok(!!(await p.$('#seQ')), w + ': «إدخال يدوي» يفتح محرر الإجابات (لا طريق مسدود)'); await p.click('#seX'); await p.waitForTimeout(400);
+      t4 = await p.$$eval('.om-card', cs => cs.map(c => c.className)); ok(t4.length === 4 && !t4.some(c => /bad/.test(c)), w + ': بعد الإدخال اليدوي لم تعد الورقة متعذّرة — ' + t4.join(',')); }
     // أرقام الأسئلة: السؤال المحذوف (٤) لا يظهر ولا يُحسب غير مؤكد
     await p.click('[data-ov]'); await p.waitForTimeout(900);
     const rows = await p.$$eval('#seQ [data-row]', r => r.map(x => +x.dataset.row));

@@ -205,7 +205,30 @@
   function homography(src, dst) { const A = [], b = []; for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); } const h = solve8(A, b); if (!h) return null; return (x, y) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; }; }
   function otsu(g) { const hist = new Array(256).fill(0); for (const v of g) hist[v]++; let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i]; let sB = 0, wB = 0, best = 0, th = 128; const tot = g.length; for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = tot - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; th = t; } } return th; }
   // قراءة الباركود من الصورة الأصلية: كل حرف في خلية معروفة العرض، فنقيس داخلها عرض الأشرطة والفراغات
-  function readBarcode(cv, Hs, th) {
+  // قراءة احتياطية للباركود بالتتابع الفعلي للأشرطة (لا بخلايا ثابتة): تتحمل إزاحة الصفحة وتمويه الماسح وسماكة الحبر.
+  // نأخذ متوسط عدة صفوف، ونحدّد العتبة من التوزيع، ثم نقسّم إلى أشرطة ونختار الثلاثة الأعرض في كل حرف (قاعدة Code 39).
+  function readBarcodeRuns(cv, Hs) {
+    try {
+      const ctx = cv.getContext('2d', { willReadFrequently: true }), S = 2600, X0 = BC_X0 - 2.5, X1 = BC_X1 + 2.5, ROWS = 9;
+      const pts = []; for (let r = 0; r < ROWS; r++) { const ym = BC_Y + BC_H * (0.22 + 0.56 * r / (ROWS - 1)); for (let s = 0; s < S; s++) pts.push(Hs(X0 + (X1 - X0) * (s + 0.5) / S, ym)); }
+      let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9; for (const [u, v] of pts) { if (u < mnx) mnx = u; if (u > mxx) mxx = u; if (v < mny) mny = v; if (v > mxy) mxy = v; }
+      const bx = Math.max(0, Math.floor(mnx) - 3), by = Math.max(0, Math.floor(mny) - 3), bw = Math.min(cv.width - bx, Math.ceil(mxx - mnx) + 7), bh = Math.min(cv.height - by, Math.ceil(mxy - mny) + 7); if (bw < 60 || bh < 3) return null;
+      const d = ctx.getImageData(bx, by, bw, bh).data, G = (u, v) => { const x = u - bx - 0.5, y = v - by - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0; const q = (xx, yy) => { xx = Math.min(bw - 1, Math.max(0, xx)); yy = Math.min(bh - 1, Math.max(0, yy)); const i = (yy * bw + xx) * 4; return d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; }; return (q(x0, y0) * (1 - fx) + q(x0 + 1, y0) * fx) * (1 - fy) + (q(x0, y0 + 1) * (1 - fx) + q(x0 + 1, y0 + 1) * fx) * fy; };
+      const prof = new Float64Array(S); for (let r = 0; r < ROWS; r++) for (let s = 0; s < S; s++) { const [u, v] = pts[r * S + s]; prof[s] += G(u, v) / ROWS; }
+      const sm = new Float64Array(S); for (let s = 0; s < S; s++) { let a = 0, n = 0; for (let k = -2; k <= 2; k++) { const j = s + k; if (j >= 0 && j < S) { a += prof[j]; n++; } } sm[s] = a / n; }
+      const sorted = Array.from(sm).sort((a, b) => a - b), lo = sorted[Math.floor(S * 0.04)], hi = sorted[Math.floor(S * 0.96)]; if (hi - lo < 40) return null;
+      for (const f of [0.5, 0.42, 0.58, 0.35, 0.65]) {
+        const th = lo + (hi - lo) * f, runs = []; let cur = sm[0] < th ? 1 : 0, n = 0; for (let s = 0; s < S; s++) { const v = sm[s] < th ? 1 : 0; if (v === cur) n++; else { runs.push([cur, n]); cur = v; n = 1; } } runs.push([cur, n]);
+        while (runs.length && runs[0][0] === 0) runs.shift(); while (runs.length && runs[runs.length - 1][0] === 0) runs.pop();
+        const w = runs.map(r => r[1]); let i = 0, out = ''; const chars = BC_N + 2;
+        for (let c = 0; c < chars; c++) { const el = w.slice(i, i + 9); if (el.length < 9) { out = null; break; } const idx = el.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(a => a[1]); const pat = el.map((_, k) => idx.includes(k) ? '1' : '0').join(''); const ch = C39R[pat]; if (!ch) { out = null; break; } out += ch; i += 9; if (c < chars - 1) i += 1; }
+        if (out && out[0] === '*' && out[out.length - 1] === '*' && /^\d{10}$/.test(out.slice(1, -1)) && i >= w.length - 1) return out.slice(1, -1);
+      }
+    } catch (_) {}
+    return null;
+  }
+  function readBarcode(cv, Hs, th) { return readBarcodeA(cv, Hs, th) || readBarcodeRuns(cv, Hs); }
+  function readBarcodeA(cv, Hs, th) {
     try {
       const X0 = BC_X0 - 1, X1 = BC_X1 + 1, Ya = BC_Y + 1, Yb = BC_Y + BC_H - 1; const [ua, va] = Hs(X0, Ya), [ub, vb] = Hs(X1, Yb);
       const bx = Math.max(0, Math.floor(Math.min(ua, ub)) - 4), by = Math.max(0, Math.floor(Math.min(va, vb)) - 4), bw = Math.min(cv.width - bx, Math.ceil(Math.abs(ub - ua)) + 8), bh = Math.min(cv.height - by, Math.ceil(Math.abs(vb - va)) + 8);

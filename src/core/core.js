@@ -543,7 +543,8 @@
         <details class="perf full" ${e.perf_task && e.perf_task.text ? 'open' : ''}><summary>مهمة أدائية <span class="small muted">(اختياري — تظهر في صفحة نهاية الأسبوع)</span>${e.perf_task && e.perf_task.text ? ` <span class="pill st-submitted">${esc(perfName(e.perf_task.type) || 'مهمة')}</span>` : ''}</summary>
           <div class="grid g3" style="margin-top:8px"><div class="field"><label>نوع المهمة</label><select class="in" data-p="type" ${ro ? 'disabled' : ''}><option value="">— اختر —</option>${PERF.map(([k, l]) => `<option value="${k}" ${e.perf_task && e.perf_task.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:span 2"><label>نص المهمة</label><input class="in" data-p="text" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).text || '')}" placeholder="اختر النوع ليظهر مثال"></div>
-          <div class="field"><label>موعد التسليم</label><input class="in" data-p="due" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).due || '')}" placeholder="مثال: الخميس القادم"></div></div></details>
+          <div class="field"><label>موعد التسليم</label><input class="in" data-p="due" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).due || '')}" placeholder="مثال: الخميس القادم"></div>
+          <div class="field" style="grid-column:span 3"><label>آخر موعد لتسليم الطلاب (تاريخ — اختياري، وإلا نهاية أسبوع الخطة)</label><input class="in" type="date" data-p="due_date" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).due_date || '')}"></div></div></details>
         ${ro || !featGate('resources') ? '' : `<div class="full"><button type="button" class="btn ghost sm" data-attach>${I.plus} إرفاق مصدر من المصادر</button></div>`}
       </div>`;
     if (!ro) {

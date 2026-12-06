@@ -136,17 +136,18 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{header.top,nav,.bnav,.noprint,footer{display:none!important}body{background:#fff}.card{box-shadow:none;border:0}}
 </style>
-<script src="digits.js?v=1796574440"></script>
+<script src="digits.js?v=1796579982"></script>
 </head>
 <body>
 <header class="top"><div class="hin"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">بوابة ولي الأمر</div><div class="s" id="hs">مدارس دينا العالمية</div></div><div id="hb" class="row"></div></div></header>
 <main id="m"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></main>
 <nav class="bnav" id="bn" aria-label="الأقسام" hidden></nav>
 <footer>مدارس دينا العالمية · بياناتك ورسائلك خاصة ولا يطّلع عليها غير المختصين</footer>
-<script src="config.js?v=1796574440"></script>
-<script src="brand.js?v=1796574440"></script>
-<script src="live.js?v=1796574440"></script>
-<script src="pitems.js?v=1796574440"></script>
+<script src="config.js?v=1796579982"></script>
+<script src="brand.js?v=1796579982"></script>
+<script src="live.js?v=1796579982"></script>
+<script src="pitems.js?v=1796579982"></script>
+<script src="perfsub.js?v=1"></script>
 <script>
 (function () {
   'use strict';
@@ -197,7 +198,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
   let FI = null, FIcat = 'all'; let tok = LS.get('dina_fam_t'), H = null, kid = LS.get('dina_fam_kid'), D = null, view = LS.get('dina_fam_v') || 'home', week = null, chatWith = null, poll = null;
 
   /* ---------------- الدخول والتفعيل ---------------- */
-  function auth(mode, msg) {
+  function auth(mode, msg) { if (window.DinaPerf) DinaPerf.unmount();
     const code = (QS.get('a') || '').toUpperCase();
     mode = mode || (code ? 'act' : 'login');
     document.getElementById('hb').innerHTML = ''; document.getElementById('bn').hidden = true;
@@ -231,7 +232,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
         tok = r.token; LS.set('dina_fam_t', tok); LS.set('dina_fam_ph', ph); if (QS.get('a')) history.replaceState(null, '', location.pathname); start();
       }); };
   }
-  function logout(silent) { geoStop(); clearInterval(pkTimer); if (tok && !silent) rpc('fam_logout', { p_token: tok }).catch(() => { }); tok = null; H = null; D = null; LS.del('dina_fam_t'); clearInterval(poll); if (!silent) auth('login'); else auth('login', ERR.AUTH); }
+  function logout(silent) { if (window.DinaPerf) DinaPerf.unmount(); geoStop(); clearInterval(pkTimer); if (tok && !silent) rpc('fam_logout', { p_token: tok }).catch(() => { }); tok = null; H = null; D = null; LS.del('dina_fam_t'); clearInterval(poll); if (!silent) auth('login'); else auth('login', ERR.AUTH); }
 
   /* ---------------- الهيكل ---------------- */
   const SECTIONS = () => [['home', 'الرئيسية', 'home', 1], ['plan', 'خطة الأسبوع', 'plan', 1], ['tasks', 'الواجبات والنتائج', 'tasks', 1], ['att', 'الحضور والأعذار', 'att', H.cfg.att || H.cfg.excuse], ['pick', 'الاستئذان والنداء', 'pick', H.pickup],
@@ -270,7 +271,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
     const lk = document.getElementById('lnk'); if (lk) lk.onclick = linkDialog;
   }
   function go(v) { view = v; LS.set('dina_fam_v', v); clearInterval(poll); if (D) render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-  function render() { m.innerHTML = shell(''); bindShell(); pkBanner(); const V = document.getElementById('vw'); ({ home, plan, tasks, att, rep, prac, msg, pick, items, req: reqv })[view](V); }
+  function render() { m.innerHTML = shell(''); bindShell(); pkBanner(); const V = document.getElementById('vw'); ({ home, plan, tasks, att, rep, prac, msg, pick, items, req: reqv })[view](V); perfBtn(V); }
+  function perfBtn(V) { if (!window.DinaPerf || !tok || !kid) return; try { DinaPerf.mount({ base: window.APP_CONFIG.supabaseUrl, key: window.APP_CONFIG.supabaseKey, token: tok, code: 'F:' + kid }); DinaPerf.bindClicks(V); } catch (_) { } }
   function items(V) { const DI = window.DinaItems; V.innerHTML = `<div class="card" id="fiw">${DI.html(FI, { cat: FIcat })}</div>`; DI.bind(V, FI, { onCat: k => { FIcat = k; items(V); }, onSeen: id => rpc('pitem_seen', { p_item: id }).catch(() => { }) }); }
 
   /* ---------------- الرئيسية ---------------- */
@@ -308,7 +310,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
     const days = [...new Set((D.plan || []).map(e => e.day))].sort();
     V.innerHTML = `<div class="card"><div class="row sp"><h2 style="margin:0">خطة الأسبوع ${D.week ? esc(D.week.word) : ''}</h2>${(D.weeks || []).length > 1 ? `<label class="row small"><span>الأسبوع</span><select class="in" id="wk" style="width:auto;min-height:40px">${D.weeks.map(w => `<option value="${w.id}" ${D.week && D.week.id === w.id ? 'selected' : ''}>الأسبوع ${esc(w.word)}</option>`).join('')}</select></label>` : ''}</div>
       <p class="small muted">الخطط المعتمدة من المدرسة. للاطلاع العام على خطط الفصل يمكن استخدام رابط المدرسة العام أيضاً.</p>
-      ${days.length ? days.map(d => `<div class="day"><h3>${DAYS[d]}</h3>${D.plan.filter(e => e.day === d).map(e => `<div class="les"><b>${esc(e.subject || '')}</b>${e.topic ? `<div>${esc(e.topic)}</div>` : ''}${(e.homework || '').trim() ? `<div class="hw">الواجب: ${linkify(e.homework)}</div>` : ''}${e.perf && e.perf.text ? `<div class="pf">مهمة أدائية: ${esc(e.perf.text)}${e.perf.due ? ' · التسليم ' + esc(e.perf.due) : ''}</div>` : ''}</div>`).join('')}</div>`).join('') : '<div class="empty"><b>🗓️</b>لم تُعتمد خطة هذا الأسبوع بعد</div>'}
+      ${days.length ? days.map(d => `<div class="day"><h3>${DAYS[d]}</h3>${D.plan.filter(e => e.day === d).map(e => `<div class="les"><b>${esc(e.subject || '')}</b>${e.topic ? `<div>${esc(e.topic)}</div>` : ''}${(e.homework || '').trim() ? `<div class="hw">الواجب: ${linkify(e.homework)}</div>` : ''}${e.perf && e.perf.text ? `<div class="pf" data-pf="${esc(e.perf.id || '')}">مهمة أدائية: ${esc(e.perf.text)}${e.perf.due ? ' · التسليم ' + esc(e.perf.due) : ''}</div>` : ''}</div>`).join('')}</div>`).join('') : '<div class="empty"><b>🗓️</b>لم تُعتمد خطة هذا الأسبوع بعد</div>'}
       <div class="row noprint"><button class="btn ghost" onclick="print()">طباعة الخطة</button></div></div>`;
     const wk = document.getElementById('wk'); if (wk) wk.onchange = () => { week = wk.value; loadKid(); };
   }

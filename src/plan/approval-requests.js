@@ -95,6 +95,7 @@
       <div id="pfInfo" class="pf-info small">اختر نوع المهمة لترى شرحها وكيفية استخدامها.</div>
       <div class="field"><label for="pfT">نص المهمة</label><textarea class="in" id="pfT" rows="3" maxlength="600" placeholder="ماذا يُنفَّذ الطالب، وبأي معيار يُقيَّم"></textarea></div>
       <div class="field"><label for="pfD">موعد التسليم</label><input class="in" id="pfD" maxlength="200" placeholder="مثال: الخميس القادم"></div>
+      <div class="field"><label for="pfDD">آخر موعد لتسليم الطلاب (تاريخ — اختياري)</label><input class="in" id="pfDD" type="date"></div>
       <div class="acts"><button class="btn" id="pfGo">${isPriv() ? 'حفظ في الخطة' : 'إرسال للاعتماد'}</button></div>`);
     let type = '';
     m.el.querySelectorAll('.pf-card').forEach(c => c.onclick = () => {
@@ -107,7 +108,7 @@
       const text = m.el.querySelector('#pfT').value.trim();
       if (!type) throw new Error('اختر نوع المهمة أولاً');
       if (!text) throw new Error('اكتب نص المهمة');
-      const r = await api.requestPerf(e.id, { type, text, due: m.el.querySelector('#pfD').value.trim() });
+      const r = await api.requestPerf(e.id, { type, text, due: m.el.querySelector('#pfD').value.trim(), due_date: m.el.querySelector('#pfDD').value || '' });
       m.close(); await A.loadWeek();
       A.toast(r && isPriv() ? 'حُفظت المهمة في الخطة' : 'أُرسلت المهمة للاعتماد، وتظهر في الخطة بعلامة «بانتظار الاعتماد»', 'ok');
       if (root && root.isConnected) V._exec(root, opts);

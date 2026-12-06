@@ -1741,7 +1741,8 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
         <details class="perf full" ${e.perf_task && e.perf_task.text ? 'open' : ''}><summary>مهمة أدائية <span class="small muted">(اختياري — تظهر في صفحة نهاية الأسبوع)</span>${e.perf_task && e.perf_task.text ? ` <span class="pill st-submitted">${esc(perfName(e.perf_task.type) || 'مهمة')}</span>` : ''}</summary>
           <div class="grid g3" style="margin-top:8px"><div class="field"><label>نوع المهمة</label><select class="in" data-p="type" ${ro ? 'disabled' : ''}><option value="">— اختر —</option>${PERF.map(([k, l]) => `<option value="${k}" ${e.perf_task && e.perf_task.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:span 2"><label>نص المهمة</label><input class="in" data-p="text" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).text || '')}" placeholder="اختر النوع ليظهر مثال"></div>
-          <div class="field"><label>موعد التسليم</label><input class="in" data-p="due" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).due || '')}" placeholder="مثال: الخميس القادم"></div></div></details>
+          <div class="field"><label>موعد التسليم</label><input class="in" data-p="due" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).due || '')}" placeholder="مثال: الخميس القادم"></div>
+          <div class="field" style="grid-column:span 3"><label>آخر موعد لتسليم الطلاب (تاريخ — اختياري، وإلا نهاية أسبوع الخطة)</label><input class="in" type="date" data-p="due_date" ${ro ? 'readonly' : ''} value="${esc((e.perf_task || {}).due_date || '')}"></div></div></details>
         ${ro || !featGate('resources') ? '' : `<div class="full"><button type="button" class="btn ghost sm" data-attach>${I.plus} إرفاق مصدر من المصادر</button></div>`}
       </div>`;
     if (!ro) {
@@ -17177,6 +17178,82 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 })();
 }catch(e){console.error('[dina] src/plan/prep-from-timetable.js',e)}
 
+/* ==== src/plan/perf-submissions.js ==== */
+;try{
+/* منصة دينا — «تسليمات المهام الأدائية» لجهة المعلم والإدارة (V.perfsub) — sql/132، صفحة الطالب perfsub.js
+   المعلم: مهامه وتسليمات طلابه (نص/رابط/صورة مضغوطة) · المالك والمراجع: كل المهام + إعدادات الاستلام.
+   يظهر لغير المالك بمفتاح tfeat('perfsub'). التخزين: نصوص وروابط وصور ≤ ٢٠٠ كيلوبايت داخل القاعدة فقط، وتُحذف تلقائياً بعد مدة الاحتفاظ (الافتراضي ١٢٠ يوماً). */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, api, $, $$, esc, AR } = A;
+  A.I.perfsub = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>';
+  const on = () => !!(S.me && (S.me.is_owner || (A.tfeat && A.tfeat('perfsub'))));
+  if (A.NAV && !A.NAV.some(n => n[0] === 'perfsub')) { const i = A.NAV.findIndex(n => n[0] === 'prep'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['perfsub', 'تسليمات المهام الأدائية', () => on()]); }
+  const fmt = d => d ? (A.fmtDT ? A.fmtDT(d) : new Date(d).toLocaleString('ar-SA')) : '';
+  const dm = iso => { const x = new Date(iso + 'T00:00:00'); return isNaN(x) ? '' : AR(`${x.getDate()}/${x.getMonth() + 1}/${x.getFullYear()}`); };
+  const rpc = async (n, a) => { if (api.demo) return n === 'perf_sub_overview' ? [] : n === 'perf_sub_entry' ? [] : { ok: true }; const r = await api.rpc(n, a); if (r && r.error) throw new Error(r.error); return r; };
+  const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+  const stg = () => ((S.school || {}).settings) || {};
+
+  if (!document.getElementById('perfsubcss')) { const st = document.createElement('style'); st.id = 'perfsubcss'; st.textContent = `
+.ps-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.ps-chips button{font:inherit;font-weight:800;border:1.5px solid #C9D7EC;background:#fff;color:#005499;border-radius:999px;padding:8px 16px;cursor:pointer;min-height:44px}
+.ps-chips button[aria-pressed="true"]{background:#082B5A;color:#fff;border-color:#082B5A}
+.ps-chips button:focus-visible,.ps-card button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+.ps-card{border:1px solid #DCE7F3;border-radius:16px;background:#fff;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ps-card.ex{opacity:.75;border-style:dashed}
+.ps-card .tx{font-weight:700;line-height:1.7;margin:4px 0}
+.ps-n{background:#E6F4EC;color:#1F6B43;border-radius:999px;padding:2px 12px;font-weight:800}
+.ps-sub{border:1px solid #DCE7F3;border-radius:14px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.ps-sub pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:6px 0 0}
+.ps-sub img{max-width:100%;max-height:260px;border-radius:10px;border:1px solid #D5E1F0;margin-top:6px;cursor:zoom-in}
+.ps-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:#E4EBF5;color:#4D6A8F;margin-inline-start:6px}.ps-tag.w{background:#FFF4DC;color:#8A5A12}` ; document.head.appendChild(st); }
+
+  V.perfsub = async function (root) {
+    if (!on()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    const owner = !!(S.me && S.me.is_owner);
+    let list = [], flt = A.LS.get('ps_f') || 'all';
+    root.innerHTML = '<div class="card"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></div>';
+    try { list = await rpc('perf_sub_overview', { p_days: 70 }) || []; } catch (e) { root.innerHTML = `<div class="card">${A.emptyBox ? A.emptyBox('تعذّر تحميل المهام', esc(e.message)) : esc(e.message)}</div>`; return; }
+    const draw = () => {
+      const L = list.filter(t => flt === 'all' || (flt === 'act' ? !t.expired : t.expired));
+      const total = list.reduce((a, t) => a + (+t.n || 0), 0), st = stg();
+      root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">تسليمات المهام الأدائية</h2><p class="sub" style="margin:2px 0 0">مهام الأسابيع الأخيرة وما سلّمه الطلاب (${AR(total)} تسليم). الطلاب يسلّمون من رابط الفصل أو حساب الطالب بزر «المهام الأدائية».</p></div></div>
+        ${owner ? `<details class="sec-box" style="margin:10px 0"><summary><b>إعدادات الاستلام</b> <span class="small muted">(للمالك فقط)</span></summary>
+          <label class="chk"><input type="checkbox" id="psOn" ${st.perfSubmit === false ? '' : 'checked'}> السماح للطلاب بتسليم المهام الأدائية (زر «المهام الأدائية» في رابط الفصل وحساب الطالب)</label>
+          <label class="chk"><input type="checkbox" id="psImg" ${st.perfImages === false ? '' : 'checked'}> السماح بإرفاق صورة (تُصغَّر تلقائياً ≤ ٢٠٠ كيلوبايت)</label>
+          <div class="field" style="max-width:260px"><label for="psKeep">حذف التسليمات تلقائياً بعد (يوماً)</label><input class="in" id="psKeep" type="number" min="14" max="365" value="${esc(String(st.perfKeepDays || 120))}"></div>
+          <button class="btn sm" id="psSave">حفظ الإعدادات</button></details>` : ''}
+        <div class="ps-chips" role="group" aria-label="تصفية المهام">${[['all', 'الكل'], ['act', 'جارية'], ['exp', 'منتهية']].map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${flt === k}">${n}</button>`).join('')}</div>
+        ${L.length ? L.map(t => `<div class="ps-card ${t.expired ? 'ex' : ''}"><div style="min-width:0;flex:1 1 260px"><div class="small muted"><b>${esc(t.class)}</b> · ${esc(t.subject)} · الأسبوع ${esc(t.week)}${(owner || t.teacher) && t.teacher ? ' · ' + esc(t.teacher) : ''}</div><div class="tx">${esc(t.text)}</div><div class="small muted">آخر موعد: ${dm(t.deadline)} ${t.expired ? '<span class="ps-tag">منتهية — ما زال التسليم متاحاً</span>' : '<span class="ps-tag" style="background:#E6F4EC;color:#1F6B43">جارية</span>'}</div></div><div style="text-align:center"><span class="ps-n">${AR(t.n)}</span><div class="small muted" style="margin:2px 0 6px">تسليم</div><button class="btn sm ${+t.n ? '' : 'ghost'}" data-e="${t.id}">عرض التسليمات</button></div></div>`).join('') : (A.emptyBox ? A.emptyBox('لا توجد مهام في هذا التصفية', 'تظهر هنا المهام التي كتبها المعلمون في الخطة الأسبوعية.') : '<p class="muted">لا توجد مهام</p>')}</div>`;
+      $$('[data-f]', root).forEach(b => b.onclick = () => { flt = b.dataset.f; A.LS.set('ps_f', flt); draw(); });
+      $$('[data-e]', root).forEach(b => b.onclick = () => openEntry(list.find(t => t.id === b.dataset.e), () => rpc('perf_sub_overview', { p_days: 70 }).then(r => { list = r || []; draw(); })));
+      const sv = $('#psSave', root); if (sv) sv.onclick = e => A.run(e.currentTarget, async () => {
+        const keep = Math.min(365, Math.max(14, +$('#psKeep', root).value || 120));
+        const settings = { ...(S.school.settings || {}), perfSubmit: $('#psOn', root).checked, perfImages: $('#psImg', root).checked, perfKeepDays: keep };
+        const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; A.toast('حُفظت الإعدادات', 'ok');
+      });
+    };
+    draw();
+  };
+
+  async function openEntry(t, after) {
+    const m = A.modal(`<h3>${esc(t.subject)} — ${esc(t.class)}</h3><p class="small muted" style="margin:0 0 8px">${esc(t.text)}</p><div id="psB"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></div>`, { cls: 'wide' });
+    const box = m.el.querySelector('#psB');
+    const draw = async () => {
+      let L = []; try { L = await rpc('perf_sub_entry', { p_entry: t.id }) || []; } catch (e) { box.innerHTML = `<div class="pfer">${esc(e.message)}</div>`; return; }
+      box.innerHTML = L.length ? L.map(s => `<div class="ps-sub"><div><b>${esc(s.name)}</b>${s.listed ? '' : '<span class="ps-tag w">اسم مكتوب (خارج الكشف)</span>'}${s.late ? '<span class="ps-tag w">متأخر</span>' : ''}<span class="small muted" style="margin-inline-start:8px">${esc(fmt(s.at))}</span></div>
+        ${s.info ? `<div class="small muted">${esc(s.info)}</div>` : ''}
+        ${s.kind === 'link' ? (safeUrl(s.content) ? `<div style="margin-top:6px"><a href="${esc(safeUrl(s.content))}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(s.content)}</a></div>` : `<pre>${esc(s.content)}</pre>`) : s.kind === 'text' ? `<pre>${esc(s.content)}</pre>` : `<img src="${esc(s.img)}" alt="صورة تسليم ${esc(s.name)}" data-z>`}
+        <div style="margin-top:8px"><button class="btn bad sm" data-del="${s.id}">حذف</button></div></div>`).join('') : '<p class="muted">لا توجد تسليمات بعد.</p>';
+      $$('[data-z]', box).forEach(i => i.onclick = () => { const z = A.modal(`<img src="${esc(i.src)}" alt="" style="max-width:100%;border-radius:12px">`, { cls: 'wide' }); });
+      $$('[data-del]', box).forEach(b => b.onclick = async () => { if (!await A.confirmBox('حذف هذا التسليم نهائياً؟', 'حذف', true)) return; try { await rpc('perf_sub_delete', { p_id: b.dataset.del }); A.toast('حُذف', 'ok'); await draw(); after && after(); } catch (e) { A.toast(e.message, 'err'); } });
+    };
+    draw();
+  }
+})();
+}catch(e){console.error('[dina] src/plan/perf-submissions.js',e)}
+
 /* ==== src/plan/resources-store.js ==== */
 ;try{
 /* منصة دينا — «المصادر» مخزن المدرسة الواحد
@@ -19280,6 +19357,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       <div id="pfInfo" class="pf-info small">اختر نوع المهمة لترى شرحها وكيفية استخدامها.</div>
       <div class="field"><label for="pfT">نص المهمة</label><textarea class="in" id="pfT" rows="3" maxlength="600" placeholder="ماذا يُنفَّذ الطالب، وبأي معيار يُقيَّم"></textarea></div>
       <div class="field"><label for="pfD">موعد التسليم</label><input class="in" id="pfD" maxlength="200" placeholder="مثال: الخميس القادم"></div>
+      <div class="field"><label for="pfDD">آخر موعد لتسليم الطلاب (تاريخ — اختياري)</label><input class="in" id="pfDD" type="date"></div>
       <div class="acts"><button class="btn" id="pfGo">${isPriv() ? 'حفظ في الخطة' : 'إرسال للاعتماد'}</button></div>`);
     let type = '';
     m.el.querySelectorAll('.pf-card').forEach(c => c.onclick = () => {
@@ -19292,7 +19370,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const text = m.el.querySelector('#pfT').value.trim();
       if (!type) throw new Error('اختر نوع المهمة أولاً');
       if (!text) throw new Error('اكتب نص المهمة');
-      const r = await api.requestPerf(e.id, { type, text, due: m.el.querySelector('#pfD').value.trim() });
+      const r = await api.requestPerf(e.id, { type, text, due: m.el.querySelector('#pfD').value.trim(), due_date: m.el.querySelector('#pfDD').value || '' });
       m.close(); await A.loadWeek();
       A.toast(r && isPriv() ? 'حُفظت المهمة في الخطة' : 'أُرسلت المهمة للاعتماد، وتظهر في الخطة بعلامة «بانتظار الاعتماد»', 'ok');
       if (root && root.isConnected) V._exec(root, opts);
@@ -24596,6 +24674,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     ['home2', 'واجهة المعلم الجديدة', 'لوحة أعلى صفحة المعلم: الأسبوع الحالي وأيامه ونسبة الإنجاز وأيقونات تفاعلية للوصول السريع.', '🏠', 'com'],
     ['pcodes', 'حسابات أولياء الأمور والتصدير الشامل', 'تبويبات «أولياء الأمور» و«التصدير الشامل» في «حسابات الطلاب» لمن لديه صلاحية الحضور أو الإشراف: رمز لكل عائلة، وتصدير رموز المدرسة Excel وبطاقات.', '👨‍👩‍👧', 'adm'],
     ['pmsg', 'أولياء الأمور (رسائل وتقارير وتدريب)', 'صفحة «أولياء الأمور»: مراسلة خاصة مع أولياء الأمور، إرسال التقارير (تُعتمد من الإدارة إن فُعّل)، ونشر التدريبات من بنك الأسئلة لبوابة ولي الأمر.', '💬', 'com'],
+    ['perfsub', 'تسليمات المهام الأدائية', 'صفحة «تسليمات المهام الأدائية»: يرى المعلم مهامه وما سلّمه طلابه من نصوص وروابط وصور مضغوطة (المالك والمراجع يرون الكل). زر تسليم الطلاب يعمل من إعدادات الصفحة نفسها للمالك.', '⭐', 'tch'],
     ['preq', 'طلبات وتقييم أولياء الأمور', 'صفحة «طلبات وتقييم الأولياء»: ردّ وإسناد وإغلاق طلبات وشكاوى واستفسارات أولياء الأمور (للوكيل والموجه)، وتقييمهم المجمّع المجهول للمعلمين (يرى المعلم نفسه فقط)، وإحصاءات المراسلة لمدير البوابة.', '📨', 'com'],
     ['pcall', 'النداء والاستئذان', 'صفحة «النداء والاستئذان» لمن لديه صلاحية الحضور أو الوكيل أو الإرشاد أو أُسند له دور فيها: اعتماد طلبات الاستئذان، النداء، الخروج والتسليم، والسجل.', '📣', 'adm'],
     ['ttviews', 'عرض الجداول والإسنادات', 'صفحة «عرض الجداول والإسنادات» لمن لديه صلاحية الجدول الدراسي (كالمدير والوكيل): الحصص الجارية الآن، جدول الفصل والمعلم واليوم والأسبوع، تقرير إسنادات الفصول والكشاف العام، والطباعة الاحترافية وExcel. التعديل لمن يملك «تعديل الجدول» فقط.', '🗓️', 'adm'],
@@ -29120,7 +29199,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   // لكل قسم لونان (فاتح/داكن) يشترك فيهما الشريط الجانبي والصفحة الرئيسية
   const DEF_GROUPS = [
     { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
-    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
+    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'perfsub', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
     { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
     { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['s360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
     { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'xsch', 'pview'] },

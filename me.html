@@ -49,14 +49,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .code{font-family:'Myriad Pro',monospace;letter-spacing:3px;text-transform:uppercase;text-align:center;font-size:22px;direction:ltr}
 .empty{text-align:center;color:var(--muted);padding:16px}
 </style>
-<script src="digits.js?v=1796574440"></script>
+<script src="digits.js?v=1796579982"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div><div class="t" id="ht">حسابي</div><div class="s" id="hs">مدارس دينا العالمية — بوابة الطالب</div></div></header>
 <main id="m"><div class="card">جارٍ التحميل…</div></main>
 <footer>مدارس دينا العالمية · Dinaaedu · 920035881</footer>
-<script src="config.js?v=1796574440"></script>
-<script src="brand.js?v=1796574440"></script>
+<script src="config.js?v=1796579982"></script>
+<script src="perfsub.js?v=1"></script>
+<script src="brand.js?v=1796579982"></script>
 <script>
 (function () {
   const C = window.APP_CONFIG, m = document.getElementById('m');
@@ -71,7 +72,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   let code = (new URLSearchParams(location.search).get('c') || LS.get('dina_me') || '').toUpperCase(), tab = LS.get('dina_me_t') || 'week', week = null, D = null;
 
-  function login(msg) {
+  function login(msg) { if (window.DinaPerf) window.DinaPerf.unmount();
     m.innerHTML = `<div class="card"><h1>دخول الطالب</h1><p class="muted small">اكتب رمز الدخول الموجود في بطاقتك (يعطيك إياه معلمك أو يُرسل لولي أمرك).</p>
       <label for="cd">رمز الدخول</label><input id="cd" class="code" autocomplete="one-time-code" maxlength="11" placeholder="XXXX-XXXX" value="${esc(code)}" inputmode="text" autocapitalize="characters" spellcheck="false">
       <div style="margin-top:14px"><button class="btn" id="go" style="width:100%">دخول</button></div><p class="small" id="er" role="alert" style="color:var(--bad)">${esc(msg || '')}</p><p class="small muted" style="margin:8px 0 0">ولي الأمر؟ <a href="family.html">ادخل من بوابة ولي الأمر</a></p></div>`;
@@ -85,6 +86,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
     LS.set('dina_me', code); LS.set('dina_stu', JSON.stringify({ name: D.student.name, cls: D.student.class_id, no: D.student.no || '' }));
     if (!new URLSearchParams(location.search).get('c')) history.replaceState(null, '', location.pathname);
     paint();
+    if (window.DinaPerf) window.DinaPerf.mount({ base: C.supabaseUrl, key: C.supabaseKey, code });
   }
   function paint() {
     const s = D.student, todo = (D.quizzes || []).filter(z => !+z.done), first = (s.name || '').trim().split(/\s+/)[0];

@@ -8702,7 +8702,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const lab = (e, q, k) => k >= 0 ? ((QS(e)[q] || {}).lab || [])[k] || '?' : k === -2 ? '⚠' : '—';
   const keyOf = (e, r) => (e.models.find(m => m.name === (r && r.model)) || e.models[0] || { answers: [] }).answers;
   // السؤال الملغى: «full» = تُمنح درجته كاملة للجميع، «skip» = يُستبعد من الدرجة الكلية
-  const VD = (e, q) => (e.voids || {})[q] || '';
+  // اعتماد الأسئلة المُدخلة فقط: السؤال الموضوعي بلا إجابة (في أي نموذج) يُستبعد تلقائياً من النموذج والدرجة والتحليل (ak=entered، الافتراضي) أو يُحسب صفراً (ak=all)
+  const XC = new WeakMap(), xinv = e => XC.delete(e);
+  const akMode = e => { const a = specOf(e).ak; return a === 'all' || a === 'entered' ? a : (e.source ? 'all' : 'entered'); };
+  const entQ = (e, Q, q) => !!Q.teacher || (e.models && e.models.length ? e.models : [{ answers: [] }]).every(m => (m.answers || [])[q] >= 0);
+  const exSet = e => { let s = XC.get(e); if (s) return s; s = new Set(); if (akMode(e) === 'entered') QS(e).forEach((Q, q) => { if (!entQ(e, Q, q)) s.add(q); }); XC.set(e, s); return s; };
+  const VD = (e, q) => (e.voids || {})[q] || (exSet(e).has(q) ? 'skip' : '');
   const W = (e, q) => VD(e, q) === 'skip' ? 0 : +(e.weights[q] ?? 1);
   // درجة السؤال للطالب: المقالي = قيمة الدائرة التي ظللها المعلم، والموضوعي = الدرجة كاملة إن طابق المفتاح
   const markQ = (e, qs, key, ans, marks, q) => { const w = W(e, q), Q = qs[q] || {}; if (VD(e, q) === 'full') return w; if (marks && marks[q] != null && marks[q] !== '') return Math.min(w, Math.max(0, +marks[q] || 0)); const a = ans ? ans[q] : undefined; if (a === undefined || a < 0) return 0; if (Q.teacher) return Math.min(w, (Q.vals || [])[a] || 0); return a === key[q] ? w : 0; };
@@ -9031,43 +9036,156 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const tabs = [['key', 'نماذج الإجابة'], ['sheets', 'طباعة الأوراق'], ['grade', 'التصحيح والاستيراد'], ['results', 'النتائج'], ['items', 'تحليل البنود'], ['skills', 'تحليل المهارات'], ['report', 'التقرير والإرسال'], ['share', 'أولياء الأمور']].concat(A.tfeat('examvoid') ? [['log', 'سجل الدرجات']] : []);
     root.innerHTML = `<div class="pp-wrap"><div class="head" style="margin-top:6px"><div class="grow"><button class="btn ghost sm" id="peBack">→ كل الاختبارات</button><h2 style="margin:8px 0 0">${esc(e.title)}</h2><p class="sub" style="margin:2px 0 0">${esc(A.subjName(e.subject_id) || '')} · ${KINDS[e.kind] || ''} · ${AR(e.n_questions)} سؤالاً (${esc(specOf(e).parts.map(p => `${QT[p.type || 'mcq']} ${AR(p.count)}`).join('، '))})${isEn(e) ? ' · English' : ''} · ${esc(e.class_ids.map(clsName).join('، '))}${e.exam_date ? ' · ' + AR(e.exam_date) : ''}</p></div>${ed ? '<button class="btn ghost sm" id="peEd">تعديل البيانات والأقسام والمعلمين</button>' : ''}</div>
       <div class="tabs" id="peTabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="peB"><div class="spinner"></div></div></div>`;
-    $('#peBack', root).onclick = () => { st = { view: 'list' }; V.paper(root); };
-    const eb = $('#peEd', root); if (eb) eb.onclick = () => editExam(e, root);
+    $('#peBack', root).onclick = async () => { await flushKey(e); st = { view: 'list' }; V.paper(root); };
+    const eb = $('#peEd', root); if (eb) eb.onclick = async () => { await flushKey(e); editExam(e, root); };
     const box = $('#peB', root), body = () => { const t = st.tab, tok = (body.n = (body.n || 0) + 1); box.innerHTML = '<div class="spinner"></div>'; const fn = ({ key: tKey, sheets: tSheets, grade: tGrade, results: tResults, items: tItems, skills: tSkills, report: tReport, share: tShare, log: tLog })[t]; Promise.resolve(fn(box, e, root)).catch(err => { if (tok === body.n) box.innerHTML = A.emptyBox('تعذّر التحميل', esc(err.message)); }); };
-    $$('#peTabs button', root).forEach(b => b.onclick = () => { if (st.tab === b.dataset.t) return; st.tab = b.dataset.t; $$('#peTabs button', root).forEach(x => x.classList.toggle('on', x === b)); body(); });
+    $$('#peTabs button', root).forEach(b => b.onclick = async () => { if (st.tab === b.dataset.t) return; if (st.tab === 'key') await flushKey(e); st.tab = b.dataset.t; $$('#peTabs button', root).forEach(x => x.classList.toggle('on', x === b)); body(); });
     body();
     // تحميل مسبق في الخلفية لتكون التبويبات فورية
     roster(e).catch(() => {}); resOf(e).catch(() => {});
   }
-  const saveExam = async (e, patch) => { const r = await api.upd('paper_exams', e.id, patch); Object.assign(e, r || patch); };
+  const saveExam = async (e, patch) => { const r = await api.upd('paper_exams', e.id, patch); Object.assign(e, r || patch); xinv(e); };
 
   // ---------- نماذج الإجابة والدرجات والمهارات ----------
-  async function tKey(box, e) {
-    const ed = canEdit(e), qs = QS(e), parts = specOf(e).parts; let mi = 0;
+  // ===== اعتماد الأسئلة المُدخلة فقط + حالة تحرير المفتاح (حفظ/تراجع/إعادة) =====
+  const KSM = new WeakMap();
+  const stateOf = e => JSON.stringify({ models: e.models, weights: e.weights, skills: e.skills, voids: e.voids || {}, ak: specOf(e).ak || null });
+  const ksOf = e => { let k = KSM.get(e); if (!k) { k = { hist: [], fut: [], dirty: false, saving: false, again: false, manual: false, savedAt: null, t: null, base: stateOf(e), abase: specOf(e).ak || null, ui: null }; KSM.set(e, k); } return k; };
+  const applyState = (e, s) => { const o = JSON.parse(s); e.models = o.models; e.weights = o.weights; e.skills = o.skills; e.voids = o.voids; const sp = { ...specOf(e) }; if (o.ak) sp.ak = o.ak; else delete sp.ak; e.spec = sp; xinv(e); };
+  const autoOn = () => A.LS.get('pp_as') !== '0';
+  const f2n = x => Math.round(x * 100) / 100;
+  const rng = a => { const o = []; let i = 0; while (i < a.length) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; o.push(j > i ? a[i] + '–' + a[j] : '' + a[i]); i = j + 1; } return o; };
+  // الأسئلة: معتمدة (لها إجابة في كل النماذج أو مقالية) / غير مُدخلة (تُستبعد أو تُحسب صفراً حسب الإعداد) / ملغاة يدوياً
+  function approval(e) {
+    const qs = QS(e), en = akMode(e) === 'entered', by = []; let q0 = 0, nOk = 0, nEx = 0, nVo = 0, nWarn = 0, marks = 0;
+    specOf(e).parts.forEach((p, pi) => { const c = +p.count || 0, o = [], x = [], v = [], wn = []; let mk = 0;
+      for (let q = q0; q < q0 + c; q++) { const un = !entQ(e, qs[q] || {}, q);
+        if ((e.voids || {})[q]) { v.push(q - q0 + 1); mk += W(e, q); } else if (un && en) x.push(q - q0 + 1); else { o.push(q - q0 + 1); mk += W(e, q); if (un) wn.push(q - q0 + 1); } }
+      by.push({ pi, type: p.type || 'mcq', c, o, x, v, wn, mk: f2n(mk) }); nOk += o.length; nEx += x.length; nVo += v.length; nWarn += wn.length; marks += mk; q0 += c; });
+    return { by, nOk, nEx, nVo, nWarn, en, marks: f2n(marks), total: qs.length };
+  }
+  const apLine = (e, a, pre) => { const t = (arr, k) => a.by.filter(b => b[k].length).map(b => `<span class="nowrap">القسم ${AR(b.pi + 1)}: ${rng(b[k]).map(AR).join('، ')}</span>`).join(' · ');
+    return `<div class="pk-ap"><span class="pill st-approved">✓ معتمد: <b>${AR(a.nOk)}</b> سؤالاً · مجموع الدرجات <b>${AR(a.marks)}</b></span>
+      ${a.nEx ? `<span class="pill st-submitted">✗ غير معتمد (لم تُدخل إجابته): <b>${AR(a.nEx)}</b> سؤالاً — مستبعدة من النموذج والدرجة</span>` : ''}
+      ${a.nWarn ? `<span class="pill st-returned">⚠ لم تُدخل إجابتها وتُحسب صفراً: <b>${AR(a.nWarn)}</b></span>` : ''}
+      ${a.nVo ? `<span class="pill st-returned">⊘ ملغى يدوياً: <b>${AR(a.nVo)}</b></span>` : ''}</div>
+      ${a.nEx ? `<p class="small muted" style="margin:2px 0 0">غير المعتمد — ${t(e, 'x')}</p>` : ''}${a.nWarn ? `<p class="small muted" style="margin:2px 0 0">تُحسب صفراً — ${t(e, 'wn')}</p>` : ''}${a.nVo ? `<p class="small muted" style="margin:2px 0 0">الملغى — ${t(e, 'v')}</p>` : ''}`; };
+  async function keySave(e, o) {
+    const ks = ksOf(e); clearTimeout(ks.t); if (o && o.manual) ks.manual = true;
+    if (ks.saving) { ks.again = true; return; }
+    ks.saving = true; const manual = ks.manual; ks.manual = false; ks.ui && ks.ui('saving');
+    try { const snap = stateOf(e), patch = { models: e.models, weights: e.weights, skills: e.skills, voids: e.voids || {} };
+      if ((specOf(e).ak || null) !== (ks.abase || null)) patch.spec = specOf(e);
+      await api.upd('paper_exams', e.id, patch); ks.abase = specOf(e).ak || null; ks.base = snap; xinv(e);
+      const n = await rescore(e, 'تعديل المفتاح أو الدرجات أو إلغاء سؤال'); ks.dirty = stateOf(e) !== snap; ks.savedAt = new Date(); ks.ui && ks.ui('saved', { n, manual });
+    } catch (err) { ks.ui && ks.ui('err'); A.toast(err.message || 'تعذّر الحفظ', 'bad'); }
+    finally { ks.saving = false; if (ks.again) { ks.again = false; keySave(e); } }
+  }
+  // عند مغادرة تبويب المفتاح أو الصفحة: لا يضيع شيء
+  async function flushKey(e) {
+    const ks = KSM.get(e); if (!ks || !ks.dirty) return;
+    for (let i = 0; i < 50 && ks.saving; i++) await new Promise(r => setTimeout(r, 100));
+    if (!ks.dirty) return;
+    if (autoOn() || await A.confirmBox('لديك تعديلات غير محفوظة في نموذج الإجابة. هل تحفظها قبل المغادرة؟', 'حفظ')) { await keySave(e, { manual: false }); for (let i = 0; i < 50 && ks.saving; i++) await new Promise(r => setTimeout(r, 100)); }
+    else { applyState(e, ks.base); ks.dirty = false; ks.hist = []; ks.fut = []; }
+  }
+  const pkCss = () => { if (document.getElementById('pkcols-css')) return; const s = document.createElement('style'); s.id = 'pkcols-css'; s.textContent = `
+.pk-cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(252px,1fr);gap:6px 12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.pk-cols .pk-row{flex-wrap:wrap;min-width:0}.pk-cols .pk-s,.pk-cols .pk-v{flex:1 1 100%;width:auto}.pk-cols .pk-opts{flex-wrap:wrap}
+.pk-row.pk-x{opacity:.55;border-style:dashed;background:#f7f9fc}.pk-row.pk-x:focus-within,.pk-row.pk-x:hover{opacity:1}
+.pk-ap{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.pk-ap .pill{white-space:normal}.pk-bar{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;margin:6px 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:#f7f9fc}
+.pk-bar label{display:inline-flex;gap:6px;align-items:center}.pk-bar select.in{padding:3px 6px;width:auto;min-width:0}.nowrap{white-space:nowrap}
+.pk-sum{width:100%;border-collapse:collapse;margin:8px 0}.pk-sum th,.pk-sum td{border-bottom:1px solid #e3e9f2;padding:6px 8px;text-align:right}
+@media (max-width:480px){.pk-cols{grid-auto-columns:minmax(86%,1fr)}}`; document.head.appendChild(s); };
+  const kSumHTML = (e, a) => `<div class="pk-ap"><span class="pill st-approved">✓ المعتمد: <b>${AR(a.nOk)}</b> سؤالاً · الدرجة الكلية <b>${AR(a.marks)}</b></span>${a.nEx ? `<span class="pill st-submitted">✗ غير معتمد: <b>${AR(a.nEx)}</b></span>` : ''}${a.nVo ? `<span class="pill st-returned">⊘ ملغى: <b>${AR(a.nVo)}</b></span>` : ''}</div>
+    <table class="pk-sum"><thead><tr><th>القسم</th><th>المعتمد</th><th>درجاته</th><th>غير معتمد / محذوف</th></tr></thead><tbody>${a.by.map(b => `<tr><td>${AR(b.pi + 1)}: ${QT[b.type] || ''}</td><td><b>${AR(b.o.length)}</b> من ${AR(b.c)}</td><td>${AR(b.mk)}</td><td class="small">${b.x.length ? 'غير مُدخل: ' + rng(b.x).map(AR).join('، ') : ''}${b.x.length && b.v.length ? '<br>' : ''}${b.v.length ? 'ملغى: ' + rng(b.v).map(AR).join('، ') : ''}${!b.x.length && !b.v.length ? '—' : ''}</td></tr>`).join('')}</tbody></table>
+    <p class="small muted">${a.nEx ? 'الأسئلة غير المعتمدة حُذفت من نموذج التصحيح: لا تُحسب في الدرجة ولا في التحليل ولا في أوراق الطلاب المصححة. أدخل إجابتها لاحقاً فتُعتمد تلقائياً.' : a.nWarn ? 'تنبيه: هناك أسئلة لم تُدخل إجابتها وتُحسب صفراً (الإعداد: «تُحسب كلها»).' : 'كل أسئلة النموذج معتمدة.'}</p>`;
+
+  async function tKey(box, e, root) {
+    const ed = canEdit(e), qs = QS(e), parts = specOf(e).parts, ks = ksOf(e), nQ = qs.length; let mi = 0; pkCss();
+    while (e.weights.length < nQ) e.weights.push(1); while (e.skills.length < nQ) e.skills.push(null);
     const gk = (() => { const c = A.cls(e.class_ids[0]) || {}; return c.stage + '|' + c.grade_word; })();
     let lessons = []; try { lessons = await cget('le:' + e.subject_id + gk, () => api.list('curriculum', { school_id: S.school.id, subject_id: e.subject_id, grade_key: gk }, { order: 'sort' })); } catch (_) {}
+    const num = (k, d) => { const v = A.LS.get(k); return v == null || v === '' ? d : +v; };
+    const opt = { kc: num('pp_kc', 25), adv: A.LS.get('pp_ks') === '1', hid: A.LS.get('pp_kh') === '1' };
+    const cur = () => e.models[mi];
+    const snapPush = () => { ks.hist.push(stateOf(e)); if (ks.hist.length > 80) ks.hist.shift(); ks.fut = []; };
+    const touch = () => { xinv(e); ks.dirty = true; ks.ui && ks.ui('dirty'); if (autoOn()) { clearTimeout(ks.t); ks.t = setTimeout(() => keySave(e), 700); } };
+    const mut = fn => { snapPush(); fn(); touch(); };
+    const live = sel => { const el = $(sel, box); return el && document.body.contains(el) ? el : null; };
+    ks.ui = (k, d) => { const el = live('#kSt'); if (!el) return;
+      const tm = ks.savedAt ? new Date(ks.savedAt).toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) : '';
+      const T = { dirty: autoOn() ? ['● جارٍ الحفظ…', 'st-submitted'] : ['● تعديلات غير محفوظة — اضغط «حفظ واعتماد»', 'st-returned'], saving: ['⏳ جارٍ الحفظ…', 'st-submitted'], saved: ['✓ تم الحفظ ' + tm, 'st-approved'], err: ['⚠ تعذّر الحفظ — اضغط «حفظ واعتماد» للمحاولة', 'st-returned'], clean: ['✓ محفوظ', 'st-approved'] }[k];
+      el.className = 'pill ' + T[1]; el.textContent = T[0];
+      if (k === 'saved' && d) { const a = approval(e), rs = d.n ? ` · أُعيد احتساب درجات ${AR(d.n)} طالباً وسُجّل التغيير` : '';
+        if (d.manual) { const mm = A.modal(`<h3>✓ تم حفظ واعتماد نموذج الإجابة</h3>${kSumHTML(e, a)}${rs ? `<p class="small">${rs.slice(3)}</p>` : ''}<div class="acts"><button class="btn" data-close>حسناً</button></div>`, { cls: 'wide' }); mm.el.querySelector('[data-close]').onclick = mm.close; }
+        else A.toast(`حُفظ تلقائياً ✓ — معتمد ${AR(a.nOk)} سؤالاً (${AR(a.marks)} درجة)${a.nEx ? ` · غير معتمد ${AR(a.nEx)}` : ''}${a.nVo ? ` · ملغى ${AR(a.nVo)}` : ''}${rs}`, 'ok'); } };
+    const refresh = () => { const ap = live('#kAp'); if (!ap) return; const a = approval(e); ap.innerHTML = apLine(e, a);
+      $$('.pk-row[data-r]', box).forEach(r => r.classList.toggle('pk-x', !entQ(e, qs[+r.dataset.r] || {}, +r.dataset.r)));
+      const fl = cur().answers.filter((x, q) => x >= 0 && !(qs[q] || {}).teacher).length, fe = live('#kFill'); if (fe) fe.textContent = `${AR(fl)} من ${AR(qs.filter(Q => !Q.teacher).length)} مُدخلة في هذا النموذج`;
+      const u = live('#kUn'), r2 = live('#kRe'); if (u) u.disabled = !ks.hist.length; if (r2) r2.disabled = !ks.fut.length; };
+    const undo = () => { if (!ks.hist.length) return; ks.fut.push(stateOf(e)); applyState(e, ks.hist.pop()); touch(); draw(); A.toast('تم التراجع', 'ok'); };
+    const redo = () => { if (!ks.fut.length) return; ks.hist.push(stateOf(e)); applyState(e, ks.fut.pop()); touch(); draw(); A.toast('تمت الإعادة', 'ok'); };
     const draw = () => {
-      const m = e.models[mi], tot = e.weights.reduce((a, w, i) => a + W(e, i), 0), filled = m.answers.filter(x => x >= 0).length;
-      let q0 = 0;
-      box.innerHTML = `<div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><div class="chip-filter" id="kM" style="margin:0">${e.models.map((x, i) => `<button data-i="${i}" class="${i === mi ? 'on' : ''}">نموذج ${x.name}</button>`).join('')}</div>
-          <span class="pill st-approved">إجمالي الدرجات: ${AR(tot)}</span><span class="small muted">${AR(filled)} من ${AR(qs.filter(Q => !Q.teacher).length)} مُدخلة${qs.some(Q => Q.teacher) ? ` · ${AR(qs.filter(Q => Q.teacher).length)} مقالي يُصحَّح يدوياً` : ''}</span><div class="grow"></div>
-          ${ed ? `${mi > 0 ? `<button class="btn ghost sm" id="kCp">نسخ مفتاح نموذج A</button>` : ''}<button class="btn ghost sm" id="kPaste">لصق المفتاح</button>` : ''}</div>
-        ${parts.map((p, pi) => { const a = q0; q0 += +p.count || 0; return `<div class="sec-box pk-sec"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>القسم ${AR(pi + 1)}: ${QT[p.type || 'mcq']} <span class="small muted">— الأسئلة ${AR(a + 1)}–${AR(q0)}</span></b>${ed && p.type !== 'essay' ? `<span class="row" style="gap:4px"><label class="small">درجة كل سؤال <input class="in" type="number" step="0.25" min="0" data-pw="${pi}" style="width:76px"></label><button class="btn ghost sm" data-pwa="${pi}" data-a="${a}" data-b="${q0}">تطبيق</button></span>` : ''}</div>
-          <div class="pk-grid">${Array.from({ length: q0 - a }, (_, j) => { const q = a + j, Q = qs[q]; return `<div class="pk-row ${Q.teacher ? 'pk-essay' : ''}"><b class="pk-n">${qN(e, q)}</b>${Q.teacher ? `<div class="pk-opts"><span class="small">تصحيح يدوي · من ${AR(Q.max)}</span></div>` : `<div class="pk-opts ${Q.n > 6 ? 'many' : ''}">${Q.lab.map((L, k) => `<button class="pk-o ${m.answers[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" ${ed ? '' : 'disabled'} aria-pressed="${m.answers[q] === k}" aria-label="سؤال ${qNum(e, q)} ${L}">${L}</button>`).join('')}</div>`}
+      const m = cur(), a = approval(e); let q0 = 0; const dis = ed ? '' : 'disabled';
+      box.innerHTML = `<div class="row" style="gap:8px;margin:12px 0 4px;flex-wrap:wrap;align-items:center"><div class="chip-filter" id="kM" style="margin:0">${e.models.map((x, i) => `<button data-i="${i}" class="${i === mi ? 'on' : ''}">نموذج ${x.name}</button>`).join('')}</div>
+          <span class="pill" id="kSt" role="status" aria-live="polite"></span><span class="small muted" id="kFill"></span><div class="grow"></div>
+          ${ed ? `<button class="btn ghost sm" id="kUn" title="تراجع (Ctrl+Z)">↶ تراجع</button><button class="btn ghost sm" id="kRe" title="إعادة (Ctrl+Y)">↷ إعادة</button>${mi > 0 ? `<button class="btn ghost sm" id="kCp">نسخ مفتاح نموذج A</button>` : ''}<button class="btn ghost sm" id="kPaste">لصق المفتاح</button><label class="btn ghost sm" style="cursor:pointer">📄 استيراد من ورقة تظليل<input type="file" id="kImp" accept="application/pdf,image/*" hidden></label><label class="btn ghost sm" style="cursor:pointer">📷 تصوير<input type="file" id="kCam" accept="image/*" capture="environment" hidden></label><button class="btn ok sm" id="kSv">${I.check || '✓'} حفظ واعتماد</button>` : ''}</div>
+        <div id="kAp">${apLine(e, a)}</div>
+        <div class="pk-bar" role="group" aria-label="إعدادات نموذج الإجابة">
+          <label class="small">الأسئلة غير المُدخلة <select class="in" id="kAk" ${dis}><option value="entered" ${akMode(e) === 'entered' ? 'selected' : ''}>تُستبعد تلقائياً (الافتراضي)</option><option value="all" ${akMode(e) === 'all' ? 'selected' : ''}>تُحسب كلها (الفارغ صفر)</option></select></label>
+          <label class="small">أسئلة العمود <select class="in" id="kKc">${[10, 15, 20, 25, 30, 40, 50, 0].map(v => `<option value="${v}" ${opt.kc === v ? 'selected' : ''}>${v ? AR(v) : 'القسم كله'}</option>`).join('')}</select></label>
+          <label class="chk small"><input type="checkbox" id="kAdv" ${opt.adv ? 'checked' : ''}> المهارة والإلغاء</label>
+          <label class="chk small"><input type="checkbox" id="kHid" ${opt.hid ? 'checked' : ''}> إخفاء غير المُدخلة</label>
+          <label class="chk small"><input type="checkbox" id="kAs" ${autoOn() ? 'checked' : ''} ${dis}> حفظ تلقائي</label></div>
+        ${parts.map((p, pi) => { const a0 = q0; q0 += +p.count || 0; const vis = []; for (let q = a0; q < q0; q++) if (!(opt.hid && !entQ(e, qs[q], q))) vis.push(q); const R = opt.kc > 0 ? Math.min(opt.kc, vis.length) : vis.length;
+          return `<div class="sec-box pk-sec"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><b>القسم ${AR(pi + 1)}: ${QT[p.type || 'mcq']} <span class="small muted">— الأسئلة ${AR(a0 + 1)}–${AR(q0)}</span></b>${ed && p.type !== 'essay' ? `<span class="row" style="gap:4px"><label class="small">درجة كل سؤال <input class="in" type="number" step="0.25" min="0" data-pw="${pi}" style="width:76px"></label><button class="btn ghost sm" data-pwa="${pi}" data-a="${a0}" data-b="${q0}">تطبيق</button></span>` : ''}</div>
+          <div class="pk-cols" style="grid-template-rows:repeat(${Math.max(1, R)},auto)">${vis.map(q => { const Q = qs[q]; return `<div class="pk-row ${Q.teacher ? 'pk-essay' : ''} ${entQ(e, Q, q) ? '' : 'pk-x'}" data-r="${q}"><b class="pk-n">${qN(e, q)}</b>${Q.teacher ? `<div class="pk-opts"><span class="small">تصحيح يدوي · من ${AR(Q.max)}</span></div>` : `<div class="pk-opts ${Q.n > 6 ? 'many' : ''}">${Q.lab.map((L, k) => `<button class="pk-o ${m.answers[q] === k ? 'on' : ''}" data-q="${q}" data-k="${k}" ${dis} aria-pressed="${m.answers[q] === k}" aria-label="سؤال ${qNum(e, q)} ${L}">${L}</button>`).join('')}</div>`}
             <input class="in pk-w" type="number" step="0.25" min="0" data-w="${q}" value="${e.weights[q] ?? 1}" ${ed && !Q.teacher ? '' : 'disabled'} aria-label="درجة السؤال ${qNum(e, q)}">
-            ${A.tfeat('examvoid') ? `<select class="in pk-v" data-v="${q}" ${ed ? '' : 'disabled'} aria-label="حالة السؤال ${qNum(e, q)}" title="إلغاء السؤال"><option value="">معتمد</option><option value="full" ${VD(e, q) === 'full' ? 'selected' : ''}>ملغى — درجة كاملة للجميع</option><option value="skip" ${VD(e, q) === 'skip' ? 'selected' : ''}>ملغى — يُستبعد من المجموع</option></select>` : ''}
-            <select class="in pk-s" data-s="${q}" ${ed ? '' : 'disabled'} aria-label="مهارة السؤال ${qNum(e, q)}"><option value="">— المهارة / الدرس —</option>${lessons.map(l => `<option value="${l.id}" ${((e.skills[q] || {}).lesson_id === l.id) ? 'selected' : ''}>${esc(l.lesson)}</option>`).join('')}<option value="__t" ${(e.skills[q] && !e.skills[q].lesson_id && e.skills[q].name) ? 'selected' : ''}>${e.skills[q] && !e.skills[q].lesson_id && e.skills[q].name ? esc(e.skills[q].name) : 'مهارة بنص حر…'}</option></select></div>`; }).join('')}</div></div>`; }).join('')}
-        <p class="small muted">التعديلات تُحفظ تلقائياً. ${lessons.length ? '' : 'لربط الأسئلة بدروس المنهج أدخل الدروس من «الاختبارات ← المنهج والدروس»، أو اختر «مهارة بنص حر».'}</p>`;
+            ${opt.adv ? `${A.tfeat('examvoid') ? `<select class="in pk-v" data-v="${q}" ${dis} aria-label="حالة السؤال ${qNum(e, q)}" title="إلغاء السؤال"><option value="">معتمد</option><option value="full" ${VD(e, q) === 'full' ? 'selected' : ''}>ملغى — درجة كاملة للجميع</option><option value="skip" ${(e.voids || {})[q] === 'skip' ? 'selected' : ''}>ملغى — يُستبعد من المجموع</option></select>` : ''}
+            <select class="in pk-s" data-s="${q}" ${dis} aria-label="مهارة السؤال ${qNum(e, q)}"><option value="">— المهارة / الدرس —</option>${lessons.map(l => `<option value="${l.id}" ${((e.skills[q] || {}).lesson_id === l.id) ? 'selected' : ''}>${esc(l.lesson)}</option>`).join('')}<option value="__t" ${(e.skills[q] && !e.skills[q].lesson_id && e.skills[q].name) ? 'selected' : ''}>${e.skills[q] && !e.skills[q].lesson_id && e.skills[q].name ? esc(e.skills[q].name) : 'مهارة بنص حر…'}</option></select>` : ''}</div>`; }).join('') || '<span class="small muted">لا أسئلة للعرض</span>'}</div></div>`; }).join('')}
+        <p class="small muted">الأسئلة مرتبة في أعمدة من الأعلى للأسفل (غيّر عدد الأسئلة في العمود من الإعدادات أعلاه). الباهتة = لم تُدخل إجابتها بعد. ${lessons.length ? '' : 'لربط الأسئلة بدروس المنهج أدخل الدروس من «الاختبارات ← المنهج والدروس»، أو اختر «مهارة بنص حر».'}</p>`;
+      ks.ui(ks.saving ? 'saving' : ks.dirty ? 'dirty' : 'clean'); refresh();
       $$('#kM button', box).forEach(b => b.onclick = () => { mi = +b.dataset.i; draw(); });
-      let t; const save = () => { clearTimeout(t); t = setTimeout(async () => { try { await saveExam(e, { models: e.models, weights: e.weights, skills: e.skills, voids: e.voids || {} }); const n = await rescore(e, 'تعديل المفتاح أو الدرجات أو إلغاء سؤال'); if (n) A.toast(`أُعيد احتساب درجات ${AR(n)} طالباً وسُجّل التغيير`, 'ok'); } catch (err) { A.toast(err.message, 'bad'); } }, 600); };
-      $$('.pk-o', box).forEach(b => b.onclick = () => { const q = +b.dataset.q, k = +b.dataset.k; m.answers[q] = m.answers[q] === k ? -1 : k; $$(`.pk-o[data-q="${q}"]`, box).forEach(x => { x.classList.toggle('on', +x.dataset.k === m.answers[q]); x.setAttribute('aria-pressed', +x.dataset.k === m.answers[q]); }); save(); });
-      $$('[data-w]', box).forEach(i => i.onchange = () => { e.weights[+i.dataset.w] = Math.max(0, +i.value || 0); save(); setTimeout(draw); });
-      $$('[data-v]', box).forEach(i => i.onchange = () => { const q = +i.dataset.v; e.voids = { ...(e.voids || {}) }; if (i.value) e.voids[q] = i.value; else delete e.voids[q]; save(); setTimeout(draw); });
-      $$('[data-s]', box).forEach(s => s.onchange = () => { const q = +s.dataset.s; if (s.value === '__t') { const n = prompt('اسم المهارة', (e.skills[q] || {}).name || ''); e.skills[q] = n ? { name: n.trim() } : null; } else e.skills[q] = s.value ? { lesson_id: s.value, name: (lessons.find(l => l.id === s.value) || {}).lesson } : null; save(); draw(); });
-      $$('[data-pwa]', box).forEach(b => b.onclick = () => { const v = +$(`[data-pw="${b.dataset.pwa}"]`, box).value; if (!(v >= 0)) return; for (let q = +b.dataset.a; q < +b.dataset.b; q++) e.weights[q] = v; save(); draw(); });
-      const cp = $('#kCp', box); if (cp) cp.onclick = () => { m.answers = e.models[0].answers.slice(); save(); draw(); };
-      const ps = $('#kPaste', box); if (ps) ps.onclick = () => { const t2 = prompt(isEn(e) ? 'Paste the key: letters in order (e.g. A B C D T F …) or numbers' : 'الصق المفتاح بالترتيب: حروف (أ ب ج د ص خ …) أو أرقام البدائل (1 2 3 4)، يمكن الفصل بمسافات'); if (!t2) return; const tk = tokens(t2); m.answers = qs.map((Q, q) => Q.teacher ? -1 : parseAns(Q, tk[q])); save(); draw(); };
+      $$('.pk-o', box).forEach(b => b.onclick = () => { const q = +b.dataset.q, k = +b.dataset.k; mut(() => { cur().answers[q] = cur().answers[q] === k ? -1 : k; }); $$(`.pk-o[data-q="${q}"]`, box).forEach(x => { x.classList.toggle('on', +x.dataset.k === cur().answers[q]); x.setAttribute('aria-pressed', +x.dataset.k === cur().answers[q]); }); refresh(); });
+      $$('[data-w]', box).forEach(i => i.onchange = () => { mut(() => { e.weights[+i.dataset.w] = Math.max(0, +i.value || 0); }); refresh(); });
+      $$('[data-v]', box).forEach(i => i.onchange = () => { const q = +i.dataset.v; mut(() => { e.voids = { ...(e.voids || {}) }; if (i.value) e.voids[q] = i.value; else delete e.voids[q]; }); refresh(); });
+      $$('[data-s]', box).forEach(s => s.onchange = () => { const q = +s.dataset.s; mut(() => { if (s.value === '__t') { const n = prompt('اسم المهارة', (e.skills[q] || {}).name || ''); e.skills[q] = n ? { name: n.trim() } : null; } else e.skills[q] = s.value ? { lesson_id: s.value, name: (lessons.find(l => l.id === s.value) || {}).lesson } : null; }); draw(); });
+      $$('[data-pwa]', box).forEach(b => b.onclick = () => { const v = +$(`[data-pw="${b.dataset.pwa}"]`, box).value; if (!(v >= 0)) return; mut(() => { for (let q = +b.dataset.a; q < +b.dataset.b; q++) e.weights[q] = v; }); draw(); });
+      const cp = $('#kCp', box); if (cp) cp.onclick = () => { mut(() => { cur().answers = e.models[0].answers.slice(); }); draw(); };
+      const ps = $('#kPaste', box); if (ps) ps.onclick = () => { const t2 = prompt(isEn(e) ? 'Paste the key: letters in order (e.g. A B C D T F …) or numbers' : 'الصق المفتاح بالترتيب: حروف (أ ب ج د ص خ …) أو أرقام البدائل (1 2 3 4)، يمكن الفصل بمسافات'); if (!t2) return; const tk = tokens(t2); mut(() => { cur().answers = qs.map((Q, q) => Q.teacher ? -1 : parseAns(Q, tk[q])); }); draw(); };
+      const un = $('#kUn', box); if (un) un.onclick = undo; const re = $('#kRe', box); if (re) re.onclick = redo;
+      const sv = $('#kSv', box); if (sv) sv.onclick = ev => A.run(ev.currentTarget, async () => { await keySave(e, { manual: true }); });
+      const ak = $('#kAk', box); if (ak) ak.onchange = () => { mut(() => { e.spec = { ...specOf(e), ak: ak.value }; }); draw(); };
+      $('#kKc', box).onchange = ev => { A.LS.set('pp_kc', String(ev.target.value)); opt.kc = +ev.target.value; draw(); };
+      $('#kAdv', box).onchange = ev => { A.LS.set('pp_ks', ev.target.checked ? '1' : '0'); opt.adv = ev.target.checked; draw(); };
+      $('#kHid', box).onchange = ev => { A.LS.set('pp_kh', ev.target.checked ? '1' : '0'); opt.hid = ev.target.checked; draw(); };
+      $('#kAs', box).onchange = ev => { A.LS.set('pp_as', ev.target.checked ? '1' : '0'); if (ev.target.checked && ks.dirty) touch(); ks.ui(ks.dirty ? 'dirty' : 'clean'); A.toast(ev.target.checked ? 'الحفظ التلقائي مفعّل' : 'الحفظ التلقائي متوقف — احفظ بزر «حفظ واعتماد»', 'ok'); };
+      const onImp = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) importSheet(f); };
+      const im = $('#kImp', box), ca = $('#kCam', box); if (im) im.onchange = onImp; if (ca) ca.onchange = onImp;
     };
+    if (window.__pkKd) document.removeEventListener('keydown', window.__pkKd);
+    window.__pkKd = ev => { if (!live('#kAp') || !ed || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) || document.querySelector('.ovl')) return; const k = ev.key.toLowerCase();
+      if ((ev.ctrlKey || ev.metaKey) && k === 'z' && !ev.shiftKey) { ev.preventDefault(); undo(); } else if ((ev.ctrlKey || ev.metaKey) && (k === 'y' || (k === 'z' && ev.shiftKey))) { ev.preventDefault(); redo(); } };
+    document.addEventListener('keydown', window.__pkKd);
+    // استيراد المفتاح من ورقة تظليل ممسوحة (يظلّل المعلم الإجابات الصحيحة في ورقة التظليل ثم تُمسح)
+    async function importSheet(file) {
+      let pages; try { pages = await DinaOMR.fileToCanvases(file); } catch (err) { return A.toast('تعذّر فتح الملف: ' + err.message, 'bad'); }
+      if (!pages.length) return A.toast('لم أجد صفحات في الملف', 'bad');
+      const r = DinaOMR.readCanvas(pages[0].cv); if (!r.ok) return A.toast(r.error || 'تعذّرت قراءة الورقة — تأكد من ظهور المربعات السوداء الأربعة في الزوايا', 'bad');
+      const rd = r.read(specOf(e)), ans = rd.ans.map((x, q) => (qs[q] || {}).teacher ? -1 : x), got = ans.filter(x => x >= 0).length, multi = ans.filter(x => x === -2).length, uns = rd.unsure.filter((u, q) => u && !(qs[q] || {}).teacher).length;
+      const img = DinaOMR.rectify(pages[0].cv, r, 560).toDataURL('image/jpeg', 0.6), ti0 = Math.min(mi, e.models.length - 1);
+      const d = A.modal(`<h3>استيراد نموذج الإجابة من ورقة تظليل</h3><div class="grid g2" style="align-items:start"><img src="${img}" alt="الورقة الممسوحة" style="max-width:100%;border:1px solid var(--border);border-radius:10px">
+        <div><div class="pk-ap"><span class="pill st-approved">قُرئت <b>${AR(got)}</b> إجابة من <b>${AR(qs.filter(Q => !Q.teacher).length)}</b> سؤالاً</span>${multi ? `<span class="pill st-returned">تظليل متعدد: <b>${AR(multi)}</b> (تُتجاهل)</span>` : ''}${uns ? `<span class="pill st-submitted">غير مؤكدة: <b>${AR(uns)}</b></span>` : ''}${pages.length > 1 ? `<span class="pill st-submitted">أُخذت الصفحة الأولى من ${AR(pages.length)}</span>` : ''}</div>
+        <label class="small" style="display:block;margin:8px 0">يُحفظ في <select class="in" id="kiM" style="width:auto">${e.models.map((x, i) => `<option value="${i}" ${i === ti0 ? 'selected' : ''}>نموذج ${x.name}</option>`).join('')}</select></label>
+        <label class="small" style="display:block;margin:8px 0">طريقة الاعتماد <select class="in" id="kiT" style="width:auto"><option value="merge">دمج: يستبدل المظلَّل فقط ويُبقي الباقي</option><option value="replace">استبدال كامل لمفتاح النموذج</option></select></label>
+        <p class="small muted">الإجابات المقروءة: <span dir="auto">${esc(ansText(e, ans))}</span></p><p class="small muted">يمكنك التراجع عن الاستيراد بزر «تراجع»، وتعديل أي إجابة بعده.</p>
+        <div class="acts"><button class="btn ok" id="kiGo" ${got ? '' : 'disabled'}>اعتماد كنموذج إجابة</button><button class="btn ghost" data-close>إلغاء</button></div></div></div>`, { cls: 'wide' });
+      d.el.querySelector('[data-close]').onclick = d.close;
+      d.el.querySelector('#kiGo').onclick = () => { const ti = +d.el.querySelector('#kiM').value, mode = d.el.querySelector('#kiT').value;
+        mut(() => { const mm = e.models[ti], out = Array.from({ length: nQ }, (_, q) => mode === 'replace' ? -1 : (mm.answers[q] ?? -1)); ans.forEach((x, q) => { if (x >= 0) out[q] = x; }); mm.answers = out; });
+        mi = ti; d.close(); draw(); A.toast(`اعتُمدت ${AR(got)} إجابة في نموذج ${e.models[ti].name}`, 'ok'); };
+    }
     draw();
   }
 
@@ -9141,7 +9259,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   async function tGrade(box, e, root) {
     const [R, res0] = await Promise.all([roster(e), resOf(e)]), qs = QS(e); let res = res0;
     const bySk = Object.fromEntries(res.map(r => [r.skey, r]));
-    box.innerHTML = `<div class="grid g2" style="align-items:start;margin-top:12px"><div class="sec-box"><b>تصحيح آلي من الأوراق الممسوحة</b><p class="small muted" style="margin:4px 0 8px">ارفع ملف PDF من الماسح أو صوراً (أو مجلداً كاملاً). يُتعرَّف على الطالب ونموذجه تلقائياً، ثم تراجع قبل الحفظ.</p>
+    box.innerHTML = `<div id="gNt" style="margin-top:12px"></div><div class="grid g2" style="align-items:start;margin-top:12px"><div class="sec-box"><b>تصحيح آلي من الأوراق الممسوحة</b><p class="small muted" style="margin:4px 0 8px">ارفع ملف PDF من الماسح أو صوراً (أو مجلداً كاملاً). يُتعرَّف على الطالب ونموذجه تلقائياً، ثم تراجع قبل الحفظ.</p>
         <label class="drop" id="gDrop" tabindex="0"><input type="file" id="gF" accept="application/pdf,image/*" multiple hidden><span>اسحب الملفات هنا أو <u>اختر ملفات</u></span><small>PDF أو صور (JPG/PNG)</small></label>
         <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm">اختيار مجلد<input type="file" id="gD" webkitdirectory multiple hidden></label><button class="btn sky sm" id="gCam">📷 المسح بكاميرا الجوال</button></div><p class="small muted" style="margin:6px 0 0">القراءة تتحمل الميل والدوران والظلال وصور الجوال، وتُعرض كل ورقة مصححة للمراجعة قبل الحفظ.</p><div id="gOut" style="margin-top:10px"></div></div>
       <div class="sec-box"><b>استيراد نتائج جاهزة (Excel)</b><p class="small muted" style="margin:4px 0 8px">لاختبار صُحّح خارج المنصة أو نتائج من نظام آخر: عمود للاسم، وعمود للفصل (اختياري)، ثم عمود لكل سؤال — إما إجابة الطالب بالحرف (أ ب ج د / A B C D / ص خ / T F) أو درجته في السؤال. سطر باسم «المفتاح» أو KEY يُعتمد مفتاحاً للنموذج A.</p>
@@ -9172,7 +9290,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       if (it.stu && bySk[it.stu.id]) f.push('old'); if (!it.absent && it.ans.some(x => x === -2)) f.push('multi'); if (!it.absent && (it.unsure || []).length) f.push('unsure'); if (it.absent) f.push('abs'); return f; };
     const FL = { err: ['تعذّرت القراءة', 'bad'], nostu: ['حدّد الطالب', 'bad'], conf: ['تعارض في هوية الطالب', 'bad'], dup: ['ورقة مكررة للطالب', 'bad'], old: ['سبق تصحيحها (ستُستبدل)', 'warn'], multi: ['تظليل متعدد', 'warn'], unsure: ['أسئلة غير مؤكدة', 'warn'], abs: ['غائب', 'warn'] };
     const needs = it => flags(it).some(f => ['err', 'nostu', 'conf', 'dup', 'multi', 'unsure'].includes(f));
-    let pf = 'all';
+    let pf = 'all', openAtRef = null; const notes = notesPanel($('#gNt', box), e, R, { getRes: () => res, getPending: () => pending, openPending: i => openAtRef && openAtRef(i), reload: async () => { res = await resOf(e); notes.draw(); if (pending.length) drawPending(); } });
     const drawPending = () => {
       const ok = pending.filter(p => p.ans), bad = pending.length - ok.length, rv = ok.filter(needs).length;
       const list = pending.map((p, i) => [p, i]).filter(([p]) => pf === 'all' || (pf === 'rev' ? (!p.ans || needs(p)) : pf === 'ok' ? p.ans && !needs(p) : !p.ans));
@@ -9202,7 +9320,9 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (!rows.length) throw new Error('حدّد الطالب لكل ورقة'); await upsRes(e, rows); A.toast(`حُفظت ${AR(rows.length)} نتيجة`, 'ok'); st.tab = 'results'; examView(root);
       });
       const sv = $('#gSave', out); if (sv) sv.onclick = save(false); const so = $('#gSaveOk', out); if (so) so.onclick = save(true);
+      openAtRef = openAt; if (notes) notes.draw();
     };
+    notes.draw();
     const cam = $('#gCam', box); if (cam) cam.onclick = () => camScan(e, ingest, it => { if (seen.has(it.sig)) return false; seen.add(it.sig); pending.push(it); return true; }, () => drawPending());
     $('#gF', box).onchange = ev => handle([...ev.target.files]); $('#gD', box).onchange = ev => handle([...ev.target.files]);
     const dz = $('#gDrop', box); dz.onclick = () => $('#gF', box).click(); dz.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); $('#gF', box).click(); } };
@@ -9226,6 +9346,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const sample = data.flatMap(r => qCols.map(i => String(r[i]).trim())).filter(Boolean), numeric = sample.length && sample.filter(v => /^[\d٠-٩.,]+$/.test(v)).length / sample.length > 0.8 && !qs.every(Q => Q.type === 'mcq' && false);
       const looksLetters = sample.some(v => /^[أ-يA-Za-z]+ـ?$/.test(v));
       const marksMode = numeric && !looksLetters;
+      if (marksMode && akMode(e) === 'entered') await saveExam(e, { spec: { ...specOf(e), ak: 'all' } });
       const findCls = n => { n = A.normKey(String(n || '')); return n ? (e.class_ids.find(c => A.normKey(clsName(c)) === n || A.normKey(clsName(c)).includes(n)) || null) : null; };
       const out2 = data.filter(r => String(r[ni]).trim()).map(r => { const name = String(r[ni]).trim().replace(/\s+/g, ' '), cid = ci >= 0 ? findCls(r[ci]) : null; const s = R.find(x => A.normKey(x.full_name) === A.normKey(name) && (!cid || x.class_id === cid));
         const ans = marksMode ? qs.map(() => -1) : qs.map((Q, q) => parseAns(Q, r[qCols[q]])), marks = marksMode ? qs.map((_, q) => { const v = String(r[qCols[q]]).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',', '.'); return v === '' ? 0 : +v || 0; }) : null;
@@ -9286,6 +9407,84 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     if (o.nav) { const go = k => async () => { if (k === undefined) return; await commit(); m.close(); o.nav.go(k); }; el.querySelector('#seP').onclick = go(o.nav.prev); el.querySelector('#seN').onclick = go(o.nav.next); }
     const dl = el.querySelector('#seD'); if (dl) dl.onclick = ev => A.run(ev.currentTarget, async () => { if (!(await A.confirmBox('حذف نتيجة هذا الطالب في الاختبار؟', 'حذف', true))) return; await o.onDelete(); m.close(); });
     paint();
+  }
+  // ---------- ملاحظات التصحيح: النقص والأوراق غير المظللة والتظليل المتعدد والإجابات الفارغة (تفاعلية وقابلة للطباعة) ----------
+  const NK = { missing: ['لم تُصحَّح ورقته', 'bad'], blank: ['ورقة غير مظللة تماماً', 'bad'], multi: ['تظليل متعدد', 'warn'], empty: ['إجابات فارغة', 'warn'], unsure: ['قراءة غير مؤكدة', 'warn'], nostu: ['ورقة بلا طالب محدد', 'bad'], dup: ['ورقة مكررة لنفس الطالب', 'bad'] };
+  function notesCss() { if (document.getElementById('gn-css')) return; const s = document.createElement('style'); s.id = 'gn-css'; s.textContent = `.gn-cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:8px 0}.gn-c{text-align:right;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1.5px solid var(--border);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:inherit}.gn-c:hover{border-color:#3AB1DB}.gn-c:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.gn-c.on{border-color:#005499;box-shadow:0 0 0 2px #3AB1DB55}.gn-set{background:#f7f9fc;border:1px dashed var(--border);border-radius:10px;padding:8px 10px;margin:6px 0}.gn-done{opacity:.55}.gn-a{white-space:nowrap}.gn-a .btn{margin-inline-end:4px}@media(max-width:600px){.gn-a{white-space:normal}}`; document.head.appendChild(s); }
+  function notesPanel(host, e, R, cx) {
+    notesCss();
+    const qs = QS(e), nt = qs.map((_, q) => q).filter(q => !qs[q].teacher && !(e.voids || {})[q]), aqA = nt.filter(q => !exSet(e).has(q)), aq = aqA.length ? aqA : nt;
+    const defS = { k: { missing: 1, blank: 1, multi: 1, empty: 1, unsure: 1, nostu: 1, dup: 1 }, minEmpty: 1, showDone: 0 };
+    let S2 = defS; try { const o = JSON.parse(A.LS.get('pp_ns') || '{}'); S2 = { ...defS, ...o, k: { ...defS.k, ...(o.k || {}) } }; } catch (_) {}
+    const dkey = 'pp_nd_' + e.id; let done = new Set(); try { done = new Set(JSON.parse(A.LS.get(dkey) || '[]')); } catch (_) {}
+    const saveS = () => A.LS.set('pp_ns', JSON.stringify(S2)), saveD = () => A.LS.set(dkey, JSON.stringify([...done]));
+    let flt = 'all', cf = '', lim = 30, showSet = false;
+    const stuName = s => s ? s.full_name : '—', numOf = s => { const i = R.findIndex(x => x.id === s.id); return i + 1; };
+    const compute = () => {
+      const res = cx.getRes(), pend = cx.getPending(), by = new Map(); const sv = new Map(res.map(r => [r.student_id || r.skey, r]));
+      const recs = R.map(s => { const pi = pend.map((p, i) => [p, i]).filter(([p]) => p.ans && p.stu && p.stu.id === s.id).pop(), r = sv.get(s.id);
+        if (pi) return { s, src: 'new', ans: pi[0].ans, absent: !!pi[0].absent, marks: null, pi: pi[1], unsure: pi[0].unsure || [] };
+        if (r) return { s, src: 'saved', ans: r.answers || [], absent: !!r.absent, marks: r.marks || null, r, unsure: [] };
+        return { s, src: null }; });
+      const notes = [];
+      recs.forEach(x => { const s = x.s, base = { s, src: x.src, pi: x.pi, r: x.r };
+        if (!x.src) return notes.push({ ...base, kind: 'missing', det: '' });
+        if (x.absent || x.marks) return;
+        const filled = aq.filter(q => x.ans[q] >= 0 || x.ans[q] === -2);
+        if (aq.length && !filled.length) return notes.push({ ...base, kind: 'blank', det: 'لم يُظلَّل أي سؤال' });
+        const mu = aq.filter(q => x.ans[q] === -2); if (mu.length) notes.push({ ...base, kind: 'multi', qs: mu, det: 'الأسئلة: ' + mu.map(q => qN(e, q)).join('، ') });
+        const em = aq.filter(q => !(x.ans[q] >= 0) && x.ans[q] !== -2); if (em.length && em.length >= S2.minEmpty) notes.push({ ...base, kind: 'empty', qs: em, det: `${AR(em.length)} من ${AR(aq.length)}: ` + em.map(q => qN(e, q)).join('، ') });
+        const us = (x.unsure || []).filter(q => aq.includes(q)); if (us.length) notes.push({ ...base, kind: 'unsure', qs: us, det: 'الأسئلة: ' + us.map(q => qN(e, q)).join('، ') }); });
+      pend.forEach((p, i) => { if (!p.ans) return; if (!p.stu) notes.push({ s: null, src: 'new', pi: i, kind: 'nostu', det: p.label || '' }); else if (pend.filter(y => y.ans && y.stu && y.stu.id === p.stu.id).length > 1 && pend.findIndex(y => y.ans && y.stu && y.stu.id === p.stu.id) !== i) notes.push({ s: p.stu, src: 'new', pi: i, kind: 'dup', det: p.label || '' }); });
+      notes.forEach(n => { n.key = n.kind + '|' + (n.s ? n.s.id : 'p' + n.pi); });
+      const cls = [...new Set(R.map(s => s.class_id))].map(c => { const L = R.filter(s => s.class_id === c), rc = recs.filter(x => x.s.class_id === c); const got = rc.filter(x => x.src && !x.absent).length, ab = rc.filter(x => x.absent).length;
+        return { c, n: L.length, got, ab, miss: L.length - got - ab, missL: rc.filter(x => !x.src).map(x => x.s) }; });
+      return { recs, notes, cls, any: recs.some(x => x.src) || pend.length > 0 };
+    };
+    const mkRow = (s, it, extra) => { const [score, mx] = it.absent ? [0, scoreOf(e, it.model, [])[1]] : scoreOf(e, it.model, it.ans); return { exam_id: e.id, student_id: s.id, skey: s.id, student_name: s.full_name, class_id: s.class_id, model: it.model, answers: it.absent ? [] : it.ans, marks: null, score, max_score: mx, absent: !!it.absent, updated_at: new Date().toISOString(), ...(extra || {}) }; };
+    const setAbsent = async list => { // list: [{s, src, pi, r}]
+      const rows = []; list.forEach(n => { if (n.src === 'new' && cx.getPending()[n.pi]) { cx.getPending()[n.pi].absent = true; } else if (n.s) rows.push(mkRow(n.s, { model: (n.r && n.r.model) || e.models[0].name, ans: [], absent: true }, n.r && n.r.sheet_img ? { sheet_img: n.r.sheet_img } : null)); });
+      if (rows.length) await upsRes(e, rows); await cx.reload(); };
+    const edit = n => { const s = n.s, qq = qs.map(() => -1);
+      if (n.src === 'new') return cx.openPending(n.pi);
+      const r = n.r; sheetEditor(e, { model: r ? r.model : e.models[0].name, ans: r && r.answers && r.answers.length ? r.answers : qq, absent: r ? r.absent : false, img: r ? r.sheet_img : null, stu: s }, R,
+        { title: s ? s.full_name : '', saveLabel: 'حفظ الورقة', autoNext: false, onSave: async it => { const row = mkRow(s, it, r && r.sheet_img ? { sheet_img: r.sheet_img } : null); await upsRes(e, [row]);
+            if (r && (+r.score !== row.score || +r.max_score !== row.max_score)) await logRows(e, [{ skey: r.skey, student_name: r.student_name, old_score: r.score, new_score: row.score, old_max: r.max_score, new_max: row.max_score }], 'تعديل ورقة من ملاحظات التصحيح'); await cx.reload(); A.toast('حُفظت الورقة', 'ok'); } }); };
+    const vis = D => D.notes.filter(n => S2.k[n.kind] && (flt === 'all' || n.kind === flt) && (!cf || (n.s && String(n.s.class_id) === cf)) && (S2.showDone || !done.has(n.key)));
+    const exportRows = D => { const L = vis(D); return [['الطالب', 'الفصل', 'رقم الطالب', 'الملاحظة', 'التفاصيل'], ...L.map(n => [n.s ? n.s.full_name : '—', n.s ? clsName(n.s.class_id) : '', n.s ? numOf(n.s) : '', NK[n.kind][0], n.det])]; };
+    const draw = () => { const D = compute(); if (!live2()) return;
+      const cnt = k => D.notes.filter(n => n.kind === k && S2.k[k] && (S2.showDone || !done.has(n.key))).length, L = vis(D), nDone = D.notes.filter(n => done.has(n.key)).length;
+      if (!D.any) { host.innerHTML = `<div class="sec-box"><b>ملاحظات التصحيح</b><p class="small muted" style="margin:4px 0 0">بعد رفع أوراق الطلاب ستظهر هنا ملاحظات كل فصل: الأوراق الناقصة وأرقام الطلاب الذين لم تُصحَّح أوراقهم، والأوراق غير المظللة، والتظليل المتعدد، والإجابات الفارغة.</p></div>`; return; }
+      host.innerHTML = `<div class="sec-box gn-box"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>ملاحظات التصحيح <span class="small muted">(${AR(L.length)} ملاحظة)</span></b><span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ghost sm" id="gnSet">⚙ الإعدادات</button><button class="btn ghost sm" id="gnPr">${I.print || ''} طباعة</button><button class="btn ghost sm" id="gnX">${I.down || ''} Excel</button></span></div>
+        <div class="gn-cls">${D.cls.map(c => `<button class="gn-c ${cf === String(c.c) ? 'on' : ''}" data-c="${c.c}" aria-pressed="${cf === String(c.c)}"><b>${esc(clsName(c.c) || 'بلا فصل')}</b><span class="small">${AR(c.n)} طالباً</span>${A.bar ? A.bar(pct(c.got + c.ab, c.n), 100) : ''}<span class="small"><span style="color:var(--ok)">صُحّح ${AR(c.got)}</span>${c.ab ? ` · غائب ${AR(c.ab)}` : ''}${c.miss ? ` · <b style="color:var(--bad)">ناقص ${AR(c.miss)}</b>` : ' · <b style="color:var(--ok)">مكتمل ✓</b>'}</span></button>`).join('')}</div>
+        ${showSet ? `<div class="gn-set"><b class="small">الملاحظات المعروضة</b><div class="row" style="gap:10px;flex-wrap:wrap;margin:6px 0">${Object.keys(NK).map(k => `<label class="chk small"><input type="checkbox" data-sk="${k}" ${S2.k[k] ? 'checked' : ''}> ${NK[k][0]}</label>`).join('')}</div><label class="small">أقل عدد أسئلة فارغة للتنبيه <input class="in" type="number" min="1" max="${Math.max(1, aq.length)}" id="gnMin" value="${S2.minEmpty}" style="width:70px"></label>
+          <label class="chk small" style="margin-inline-start:12px"><input type="checkbox" id="gnShow" ${S2.showDone ? 'checked' : ''}> إظهار ما تمت مراجعته (${AR(nDone)})</label> ${nDone ? '<button class="btn ghost sm" id="gnRst">استعادة المتجاهَل</button>' : ''}</div>` : ''}
+        <div class="chip-filter" id="gnF" style="margin:8px 0 6px"><button data-f="all" class="${flt === 'all' ? 'on' : ''}">الكل ${AR(Object.keys(NK).reduce((a, k) => a + cnt(k), 0))}</button>${Object.keys(NK).filter(k => S2.k[k] && cnt(k)).map(k => `<button data-f="${k}" class="${flt === k ? 'on' : ''}">${NK[k][0]} ${AR(cnt(k))}</button>`).join('')}</div>
+        ${L.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${L.some(n => n.kind === 'missing') ? '<button class="btn ghost sm" id="gnAbM">تسجيل الناقصين (المعروضين) غائبين</button>' : ''}${L.some(n => n.kind === 'blank') ? '<button class="btn ghost sm" id="gnAbB">تسجيل الأوراق الفارغة (المعروضة) غائبين</button>' : ''}<button class="btn ghost sm" id="gnDn">تمت مراجعة المعروض</button></div>
+          <div class="scroll"><table class="tbl gn-t"><thead><tr><th>الرقم</th><th>الطالب</th><th>الفصل</th><th>الملاحظة</th><th>التفاصيل</th><th>إجراء</th></tr></thead><tbody>${L.slice(0, lim).map((n, i) => `<tr class="${done.has(n.key) ? 'gn-done' : ''}"><td>${n.s ? AR(numOf(n.s)) : '—'}</td><td><b>${esc(stuName(n.s))}</b></td><td class="small">${n.s ? esc(clsName(n.s.class_id)) : ''}</td><td><span class="pill ${NK[n.kind][1] === 'bad' ? 'st-returned' : 'st-submitted'}">${NK[n.kind][0]}</span></td><td class="small">${esc(n.det)}</td>
+            <td class="gn-a">${n.kind === 'missing' ? `<button class="btn ghost sm" data-ed="${i}">إدخال الإجابات</button><button class="btn ghost sm" data-ab="${i}">غائب</button>` : n.kind === 'blank' ? `<button class="btn ghost sm" data-ed="${i}">فتح</button><button class="btn ghost sm" data-ab="${i}">غائب</button>` : `<button class="btn ghost sm" data-ed="${i}">مراجعة وتعديل</button>`}<button class="btn ghost sm" data-dn="${i}" title="${done.has(n.key) ? 'إرجاع الملاحظة' : 'تمت المراجعة — إخفاء'}">${done.has(n.key) ? '↺' : '✓'}</button></td></tr>`).join('')}</tbody></table></div>
+          ${L.length > lim ? `<button class="btn ghost sm" id="gnMore" style="margin-top:6px">عرض المزيد (${AR(L.length - lim)})</button>` : ''}` : A.emptyBox('لا ملاحظات بهذا التصنيف ✓', 'كل الأوراق سليمة وفق الإعدادات الحالية.')}</div>`;
+      $$('.gn-c', host).forEach(b => b.onclick = () => { cf = cf === b.dataset.c ? '' : b.dataset.c; lim = 30; draw(); });
+      $$('#gnF button', host).forEach(b => b.onclick = () => { flt = b.dataset.f; lim = 30; draw(); });
+      $('#gnSet', host).onclick = () => { showSet = !showSet; draw(); };
+      $$('[data-sk]', host).forEach(c => c.onchange = () => { S2.k[c.dataset.sk] = c.checked ? 1 : 0; saveS(); draw(); });
+      const mn = $('#gnMin', host); if (mn) mn.onchange = () => { S2.minEmpty = Math.max(1, +mn.value || 1); saveS(); draw(); };
+      const sh = $('#gnShow', host); if (sh) sh.onchange = () => { S2.showDone = sh.checked ? 1 : 0; saveS(); draw(); };
+      const rs = $('#gnRst', host); if (rs) rs.onclick = () => { done.clear(); saveD(); draw(); };
+      const more = $('#gnMore', host); if (more) more.onclick = () => { lim += 50; draw(); };
+      $$('[data-ed]', host).forEach(b => b.onclick = () => edit(L[+b.dataset.ed]));
+      $$('[data-ab]', host).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { await setAbsent([L[+b.dataset.ab]]); A.toast('سُجّل غائباً', 'ok'); }));
+      $$('[data-dn]', host).forEach(b => b.onclick = () => { const n = L[+b.dataset.dn]; done.has(n.key) ? done.delete(n.key) : done.add(n.key); saveD(); draw(); });
+      const bulk = (id, kind, msg) => { const b = $(id, host); if (b) b.onclick = ev => A.run(ev.currentTarget, async () => { const T = L.filter(n => n.kind === kind); if (!(await A.confirmBox(`${msg} <b>${AR(T.length)}</b> طالباً؟`, 'تأكيد'))) return; await setAbsent(T); A.toast(`سُجّل ${AR(T.length)} غائباً`, 'ok'); }); };
+      bulk('#gnAbM', 'missing', 'تسجيل غياب'); bulk('#gnAbB', 'blank', 'تسجيل غياب');
+      const dn = $('#gnDn', host); if (dn) dn.onclick = () => { L.forEach(n => done.add(n.key)); saveD(); draw(); };
+      $('#gnX', host).onclick = () => { const ws = XLSX.utils.aoa_to_sheet(exportRows(D)); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'ملاحظات التصحيح'); XLSX.writeFile(wb, `ملاحظات التصحيح - ${e.title}.xlsx`); };
+      $('#gnPr', host).onclick = () => { const tb = (h, rows) => `<table style="width:100%;border-collapse:collapse;margin:8px 0" border="1" cellpadding="5"><thead><tr>${h.map(x => `<th style="background:#e8f0fa">${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${esc(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        const body = `<h3>ملخص الفصول</h3>${tb(['الفصل', 'عدد الطلاب', 'صُحّح', 'غائب', 'ناقص', 'أرقام الناقصين'], D.cls.map(c => [clsName(c.c) || '', c.n, c.got, c.ab, c.miss, c.missL.map(s => numOf(s)).join('، ')]))}<h3>الملاحظات (${L.length})</h3>${tb(exportRows(D)[0], exportRows(D).slice(1))}`;
+        A.printDoc('ملاحظات تصحيح: ' + e.title, esc(e.class_ids.map(clsName).join('، ')), body, false); };
+    };
+    const live2 = () => host && document.body.contains(host);
+    return { draw };
   }
   // ---------- المسح بكاميرا الجوال: تُقرأ الورقة تلقائياً بمجرد ظهورها كاملة ----------
   function camScan(e, ingest, add, done) {
@@ -9452,7 +9651,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     return [[rows, 'تحليل البنود'], [sum, 'الثبات والملخص']];
   }
   async function tItems(box, e, root) {
-    const all = await loadRes(e), Z = analyze(e, all);
+    const all = await loadRes(e), Z = analyze(e, all); Z.items = Z.items.filter(it => !exSet(e).has(it.q));
     if (!Z.pres.length) { box.innerHTML = filterUI(e) + A.emptyBox('لا توجد نتائج بعد'); bindF(box, () => tItems(box, e, root)); return; }
     const n = Z.pres.length, t = Z.ist, objAll = Z.pres.every(r => r.marks);
     const flt = it => !itSt.f || (itSt.f === 'review' ? ['weak', 'bad'].includes(it.grade) || it.fl.length && !['void', 'na'].includes(it.grade) && it.grade !== 'great' && it.grade !== 'good' : it.grade === itSt.f);

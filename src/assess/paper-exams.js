@@ -608,10 +608,45 @@
   }
 
   // ---------- التصحيح: المسح، الإدخال اليدوي، استيراد Excel ----------
+  // ---------- حفظ الأوراق: استبدال بتأكيد، تصحيح أولي غير معتمد، سجل التعديلات ----------
+  const GS_D = { auto: 'off', dup: 'ask' };
+  const gsGet = () => { let o = {}; try { o = JSON.parse(A.LS.get('pp_gs') || '{}'); } catch (_) {} return { ...GS_D, ...o }; }, gsSet = o => A.LS.set('pp_gs', JSON.stringify({ ...gsGet(), ...o }));
+  const sheetRow = (e, p, prev) => { const [score, mx] = p.absent ? [0, scoreOf(e, p.model, [])[1]] : scoreOf(e, p.model, p.ans);
+    const row = { exam_id: e.id, student_id: p.stu.id, skey: p.stu.id, student_name: p.stu.full_name, class_id: p.stu.class_id, model: p.model, answers: p.absent ? [] : p.ans, marks: null, score, max_score: mx, absent: !!p.absent, sheet_img: p.img || (prev && prev.sheet_img) || null, updated_at: new Date().toISOString() };
+    if (p.prelim) row.prelim = true; else if (prev && prev.prelim) row.prelim = false; return row; };
+  // يعيد { saved, skipped, replaced } أو null عند الإلغاء. dup: ask | replace | skip
+  async function commitSheets(e, items, o) {
+    o = o || {}; cdel('re:' + e.id); const old = await resOf(e), by = new Map(old.map(r => [r.skey, r]));
+    let rows = items.map(p => sheetRow(e, p, by.get(p.stu.id))); const dups = rows.filter(r => by.has(r.skey));
+    if (dups.length) { const pol = o.dup || gsGet().dup;
+      if (pol === 'skip') rows = rows.filter(r => !by.has(r.skey));
+      else if (pol === 'ask') { const ch = await new Promise(res => { let done = false; const m = A.modal(`<h3 style="padding-inline-end:36px">أوراق لها نتائج سابقة (${AR(dups.length)})</h3><p class="small muted">سيُستبدل الحفظ السابق بالقراءة الجديدة، ويُسجَّل التغيير في سجل الدرجات.</p>
+          <div class="scroll" style="max-height:46vh"><table class="tbl"><thead><tr><th>الطالب</th><th>الدرجة السابقة</th><th>الدرجة الجديدة</th></tr></thead><tbody>${dups.map(r => { const p = by.get(r.skey); return `<tr><td><b>${esc(r.student_name)}</b></td><td>${p.absent ? 'غائب' : AR(p.score) + ' / ' + AR(p.max_score)}${p.prelim ? ' <span class="pill st-submitted">أولي</span>' : ''}</td><td>${r.absent ? 'غائب' : AR(r.score) + ' / ' + AR(r.max_score)}${+p.score !== +r.score ? ' <b style="color:' + (r.score > p.score ? '#2E8B57' : '#b42318') + '">' + (r.score > p.score ? '▲' : '▼') + '</b>' : ''}</td></tr>`; }).join('')}</tbody></table></div>
+          <div class="acts" style="flex-wrap:wrap"><button class="btn ghost" data-c="cancel">إلغاء</button><div class="grow"></div><button class="btn ghost" data-c="skip">حفظ الجديد فقط (تخطي المكرر)</button><button class="btn ok" data-c="replace">استبدال الكل</button></div>`, { cls: 'wide', onClose: () => { if (!done) res('cancel'); } });
+          m.el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { done = true; res(b.dataset.c); m.close(); }); });
+        if (ch === 'cancel') return null; if (ch === 'skip') rows = rows.filter(r => !by.has(r.skey)); } }
+    if (!rows.length) return { saved: 0, skipped: items.length, replaced: 0 };
+    await upsRes(e, rows);
+    const lg = rows.filter(r => by.has(r.skey) && (+by.get(r.skey).score !== +r.score || +by.get(r.skey).max_score !== +r.max_score || by.get(r.skey).absent !== r.absent)).map(r => { const p = by.get(r.skey); return { skey: r.skey, student_name: r.student_name, old_score: p.score, new_score: r.score, old_max: p.max_score, new_max: r.max_score }; });
+    await logRows(e, lg, o.reason || 'استبدال بقراءة جديدة للورقة');
+    return { saved: rows.length, skipped: items.length - rows.length, replaced: rows.filter(r => by.has(r.skey)).length, keys: new Set(rows.map(r => r.skey)) }; }
+  const OMR_VARS = [{}, { tw: 1100 }, { tw: 1400, kb: 0.8 }, { tw: 1800, kb: 0.66 }, { tw: 2200, kb: 0.85 }, { tw: 1300, kb: 0.58 }];
+  // إعادة قراءة ورقة طالب محدد: تُقرأ ثم تُراجع ثم يُؤكَّد الاستبدال بمقارنة الدرجة السابقة والجديدة
+  function rereadResult(e, r, R0, after) { if (!r) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/*'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; A.run(null, async () => {
+      const pages = await DinaOMR.fileToCanvases(f); if (!pages.length) throw new Error('الملف لا يحتوي صفحات'); const cv = pages[0].cv; let rd = null; for (const v of OMR_VARS) { const x = DinaOMR.readCanvas(cv, v); if (x.ok) { rd = x; break; } }
+      if (!rd) throw new Error('تعذّرت قراءة الورقة. جرّب صورة أوضح، أو ارفعها من «التصحيح والاستيراد» لتحديد زواياها يدوياً.');
+      const rr = rd.read(specOf(e)), model = rd.soft || !e.models[rd.id.model] ? r.model : e.models[rd.id.model].name;
+      const stu = (R0.find(x => x.id === r.student_id)) || { id: r.student_id, full_name: r.student_name, class_id: r.class_id }, R2 = R0.some(x => x.id === stu.id) ? R0 : [stu, ...R0];
+      sheetEditor(e, { stu, model, ans: rr.ans, absent: !!rd.absent, img: DinaOMR.rectify(cv, rd, 700).toDataURL('image/jpeg', 0.62), unsure: rr.unsure.map((u, q) => u ? q : -1).filter(q => q >= 0), how: 'إعادة قراءة' }, R2,
+        { title: r.student_name + (pages.length > 1 ? ' — قُرئت الصفحة الأولى فقط' : ''), saveLabel: 'استبدال الورقة', autoNext: false, onSave: async it => {
+          const p = { stu: it.stu || stu, model: it.model, ans: it.ans, absent: it.absent, img: DinaOMR.rectify(cv, rd, 700).toDataURL('image/jpeg', 0.62), prelim: false }; const out = await commitSheets(e, [p], { dup: 'ask', reason: 'إعادة قراءة الورقة' });
+          if (!out) throw new Error('أُلغي الاستبدال'); cdel('re:' + e.id); A.toast(out.saved ? 'استُبدلت نتيجة الورقة' : 'لم يُستبدل شيء', 'ok'); after && after(); } });
+    }); }; inp.click(); }
   async function tGrade(box, e, root) {
     const [R, res0] = await Promise.all([roster(e), resOf(e)]), qs = QS(e); let res = res0;
     const bySk = Object.fromEntries(res.map(r => [r.skey, r]));
     box.innerHTML = `<div id="gNt" style="margin-top:12px"></div><div class="grid g2" style="align-items:start;margin-top:12px"><div class="sec-box"><b>تصحيح آلي من الأوراق الممسوحة</b><p class="small muted" style="margin:4px 0 8px">ارفع ملف PDF من الماسح أو صوراً (أو مجلداً كاملاً). يُتعرَّف على الطالب ونموذجه تلقائياً، ثم تراجع قبل الحفظ.</p>
+        <div class="row" id="gSet" style="gap:10px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><label class="small">الإضافة التلقائية بعد القراءة <select class="in" id="gsA" style="width:auto"><option value="off">يدوية (أراجع ثم أحفظ)</option><option value="ready">حفظ الجاهزة تلقائياً</option><option value="all">حفظ الكل (ما يحتاج مراجعة يُحفظ أولياً)</option></select></label><label class="small">إن وُجدت نتيجة سابقة للطالب <select class="in" id="gsD" style="width:auto"><option value="ask">اسألني قبل الاستبدال</option><option value="replace">استبدل مباشرة</option><option value="skip">تخطَّ المكرر</option></select></label></div>
         <label class="drop" id="gDrop" tabindex="0"><input type="file" id="gF" accept="application/pdf,image/*" multiple hidden><span>اسحب الملفات هنا أو <u>اختر ملفات</u></span><small>PDF أو صور (JPG/PNG)</small></label>
         <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm">اختيار مجلد<input type="file" id="gD" webkitdirectory multiple hidden></label><button class="btn sky sm" id="gCam">📷 المسح بكاميرا الجوال</button></div><p class="small muted" style="margin:6px 0 0">القراءة تتحمل الميل والدوران والظلال وصور الجوال، وتُعرض كل ورقة مصححة للمراجعة قبل الحفظ.</p><div id="gOut" style="margin-top:10px"></div></div>
       <div class="sec-box"><b>استيراد نتائج جاهزة (Excel)</b><p class="small muted" style="margin:4px 0 8px">لاختبار صُحّح خارج المنصة أو نتائج من نظام آخر: عمود للاسم، وعمود للفصل (اختياري)، ثم عمود لكل سؤال — إما إجابة الطالب بالحرف (أ ب ج د / A B C D / ص خ / T F) أو درجته في السؤال. سطر باسم «المفتاح» أو KEY يُعتمد مفتاحاً للنموذج A.</p>
@@ -637,8 +672,13 @@
           let it = ingest(pg.cv, pg.label);
           if (it.ans && (!it.stu) && window.BarcodeDetector) { try { const det = new BarcodeDetector({ formats: ['code_39'] }); const f2 = await det.detect(pg.cv); const bc = (f2[0] || {}).rawValue; if (bc) it = ingest(pg.cv, pg.label, bc); } catch (_) {} }
           pending.push(it); } }
-      drawPending();
+      await autoSave(); drawPending();
     };
+    const autoSave = async () => { const g = gsGet(); if (g.auto === 'off') return; const cnt = new Map(); pending.forEach(p => { if (p.ans && p.stu) cnt.set(p.stu.id, (cnt.get(p.stu.id) || 0) + 1); });
+      const L = pending.filter(p => p.ans && p.stu && cnt.get(p.stu.id) === 1 && (g.auto === 'all' || !needs(p))); if (!L.length) return;
+      L.forEach(p => { p.prelim = needs(p); }); let r; try { r = await commitSheets(e, L, { dup: g.dup }); } catch (err) { A.toast('تعذّرت الإضافة التلقائية: ' + err.message, 'err'); return; } if (!r) return;
+      const sk = r.keys || new Set(); for (let k = pending.length - 1; k >= 0; k--) if (pending[k].stu && sk.has(pending[k].stu.id) && L.includes(pending[k])) pending.splice(k, 1);
+      res = await resOf(e); A.toast(`أُضيفت تلقائياً ${AR(r.saved)} ورقة${r.replaced ? ' (استُبدل ' + AR(r.replaced) + ')' : ''}${L.some(p => p.prelim) ? ' — بعضها تصحيح أولي غير معتمد' : ''}`, 'ok'); if (notes) notes.draw(); };
     const usq = p => (p.unsure || []).filter(q => !VD(e, q)), mq = p => (p.ans || []).map((x, q) => x === -2 && !VD(e, q) ? q : -1).filter(q => q >= 0); // الأسئلة خارج المفتاح لا تُحتسب مشكوكاً فيها
     const keyFor = it => (e.models.find(m => m.name === it.model) || e.models[0] || { answers: [] }).answers;
     const flags = it => { if (!it.ans) return ['err']; const f = []; if (!it.stu) f.push('nostu'); if (it.conflict) f.push('conf');
@@ -680,7 +720,7 @@
               <div class="row" style="justify-content:space-between;gap:6px;margin-top:4px"><span class="small muted">${p.soft ? `<select class="in" data-pm="${i}" aria-label="النموذج" style="width:auto;padding:2px 6px">${e.models.map(m => `<option ${m.name === p.model ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>` : 'نموذج ' + esc(p.model)}${p.how ? ' · ' + esc(p.how) : ''}</span><b>${sc ? AR(sc[0]) + ' / ' + AR(sc[1]) : p.absent ? 'غائب' : ''}</b></div>` : `<b class="small">${esc(p.label)}</b><div class="small" style="color:var(--bad)">${esc(p.error || '')}</div>${p.cv ? `<div class="small muted" style="margin-top:4px">${p.noCorners ? 'لم تُكتشف علامات الزوايا — جرّب «تحديد الزوايا» وانقر العلامات الأربع.' : 'جرّب «إعادة القراءة» بإعدادات مختلفة، ثم «تحديد الزوايا» إن لزم.'}</div>` : ''}`}
               <div class="om-fl">${fl.filter(f => f !== 'err').map(f => `<button type="button" class="pill ${FL[f][1] === 'bad' ? 'st-returned' : 'st-submitted'}" data-pf="${i}:${f}" title="اضغط للمعالجة">${FL[f][0]}${f === 'unsure' ? ` (${AR(usq(p).length)})` : f === 'multi' ? ` (${AR(mq(p).length)})` : ''}</button>`).join('')}</div>
               ${p.ans ? `<button class="btn ghost sm" data-ov="${i}" style="margin-top:6px;width:100%">مراجعة وتعديل</button>` : `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${p.cv ? `<button class="btn sm" data-rt="${i}">↻ إعادة القراءة</button><button class="btn ghost sm" data-cr="${i}">✛ تحديد الزوايا</button>` : ''}<button class="btn bad sm" data-rm="${i}">إزالة</button></div>`}</div></div>`; }).join('') || A.emptyBox('لا توجد أوراق في هذا التصنيف')}</div>
-        ${ok.length ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="gSave">حفظ النتائج (${AR(ok.filter(p => p.stu).length)})</button>${rv ? `<button class="btn ghost" id="gSaveOk">حفظ الجاهزة فقط (${AR(ok.filter(p => p.stu && !needs(p)).length)})</button>` : ''}</div>` : ''}`;
+        ${ok.length ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="gSave">حفظ النتائج (${AR(ok.filter(p => p.stu).length)})</button>${rv ? `<button class="btn ghost" id="gSaveOk">حفظ الجاهزة فقط (${AR(ok.filter(p => p.stu && !needs(p)).length)})</button><button class="btn ghost" id="gSaveP" title="تُحفظ كل الأوراق، وما يحتاج مراجعة يُحفظ كتصحيح أولي غير معتمد ولا يدخل التحليل حتى تعتمده">حفظ الكل (الأولي غير معتمد)</button>` : ''}</div>` : ''}`;
       // العلامات على الصور (تُرسم بعد العرض)
       $$('img[data-an]', out).forEach(im => { const p = pending[+im.dataset.an]; if (p && p.ans && p.img) DinaOMR.annotateURL(p.img, specOf(e), p.absent ? null : p.ans, keyFor(p), SKP).then(u => { im.src = u; }); });
       $$('#pfT button', out).forEach(b => b.onclick = () => { pf = b.dataset.v; drawPending(); });
@@ -699,17 +739,20 @@
       $$('[data-ov]', out).forEach(b => b.onclick = () => { const i = +b.dataset.ov; if (pending[i] && pending[i].ans) openAt(i); });
       const rvb = $('#gRev', out); if (rvb) rvb.onclick = () => { const i = pending.findIndex(p => p.ans && needs(p)); if (i >= 0) openAt(i); };
       $('#gClr', out).onclick = () => { pending.length = 0; seen.clear(); out.innerHTML = ''; };
-      const save = only => ev => A.run(ev.currentTarget, async () => {
+      const save = (only, pre) => ev => A.run(ev.currentTarget, async () => {
         const L = pending.filter(p => p.ans && p.stu && (!only || !needs(p))); const dupIds = new Set(); L.forEach(p => { if (L.filter(x => x.stu.id === p.stu.id).length > 1) dupIds.add(p.stu.id); });
         if (dupIds.size) throw new Error(`يوجد أكثر من ورقة للطالب نفسه (${AR(dupIds.size)}) — راجعها أولاً`);
-        const rows = L.map(p => { const [score, mx] = p.absent ? [0, scoreOf(e, p.model, [])[1]] : scoreOf(e, p.model, p.ans); return { exam_id: e.id, student_id: p.stu.id, skey: p.stu.id, student_name: p.stu.full_name, class_id: p.stu.class_id, model: p.model, answers: p.absent ? [] : p.ans, marks: null, score, max_score: mx, absent: !!p.absent, sheet_img: p.img, updated_at: new Date().toISOString() }; });
-        if (!rows.length) throw new Error('حدّد الطالب لكل ورقة'); await upsRes(e, rows); A.toast(`حُفظت ${AR(rows.length)} نتيجة`, 'ok'); st.tab = 'results'; examView(root);
+        if (!L.length) throw new Error('حدّد الطالب لكل ورقة');
+        L.forEach(p => { p.prelim = !!pre && needs(p); });
+        const r = await commitSheets(e, L); if (!r) return;
+        A.toast(`حُفظت ${AR(r.saved)} نتيجة${r.replaced ? ' (استُبدل ' + AR(r.replaced) + ')' : ''}${r.skipped ? ' · تُخطّي ' + AR(r.skipped) : ''}${L.some(p => p.prelim) ? ' — الأولية غير معتمدة حتى تعتمدها' : ''}`, 'ok'); st.tab = 'results'; examView(root);
       });
-      const sv = $('#gSave', out); if (sv) sv.onclick = save(false); const so = $('#gSaveOk', out); if (so) so.onclick = save(true);
+      const sv = $('#gSave', out); if (sv) sv.onclick = save(false); const so = $('#gSaveOk', out); if (so) so.onclick = save(true); const sp = $('#gSaveP', out); if (sp) sp.onclick = save(false, true);
       openAtRef = openAt; if (notes) notes.draw();
     };
     notes.draw();
     const cam = $('#gCam', box); if (cam) cam.onclick = () => camScan(e, ingest, it => { if (seen.has(it.sig)) return false; seen.add(it.sig); pending.push(it); return true; }, () => drawPending());
+    { const g = gsGet(); $('#gsA', box).value = g.auto; $('#gsD', box).value = g.dup; $('#gsA', box).onchange = ev => gsSet({ auto: ev.target.value }); $('#gsD', box).onchange = ev => gsSet({ dup: ev.target.value }); }
     $('#gF', box).onchange = ev => handle([...ev.target.files]); $('#gD', box).onchange = ev => handle([...ev.target.files]);
     const dz = $('#gDrop', box); dz.onclick = () => $('#gF', box).click(); dz.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); $('#gF', box).click(); } };
     dz.ondragover = ev => { ev.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = ev => { ev.preventDefault(); dz.classList.remove('over'); handle([...ev.dataTransfer.files]); };
@@ -937,6 +980,7 @@
 
   // ---------- الحسابات المشتركة للتحليل والتقرير ----------
   function analyze(e, all) {
+    all = all.filter(r => !r.prelim); // التصحيح الأولي غير المعتمد لا يدخل التحليل
     const pres = all.filter(r => !r.absent), sc = pres.map(r => pct(r.score, r.max_score)), qs = QS(e);
     const avg = sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length * 10) / 10 : 0, mx = sc.length ? Math.max(...sc) : 0, mn = sc.length ? Math.min(...sc) : 0;
     const sd = sc.length ? Math.round(Math.sqrt(sc.reduce((a, b) => a + (b - avg) ** 2, 0) / sc.length) * 10) / 10 : 0;
@@ -1008,12 +1052,16 @@
         <div class="sec-box"><b>متوسط كل قسم</b>${Z.parts.map((pp, i) => `<div style="margin-top:6px"><div class="row" style="justify-content:space-between"><span class="small">القسم ${AR(i + 1)}: ${QT[pp.type]} (${AR(pp.count)} س · ${AR(pp.max)} درجة)</span><b>${AR(pp.avg)}٪</b></div>${A.bar(pp.avg, 100)}</div>`).join('')}</div></div>
       <div class="grid g2" style="margin-top:12px;align-items:start"><div class="sec-box"><div class="row" style="justify-content:space-between"><b>توزيع الدرجات</b><span class="row" style="gap:6px"><button class="btn ghost sm" id="rPng">PNG</button><button class="btn ghost sm" id="rX">${I.down} Excel</button><button class="btn ghost sm" id="rPa">${I.print || ""} الأوراق المصححة</button></span></div><div id="rH"></div></div>
         <div class="sec-box"><b>مقارنة الفصول</b><div class="scroll"><table class="tbl"><thead><tr><th>الفصل</th><th>حاضر</th><th>غائب</th><th>المتوسط</th><th>النجاح</th></tr></thead><tbody>${Z.classes.map(x => `<tr><td><b>${esc(clsName(x.c) || 'بلا فصل')}</b></td><td>${AR(x.n)}</td><td>${AR(x.abs)}</td><td>${AR(x.avg)}٪</td><td>${AR(pct(x.pass, x.n))}٪</td></tr>`).join('') || `<tr><td colspan="5">${A.emptyBox('لا توجد نتائج')}</td></tr>`}</tbody></table></div></div></div>
-      <div class="scroll" style="margin-top:12px"><table class="tbl"><thead><tr><th>#</th><th>الطالب</th><th>الفصل</th><th>النموذج</th>${specOf(e).parts.length > 1 ? specOf(e).parts.map((pp, i) => `<th class="small">ق${AR(i + 1)}</th>`).join('') : ''}<th>الدرجة</th><th>المستوى</th><th>النسبة</th><th>الحضور</th><th></th></tr></thead><tbody>${all.sort((a, b) => pct(b.score, b.max_score) - pct(a.score, a.max_score)).map((r, i) => `<tr><td>${AR(i + 1)}</td><td><b>${esc(r.student_name)}</b>${r.student_id ? '' : ' <span class="pill st-empty" title="غير مرتبط بطالب في قاعدة البيانات">غير مرتبط</span>'}</td><td>${esc(clsName(r.class_id))}</td><td>${r.model}</td>${specOf(e).parts.length > 1 ? partScores(e, r).map(([a, b]) => `<td class="small">${r.absent ? '—' : AR(a) + '/' + AR(b)}</td>`).join('') : ''}<td>${r.absent ? '—' : AR(r.score) + ' / ' + AR(r.max_score)}</td><td class="small">${r.absent ? '—' : levelOf(pct(r.score, r.max_score))[0]}</td><td>${r.absent ? '—' : `<span class="pill ${pct(r.score, r.max_score) >= 80 ? 'st-approved' : pct(r.score, r.max_score) >= 50 ? 'st-submitted' : 'st-returned'}">${AR(pct(r.score, r.max_score))}٪</span>`}</td><td>${r.absent ? '<span class="pill st-returned">غائب</span>' : 'حاضر'}</td><td><button class="btn ghost sm" data-img="${r.id}">${r.sheet_img ? 'الورقة والتعديل' : 'تعديل'}</button></td></tr>`).join('') || `<tr><td colspan="12">${A.emptyBox('لا توجد نتائج بعد', 'صحّح الأوراق أو استورد النتائج من تبويب «التصحيح والاستيراد».')}</td></tr>`}</tbody></table></div>`;
+      ${all.some(r => r.prelim) ? `<div class="sec-box" style="margin-top:12px;border-color:#f7c46c;background:#fff9ec"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>${AR(all.filter(r => r.prelim).length)} نتيجة تصحيح أولي غير معتمد</b><span class="small muted">محفوظة ولا تدخل التحليل والتقارير حتى تعتمدها. راجع كل ورقة ثم اعتمدها، أو أعد قراءتها.</span><span class="grow"></span><button class="btn ok sm" id="rApAll">اعتماد كل الأولية</button></div></div>` : ''}
+      <div class="scroll" style="margin-top:12px"><table class="tbl"><thead><tr><th>#</th><th>الطالب</th><th>الفصل</th><th>النموذج</th>${specOf(e).parts.length > 1 ? specOf(e).parts.map((pp, i) => `<th class="small">ق${AR(i + 1)}</th>`).join('') : ''}<th>الدرجة</th><th>المستوى</th><th>النسبة</th><th>الحضور</th><th></th></tr></thead><tbody>${all.sort((a, b) => pct(b.score, b.max_score) - pct(a.score, a.max_score)).map((r, i) => `<tr><td>${AR(i + 1)}</td><td><b>${esc(r.student_name)}</b>${r.prelim ? ' <span class="pill st-submitted" title="تصحيح أولي غير معتمد — لا يدخل التحليل والتقارير">أولي</span>' : ''}${r.student_id ? '' : ' <span class="pill st-empty" title="غير مرتبط بطالب في قاعدة البيانات">غير مرتبط</span>'}</td><td>${esc(clsName(r.class_id))}</td><td>${r.model}</td>${specOf(e).parts.length > 1 ? partScores(e, r).map(([a, b]) => `<td class="small">${r.absent ? '—' : AR(a) + '/' + AR(b)}</td>`).join('') : ''}<td>${r.absent ? '—' : AR(r.score) + ' / ' + AR(r.max_score)}</td><td class="small">${r.absent ? '—' : levelOf(pct(r.score, r.max_score))[0]}</td><td>${r.absent ? '—' : `<span class="pill ${pct(r.score, r.max_score) >= 80 ? 'st-approved' : pct(r.score, r.max_score) >= 50 ? 'st-submitted' : 'st-returned'}">${AR(pct(r.score, r.max_score))}٪</span>`}</td><td>${r.absent ? '<span class="pill st-returned">غائب</span>' : 'حاضر'}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-img="${r.id}">${r.sheet_img ? 'الورقة والتعديل' : 'تعديل'}</button> <button class="btn ghost sm" data-rr="${r.id}" title="قراءة ورقة هذا الطالب مرة أخرى واستبدال نتيجته">↻ إعادة قراءة</button>${r.prelim ? ` <button class="btn ok sm" data-ap="${r.id}">اعتماد</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="12">${A.emptyBox('لا توجد نتائج بعد', 'صحّح الأوراق أو استورد النتائج من تبويب «التصحيح والاستيراد».')}</td></tr>`}</tbody></table></div>`;
     bindF(box, () => tResults(box, e, root));
     const cv = histCanvas(Z.bins); cv.style.cssText = 'width:100%;height:auto'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'توزيع الدرجات بفئات عشرية'); $('#rH', box).appendChild(cv);
     $('#rPng', box).onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `توزيع الدرجات - ${e.title}.png`; a.click(); };
     $('#rX', box).onclick = () => exportXlsx(e, all, Z);
     const R0 = await roster(e);
+    $$('[data-ap]', box).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { await api.upd('paper_results', b.dataset.ap, { prelim: false }); cdel('re:' + e.id); A.toast('اعتُمدت النتيجة', 'ok'); tResults(box, e, root); }));
+    const apa = $('#rApAll', box); if (apa) apa.onclick = ev => A.run(ev.currentTarget, async () => { const L = all.filter(r => r.prelim); if (!(await A.confirmBox(`اعتماد <b>${AR(L.length)}</b> نتيجة أولية وإدخالها في التحليل والتقارير؟`, 'اعتماد'))) return; for (const r of L) await api.upd('paper_results', r.id, { prelim: false }); cdel('re:' + e.id); A.toast('اعتُمدت كل النتائج الأولية', 'ok'); tResults(box, e, root); });
+    $$('[data-rr]', box).forEach(b => b.onclick = () => rereadResult(e, all.find(y => y.id === b.dataset.rr), R0, () => tResults(box, e, root)));
     $$('[data-img]', box).forEach(b => b.onclick = () => { const r = all.find(y => y.id === b.dataset.img), R1 = R0.length ? R0 : [];
       const stu = R1.find(x => x.id === r.student_id) || (r.student_id ? { id: r.student_id, full_name: r.student_name, class_id: r.class_id } : null), R2 = stu && !R1.some(x => x.id === stu.id) ? [stu, ...R1] : R1;
       sheetEditor(e, { stu, model: r.model, ans: r.absent ? QS(e).map(() => -1) : (r.answers || []), absent: r.absent, img: r.sheet_img, how: '' }, R2, { title: r.student_name, saveLabel: 'حفظ التعديل', allowNoStu: !r.student_id,

@@ -20,7 +20,7 @@
 | 12 | `src/core/messages-sync.js` | app5.js | 27 | الرسائل الداخلية، الإسناد، التصفح كموظف، المزامنة اللحظية | — | EX _exRe assignDialog compose exPill inbox viewAs |
 | 13 | `src/core/reports-archive-staff.js` | app6.js | 55 | التقارير، الأرشيف، استيراد الموظفين، هوية كل قسم | archive reports | printDoc |
 | 14 | `src/plan/sheets-sync.js` | app7.js | 20 | مزامنة Google Sheets | classes dash dev weeks | _dashReq pullFromSheet syncLabel |
-| 15 | `src/core/sidebar-appearance.js` | app8.js | 17 | القائمة الجانبية، المظهر، من يعمل الآن | — | uiSettings |
+| 15 | `src/core/sidebar-appearance.js` | app8.js | 23 | القائمة الجانبية، المظهر، من يعمل الآن | — | canPresence uiSettings |
 | 16 | `src/core/notifications.js` | — | 40 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog notice noticeMsgBox notifIssue notifMarkRead notifPanel tfeat |
 | 17 | `src/plan/parent-posts.js` | app9.js | 16 | إعلانات أولياء الأمور | posts | POST_KINDS shrinkPosts |
 | 18 | `pitems.js` | — | 40 | عرض بنود أولياء الأمور DinaItems (مشترك مع parents.html و family.html): فئات، أسئلة تفاعلية بإظهار الإجابة، ملفات وصور وفيديو وروابط واختبارات، طباعة/PDF | — | — |
@@ -70,7 +70,7 @@
 | 62 | `src/plan/resources-store.js` | app39.js | 39 | المصادر: مخزن المدرسة V.resources | resources | lessonResources pickResource resVisible syncPrepRes |
 | 63 | `src/schedule/sketch-editor.js` | app40.js | 9 | محرر الكروكي لمواقع المدرسة | — | sketchEditor |
 | 64 | `src/attendance/student-codes.js` | app41.js | 10 | حسابات الطلاب برمز دخول (me.html) | stucodes | — |
-| 65 | `src/attendance/family-accounts.js` | — | 39 | حسابات أولياء الأمور برمز عائلة + التصدير الشامل + ما يراه ولي الأمر (sql/103) | stucodes | — |
+| 65 | `src/attendance/family-accounts.js` | — | 40 | حسابات أولياء الأمور برمز عائلة + التصدير الشامل + ما يراه ولي الأمر (sql/103) | stucodes | — |
 | 66 | `src/attendance/family-staff.js` | — | 35 | أولياء الأمور لجهة المدرسة V.pmsg: رسائل خاصة، تقارير واعتمادها، تدريب من البنك، أعذار (sql/104، family.html) | pmsg | __famDemo sendToParents |
 | 67 | `src/attendance/parent-requests.js` | — | 15 | طلبات وشكاوى أولياء الأمور وتقييمهم للمعلمين وإحصاءات المراسلة V.preq (sql/121، family.html) | preq | — |
 | 68 | `src/attendance/pickup.js` | — | 42 | النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106 | pcall | __pickDemo parseLatLng |

@@ -1482,7 +1482,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     ['supervision', 'الإشراف التربوي', () => !!(APP.hasModule && APP.hasModule('supervision'))],
     ['myreports', 'تقاريري', () => !!S.supCount],
     ['roles', 'المسميات والصلاحيات', () => S.me.is_owner],
-    ['activity', 'النشاط والدخول', () => S.me.is_owner],
+    ['activity', 'النشاط والدخول', () => window.APP && window.APP.canPresence ? window.APP.canPresence() : S.me.is_owner],
     ['archive', 'الأرشيف', () => S.me.is_owner],
     ['dev', 'لوحة المطوّر', () => S.me.is_owner],
   ];
@@ -4295,44 +4295,107 @@ ${S.me.full_name}`;
   document.addEventListener('click', e => { if (!e.target.closest('#ub')) return; setTimeout(() => { const m = $('.menu'); if (!m || $('[data-uiset]', m)) return; const b = document.createElement('button'); b.dataset.uiset = 1; b.textContent = 'إعدادات المظهر'; b.onclick = () => { m.remove(); settings(); }; const who = $('.who', m); who ? who.after(b) : m.prepend(b); }, 0); }, true);
 
   // =====================================================================
-  //  من يعمل على المنصة الآن
+  //  المتواجدون الآن وآخر ظهور — للمالك ومن يمنحه فقط (تُفرض في القاعدة: sql/133)
   // =====================================================================
-  const PAGE = { my: 'خطتي', dash: 'لوحة المتابعة', classes: 'خطط الفصول', export: 'التصدير', timetable: 'الجدول الدراسي', weeks: 'الأسابيع', nisab: 'احتساب النصاب', builder: 'الجدول الآلي', admin: 'الإدارة', reports: 'التقارير', archive: 'الأرشيف', dev: 'لوحة المطوّر' };
-  let pres = null, online = {}, presKey = null;
-  const canSee = () => S.me.is_owner || A.perm('users') || A.perm('review');
-  const meta = () => ({ staff_id: (S.realMe || S.me).id, name: (S.realMe || S.me).full_name, view: S.view || '', section: S.sectionId, at: pres && pres.since || new Date().toISOString() });
+  const PAGE = { home: 'الرئيسية', my: 'خطتي', dash: 'لوحة المتابعة', classes: 'خطط الفصول', export: 'التصدير', timetable: 'الجدول الدراسي', weeks: 'الأسابيع', nisab: 'احتساب النصاب', builder: 'الجدول الآلي', admin: 'الإدارة', reports: 'التقارير', archive: 'الأرشيف', dev: 'لوحة المطوّر' };
+  const realMe = () => S.realMe || S.me;
+  const isOwner = () => !!(S.me && S.me.is_owner);
+  // وضع التجربة: محاكاة دوال القاعدة
+  const DEMO_V = new Set();
+  const demoRpc = (n, a) => {
+    if (n === 'can_see_presence') return !!realMe().is_owner || DEMO_V.has(realMe().id);
+    if (n === 'presence_viewers_get') return [...DEMO_V];
+    if (n === 'presence_viewers_set') { DEMO_V.clear(); (a.p_ids || []).forEach(x => DEMO_V.add(x)); return null; }
+    if (n === 'presence_list') {
+      const t = Date.now(), iso = m => new Date(t - m * 60000).toISOString();
+      return { now: iso(0), rows: S.staff.filter(p => p.active).map((p, i) => p.id === realMe().id ? { id: p.id, online: true, since: iso(12), last: iso(0), view: S.view, section: S.sectionId }
+        : i % 4 === 1 ? { id: p.id, online: true, since: iso(i * 3), last: iso(1), view: ['my', 'dash', 'classes'][i % 3] }
+          : i % 4 === 3 ? { id: p.id, online: false, last: null } : { id: p.id, online: false, last: iso(i * 137) }) };
+    }
+    return null;
+  };
+  const rpc = (n, a) => api.demo ? Promise.resolve(demoRpc(n, a || {})) : api.rpc(n, a);
+
+  let allowed = false, askedFor = null, beatT = null, data = null, skew = 0;
+  A.canPresence = () => !!(S.me && (S.me.is_owner || (!S.realMe && allowed)));
+  const beat = off => { if (api.demo || !api.rpc || !S.me || !S.school) return; api.rpc('presence_beat', { p_view: S.view || '', p_section: S.sectionId || null, p_off: !!off }).catch(() => { }); };
   function startPresence() {
-    const me = S.realMe || S.me; if (!me || !S.school) return;
-    if (pres && presKey === me.id) { pres.update(meta()); return; }
-    if (pres) pres.stop();
-    presKey = me.id; const since = new Date().toISOString();
-    pres = api.presence('online-' + S.school.id, me.id, { ...meta(), at: since }, st => { online = st; badge(); const l = $('#whoL'); if (l) l.innerHTML = list(); });
-    pres.since = since;
+    const me = S.me && realMe(); if (!me || !S.school) return;
+    if (askedFor !== me.id) {
+      askedFor = me.id; allowed = false; data = null; beat();
+      rpc('can_see_presence').then(v => { allowed = !!v; if (!allowed) return; addOnlineBtn(); refresh(); if (!me.is_owner && A.renderNav) A.renderNav(); }).catch(() => { });
+    }
+    if (!beatT) beatT = setInterval(() => { if (document.visibilityState !== 'visible' || !S.me) return; beat(); if (A.canPresence()) refresh(); }, 60000);
   }
-  const people = () => Object.values(online).map(a => a[0]).filter(Boolean).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
-  function badge() { const d = $('#onlineN'); if (d) { const n = people().length; d.textContent = AR(n); d.hidden = !n; } }
-  const mins = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${AR(m)} د` : `منذ ${AR(Math.floor(m / 60))} س`; };
-  function list() {
-    const me = (S.realMe || S.me).id;
-    return people().map(p => { const sec = (S.sections.find(s => s.id === p.section) || {}).short_name || ''; return `<div class="who-row"><span class="av">${esc((p.name || '؟').replace(/^(أ\.|Ms\.|Mr\.|د\.)\s*/, '')[0] || '؟')}</span><div class="grow"><b>${esc(p.name || '')}${p.staff_id === me ? ' <span class="small muted">(أنت)</span>' : ''}</b><div class="small muted">${esc(PAGE[p.view] || 'المنصة')}${sec ? ' · ' + esc(sec) : ''} · دخل ${mins(p.at)}</div></div>${p.staff_id !== me && A.compose ? `<button class="btn ghost sm" data-msg="${p.staff_id}">مراسلة</button>` : ''}</div>`; }).join('') || A.emptyBox('لا أحد متصل الآن');
+  async function refresh() {
+    if (!A.canPresence()) return;
+    try { data = await rpc('presence_list'); } catch (_) { return; }
+    skew = Date.now() - new Date(data.now); badge(); const l = $('#whoL'); if (l) draw();
+  }
+  const onlineRows = () => ((data && data.rows) || []).filter(r => r.online);
+  function badge() { const d = $('#onlineN'); if (d) { const n = onlineRows().length; d.textContent = AR(n); d.hidden = !n; } }
+  const ago = iso => { const m = Math.max(0, Math.round((Date.now() - skew - new Date(iso)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${AR(m)} د` : m < 1440 ? `منذ ${AR(Math.floor(m / 60))} س` : `منذ ${AR(Math.floor(m / 1440))} يوم`; };
+  const stamp = iso => new Date(iso).toLocaleString('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  let tab = 'on', term = '';
+  function rows() {
+    const names = new Map(S.staff.map(p => [p.id, p.full_name]));
+    return ((data && data.rows) || []).filter(r => names.has(r.id)).map(r => ({ ...r, name: names.get(r.id) }))
+      .filter(r => (tab === 'all' || r.online) && (!term || A.normKey(r.name).includes(A.normKey(term))))
+      .sort((a, b) => (b.online - a.online) || String(b.last || '').localeCompare(String(a.last || '')) || a.name.localeCompare(b.name, 'ar'));
+  }
+  function draw() {
+    const box = $('#whoL'); if (!box) return;
+    if (!data) { box.innerHTML = '<div class="spinner"></div>'; return; }
+    const me = realMe().id, L = rows(), n = onlineRows().length;
+    const bn = $('#whoN'); if (bn) bn.textContent = AR(n);
+    box.innerHTML = L.map(p => {
+      const sec = (S.sections.find(s => s.id === p.section) || {}).short_name || '';
+      const sub = p.online ? `<span class="who-on">متواجد الآن</span> · ${esc(PAGE[p.view] || 'المنصة')}${sec ? ' · ' + esc(sec) : ''} · دخل ${ago(p.since)}`
+        : p.last ? `آخر ظهور ${ago(p.last)} · ${esc(stamp(p.last))}` : 'لم يظهر بعد';
+      return `<div class="who-row${p.online ? '' : ' off'}"><span class="av">${esc((p.name || '؟').replace(/^(أ\.|Ms\.|Mr\.|د\.)\s*/, '')[0] || '؟')}</span><div class="grow"><b>${esc(p.name)}${p.id === me ? ' <span class="small muted">(أنت)</span>' : ''}</b><div class="small muted">${sub}</div></div>${p.id !== me && A.compose ? `<button class="btn ghost sm" data-msg="${p.id}">مراسلة</button>` : ''}</div>`;
+    }).join('') || A.emptyBox(term ? 'لا توجد نتائج' : 'لا أحد متواجد الآن');
+  }
+  async function grantDialog() {
+    let ids; try { ids = new Set(await rpc('presence_viewers_get')); } catch (e) { return A.toast('تعذّر التحميل', 'err'); }
+    const people = S.staff.filter(p => p.active && !p.is_owner).sort((a, b) => (ids.has(b.id) - ids.has(a.id)) || a.full_name.localeCompare(b.full_name, 'ar'));
+    const m = A.modal(`<h3>من يرى المتواجدين وآخر ظهور</h3><p class="small muted">أنت تراها دائماً. من تختاره يرى: المتواجدين الآن، وآخر ظهور، وتقرير النشاط والدخول، وآخر دخول الطلاب وأولياء الأمور في الصفحات المتاحة له.</p>
+      <input class="in" id="pvQ" placeholder="بحث بالاسم" aria-label="بحث بالاسم">
+      <div class="who-grant">${people.map(p => `<label data-n="${esc(A.normKey(p.full_name))}"><input type="checkbox" value="${p.id}" ${ids.has(p.id) ? 'checked' : ''}> <span>${esc(p.full_name)}${p.title ? ` <span class="small muted">${esc(p.title)}</span>` : ''}</span></label>`).join('')}</div>
+      <div class="acts"><button class="btn" id="pvS">حفظ</button></div>`);
+    $('#pvQ', m.el).oninput = e => { const q = A.normKey(e.target.value); $$('.who-grant label', m.el).forEach(l => l.hidden = !!q && !l.dataset.n.includes(q)); };
+    $('#pvS', m.el).onclick = e => A.run(e.currentTarget, async () => { await rpc('presence_viewers_set', { p_ids: $$('.who-grant input:checked', m.el).map(x => x.value) }); m.close(); A.toast('حُفظ', 'ok'); });
   }
   function whoDialog() {
-    const m = A.modal(`<h3>${IC.users} يعمل على المنصة الآن</h3><div id="whoL">${list()}</div><p class="small faint" style="margin:8px 0 0">تتحدّث القائمة لحظياً.</p>`);
+    if (!A.canPresence()) return;
+    const m = A.modal(`<h3>${IC.users} المتواجدون وآخر ظهور</h3>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="chip-filter" id="whoT" style="margin:0"><button data-t="on" class="${tab === 'on' ? 'on' : ''}">المتواجدون الآن (<span id="whoN">${AR(onlineRows().length)}</span>)</button><button data-t="all" class="${tab === 'all' ? 'on' : ''}">آخر ظهور للجميع</button></div>
+      <input class="in grow" id="whoQ" placeholder="بحث بالاسم" aria-label="بحث بالاسم" value="${esc(term)}" style="min-width:140px"></div>
+      <div id="whoL" class="who-list"></div>
+      ${isOwner() ? '<div class="acts"><button class="btn ghost" id="whoG">من يرى هذه القائمة؟</button></div>' : ''}
+      <p class="small faint" style="margin:8px 0 0">تتحدّث القائمة كل دقيقة.</p>`);
+    draw(); refresh();
+    $('#whoQ', m.el).oninput = e => { term = e.target.value; draw(); };
+    $$('#whoT button', m.el).forEach(b => b.onclick = () => { tab = b.dataset.t; $$('#whoT button', m.el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    const g = $('#whoG', m.el); if (g) g.onclick = () => { m.close(); grantDialog(); };
     m.el.addEventListener('click', e => { const b = e.target.closest('[data-msg]'); if (b) { m.close(); A.compose([b.dataset.msg]); } });
   }
   function addOnlineBtn() {
-    if (!canSee() || $('#onlineBtn')) return; const ib = $('#inboxBtn'); if (!ib) return;
-    const b = document.createElement('button'); b.className = 'userbtn icon-only online-btn'; b.id = 'onlineBtn'; b.setAttribute('aria-label', 'من يعمل الآن'); b.title = 'من يعمل على المنصة الآن';
+    const old = $('#onlineBtn'); if (!A.canPresence()) { if (old) old.remove(); return; }
+    if (old) return; const ib = $('#inboxBtn'); if (!ib) return;
+    const b = document.createElement('button'); b.className = 'userbtn icon-only online-btn'; b.id = 'onlineBtn'; b.setAttribute('aria-label', 'المتواجدون وآخر ظهور'); b.title = 'المتواجدون الآن وآخر ظهور';
     b.innerHTML = IC.users + '<span class="dot" id="onlineN" hidden></span>'; b.onclick = whoDialog; ib.before(b); badge();
   }
+  if (!$('#whocss')) { const st = document.createElement('style'); st.id = 'whocss'; st.textContent = '.who-list{max-height:52vh;overflow:auto}.who-on{color:#1E6B41;font-weight:700}.who-row.off .av::after{display:none}.who-grant{max-height:46vh;overflow:auto;margin-top:8px}.who-grant label{display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid #E4EBF5;cursor:pointer}.who-grant label[hidden]{display:none}.who-grant input{width:18px;height:18px;flex:none}'; document.head.appendChild(st); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { beat(); refresh(); } });
+  window.addEventListener('pagehide', () => beat(true));
 
   // ---- انتهاء الجلسة (مثلاً بعد تغيير كلمة المرور من جهاز آخر): العودة لشاشة الدخول بدل أخطاء الصلاحية
   if (api.onAuth && !api.demo) api.onAuth(ev => { if (ev === 'SIGNED_OUT' && S.me) { A.toast('انتهت جلستك — سجّل الدخول من جديد', 'err'); setTimeout(() => location.reload(), 1500); } });
   // ---- الربط بعد رسم الواجهة
   const after0 = window.APP_AFTER_SHELL;
   let promoted = false;
-  window.APP_AFTER_SHELL = () => { if (after0) after0(); apply(); watchNav(); addOnlineBtn(); startPresence(); if (!promoted && api.promoteTT && !api.demo) { promoted = true; api.promoteTT().catch(() => { }); } };
-  window.addEventListener('hashchange', () => setTimeout(() => { if (pres && S.me) pres.update(meta()); }, 50));
+  window.APP_AFTER_SHELL = () => { if (after0) after0(); apply(); watchNav(); startPresence(); addOnlineBtn(); if (!promoted && api.promoteTT && !api.demo) { promoted = true; api.promoteTT().catch(() => { }); } };
+  window.addEventListener('hashchange', () => setTimeout(() => { if (S.me) beat(); }, 50));
   apply();
 })();
 }catch(e){console.error('[dina] src/core/sidebar-appearance.js',e)}
@@ -11473,12 +11536,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
 /* ==== src/core/activity.js ==== */
 ;try{
-/* منصة دينا — النشاط والدخول (لحساب المالك فقط)
+/* منصة دينا — النشاط والدخول (للمالك ومن يمنحه — sql/133)
    مرات الدخول وآخر دخول لكل موظف، وتوقيت إدخال الخطط (أول وآخر إدخال)، مع تصدير Excel وطباعة بهوية دينا وإدراجها في التقارير. */
 (function () {
   const A = window.APP, V = window.VIEWS, { S, api, $, $$, esc, AR, I } = A;
   A.I.activity = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>';
-  const isOwner = () => !!(S.realMe || S.me).is_owner;
+  const canSee = () => A.canPresence ? A.canPresence() : !!(S.me && S.me.is_owner);
   const day = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   const RANGES = [['7', 'آخر ٧ أيام'], ['30', 'آخر ٣٠ يوماً'], ['90', 'آخر ٩٠ يوماً'], ['custom', 'فترة محددة']];
 
@@ -11520,9 +11583,9 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   }
 
   V.activity = function (root) {
-    if (!isOwner()) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
+    if (!canSee()) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
     const st = { r: A.LS.get('ac_r') || '7', from: A.LS.get('ac_f') || '', to: A.LS.get('ac_t') || '' };
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>النشاط والدخول</h2><p class="sub" style="margin:2px 0 0">يظهر لك وحدك: مرات دخول كل موظف وآخر دخول، وتوقيت إدخال الخطط في الأسبوع المختار من أعلى الصفحة. وتوقيت كل حصة يظهر لك أيضاً أسفل حالتها في «خطط الفصول».</p></div></div>
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>النشاط والدخول</h2><p class="sub" style="margin:2px 0 0">مرات دخول كل موظف وآخر دخول، وتوقيت إدخال الخطط في الأسبوع المختار من أعلى الصفحة. وتوقيت كل حصة يظهر لك أيضاً أسفل حالتها في «خطط الفصول».</p></div></div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><div class="chip-filter" id="acR" style="margin:0">${RANGES.map(([k, l]) => `<button data-r="${k}" class="${st.r === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <span id="acC" class="row" style="gap:6px;${st.r === 'custom' ? '' : 'display:none'}"><label class="small">من <input class="in" type="date" id="acFr" value="${st.from}"></label><label class="small">إلى <input class="in" type="date" id="acTo" value="${st.to}"></label><button class="btn sm" id="acGo">عرض</button></span></div>
       <div id="acOut"></div></div>`;
@@ -11534,7 +11597,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
   // بطاقة في صفحة التقارير (للمالك فقط)
   const r0 = V.reports;
-  if (r0) V.reports = function (root) { r0(root); if (!isOwner()) return; const g = $('.rep-grid', root); if (g && !$('[data-act]', g)) { g.insertAdjacentHTML('beforeend', '<button class="rep-card" data-act><b>النشاط والدخول</b><span class="small muted">مرات الدخول وآخر دخول وتوقيت إدخال الخطط لكل موظف — يظهر لك وحدك.</span></button>'); $('[data-act]', g).onclick = () => { location.hash = '#/activity'; }; } };
+  if (r0) V.reports = function (root) { r0(root); if (!canSee()) return; const g = $('.rep-grid', root); if (g && !$('[data-act]', g)) { g.insertAdjacentHTML('beforeend', '<button class="rep-card" data-act><b>النشاط والدخول</b><span class="small muted">مرات الدخول وآخر دخول وتوقيت إدخال الخطط لكل موظف — يظهر لك وحدك.</span></button>'); $('[data-act]', g).onclick = () => { location.hash = '#/activity'; }; } };
 })();
 }catch(e){console.error('[dina] src/core/activity.js',e)}
 
@@ -17581,7 +17644,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       <details class="rs-how"><summary><b>كيف تعمل حسابات الطلاب؟</b></summary><ul>
         <li>أنشئ الرموز للفصل بضغطة، ثم اطبع البطاقات (فيها رمز QR) أو أرسل الرمز لولي الأمر عبر واتساب.</li>
         <li>يدخل الطالب من رابط «حسابي» بالرمز، فيرى ما يخص فصله فقط، وتُملأ بياناته تلقائياً في الاختبارات.</li>
-        <li>يمكنك إيقاف أي حساب أو إعادة توليد رمزه (الرمز القديم يتوقف فوراً)، وترى آخر دخول لكل طالب.</li>
+        <li>يمكنك إيقاف أي حساب أو إعادة توليد رمزه (الرمز القديم يتوقف فوراً)${A.canPresence && A.canPresence() ? '، وترى آخر دخول لكل طالب' : ''}.</li>
         <li>المصادر التي تظهر للطالب هي المعتمدة لأولياء الأمور فقط.</li></ul></details>
       <div class="row" style="gap:8px;margin:10px 0;flex-wrap:wrap"><label class="small">الفصل <select class="in" id="scC" style="width:auto">${cls.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
         <button class="btn ok" id="scGen">إنشاء رموز للطلاب الجدد</button><button class="btn ghost" id="scAll">إنشاء لكل فصول القسم</button><button class="btn ghost" id="scPr">${I.print || ''} طباعة البطاقات</button><button class="btn ghost" id="scX">Excel</button><a class="btn ghost" href="me.html" target="_blank" rel="noopener">فتح صفحة «حسابي»</a></div>
@@ -17591,11 +17654,13 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const draw = async () => {
       B.innerHTML = '<div class="spinner"></div>';
       try { L = await rpc('student_codes_list', { p_class: cid }); } catch (e) { B.innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
+      const see = A.canPresence && A.canPresence();
+      const seen = x => `<td class="small">${x.last ? esc(A.fmtDT ? A.fmtDT(x.last) : x.last) + ` <span class="muted">(${AR(x.logins)})</span>` : '<span class="muted">لم يدخل</span>'}</td>`;
       const withC = L.filter(x => x.code), act = withC.filter(x => x.active), used = withC.filter(x => x.logins > 0);
-      B.innerHTML = `<div class="pal-k" style="margin-bottom:10px"><div class="k"><b>${AR(L.length)}</b>طالب</div><div class="k ${withC.length < L.length ? 'warn' : 'ok'}"><b>${AR(withC.length)}</b>لديهم رمز</div><div class="k info"><b>${AR(used.length)}</b>دخلوا مرة على الأقل</div><div class="k ${act.length < withC.length ? 'bad' : ''}"><b>${AR(withC.length - act.length)}</b>حساب موقوف</div></div>
-        <div class="scroll"><table class="tbl"><thead><tr><th>الطالب</th><th>الرمز</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td style="text-align:start"><b>${esc(x.name)}</b>${x.no ? `<div class="small muted">${esc(x.no)}</div>` : ''}</td>
+      B.innerHTML = `<div class="pal-k" style="margin-bottom:10px"><div class="k"><b>${AR(L.length)}</b>طالب</div><div class="k ${withC.length < L.length ? 'warn' : 'ok'}"><b>${AR(withC.length)}</b>لديهم رمز</div>${see ? `<div class="k info"><b>${AR(used.length)}</b>دخلوا مرة على الأقل</div>` : ''}<div class="k ${act.length < withC.length ? 'bad' : ''}"><b>${AR(withC.length - act.length)}</b>حساب موقوف</div></div>
+        <div class="scroll"><table class="tbl"><thead><tr><th>الطالب</th><th>الرمز</th>${see ? '<th>آخر دخول</th>' : ''}<th>الحالة</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td style="text-align:start"><b>${esc(x.name)}</b>${x.no ? `<div class="small muted">${esc(x.no)}</div>` : ''}</td>
           <td>${x.code ? `<code dir="ltr" style="font-size:15px;letter-spacing:2px">${esc(x.code)}</code>` : '<span class="small muted">—</span>'}</td>
-          <td class="small">${x.last ? esc(A.fmtDT ? A.fmtDT(x.last) : x.last) + ` <span class="muted">(${AR(x.logins)})</span>` : '<span class="muted">لم يدخل</span>'}</td>
+          ${see ? seen(x) : ''}
           <td>${!x.code ? '' : x.active ? '<span class="pill st-approved">نشط</span>' : '<span class="pill st-returned">موقوف</span>'}</td>
           <td class="row" style="gap:4px;flex-wrap:wrap">${x.code ? `<button class="btn ghost sm" data-cp="${x.id}">نسخ الرابط</button>${waNum(x.phone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${waNum(x.phone)}?text=${encodeURIComponent(`ولي أمر الطالب ${x.name}،\nهذا رمز دخول «حسابي» في منصة ${(S.school || {}).name || 'مدارس دينا'}: ${x.code}\nالرابط: ${link(x.code)}`)}">واتساب</a>` : ''}<button class="btn ghost sm" data-tg="${x.id}" data-v="${x.active ? 0 : 1}">${x.active ? 'إيقاف' : 'تفعيل'}</button>` : ''}<button class="btn ghost sm" data-rg="${x.id}">${x.code ? 'رمز جديد' : 'إنشاء رمز'}</button></td></tr>`).join('') || `<tr><td colspan="5">${A.emptyBox('لا يوجد طلاب في هذا الفصل', 'أضف الطلاب من «الحضور والسلوك».')}</td></tr>`}</tbody></table></div>`;
       const X = id => L.find(x => x.id === id);
@@ -17609,7 +17674,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     $('#scPr', root).onclick = e => A.run(e.currentTarget, async () => { const q = await loadQR(); const l = L.filter(x => x.code && x.active); if (!l.length) throw new Error('لا توجد رموز نشطة في هذا الفصل'); const c = cls.find(x => x.id === cid) || {};
       A.printDoc(`بطاقات دخول الطلاب — ${c.name || ''}`, `${S.school.name} · رابط «حسابي»: ${base()}me.html`, `<style>.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.sc{border:2px solid #082B5A;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;break-inside:avoid}.sc .qr{width:90px;height:90px;flex:none}.sc .qr svg{width:100%;height:100%}.sc b{font-size:15px}.sc .cd{font-family:'Myriad Pro',monospace;font-size:20px;letter-spacing:3px;direction:ltr;color:#005499;font-weight:800}.sc small{display:block;color:#5b6b7d}</style>
         <div class="cards">${l.map(x => `<div class="sc"><div class="qr">${qrSvg(q, link(x.code))}</div><div><small>${esc((S.school || {}).name || 'مدارس دينا العالمية')} — حسابي</small><b>${esc(x.name)}</b><small>${esc(c.name || '')}</small><div class="cd">${esc(x.code)}</div><small>امسح الرمز أو ادخل: ${esc(base().replace(/^https?:\/\//, ''))}me.html</small></div></div>`).join('')}</div>`, false); });
-    $('#scX', root).onclick = () => { const c = cls.find(x => x.id === cid) || {}; const ws = XLSX.utils.json_to_sheet(L.map(x => ({ 'الطالب': x.name, 'رقم الطالب': x.no || '', 'الرمز': x.code || '', 'الرابط': x.code ? link(x.code) : '', 'جوال ولي الأمر': x.phone || '', 'الحالة': !x.code ? '' : x.active ? 'نشط' : 'موقوف', 'مرات الدخول': x.logins }))); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الرموز'); XLSX.writeFile(wb, `رموز الطلاب - ${c.name || ''}.xlsx`); };
+    $('#scX', root).onclick = () => { const c = cls.find(x => x.id === cid) || {}; const ws = XLSX.utils.json_to_sheet(L.map(x => ({ 'الطالب': x.name, 'رقم الطالب': x.no || '', 'الرمز': x.code || '', 'الرابط': x.code ? link(x.code) : '', 'جوال ولي الأمر': x.phone || '', 'الحالة': !x.code ? '' : x.active ? 'نشط' : 'موقوف', ...(A.canPresence && A.canPresence() ? { 'مرات الدخول': x.logins } : {}) }))); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الرموز'); XLSX.writeFile(wb, `رموز الطلاب - ${c.name || ''}.xlsx`); };
     draw();
   };
 })();
@@ -17720,11 +17785,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const withC = L.filter(f => f.code), act = withC.filter(f => f.active), used = withC.filter(f => f.activated), sib = L.filter(f => f.kids.length > 1), V2 = view();
       box.innerHTML = `<div class="pal-k" style="margin-bottom:10px"><div class="k"><b>${AR(L.length)}</b>عائلة</div><div class="k ${withC.length < L.length ? 'warn' : 'ok'}"><b>${AR(withC.length)}</b>لديها رمز</div><div class="k info"><b>${AR(sib.length)}</b>عائلة بأكثر من ابن</div><div class="k ${used.length ? 'ok' : ''}"><b>${AR(used.length)}</b>فعّلت حسابها</div><div class="k ${act.length < withC.length ? 'bad' : ''}"><b>${AR(withC.length - act.length)}</b>موقوف</div></div>
         ${last && last.nophone ? `<div class="fa-note">${AR(last.nophone)} طالب بلا رقم جوال ولي أمر صحيح — لن يظهروا هنا حتى يُضاف الرقم في بيانات الطلاب.</div>` : ''}
-        <div class="scroll"><table class="tbl fa-tbl"><thead><tr><th>ولي الأمر</th><th>الأبناء</th><th>الرمز</th><th class="fa-hide-m">آخر دخول</th><th>الحالة</th><th></th></tr></thead><tbody>${V2.map(f => `<tr>
+        <div class="scroll"><table class="tbl fa-tbl"><thead><tr><th>ولي الأمر</th><th>الأبناء</th><th>الرمز</th>${A.canPresence && A.canPresence() ? '<th class="fa-hide-m">آخر دخول</th>' : ''}<th>الحالة</th><th></th></tr></thead><tbody>${V2.map(f => `<tr>
           <td style="text-align:start"><b>${esc(f.gname || 'ولي الأمر')}</b><div class="small muted" dir="ltr" style="text-align:end">${esc(showPh(f.phone))}</div></td>
           <td style="text-align:start"><div class="fa-kids">${f.kids.map(x => `<span>${esc(x.name)} <span class="muted">· ${esc(x.class || '')}</span>${x.linked ? ' <span title="مربوط يدوياً">🔗</span>' : ''}</span>`).join('')}${(f.hidden || []).length ? `<span class="muted" title="${esc(f.hidden.map(h => h.name).join('، '))}">+${AR(f.hidden.length)} مخفي</span>` : ''}</div></td>
           <td>${f.code ? `<code dir="ltr" style="font-size:15px;letter-spacing:2px">${esc(f.code)}</code>` : '<span class="small muted">—</span>'}</td>
-          <td class="small fa-hide-m">${f.last ? esc(fmt(f.last)) + ` <span class="muted">(${AR(f.logins)})</span>` : '<span class="muted">لم يدخل</span>'}</td>
+          ${A.canPresence && A.canPresence() ? `<td class="small fa-hide-m">${f.last ? esc(fmt(f.last)) + ` <span class="muted">(${AR(f.logins)})</span>` : '<span class="muted">لم يدخل</span>'}</td>` : ''}
           <td>${!f.code ? '' : !f.active ? '<span class="pill st-returned">موقوف</span>' : f.activated ? '<span class="pill st-approved">مُفعّل</span>' : '<span class="pill st-draft">بانتظار التفعيل</span>'}</td>
           <td class="row" style="gap:4px;flex-wrap:wrap">${f.code ? `<button class="btn ghost sm" data-cp="${f.phone}">نسخ</button>${waNum(f.phone) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${waNum(f.phone)}?text=${encodeURIComponent(waText(f))}">واتساب</a>` : ''}<button class="btn ghost sm" data-tg="${f.phone}" data-v="${f.active ? 0 : 1}">${f.active ? 'إيقاف' : 'تفعيل'}</button>` : ''}<button class="btn ghost sm" data-rg="${f.phone}">${f.code ? 'رمز جديد' : 'إنشاء رمز'}</button><button class="btn ghost sm" data-mg="${f.phone}">إدارة</button></td></tr>`).join('') || `<tr><td colspan="6">${A.emptyBox(L.length ? 'لا نتائج للبحث' : 'لا توجد عائلات', L.length ? '' : 'أضف أرقام جوال أولياء الأمور في بيانات الطلاب.')}</td></tr>`}</tbody></table></div>`;
       const F = p => L.find(f => f.phone === p);
@@ -17773,7 +17838,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       await rpc('parent_codes_gen', { p_section: null, p_phone: np }); A.toast('أُضيف ولي الأمر وأُنشئ رمزه', 'ok'); m.close(); done && done(); });
   }
   const waText = f => `ولي أمر ${f.kids.map(x => x.name).join(' و')}،\nحسابك في بوابة أولياء أمور ${(S.school || {}).name || 'مدارس دينا'} جاهز لمتابعة ${f.kids.length > 1 ? 'أبنائك' : 'ابنك/ابنتك'}: الخطط، الواجبات والنتائج، الحضور والأعذار، التقارير، والتواصل مع المعلمين.\n\nللتفعيل افتح: ${pLink(f.code)}\nرقم جوالك: ${showPh(f.phone)}\nرمز التفعيل: ${f.code}\nثم اختر كلمة مرور خاصة بك (الرمز يُستخدم مرة واحدة).\nيُرجى عدم مشاركة الرمز مع أحد.`;
-  const parentRows = l => l.map(f => ({ 'ولي الأمر': f.gname || '', 'الجوال': showPh(f.phone), 'الأبناء': f.kids.map(x => `${x.name} (${x.class || ''})`).join('، '), 'عدد الأبناء': f.kids.length, 'الرمز': f.code || '', 'الرابط': f.code ? pLink(f.code) : '', 'الحالة': !f.code ? 'بلا رمز' : !f.active ? 'موقوف' : f.activated ? 'مُفعّل' : 'بانتظار التفعيل', 'مرات الدخول': f.logins || 0 }));
+  const parentRows = l => l.map(f => ({ 'ولي الأمر': f.gname || '', 'الجوال': showPh(f.phone), 'الأبناء': f.kids.map(x => `${x.name} (${x.class || ''})`).join('، '), 'عدد الأبناء': f.kids.length, 'الرمز': f.code || '', 'الرابط': f.code ? pLink(f.code) : '', 'الحالة': !f.code ? 'بلا رمز' : !f.active ? 'موقوف' : f.activated ? 'مُفعّل' : 'بانتظار التفعيل', ...(A.canPresence && A.canPresence() ? { 'مرات الدخول': f.logins || 0 } : {}) }));
   function xlsx(sheets, name) {
     if (!window.XLSX) return A.toast('مكتبة Excel غير محمّلة', 'err');
     const wb = XLSX.utils.book_new(), used = new Set();

@@ -93,3 +93,6 @@
 
 ## مراجعات التصحيح الآلي (sql/130)
 - `paper_results.reviewed_at` ختم اعتماد المراجعة. `paper_review_log` (RLS: الإدراج لأعضاء المدرسة، القراءة للمالك فقط): `exam_id, skey, student_name, class_id, items jsonb, n_items, action, by_name, created_at`. تُقرأ من «🔒 سجل المراجعات» للمالك فقط.
+
+## المتواجدون وآخر ظهور (133)
+- `staff_presence` و`presence_viewers`: لا وصول مباشر؛ عبر `presence_beat` (كل موظف لنفسه)، `can_see_presence`, `presence_list` (المالك ومن مُنح)، `presence_viewers_get/set` (المالك). `login_events` وآخر دخول الطلاب/أولياء الأمور تتبع `can_see_presence()`.

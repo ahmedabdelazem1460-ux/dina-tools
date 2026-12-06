@@ -124,43 +124,106 @@
   document.addEventListener('click', e => { if (!e.target.closest('#ub')) return; setTimeout(() => { const m = $('.menu'); if (!m || $('[data-uiset]', m)) return; const b = document.createElement('button'); b.dataset.uiset = 1; b.textContent = 'إعدادات المظهر'; b.onclick = () => { m.remove(); settings(); }; const who = $('.who', m); who ? who.after(b) : m.prepend(b); }, 0); }, true);
 
   // =====================================================================
-  //  من يعمل على المنصة الآن
+  //  المتواجدون الآن وآخر ظهور — للمالك ومن يمنحه فقط (تُفرض في القاعدة: sql/133)
   // =====================================================================
-  const PAGE = { my: 'خطتي', dash: 'لوحة المتابعة', classes: 'خطط الفصول', export: 'التصدير', timetable: 'الجدول الدراسي', weeks: 'الأسابيع', nisab: 'احتساب النصاب', builder: 'الجدول الآلي', admin: 'الإدارة', reports: 'التقارير', archive: 'الأرشيف', dev: 'لوحة المطوّر' };
-  let pres = null, online = {}, presKey = null;
-  const canSee = () => S.me.is_owner || A.perm('users') || A.perm('review');
-  const meta = () => ({ staff_id: (S.realMe || S.me).id, name: (S.realMe || S.me).full_name, view: S.view || '', section: S.sectionId, at: pres && pres.since || new Date().toISOString() });
+  const PAGE = { home: 'الرئيسية', my: 'خطتي', dash: 'لوحة المتابعة', classes: 'خطط الفصول', export: 'التصدير', timetable: 'الجدول الدراسي', weeks: 'الأسابيع', nisab: 'احتساب النصاب', builder: 'الجدول الآلي', admin: 'الإدارة', reports: 'التقارير', archive: 'الأرشيف', dev: 'لوحة المطوّر' };
+  const realMe = () => S.realMe || S.me;
+  const isOwner = () => !!(S.me && S.me.is_owner);
+  // وضع التجربة: محاكاة دوال القاعدة
+  const DEMO_V = new Set();
+  const demoRpc = (n, a) => {
+    if (n === 'can_see_presence') return !!realMe().is_owner || DEMO_V.has(realMe().id);
+    if (n === 'presence_viewers_get') return [...DEMO_V];
+    if (n === 'presence_viewers_set') { DEMO_V.clear(); (a.p_ids || []).forEach(x => DEMO_V.add(x)); return null; }
+    if (n === 'presence_list') {
+      const t = Date.now(), iso = m => new Date(t - m * 60000).toISOString();
+      return { now: iso(0), rows: S.staff.filter(p => p.active).map((p, i) => p.id === realMe().id ? { id: p.id, online: true, since: iso(12), last: iso(0), view: S.view, section: S.sectionId }
+        : i % 4 === 1 ? { id: p.id, online: true, since: iso(i * 3), last: iso(1), view: ['my', 'dash', 'classes'][i % 3] }
+          : i % 4 === 3 ? { id: p.id, online: false, last: null } : { id: p.id, online: false, last: iso(i * 137) }) };
+    }
+    return null;
+  };
+  const rpc = (n, a) => api.demo ? Promise.resolve(demoRpc(n, a || {})) : api.rpc(n, a);
+
+  let allowed = false, askedFor = null, beatT = null, data = null, skew = 0;
+  A.canPresence = () => !!(S.me && (S.me.is_owner || (!S.realMe && allowed)));
+  const beat = off => { if (api.demo || !api.rpc || !S.me || !S.school) return; api.rpc('presence_beat', { p_view: S.view || '', p_section: S.sectionId || null, p_off: !!off }).catch(() => { }); };
   function startPresence() {
-    const me = S.realMe || S.me; if (!me || !S.school) return;
-    if (pres && presKey === me.id) { pres.update(meta()); return; }
-    if (pres) pres.stop();
-    presKey = me.id; const since = new Date().toISOString();
-    pres = api.presence('online-' + S.school.id, me.id, { ...meta(), at: since }, st => { online = st; badge(); const l = $('#whoL'); if (l) l.innerHTML = list(); });
-    pres.since = since;
+    const me = S.me && realMe(); if (!me || !S.school) return;
+    if (askedFor !== me.id) {
+      askedFor = me.id; allowed = false; data = null; beat();
+      rpc('can_see_presence').then(v => { allowed = !!v; if (!allowed) return; addOnlineBtn(); refresh(); if (!me.is_owner && A.renderNav) A.renderNav(); }).catch(() => { });
+    }
+    if (!beatT) beatT = setInterval(() => { if (document.visibilityState !== 'visible' || !S.me) return; beat(); if (A.canPresence()) refresh(); }, 60000);
   }
-  const people = () => Object.values(online).map(a => a[0]).filter(Boolean).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
-  function badge() { const d = $('#onlineN'); if (d) { const n = people().length; d.textContent = AR(n); d.hidden = !n; } }
-  const mins = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${AR(m)} د` : `منذ ${AR(Math.floor(m / 60))} س`; };
-  function list() {
-    const me = (S.realMe || S.me).id;
-    return people().map(p => { const sec = (S.sections.find(s => s.id === p.section) || {}).short_name || ''; return `<div class="who-row"><span class="av">${esc((p.name || '؟').replace(/^(أ\.|Ms\.|Mr\.|د\.)\s*/, '')[0] || '؟')}</span><div class="grow"><b>${esc(p.name || '')}${p.staff_id === me ? ' <span class="small muted">(أنت)</span>' : ''}</b><div class="small muted">${esc(PAGE[p.view] || 'المنصة')}${sec ? ' · ' + esc(sec) : ''} · دخل ${mins(p.at)}</div></div>${p.staff_id !== me && A.compose ? `<button class="btn ghost sm" data-msg="${p.staff_id}">مراسلة</button>` : ''}</div>`; }).join('') || A.emptyBox('لا أحد متصل الآن');
+  async function refresh() {
+    if (!A.canPresence()) return;
+    try { data = await rpc('presence_list'); } catch (_) { return; }
+    skew = Date.now() - new Date(data.now); badge(); const l = $('#whoL'); if (l) draw();
+  }
+  const onlineRows = () => ((data && data.rows) || []).filter(r => r.online);
+  function badge() { const d = $('#onlineN'); if (d) { const n = onlineRows().length; d.textContent = AR(n); d.hidden = !n; } }
+  const ago = iso => { const m = Math.max(0, Math.round((Date.now() - skew - new Date(iso)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${AR(m)} د` : m < 1440 ? `منذ ${AR(Math.floor(m / 60))} س` : `منذ ${AR(Math.floor(m / 1440))} يوم`; };
+  const stamp = iso => new Date(iso).toLocaleString('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  let tab = 'on', term = '';
+  function rows() {
+    const names = new Map(S.staff.map(p => [p.id, p.full_name]));
+    return ((data && data.rows) || []).filter(r => names.has(r.id)).map(r => ({ ...r, name: names.get(r.id) }))
+      .filter(r => (tab === 'all' || r.online) && (!term || A.normKey(r.name).includes(A.normKey(term))))
+      .sort((a, b) => (b.online - a.online) || String(b.last || '').localeCompare(String(a.last || '')) || a.name.localeCompare(b.name, 'ar'));
+  }
+  function draw() {
+    const box = $('#whoL'); if (!box) return;
+    if (!data) { box.innerHTML = '<div class="spinner"></div>'; return; }
+    const me = realMe().id, L = rows(), n = onlineRows().length;
+    const bn = $('#whoN'); if (bn) bn.textContent = AR(n);
+    box.innerHTML = L.map(p => {
+      const sec = (S.sections.find(s => s.id === p.section) || {}).short_name || '';
+      const sub = p.online ? `<span class="who-on">متواجد الآن</span> · ${esc(PAGE[p.view] || 'المنصة')}${sec ? ' · ' + esc(sec) : ''} · دخل ${ago(p.since)}`
+        : p.last ? `آخر ظهور ${ago(p.last)} · ${esc(stamp(p.last))}` : 'لم يظهر بعد';
+      return `<div class="who-row${p.online ? '' : ' off'}"><span class="av">${esc((p.name || '؟').replace(/^(أ\.|Ms\.|Mr\.|د\.)\s*/, '')[0] || '؟')}</span><div class="grow"><b>${esc(p.name)}${p.id === me ? ' <span class="small muted">(أنت)</span>' : ''}</b><div class="small muted">${sub}</div></div>${p.id !== me && A.compose ? `<button class="btn ghost sm" data-msg="${p.id}">مراسلة</button>` : ''}</div>`;
+    }).join('') || A.emptyBox(term ? 'لا توجد نتائج' : 'لا أحد متواجد الآن');
+  }
+  async function grantDialog() {
+    let ids; try { ids = new Set(await rpc('presence_viewers_get')); } catch (e) { return A.toast('تعذّر التحميل', 'err'); }
+    const people = S.staff.filter(p => p.active && !p.is_owner).sort((a, b) => (ids.has(b.id) - ids.has(a.id)) || a.full_name.localeCompare(b.full_name, 'ar'));
+    const m = A.modal(`<h3>من يرى المتواجدين وآخر ظهور</h3><p class="small muted">أنت تراها دائماً. من تختاره يرى: المتواجدين الآن، وآخر ظهور، وتقرير النشاط والدخول، وآخر دخول الطلاب وأولياء الأمور في الصفحات المتاحة له.</p>
+      <input class="in" id="pvQ" placeholder="بحث بالاسم" aria-label="بحث بالاسم">
+      <div class="who-grant">${people.map(p => `<label data-n="${esc(A.normKey(p.full_name))}"><input type="checkbox" value="${p.id}" ${ids.has(p.id) ? 'checked' : ''}> <span>${esc(p.full_name)}${p.title ? ` <span class="small muted">${esc(p.title)}</span>` : ''}</span></label>`).join('')}</div>
+      <div class="acts"><button class="btn" id="pvS">حفظ</button></div>`);
+    $('#pvQ', m.el).oninput = e => { const q = A.normKey(e.target.value); $$('.who-grant label', m.el).forEach(l => l.hidden = !!q && !l.dataset.n.includes(q)); };
+    $('#pvS', m.el).onclick = e => A.run(e.currentTarget, async () => { await rpc('presence_viewers_set', { p_ids: $$('.who-grant input:checked', m.el).map(x => x.value) }); m.close(); A.toast('حُفظ', 'ok'); });
   }
   function whoDialog() {
-    const m = A.modal(`<h3>${IC.users} يعمل على المنصة الآن</h3><div id="whoL">${list()}</div><p class="small faint" style="margin:8px 0 0">تتحدّث القائمة لحظياً.</p>`);
+    if (!A.canPresence()) return;
+    const m = A.modal(`<h3>${IC.users} المتواجدون وآخر ظهور</h3>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="chip-filter" id="whoT" style="margin:0"><button data-t="on" class="${tab === 'on' ? 'on' : ''}">المتواجدون الآن (<span id="whoN">${AR(onlineRows().length)}</span>)</button><button data-t="all" class="${tab === 'all' ? 'on' : ''}">آخر ظهور للجميع</button></div>
+      <input class="in grow" id="whoQ" placeholder="بحث بالاسم" aria-label="بحث بالاسم" value="${esc(term)}" style="min-width:140px"></div>
+      <div id="whoL" class="who-list"></div>
+      ${isOwner() ? '<div class="acts"><button class="btn ghost" id="whoG">من يرى هذه القائمة؟</button></div>' : ''}
+      <p class="small faint" style="margin:8px 0 0">تتحدّث القائمة كل دقيقة.</p>`);
+    draw(); refresh();
+    $('#whoQ', m.el).oninput = e => { term = e.target.value; draw(); };
+    $$('#whoT button', m.el).forEach(b => b.onclick = () => { tab = b.dataset.t; $$('#whoT button', m.el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    const g = $('#whoG', m.el); if (g) g.onclick = () => { m.close(); grantDialog(); };
     m.el.addEventListener('click', e => { const b = e.target.closest('[data-msg]'); if (b) { m.close(); A.compose([b.dataset.msg]); } });
   }
   function addOnlineBtn() {
-    if (!canSee() || $('#onlineBtn')) return; const ib = $('#inboxBtn'); if (!ib) return;
-    const b = document.createElement('button'); b.className = 'userbtn icon-only online-btn'; b.id = 'onlineBtn'; b.setAttribute('aria-label', 'من يعمل الآن'); b.title = 'من يعمل على المنصة الآن';
+    const old = $('#onlineBtn'); if (!A.canPresence()) { if (old) old.remove(); return; }
+    if (old) return; const ib = $('#inboxBtn'); if (!ib) return;
+    const b = document.createElement('button'); b.className = 'userbtn icon-only online-btn'; b.id = 'onlineBtn'; b.setAttribute('aria-label', 'المتواجدون وآخر ظهور'); b.title = 'المتواجدون الآن وآخر ظهور';
     b.innerHTML = IC.users + '<span class="dot" id="onlineN" hidden></span>'; b.onclick = whoDialog; ib.before(b); badge();
   }
+  if (!$('#whocss')) { const st = document.createElement('style'); st.id = 'whocss'; st.textContent = '.who-list{max-height:52vh;overflow:auto}.who-on{color:#1E6B41;font-weight:700}.who-row.off .av::after{display:none}.who-grant{max-height:46vh;overflow:auto;margin-top:8px}.who-grant label{display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid #E4EBF5;cursor:pointer}.who-grant label[hidden]{display:none}.who-grant input{width:18px;height:18px;flex:none}'; document.head.appendChild(st); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { beat(); refresh(); } });
+  window.addEventListener('pagehide', () => beat(true));
 
   // ---- انتهاء الجلسة (مثلاً بعد تغيير كلمة المرور من جهاز آخر): العودة لشاشة الدخول بدل أخطاء الصلاحية
   if (api.onAuth && !api.demo) api.onAuth(ev => { if (ev === 'SIGNED_OUT' && S.me) { A.toast('انتهت جلستك — سجّل الدخول من جديد', 'err'); setTimeout(() => location.reload(), 1500); } });
   // ---- الربط بعد رسم الواجهة
   const after0 = window.APP_AFTER_SHELL;
   let promoted = false;
-  window.APP_AFTER_SHELL = () => { if (after0) after0(); apply(); watchNav(); addOnlineBtn(); startPresence(); if (!promoted && api.promoteTT && !api.demo) { promoted = true; api.promoteTT().catch(() => { }); } };
-  window.addEventListener('hashchange', () => setTimeout(() => { if (pres && S.me) pres.update(meta()); }, 50));
+  window.APP_AFTER_SHELL = () => { if (after0) after0(); apply(); watchNav(); startPresence(); addOnlineBtn(); if (!promoted && api.promoteTT && !api.demo) { promoted = true; api.promoteTT().catch(() => { }); } };
+  window.addEventListener('hashchange', () => setTimeout(() => { if (S.me) beat(); }, 50));
   apply();
 })();

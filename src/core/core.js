@@ -284,7 +284,7 @@
     ['supervision', 'الإشراف التربوي', () => !!(APP.hasModule && APP.hasModule('supervision'))],
     ['myreports', 'تقاريري', () => !!S.supCount],
     ['roles', 'المسميات والصلاحيات', () => S.me.is_owner],
-    ['activity', 'النشاط والدخول', () => S.me.is_owner],
+    ['activity', 'النشاط والدخول', () => window.APP && window.APP.canPresence ? window.APP.canPresence() : S.me.is_owner],
     ['archive', 'الأرشيف', () => S.me.is_owner],
     ['dev', 'لوحة المطوّر', () => S.me.is_owner],
   ];

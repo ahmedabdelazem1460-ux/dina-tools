@@ -1,9 +1,9 @@
-/* منصة دينا — النشاط والدخول (لحساب المالك فقط)
+/* منصة دينا — النشاط والدخول (للمالك ومن يمنحه — sql/133)
    مرات الدخول وآخر دخول لكل موظف، وتوقيت إدخال الخطط (أول وآخر إدخال)، مع تصدير Excel وطباعة بهوية دينا وإدراجها في التقارير. */
 (function () {
   const A = window.APP, V = window.VIEWS, { S, api, $, $$, esc, AR, I } = A;
   A.I.activity = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>';
-  const isOwner = () => !!(S.realMe || S.me).is_owner;
+  const canSee = () => A.canPresence ? A.canPresence() : !!(S.me && S.me.is_owner);
   const day = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   const RANGES = [['7', 'آخر ٧ أيام'], ['30', 'آخر ٣٠ يوماً'], ['90', 'آخر ٩٠ يوماً'], ['custom', 'فترة محددة']];
 
@@ -45,9 +45,9 @@
   }
 
   V.activity = function (root) {
-    if (!isOwner()) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
+    if (!canSee()) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
     const st = { r: A.LS.get('ac_r') || '7', from: A.LS.get('ac_f') || '', to: A.LS.get('ac_t') || '' };
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>النشاط والدخول</h2><p class="sub" style="margin:2px 0 0">يظهر لك وحدك: مرات دخول كل موظف وآخر دخول، وتوقيت إدخال الخطط في الأسبوع المختار من أعلى الصفحة. وتوقيت كل حصة يظهر لك أيضاً أسفل حالتها في «خطط الفصول».</p></div></div>
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>النشاط والدخول</h2><p class="sub" style="margin:2px 0 0">مرات دخول كل موظف وآخر دخول، وتوقيت إدخال الخطط في الأسبوع المختار من أعلى الصفحة. وتوقيت كل حصة يظهر لك أيضاً أسفل حالتها في «خطط الفصول».</p></div></div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><div class="chip-filter" id="acR" style="margin:0">${RANGES.map(([k, l]) => `<button data-r="${k}" class="${st.r === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <span id="acC" class="row" style="gap:6px;${st.r === 'custom' ? '' : 'display:none'}"><label class="small">من <input class="in" type="date" id="acFr" value="${st.from}"></label><label class="small">إلى <input class="in" type="date" id="acTo" value="${st.to}"></label><button class="btn sm" id="acGo">عرض</button></span></div>
       <div id="acOut"></div></div>`;
@@ -59,5 +59,5 @@
 
   // بطاقة في صفحة التقارير (للمالك فقط)
   const r0 = V.reports;
-  if (r0) V.reports = function (root) { r0(root); if (!isOwner()) return; const g = $('.rep-grid', root); if (g && !$('[data-act]', g)) { g.insertAdjacentHTML('beforeend', '<button class="rep-card" data-act><b>النشاط والدخول</b><span class="small muted">مرات الدخول وآخر دخول وتوقيت إدخال الخطط لكل موظف — يظهر لك وحدك.</span></button>'); $('[data-act]', g).onclick = () => { location.hash = '#/activity'; }; } };
+  if (r0) V.reports = function (root) { r0(root); if (!canSee()) return; const g = $('.rep-grid', root); if (g && !$('[data-act]', g)) { g.insertAdjacentHTML('beforeend', '<button class="rep-card" data-act><b>النشاط والدخول</b><span class="small muted">مرات الدخول وآخر دخول وتوقيت إدخال الخطط لكل موظف — يظهر لك وحدك.</span></button>'); $('[data-act]', g).onclick = () => { location.hash = '#/activity'; }; } };
 })();

@@ -75,6 +75,8 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
     await p.fill('input[type=password], input[inputmode=numeric]', '1234'); await p.keyboard.press('Enter'); await p.waitForTimeout(2000);
     ok(!!(await p.$('.gk-tabs')), w + ': الحارس دخل بالرقم السري', (await p.innerText('body')).slice(0, 200));
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), w + ': حارس بلا تمرير أفقي');
+    await p.click('#gkFind'); ok(await p.locator('#pkL .gk-row').count() === 1, w + ': الحارس يرى الطلاب مباشرة');
+    await p.screenshot({ path: `/tmp/t351_gpick_${w}.png` }); await p.click('.gk-x');
     await p.screenshot({ path: `/tmp/t351_gate_${w}.png` });
     ok(!errs.length, w + ': حارس بلا أخطاء', errs); console.log('ops', [...new Set(ops)].join(',')); await p.close();
   }

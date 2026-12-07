@@ -207,8 +207,10 @@
     const gurl = g => base() + 'gate.html?t=' + g.token;
     const guards = async () => {
       let L; try { L = await gcall('guards'); if (L && L.error) throw new Error(window.GateKit.ERR[L.error] || L.error); } catch (e) { $('#gsG', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
-      $('#gsG', B).innerHTML = L.map((g, i) => `<div class="cl-row"><div><b>${esc(g.name)}</b>${g.active ? '' : ' <span class="pill st-returned">موقوف</span>'}<div class="small muted">${g.gate ? '🚪 ' + esc(g.gate) + ' · ' : ''}${g.seen ? 'آخر دخول ' + esc(new Date(g.seen).toLocaleString('ar-SA')) : 'لم يدخل بعد'}</div>
+      const off = L.length && !cfgRaw().gate_on ? '<div class="pc-note" role="alert">⏸ البوابة متوقفة، فلن يعمل النداء عند الحارس. <button class="btn ok sm" id="gsOnNow">تفعيل وحفظ الآن</button></div>' : '';
+      $('#gsG', B).innerHTML = off + L.map((g, i) => `<div class="cl-row"><div><b>${esc(g.name)}</b>${g.active ? '' : ' <span class="pill st-returned">موقوف</span>'}<div class="small muted">${g.gate ? '🚪 ' + esc(g.gate) + ' · ' : ''}${g.seen ? 'آخر دخول ' + esc(new Date(g.seen).toLocaleString('ar-SA')) : 'لم يدخل بعد'}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn sm" href="${gurl(g)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-gc="${i}">نسخ الرابط</button><button class="btn ghost sm" data-ge="${i}">تعديل / الرمز</button><button class="btn ghost sm" data-gd="${i}">حذف</button></div></div><div class="qr" aria-hidden="true">${qrSvg(gurl(g))}</div></div>`).join('') || '<div class="small muted" style="margin-bottom:8px">لا حراس بعد.</div>';
+      const onNow = $('#gsOnNow', B); if (onNow) onNow.onclick = e => A.run(e.currentTarget, async () => { $('#gsOn', B).checked = true; await persist(); A.toast('البوابة تعمل الآن', 'ok'); guards(); });
       $$('[data-gc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(gurl(L[+b.dataset.gc])).then(() => A.toast('نُسخ رابط الحارس', 'ok')));
       $$('[data-ge]', B).forEach(b => b.onclick = () => guardForm(L[+b.dataset.ge]));
       $$('[data-gd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الرابط؟ يتوقف فوراً.', 'حذف', true))) return; await gcall('guard_del', { id: L[+b.dataset.gd].id }); guards(); });
@@ -227,7 +229,8 @@
       $('#gfOk', m.el).onclick = e => A.run(e.currentTarget, async () => {
         const r = await gcall('guard_save', { id: g && g.id, name: $('#gfN', m.el).value.trim(), pin: $('#gfP', m.el).value.trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), gate: $('#gfG', m.el).value, perms, classes, active: g ? $('#gfA', m.el).checked : true, renew: g ? $('#gfR', m.el).checked : false });
         if (r && r.error) throw new Error(window.GateKit.ERR[r.error] || r.error);
-        m.close(); A.toast('حُفظ — انسخ الرابط وأرسله للحارس مع رمزه', 'ok'); guards();
+        let on = ''; if (!g && !cfgRaw().gate_on) { $('#gsOn', B).checked = true; await persist(); on = ' وفُعّلت البوابة'; }
+        m.close(); A.toast('حُفظ' + on + ' — انسخ الرابط وأرسله للحارس مع رمزه', 'ok'); guards();
       });
     }
     $('#gsAdd', B).onclick = () => guardForm(null);

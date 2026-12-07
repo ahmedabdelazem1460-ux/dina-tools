@@ -253,13 +253,14 @@
       const row = s => `<button class="gk-row" data-s="${s.id}" aria-pressed="${sel.has(s.id)}"><span class="gk-av" aria-hidden="true">${sel.has(s.id) ? '✓' : esc((s.n || '؟')[0])}</span><span><b>${esc(s.n)}</b><small>${esc(cls(s.c).name || '')}${B.sections.length > 1 ? ' · ' + esc(secName(cls(s.c).section)) : ''}${rows.some(r => r.student_id === s.id && OPEN.includes(r.status)) ? ' · <b style="color:#005499">في قائمة الانتظار</b>' : ''}</small></span></button>`;
       function draw() {
         m.el.querySelector('#pkSec').innerHTML = B.sections.length > 1 ? [['', 'كل الأقسام'], ...B.sections.map(s => [s.id, s.name])].map(([id, n]) => `<button class="gk-chip" data-se="${id}" aria-pressed="${sec === id}">${esc(n)}</button>`).join('') : '';
-        const C = B.classes.filter(c => !sec || c.section === sec);
-        m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
+        const mine = roster.filter(s => can('call', s.c) || can('leave', s.c) || can('delegates', s.c)), cnt = {}; mine.forEach(s => { cnt[s.c] = (cnt[s.c] || 0) + 1; });
+        const C = B.classes.filter(c => cnt[c.id] && (!sec || c.section === sec));
+        m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)} (${AR(cnt[c.id])})</option>`).join('')}</select>`;
         const picked = roster.filter(s => sel.has(s.id)), sibs = single ? [] : roster.filter(s => s.f && !sel.has(s.id) && picked.some(p => p.f === s.f));
         m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
         const L = match();
-        m.el.querySelector('#pkL').innerHTML = (q || sec || cl ? L.slice(0, 60).map(row).join('') : '') || `<div class="gk-empty">${q || sec || cl ? 'لا نتائج' : 'اكتب الاسم أو الرقم، أو اختر الفصل'}</div>`;
-        if (L.length > 60 && (q || sec || cl)) m.el.querySelector('#pkL').insertAdjacentHTML('beforeend', `<div class="gk-empty">${AR(L.length - 60)} نتيجة أخرى — دقّق البحث</div>`);
+        m.el.querySelector('#pkL').innerHTML = L.slice(0, 150).map(row).join('') || `<div class="gk-empty">${q ? 'لا نتائج' : sec || cl ? 'لا طلاب مسجلين هنا' : 'لا طلاب مسجلين'}</div>`;
+        if (L.length > 150) m.el.querySelector('#pkL').insertAdjacentHTML('beforeend', `<div class="gk-empty">${AR(L.length - 150)} نتيجة أخرى — دقّق البحث</div>`);
         const bt = m.el.querySelector('#pkOk'); bt.disabled = !sel.size; bt.textContent = ok(sel.size);
         m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); } draw(); });
         m.el.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { sel.delete(b.dataset.un); draw(); });

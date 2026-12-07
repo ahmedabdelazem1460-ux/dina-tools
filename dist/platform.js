@@ -18643,13 +18643,14 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const row = s => `<button class="gk-row" data-s="${s.id}" aria-pressed="${sel.has(s.id)}"><span class="gk-av" aria-hidden="true">${sel.has(s.id) ? '✓' : esc((s.n || '؟')[0])}</span><span><b>${esc(s.n)}</b><small>${esc(cls(s.c).name || '')}${B.sections.length > 1 ? ' · ' + esc(secName(cls(s.c).section)) : ''}${rows.some(r => r.student_id === s.id && OPEN.includes(r.status)) ? ' · <b style="color:#005499">في قائمة الانتظار</b>' : ''}</small></span></button>`;
       function draw() {
         m.el.querySelector('#pkSec').innerHTML = B.sections.length > 1 ? [['', 'كل الأقسام'], ...B.sections.map(s => [s.id, s.name])].map(([id, n]) => `<button class="gk-chip" data-se="${id}" aria-pressed="${sec === id}">${esc(n)}</button>`).join('') : '';
-        const C = B.classes.filter(c => !sec || c.section === sec);
-        m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
+        const mine = roster.filter(s => can('call', s.c) || can('leave', s.c) || can('delegates', s.c)), cnt = {}; mine.forEach(s => { cnt[s.c] = (cnt[s.c] || 0) + 1; });
+        const C = B.classes.filter(c => cnt[c.id] && (!sec || c.section === sec));
+        m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)} (${AR(cnt[c.id])})</option>`).join('')}</select>`;
         const picked = roster.filter(s => sel.has(s.id)), sibs = single ? [] : roster.filter(s => s.f && !sel.has(s.id) && picked.some(p => p.f === s.f));
         m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
         const L = match();
-        m.el.querySelector('#pkL').innerHTML = (q || sec || cl ? L.slice(0, 60).map(row).join('') : '') || `<div class="gk-empty">${q || sec || cl ? 'لا نتائج' : 'اكتب الاسم أو الرقم، أو اختر الفصل'}</div>`;
-        if (L.length > 60 && (q || sec || cl)) m.el.querySelector('#pkL').insertAdjacentHTML('beforeend', `<div class="gk-empty">${AR(L.length - 60)} نتيجة أخرى — دقّق البحث</div>`);
+        m.el.querySelector('#pkL').innerHTML = L.slice(0, 150).map(row).join('') || `<div class="gk-empty">${q ? 'لا نتائج' : sec || cl ? 'لا طلاب مسجلين هنا' : 'لا طلاب مسجلين'}</div>`;
+        if (L.length > 150) m.el.querySelector('#pkL').insertAdjacentHTML('beforeend', `<div class="gk-empty">${AR(L.length - 150)} نتيجة أخرى — دقّق البحث</div>`);
         const bt = m.el.querySelector('#pkOk'); bt.disabled = !sel.size; bt.textContent = ok(sel.size);
         m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); } draw(); });
         m.el.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { sel.delete(b.dataset.un); draw(); });
@@ -19065,8 +19066,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const gurl = g => base() + 'gate.html?t=' + g.token;
     const guards = async () => {
       let L; try { L = await gcall('guards'); if (L && L.error) throw new Error(window.GateKit.ERR[L.error] || L.error); } catch (e) { $('#gsG', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
-      $('#gsG', B).innerHTML = L.map((g, i) => `<div class="cl-row"><div><b>${esc(g.name)}</b>${g.active ? '' : ' <span class="pill st-returned">موقوف</span>'}<div class="small muted">${g.gate ? '🚪 ' + esc(g.gate) + ' · ' : ''}${g.seen ? 'آخر دخول ' + esc(new Date(g.seen).toLocaleString('ar-SA')) : 'لم يدخل بعد'}</div>
+      const off = L.length && !cfgRaw().gate_on ? '<div class="pc-note" role="alert">⏸ البوابة متوقفة، فلن يعمل النداء عند الحارس. <button class="btn ok sm" id="gsOnNow">تفعيل وحفظ الآن</button></div>' : '';
+      $('#gsG', B).innerHTML = off + L.map((g, i) => `<div class="cl-row"><div><b>${esc(g.name)}</b>${g.active ? '' : ' <span class="pill st-returned">موقوف</span>'}<div class="small muted">${g.gate ? '🚪 ' + esc(g.gate) + ' · ' : ''}${g.seen ? 'آخر دخول ' + esc(new Date(g.seen).toLocaleString('ar-SA')) : 'لم يدخل بعد'}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn sm" href="${gurl(g)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-gc="${i}">نسخ الرابط</button><button class="btn ghost sm" data-ge="${i}">تعديل / الرمز</button><button class="btn ghost sm" data-gd="${i}">حذف</button></div></div><div class="qr" aria-hidden="true">${qrSvg(gurl(g))}</div></div>`).join('') || '<div class="small muted" style="margin-bottom:8px">لا حراس بعد.</div>';
+      const onNow = $('#gsOnNow', B); if (onNow) onNow.onclick = e => A.run(e.currentTarget, async () => { $('#gsOn', B).checked = true; await persist(); A.toast('البوابة تعمل الآن', 'ok'); guards(); });
       $$('[data-gc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(gurl(L[+b.dataset.gc])).then(() => A.toast('نُسخ رابط الحارس', 'ok')));
       $$('[data-ge]', B).forEach(b => b.onclick = () => guardForm(L[+b.dataset.ge]));
       $$('[data-gd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الرابط؟ يتوقف فوراً.', 'حذف', true))) return; await gcall('guard_del', { id: L[+b.dataset.gd].id }); guards(); });
@@ -19085,7 +19088,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       $('#gfOk', m.el).onclick = e => A.run(e.currentTarget, async () => {
         const r = await gcall('guard_save', { id: g && g.id, name: $('#gfN', m.el).value.trim(), pin: $('#gfP', m.el).value.trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), gate: $('#gfG', m.el).value, perms, classes, active: g ? $('#gfA', m.el).checked : true, renew: g ? $('#gfR', m.el).checked : false });
         if (r && r.error) throw new Error(window.GateKit.ERR[r.error] || r.error);
-        m.close(); A.toast('حُفظ — انسخ الرابط وأرسله للحارس مع رمزه', 'ok'); guards();
+        let on = ''; if (!g && !cfgRaw().gate_on) { $('#gsOn', B).checked = true; await persist(); on = ' وفُعّلت البوابة'; }
+        m.close(); A.toast('حُفظ' + on + ' — انسخ الرابط وأرسله للحارس مع رمزه', 'ok'); guards();
       });
     }
     $('#gsAdd', B).onclick = () => guardForm(null);

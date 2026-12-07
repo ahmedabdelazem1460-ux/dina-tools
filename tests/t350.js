@@ -15,6 +15,7 @@ const { chromium } = require('playwright');
     await p.click('[data-pt=today]'); await p.waitForSelector('#gkFind');
     // نداء
     await p.click('#gkFind'); await p.waitForSelector('#pkQ');
+    ok(await p.locator('#pkL .gk-row').count() > 1 && await p.locator('#pkC option').count() > 1, `${w}: قائمة الطلاب والفصول تظهر مباشرة`);
     const name = await p.evaluate(async () => { const s = (await APP.api.list('students', {})).filter(s => s.active !== false); return s[0].full_name; });
     await p.fill('#pkQ', name.split(' ')[0]); await p.waitForSelector('.gk-row');
     await p.locator('.gk-row').first().click();
@@ -53,6 +54,10 @@ const { chromium } = require('playwright');
     await p.click('#gsAdd'); await p.fill('#gfN', 'حارس تجربة'); await p.fill('#gfP', '1234'); await p.click('#gfOk'); await p.waitForSelector('#gsG .cl-row');
     ok(await p.locator('#gsRoles .pc-card').count() === 1 && await p.locator('#gsG .cl-row').count() === 1, `${w}: دور ورابط حارس`);
     await p.screenshot({ path: `/tmp/t350_set_${w}.png`, fullPage: true });
+    // بوابة متوقفة مع حارس: تنبيه وزر تفعيل
+    await p.evaluate(() => { APP.S.school.settings.pickup.gate_on = false; }); await p.click('[data-pt=gset]'); await p.waitForSelector('#gsOnNow');
+    await p.click('#gsOnNow'); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => APP.S.school.settings.pickup.gate_on === true) && !(await p.$('#gsOnNow')), `${w}: زر تفعيل البوابة يحفظ`);
     // حفظ إعدادات الأهالي لا يمسح مفاتيح البوابة
     await p.click('[data-pt=set]'); await p.click('#ssSave'); await p.waitForTimeout(500);
     ok(await p.evaluate(() => { const c = APP.S.school.settings.pickup; return c.gate_on === true && c.roles.length === 1 && c.gates.length === 1; }), `${w}: الحفظ يحافظ على إعدادات البوابة`);

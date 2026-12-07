@@ -7,7 +7,7 @@ let bad = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + (
     const p = await b.newPage({ viewport: { width: w, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(1500);
     await p.evaluate(() => { APP.LS.set('admtab', 'org'); location.hash = '#/admin'; }); await p.waitForTimeout(1500);
-    await p.click('#nsi'); await p.fill('#iwC', 'KG1 A\nGrade 1 A\nGrade 1 B'); await p.screenshot({ path: `/tmp/t353_wiz_${w}.png` });
+    await p.click('#nsi'); for (const n of ['KG1 A', 'Grade 1 A', 'Grade 1 B']) { await p.fill('.modal [data-custom]', n); await p.click('.modal [data-addc]'); } await p.screenshot({ path: `/tmp/t353_wiz_${w}.png` });
     await p.click('#iwGo'); await p.waitForTimeout(1500);
     const r = await p.evaluate(async () => { const s = APP.S.sections.find(x => x.name === 'القسم العالمي'); const c = s ? await APP.api.list('classes', { section_id: s.id }) : []; return { s: !!s, n: c.length, st: c.map(x => x.stage + '/' + x.class_label), bell: !!(s && s.bell), opt: [...document.querySelectorAll('select option')].some(o => /العالمي/.test(o.textContent)) }; });
     ok(r.s && r.n === 3, w + ': أُنشئ القسم بفصوله', r); ok(r.opt, w + ': يظهر في قائمة الأقسام', r.opt);

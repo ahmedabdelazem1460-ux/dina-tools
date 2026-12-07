@@ -733,7 +733,7 @@
   const STG = { 'ابتدائي': 'الابتدائية', 'متوسط': 'المتوسطة', 'ثانوي': 'الثانوية' };
   function parseClassName(n) {
     const p = A.norm(n).split(' '); if (p.length < 2 || !ORDW[p[0]] || !STG[p[1]]) return null;
-    const rest = p.slice(2); const sec = rest.filter(x => ['أ', 'ب', 'ج', 'د'].includes(x)).join(' '), gen = rest.filter(x => ['بنين', 'بنات'].includes(x)).join(' ');
+    const rest = p.slice(2); const sec = rest.filter(x => ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'].includes(x)).join(' '), gen = rest.filter(x => ['بنين', 'بنات'].includes(x)).join(' ');
     const lab = [sec, gen].filter(Boolean).join(' ');
     return { name: p.join(' '), stage: STG[p[1]], grade_word: ORDW[p[0]], class_label: lab ? `${p[0]} - ${lab}` : p[0] };
   }
@@ -768,15 +768,26 @@
       m.close(); A.shell(); A.route(); A.toast(`أُنشئ «${name}»${k ? ` و${AR(k)} فصلاً` : ''} — اختره من قائمة الأقسام أعلى الصفحة`, 'ok');
     });
   }
+  function addClassesDialog(again) {
+    const sec = A.section(), intl = isIntl(sec), have = (S.allClasses || S.classes);
+    const m = A.modal(`<h3>إضافة صفوف وفصول — ${esc(sec.name)}</h3><textarea class="in" id="acL" hidden></textarea><div class="acts"><button class="btn" id="acGo">إضافة إلى القسم</button></div>`, { cls: 'wide', noFocus: true });
+    A.classBuilder(m.el.querySelector('#acL'), { intl, only: intl ? null : 'ar', existing: have.map(c => c.name) });
+    m.el.querySelector('#acGo').onclick = e => A.run(e.currentTarget, async () => {
+      const names = m.el.querySelector('#acL').value.split('\n').filter(Boolean); if (!names.length) throw new Error('اختر الصفوف ثم اضغط «أضف المختار»');
+      const rows = names.map(n => [n, (intl ? parseIntlClass : parseClassName)(n)]), bad = rows.filter(r => !r[1]).map(r => r[0]);
+      if (bad.length) throw new Error('أسماء لا تتبع التسمية المعتمدة: ' + bad.join('، '));
+      let k = have.length, done = 0;
+      try { for (const [, info] of rows) { await api.addClass({ section_id: sec.id, ...info, sort: k++ }); done++; } }
+      finally { if (done) { S.allClasses = S.classes = await api.classes(sec.id); again(); } }
+      m.close(); A.toast(`أُضيف ${A.cnt(done, 'فصل', 'فصول')}`, 'ok');
+    });
+  }
   function admClasses(box, again) {
     box.innerHTML = `<p class="sub">فصول ${esc(A.section().name)}. التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ» أو «أول ابتدائي ب بنات». من الرابع الابتدائي إلى الثالث الثانوي لكل فصل حرف (أ، ب).</p>
-      <div class="row" style="margin-bottom:12px"><input class="in" id="nc" placeholder="مثال: سادس ابتدائي ب" style="max-width:300px"><button class="btn" id="ac">${I.plus} إضافة فصل</button></div>
+      <div class="row" style="margin-bottom:12px"><button class="btn" id="ac">${I.plus} إضافة صفوف وفصول</button></div>
       <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>الاسم</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>نشط</th></tr></thead><tbody>${S.classes.map(c => `<tr><td><input class="in" type="number" data-o="${c.id}" value="${c.sort}" style="width:76px"></td><td><b>${esc(c.name)}</b></td><td>${esc(c.stage)}</td><td>${esc(c.grade_word)}</td><td><input class="in" data-l="${c.id}" value="${esc(c.class_label)}" style="max-width:180px"></td><td><input type="checkbox" data-act="${c.id}" ${c.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
       <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده.</p>`;
-    $('#ac', box).onclick = e => A.run(e.currentTarget, async () => {
-      const info = (isIntl(A.section()) ? parseIntlClass : parseClassName)($('#nc', box).value); if (!info) throw new Error('الاسم لا يتبع التسمية المعتمدة، مثل: سادس ابتدائي ب');
-      await api.addClass({ section_id: S.sectionId, ...info, sort: S.classes.length }); S.allClasses = S.classes = await api.classes(S.sectionId); again(); A.toast('أُضيف الفصل', 'ok');
-    });
+    $('#ac', box).onclick = () => addClassesDialog(again);
     $$('[data-o]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.o, { sort: +i.value }); S.allClasses = S.classes = await api.classes(S.sectionId); }));
     $$('[data-l]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.l, { class_label: i.value.trim() }); S.allClasses = S.classes = await api.classes(S.sectionId); A.toast('حُفظ', 'ok'); }));
     $$('[data-act]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.act, { active: i.checked }); S.allClasses = S.classes = await api.classes(S.sectionId); }));

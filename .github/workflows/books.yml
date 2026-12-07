@@ -1,0 +1,46 @@
+name: Deploy books
+# ينشر نسخة الكتب التفاعلية لكل منصة (books/build.py) على Cloudflare — من مستودع almenasa فقط
+on:
+  push:
+    branches: [dev]
+    paths: ['books/**', '.github/workflows/books.yml']
+  workflow_dispatch:
+concurrency:
+  group: deploy-books
+  cancel-in-progress: true
+jobs:
+  books:
+    if: github.repository == 'ahmedabdelazem1460-ux/almenasa'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { brand: madarisera, worker: madarisera-books, host: books.madarisera.com }
+          - { brand: dina, worker: dina-books, host: dina-books.madarisera.com }
+    steps:
+      - uses: actions/checkout@v4
+      - run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: |
+          mkdir -p "$RUNNER_TEMP/w"
+          python3 books/build.py ${{ matrix.brand }} "$RUNNER_TEMP/src" "$RUNNER_TEMP/w/site"
+          cat > "$RUNNER_TEMP/w/wrangler.jsonc" <<J
+          { "name": "${{ matrix.worker }}", "compatibility_date": "2026-11-01",
+            "assets": { "directory": "./site" },
+            "routes": [ { "pattern": "${{ matrix.host }}", "custom_domain": true } ] }
+          J
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.169.1"
+          workingDirectory: ${{ runner.temp }}/w
+          command: deploy
+      # تأكيد أن الموقع يعمل وأن الكتاب المنشور بلا اسم
+      - run: |
+          for i in $(seq 1 30); do curl -sfo /tmp/app.js "https://${{ matrix.host }}/science5/grade1/js/app.js" && break; sleep 10; done
+          test -s /tmp/app.js
+          ! grep -qiE 'falkalil|فهد الشيخي' /tmp/app.js
+          curl -sfo /dev/null "https://${{ matrix.host }}/math/grade4/"
+          curl -sfo /dev/null "https://${{ matrix.host }}/_lib/covers/science1.jpg"
+          echo "OK ${{ matrix.host }}"

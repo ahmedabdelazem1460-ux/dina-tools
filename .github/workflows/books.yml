@@ -24,9 +24,10 @@ jobs:
       - run: |
           mkdir -p "$RUNNER_TEMP/w"
           python3 books/build.py ${{ matrix.brand }} "$RUNNER_TEMP/src" "$RUNNER_TEMP/w/site"
+          cp books/worker.js "$RUNNER_TEMP/w/worker.js"
           cat > "$RUNNER_TEMP/w/wrangler.jsonc" <<J
-          { "name": "${{ matrix.worker }}", "compatibility_date": "2026-11-01",
-            "assets": { "directory": "./site" },
+          { "name": "${{ matrix.worker }}", "compatibility_date": "2026-11-01", "main": "./worker.js",
+            "assets": { "directory": "./site", "binding": "ASSETS", "html_handling": "none" },
             "routes": [ { "pattern": "${{ matrix.host }}", "custom_domain": true } ] }
           J
       - uses: cloudflare/wrangler-action@v3
@@ -43,4 +44,14 @@ jobs:
           ! grep -qiE 'falkalil|فهد الشيخي' /tmp/app.js
           curl -sfo /dev/null "https://${{ matrix.host }}/math/grade4/"
           curl -sfo /dev/null "https://${{ matrix.host }}/_lib/covers/science1.jpg"
+          # صفحات .html تُقدَّم مباشرة بلا تحويل (شرط عمل المعمل والتجارب)
+          for u in science5/lab/ science5/lab/index.html science5/grade1/index.html science5/lab/grade4/onion-cells.html; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "https://${{ matrix.host }}/$u")" = 200 || { echo "FAIL $u"; exit 1; }
+          done
           echo "OK ${{ matrix.host }}"
+      # فحص روابط المصادر الإثرائية والكتب الإنجليزية (تقرير فقط)
+      - if: matrix.brand == 'madarisera'
+        continue-on-error: true
+        run: |
+          node -e "global.window={APP_CONFIG:{db:'core'}};global.document={getElementById:()=>1};require('./libkit.js');const K=window.LibKit;console.log([...K.resources({}).map(r=>r.u),...K.books.map(b=>b.url).filter(u=>u&&u.includes('github.io'))].join('\n'))" > /tmp/links.txt
+          while read -r u; do echo "$(curl -sL -m 25 -A 'Mozilla/5.0 (Linux; Android 14) Chrome/126' -o /dev/null -w '%{http_code}' "$u") $u"; done < /tmp/links.txt

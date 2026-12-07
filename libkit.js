@@ -12,8 +12,8 @@
   const SEM = { 1: 'الفصل الدراسي الأول', 2: 'الفصل الدراسي الثاني' };
 
   // ---------- فهرس الكتب (مطابق لروابط المصدر) ----------
-  // الفتح يمر بقارئ المنصة (reader.html) فيظهر الكتاب باسمها؛ التثبيت وحده يفتح رابط الكتاب مباشرة
-  const rd = (u, t) => 'reader.html?b=' + encodeURIComponent(u.slice(u.startsWith(HOST) ? HOST.length : IO.length)) + '&t=' + encodeURIComponent(t);
+  // يُفتح الكتاب مباشرة (لا داخل إطار: الإطار يعطّل التقليب بالإصبع)
+  const rd = u => u;
   const books = [];
   const add = (s, g, sem, name, url, lab) => books.push({ s, g, sem, name, url, lab, k: s + g + (sem === 2 ? '-s2' : '') });
   for (let g = 1; g <= 6; g++) {

@@ -82,7 +82,7 @@
       <div class="dz-who"><span>${esc(c.label || (c.kind === 'class' ? 'الصف:' : 'المعلم:'))}</span><b>${esc(who)}</b>${stat.length ? `<em class="dz-st">${stat.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</em>` : ''}</div>
       <table class="dz-t"><colgroup><col style="width:${dayW}px">${cols.map(x => `<col style="width:${x.k === 'b' ? bW : pW}px">`).join('')}</colgroup>
         <tbody><tr class="dz-h"><th class="dz-dh">اليوم</th>${cols.map(x => x.k === 'b' ? `<th class="dz-b" rowspan="${days.length + 1}"><div class="dz-bi"><span class="dz-ic sm" style="background-image:${svgUrl(IC.cup, T.a)}"></span><div class="dz-bv" style="height:${Math.max(200, days.length * 58 + 30)}px"><span><b>${esc(x.b.label || 'استراحة')}</b>${c.times ? `<i>${range(x.b)}</i>` : ''}</span></div></div></th>` : `<th class="dz-ph">${c.nums ? `<span class="dz-n">${AR(x.p + 1)}</span>` : ''}<span class="dz-pn">الحصة ${PER[x.p] || AR(x.p + 1)}</span>${ptx(x.p)}</th>`).join('')}</tr>
-        ${days.map(d => `<tr><th class="dz-d">${DAYS[d]}</th>${cols.filter(x => x.k === 'p').map(x => cell(d, x.p)).join('')}</tr>`).join('')}</tbody></table>
+        ${days.map(d => `<tr><th class="dz-d">${DAYS[d]}${c.times && s && s.dayTimes && s.dayTimes[d] && B === A.bell ? (() => { const e = window.DinaBell.forDay(A.bell.bellOf(sec), s, d), t = B.timeline(e, B.schedP(e, sec, d), cid); return `<small style="display:block;font-size:11px;font-weight:700">⏱ ${range({ from: t.start, to: t.end })}</small>`; })() : ''}</th>${cols.filter(x => x.k === 'p').map(x => cell(d, x.p)).join('')}</tr>`).join('')}</tbody></table>
       ${perSub || perDay ? `<div class="dz-sum">${perSub ? `<div><i>توزيع الحصص على المواد:</i>${perSub}</div>` : ''}${perDay ? `<div><i>الحصص اليومية:</i>${perDay}</div>` : ''}</div>` : ''}
       <div class="dz-foot"><svg viewBox="0 0 1123 140" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C 200 20 380 110 600 60 C 800 20 960 70 1123 40 L1123 140 L0 140Z" fill="${T.b}" opacity=".35"/><path d="M0 95 C 220 50 420 130 640 85 C 840 50 980 95 1123 70 L1123 140 L0 140Z" fill="${T.a}"/></svg>
         ${qr ? `<div class="dz-qr"><div class="dz-ql"><span class="dz-ic" style="background-image:${svgUrl(IC.link, T.a)}"></span><div><b>${esc(c.qrT)}</b><i>${esc(c.qrS)}</i></div></div><div class="dz-qc"><img alt="QR" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}"></div></div>` : c.foot ? `<p class="dz-ft">${esc(c.foot)}</p>` : ''}</div>
@@ -125,10 +125,11 @@
       const rowH = perDay ? (c.who ? 40 : 30) : (c.who && cellW > 40 ? 34 : 24);
       const per = Math.max(6, Math.floor((794 - 18 - 72 - 40 - (perDay ? 54 : 44)) / rowH));
       const fs = perDay ? 14 : Math.max(8, Math.min(12, cellW / 4.6));
-      const tl = s && c.times && perDay ? B.timeline(s, P, null) : null;
+      const sD = s && perDay && B === A.bell && window.DinaBell.forDay ? window.DinaBell.forDay(A.bell.bellOf(sec), s, dl[0]) : s;
+      const tl = s && c.times && perDay ? B.timeline(sD, P, null) : null;
       const pt = p => tl ? tl.items.find(x => x.k === 'p' && x.i === p) : null;
       // عند اختلاف الفسح بين الفئات تختلف أوقات الحصة — تُعرض أوقات كل فئة (مطابق للملصق)
-      const ptH = p => { if (!tl) return ''; const G = B === A.bell && A.bell.pGroups ? A.bell.pGroups(null, sec, s) : null, L = [];
+      const ptH = p => { if (!tl) return ''; const G = B === A.bell && A.bell.pGroups ? A.bell.pGroups(null, sec, sD) : null, L = [];
         if (G && G.groups.length > 1) G.groups.forEach(g => { const it = g.tl.items.find(x => x.k === 'p' && x.i === p); if (!it) return; const o = L.find(x => x.from === it.from && x.to === it.to); if (o) o.l.push(g.label); else L.push({ from: it.from, to: it.to, l: [g.label] }); });
         else { const it = pt(p); if (it) L.push({ from: it.from, to: it.to, l: [] }); }
         return L.map(x => `<div style="font-family:'Myriad Pro',Arial;direction:ltr;font-size:11px">${fm(x.from)} – ${fm(x.to)}${L.length > 1 && x.l.length ? `<span style="direction:rtl;display:block;font-size:10px">${esc(x.l.join(' و'))}</span>` : ''}</div>`).join(''); };
@@ -207,7 +208,7 @@
     const slotCache = {}; const slotsOf = async id => X ? xSlots() : slotCache[id] || (slotCache[id] = await api.list('timetable_slots', { version_id: id }));
     if (X) c.version = 'ds';
     let D = { slots: await slotsOf(c.version), sched: null, bell: XB, lk: X ? (k, t) => (k === 'class' ? (XL.cls || {})[t] : (XL.tch || {})[t]) || '' : null };
-    const pickSched = () => { if (X) { D.sched = (XM.times || []).length ? { id: 'ds', name: XM.schedName || X.label } : null; return; } D.sched = c.sched === 'none' ? null : (bell.schedules.find(s => s.id === c.sched) || A.bell.activeSched(bell)); };
+    const pickSched = () => { if (X) { D.sched = (XM.times || []).length ? { id: 'ds', name: XM.schedName || X.label } : null; return; } D.sched = c.sched === 'none' ? null : (bell.schedules.find(s => s.id === c.sched) || A.bell.baseSched(bell)); };
     pickSched();
     const targets = () => c.kind === 'class' ? (S.allClasses && S.allClasses.length ? S.allClasses : S.classes).filter(x => D.slots.some(s => s.class_id === x.id && s.subject_id)).map(x => [x.id, x.name]) : [...new Set(D.slots.filter(s => s.teacher_id && s.subject_id).map(s => s.teacher_id))].map(id => [id, pName(id) || '—']).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
     let tg = targets(); let cur = tg.some(t => t[0] === c.cur) ? c.cur : (tg[0] || [])[0];

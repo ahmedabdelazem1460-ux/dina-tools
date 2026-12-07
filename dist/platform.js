@@ -1040,6 +1040,19 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
   const pinOn = (b, iso) => { const p = b && b.pin; return p && p.id && (!p.from || p.from <= iso) && (!p.to || iso <= p.to) ? p : null; };
   const actOn = (b, d) => b.acts.find(a => a.from && a.to && a.from <= d && d <= a.to && b.schedules.some(s => s.id === a.sid));
   const activeSched = (b, d) => { const pn = pinOn(b, d); if (pn && pn.kind === 'sched') { const ps = b.schedules.find(s => s.id === pn.id); if (ps) return ps; } const a = actOn(b, d); return b.schedules.find(s => s.id === (a ? a.sid : b.def)) || b.schedules[0] || null; };
+  /* توقيت خاص ليوم من الأسبوع داخل الجدول نفسه: s.dayTimes[0..6] = {start,dur,pass,np,perDur,breaks} أو {use: معرّف جدول آخر}.
+     يتكرر أسبوعياً ولا يغيّر باقي الأيام. */
+  const DOW_N = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function forDay(b, s, dow) {
+    const r = s && s.dayTimes && s.dayTimes[dow]; if (!r) return s;
+    const src = r.use ? ((b && b.schedules) || []).find(x => x.id === r.use && x.id !== s.id) : r; if (!src) return s;
+    const out = Object.assign({}, s);
+    ['start', 'dur', 'pass'].forEach(k => { if (src[k] !== undefined && src[k] !== '') out[k] = src[k]; });
+    out.perDur = src.perDur || {}; out.breaks = src.breaks || s.breaks || [];
+    const np = +src.np || 0; if (np) out.perDay = Object.assign({}, s.perDay, { [dow]: np });
+    out.dayRule = dow; out.baseName = s.name; out.name = `${String(s.name || '').trim()} — توقيت ${DOW_N[dow]}`;
+    return out;
+  }
   const applies = (br, cid) => !(br.classes || []).length || (cid && br.classes.includes(cid));
   // مطابق تماماً لـ A.bell.timeline
   function timeline(s, P, cid) {
@@ -1101,9 +1114,9 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       warn.push('الجدول المعتمد يدوياً لم يعد متاحاً — يُعرض التوقيت التلقائي');
     }
     if (pn && pn.kind === 'sched' && b.schedules.some(x => x.id === pn.id)) {
-      const s = b.schedules.find(x => x.id === pn.id);
-      if (dow >= nDays || !actDays(s, nDays).includes(dow)) return R({ src: 'off', name: s.name, pin: pn });
-      const tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
+      const s0 = b.schedules.find(x => x.id === pn.id);
+      if (dow >= nDays || !actDays(s0, nDays).includes(dow)) return R({ src: 'off', name: s0.name, pin: pn });
+      const s = forDay(b, s0, dow), tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
       return R({ src: 'pin', name: s.name, sched: s, pin: pn, h24: !!s.h24, items, start: tl.start, end: tl.end });
     }
     const ds = dispOn(disp, iso);
@@ -1115,10 +1128,10 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       return R({ src: 'disp', name: d.label || 'جدول استثنائي', tag: d.tag || '', ref: d, items, start: items.length ? items[0].from : null, end: items.length ? items[items.length - 1].to : null });
     }
     if (dow >= nDays) return R({ src: 'off', name: 'يوم غير دراسي' });
-    const s = activeSched(b, iso); if (!s) return R({ src: 'none', name: 'لم يُحدَّد جدول زمني' });
+    const s0 = activeSched(b, iso); if (!s0) return R({ src: 'none', name: 'لم يُحدَّد جدول زمني' });
     const a = actOn(b, iso);
-    if (!actDays(s, nDays).includes(dow)) return R({ src: 'off', name: s.name });
-    const tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
+    if (!actDays(s0, nDays).includes(dow)) return R({ src: 'off', name: s0.name });
+    const s = forDay(b, s0, dow), tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
     return R({ src: a ? 'act' : 'def', name: s.name, sched: s, act: a, h24: !!s.h24, items, start: tl.start, end: tl.end });
   }
   const SRC = { pin: 'معتمد يدوياً', holiday: 'إجازة', off: 'لا دراسة', disp: 'جدول استثنائي منشور', act: 'جدول مفعّل لهذه الفترة', def: 'الجدول الأساسي', none: 'غير محدد' };
@@ -1190,7 +1203,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     const G = groups(pl.sched, P, classes); if (G.length < 2) return null;
     return G.map((g, k) => { const items = tidy(timeline(pl.sched, P, g.classes[0].id).items); return { n: k + 1, name: g.name, classes: g.classes, items, start: items.length ? items[0].from : pl.start, end: items.length ? items[items.length - 1].to : pl.end, breaks: items.filter(x => x.k === 'b') }; });
   }
-  window.DinaBell = { planGroups, matrix, groups, pinOn, toMin, hhmm, norm, activeSched, actOn, timeline, actDays, schedP, dowOf, addDays, holidayOn, tidy, fromMeta, dispOn, dayPlan, check, SRC };
+  window.DinaBell = { forDay, DOW_N, planGroups, matrix, groups, pinOn, toMin, hhmm, norm, activeSched, actOn, timeline, actDays, schedP, dowOf, addDays, holidayOn, tidy, fromMeta, dispOn, dayPlan, check, SRC };
 })();
 }catch(e){console.error('[dina] bellcore.js',e)}
 
@@ -2828,13 +2841,44 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     const lab = [sec, gen].filter(Boolean).join(' ');
     return { name: p.join(' '), stage: STG[p[1]], grade_word: ORDW[p[0]], class_label: lab ? `${p[0]} - ${lab}` : p[0] };
   }
+  // القسم العالمي/الدولي: أسماء فصول حرة (Grade 1 A، KG2 B…)
+  const isIntl = sec => /عالمي|دولي|international/i.test(((sec || {}).name || '') + ' ' + ((sec || {}).short_name || ''));
+  function parseIntlClass(n) {
+    const name = String(n || '').trim().replace(/\s+/g, ' '); if (name.length < 2) return null;
+    const ar = parseClassName(name); if (ar) return ar;
+    const m = name.match(/^(KG|Grade|Year|G)\s*-?\s*(\d{1,2})\s*[-/ ]?\s*(.*)$/i);
+    if (!m) return { name, stage: 'العالمي', grade_word: name, class_label: name };
+    const st = /^kg/i.test(m[1]) ? 'KG' : 'Grade', lab = m[3].trim();
+    return { name, stage: st, grade_word: m[2], class_label: lab ? `${m[2]} - ${lab}` : m[2] };
+  }
+  // إضافة قسم كامل في خطوة واحدة: القسم ← فصوله ← توقيته
+  function intlWizard() {
+    const has = S.sections.some(isIntl), cur = A.section();
+    const m = A.modal(`<h3>🌍 إضافة القسم العالمي</h3>${has ? '<p class="notice info">يوجد قسم عالمي بالفعل — يمكنك إضافة قسم آخر باسم مختلف.</p>' : ''}
+      <div class="grid g2"><div class="field"><label for="iwN">اسم القسم</label><input class="in" id="iwN" value="${has ? '' : 'القسم العالمي'}"></div><div class="field"><label for="iwS">الاسم المختصر</label><input class="in" id="iwS" value="${has ? '' : 'العالمي'}"></div>
+      <div class="field"><label for="iwD">أيام الدراسة</label><select class="in" id="iwD">${[4, 5, 6].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${AR(n)} أيام</option>`).join('')}</select></div><div class="field"><label for="iwP">الحصص اليومية</label><input class="in" type="number" id="iwP" min="1" max="12" value="${cur.periods || 7}"></div></div>
+      <div class="field"><label for="iwC">الفصول — اسم في كل سطر (يمكن تركها وإضافتها لاحقاً)</label><textarea class="in" id="iwC" rows="6" dir="auto" placeholder="KG1 A&#10;Grade 1 A&#10;Grade 1 B"></textarea></div>
+      <label class="chk"><input type="checkbox" id="iwB" ${cur.bell ? 'checked' : 'disabled'}> نسخ توقيت «${esc(cur.name)}» إليه (يمكن تعديله بعدها)</label>
+      <div class="acts"><button class="btn" id="iwGo">إنشاء القسم</button></div>`, { cls: 'wide' });
+    m.el.querySelector('#iwGo').onclick = e => A.run(e.currentTarget, async () => {
+      const v = id => m.el.querySelector(id).value.trim(), name = v('#iwN'); if (!name) throw new Error('اكتب اسم القسم');
+      if (S.sections.some(x => x.name.trim() === name)) throw new Error('يوجد قسم بهذا الاسم');
+      const names = [...new Set(v('#iwC').split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+      const row = { school_id: S.school.id, name, short_name: v('#iwS') || name.replace(/^القسم\s*|^قسم\s*/, ''), days: +v('#iwD') || 5, periods: Math.max(1, Math.min(12, +v('#iwP') || 7)), sort: S.sections.length + 1 };
+      let sec = await api.addSection(row);
+      if (m.el.querySelector('#iwB').checked && cur.bell) { const bell = JSON.parse(JSON.stringify(cur.bell)); delete bell.pin; bell.acts = []; (bell.schedules || []).forEach(x => { (x.breaks || []).forEach(br => br.classes = []); Object.values(x.dayTimes || {}).forEach(r => (r.breaks || []).forEach(br => br.classes = [])); }); sec = Object.assign(sec, await api.updateSection(sec.id, { bell })); }
+      S.sections.push(sec);
+      let k = 0; for (const n of names) { const info = parseIntlClass(n); if (info) await api.addClass({ section_id: sec.id, ...info, sort: ++k, active: true }); }
+      m.close(); A.shell(); A.route(); A.toast(`أُنشئ «${name}»${k ? ` و${AR(k)} فصلاً` : ''} — اختره من قائمة الأقسام أعلى الصفحة`, 'ok');
+    });
+  }
   function admClasses(box, again) {
     box.innerHTML = `<p class="sub">فصول ${esc(A.section().name)}. التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ» أو «أول ابتدائي ب بنات». من الرابع الابتدائي إلى الثالث الثانوي لكل فصل حرف (أ، ب).</p>
       <div class="row" style="margin-bottom:12px"><input class="in" id="nc" placeholder="مثال: سادس ابتدائي ب" style="max-width:300px"><button class="btn" id="ac">${I.plus} إضافة فصل</button></div>
       <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>الاسم</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>نشط</th></tr></thead><tbody>${S.classes.map(c => `<tr><td><input class="in" type="number" data-o="${c.id}" value="${c.sort}" style="width:76px"></td><td><b>${esc(c.name)}</b></td><td>${esc(c.stage)}</td><td>${esc(c.grade_word)}</td><td><input class="in" data-l="${c.id}" value="${esc(c.class_label)}" style="max-width:180px"></td><td><input type="checkbox" data-act="${c.id}" ${c.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
       <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده.</p>`;
     $('#ac', box).onclick = e => A.run(e.currentTarget, async () => {
-      const info = parseClassName($('#nc', box).value); if (!info) throw new Error('الاسم لا يتبع التسمية المعتمدة، مثل: سادس ابتدائي ب');
+      const info = (isIntl(A.section()) ? parseIntlClass : parseClassName)($('#nc', box).value); if (!info) throw new Error('الاسم لا يتبع التسمية المعتمدة، مثل: سادس ابتدائي ب');
       await api.addClass({ section_id: S.sectionId, ...info, sort: S.classes.length }); S.allClasses = S.classes = await api.classes(S.sectionId); again(); A.toast('أُضيف الفصل', 'ok');
     });
     $$('[data-o]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.o, { sort: +i.value }); S.allClasses = S.classes = await api.classes(S.sectionId); }));
@@ -2846,7 +2890,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       <button class="btn" id="os">حفظ</button>
       <h3 style="margin-top:24px">الأقسام</h3><p class="sub">كل قسم له فصوله وجدوله وأسابيعه ومعلموه. أضف قسماً جديداً (أو مدرسة/فرعاً) عند الحاجة.</p>
       <table class="tbl"><thead><tr><th>القسم</th><th>الاسم المختصر</th><th>أيام الأسبوع</th><th>عدد الحصص</th></tr></thead><tbody>${S.sections.map(s => `<tr><td><input class="in" data-sn="${s.id}" value="${esc(s.name)}"></td><td><input class="in" data-ss="${s.id}" value="${esc(s.short_name)}"></td><td>${AR(s.days)}</td><td><input class="in" type="number" min="4" max="10" data-sp="${s.id}" value="${s.periods}" style="width:80px"></td></tr>`).join('')}</tbody></table>
-      <div class="row" style="margin-top:12px"><input class="in" id="nsn" placeholder="اسم القسم، مثل: قسم الطفولة المبكرة" style="max-width:320px"><input class="in" id="nss" placeholder="مختصر" style="max-width:140px"><button class="btn" id="nsb">${I.plus} إضافة قسم</button></div>`;
+      <div class="row" style="margin-top:12px"><input class="in" id="nsn" placeholder="اسم القسم، مثل: قسم الطفولة المبكرة" style="max-width:320px"><input class="in" id="nss" placeholder="مختصر" style="max-width:140px"><button class="btn" id="nsb">${I.plus} إضافة قسم</button>${S.me.is_owner ? '<button class="btn sky" id="nsi">🌍 إضافة القسم العالمي مع فصوله</button>' : ''}</div>`;
     box.insertAdjacentHTML('beforeend', `<h3 style="margin-top:24px">النسخ الاحتياطي</h3><p class="sub">تنزيل نسخة كاملة من بيانات المنصة (الأقسام والفصول والمعلمين والجداول وكل الخطط) في ملف Excel واحد. يُنصح بتنزيلها أسبوعياً وحفظها في الدرايف.</p><button class="btn ghost" id="bk">${I.down} تنزيل نسخة احتياطية</button>`);
     $('#bk', box).onclick = e => A.run(e.currentTarget, async () => {
       const wb = XLSX.utils.book_new(); const add = (name, rows) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, name); };
@@ -2870,6 +2914,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     const upd = (sel, key, num) => $$(`[${sel}]`, box).forEach(i => i.onchange = () => A.run(null, async () => { const id = i.getAttribute(sel); const r = await api.updateSection(id, { [key]: num ? +i.value : i.value.trim() }); Object.assign(S.sections.find(s => s.id === id), r); A.toast('حُفظ', 'ok'); }));
     upd('data-sn', 'name'); upd('data-ss', 'short_name'); upd('data-sp', 'periods', true);
     if (V._sectionLook) V._sectionLook(box);
+    if ($('#nsi', box)) $('#nsi', box).onclick = intlWizard;
     $('#nsb', box).onclick = e => A.run(e.currentTarget, async () => { const n = $('#nsn', box).value.trim(); if (!n) throw new Error('اكتب اسم القسم'); const s = await api.addSection({ school_id: S.school.id, name: n, short_name: $('#nss', box).value.trim() || n.replace(/^قسم\s*/, ''), sort: S.sections.length + 1 }); S.sections.push(s); A.shell(); A.route(); A.toast('أُضيف القسم — أضف فصوله وجدوله', 'ok'); });
   }
   async function admAudit(box) {
@@ -12493,7 +12538,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   };
   const bellOf = sec => norm((sec || A.section() || {}).bell);
   const actOn = (b, d) => b.acts.find(a => a.from && a.to && a.from <= d && d <= a.to && b.schedules.some(s => s.id === a.sid));
-  const activeSched = (b, d = isoToday()) => { const pn = window.DinaBell && window.DinaBell.pinOn(b, d); if (pn && pn.kind === 'sched') { const ps = b.schedules.find(s => s.id === pn.id); if (ps) return ps; } const a = actOn(b, d); return b.schedules.find(s => s.id === (a ? a.sid : b.def)) || b.schedules[0]; };
+  const dayAdj = (b, s, d) => window.DinaBell && window.DinaBell.forDay ? window.DinaBell.forDay(b, s, window.DinaBell.dowOf(d)) : s;
+  // الجدول الساري في تاريخ d بتوقيت يومه — وbaseSched نفسه بتوقيته العام (للجداول الأسبوعية والمحرر)
+  const activeSched = (b, d = isoToday()) => dayAdj(b, baseSched(b, d), d);
+  const baseSched = (b, d = isoToday()) => { const pn = window.DinaBell && window.DinaBell.pinOn(b, d); if (pn && pn.kind === 'sched') { const ps = b.schedules.find(s => s.id === pn.id); if (ps) return ps; } const a = actOn(b, d); return b.schedules.find(s => s.id === (a ? a.sid : b.def)) || b.schedules[0]; };
   const applies = (br, cid) => !(br.classes || []).length || (cid && br.classes.includes(cid));
   // الخط الزمني لجدول + فصل (الفسحات المقيّدة بصفوف تظهر لتلك الصفوف فقط)
   function timeline(s, P, cid) {
@@ -12511,7 +12559,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const actDays = (s, sec) => { const n = (sec || A.section()).days || 5, all = Array.from({ length: n }, (_, i) => i); return Array.isArray(s.days) && s.days.length ? all.filter(d => s.days.includes(d)) : all; };
   const schedP = (s, sec, d) => { const P = (sec || A.section()).periods || 7, base = Math.min(P, +s.np || P); return d == null ? base : Math.min(P, +(s.perDay || {})[d] || base); };
   const maxP = (s, sec) => Math.max(1, ...actDays(s, sec).map(d => schedP(s, sec, d)));
-  A.bell = { norm, bellOf, activeSched, timeline, fmt, actDays, schedP, maxP, posterHTML: (...a) => posterHTML(...a), printPoster: (...a) => printPoster(...a), pngPoster: (...a) => pngPoster(...a) };
+  A.bell = { norm, bellOf, activeSched, baseSched, timeline, fmt, actDays, schedP, maxP, posterHTML: (...a) => posterHTML(...a), printPoster: (...a) => printPoster(...a), pngPoster: (...a) => pngPoster(...a) };
   // توقيت اليوم الموحّد مع شاشة اللوحة (bellcore.js): إجازة ← استثنائي منشور ← تفعيل بتاريخ ← أساسي
   const DISP = {}, DISPT = {};
   A.bell.loadDisp = async (sid, force) => { sid = sid || S.sectionId; if (!sid) return []; if (!force && DISP[sid] && Date.now() - DISPT[sid] < 120000) return DISP[sid]; try { DISP[sid] = (await api.list('display_schedules', { section_id: sid })) || []; } catch (_) { DISP[sid] = DISP[sid] || []; } DISPT[sid] = Date.now(); return DISP[sid]; };
@@ -12591,7 +12639,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const stgOf = c => { const t = (c.stage || '') + ' ' + (c.name || ''); return /ابتدائ/.test(t) ? 'ابتدائي' : /متوسط/.test(t) ? 'متوسط' : /ثانو/.test(t) ? 'ثانوي' : (c.stage || ''); };
   const secCls = sec => ((S.allClasses && S.allClasses.length ? S.allClasses : S.classes) || []).filter(c => c.active !== false && !c.is_test && (!c.section_id || !sec || c.section_id === sec.id));
   A.bell.pGroups = (cids, sec, s) => {
-    sec = sec || A.section(); const X = A.bell, b = X.bellOf(sec); s = s || X.activeSched(b); if (!s) return null; const P = X.maxP(s, sec);
+    sec = sec || A.section(); const X = A.bell, b = X.bellOf(sec); s = s || X.baseSched(b); if (!s) return null; const P = X.maxP(s, sec);
     const ids = cids == null ? null : [].concat(cids).filter(Boolean), all = secCls(sec), byId = new Map(all.map(c => [c.id, c]));
     const cl = ids ? ids.map(id => byId.get(id) || A.cls && A.cls(id) || { id, name: '' }) : all;
     if (!cl.length) return { s, P, groups: [{ cids: [], label: '', tl: X.timeline(s, P, null) }] };
@@ -12604,11 +12652,21 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     return { s, P, groups: G };
   };
   // أوقات الحصة p لمجموعة فصول: [{from, to, txt, label}] — عنصر واحد بلا اسم إن تطابقت الأوقات
-  A.bell.pRanges = (p, cids, sec) => { try {
-    const R = A.bell.pGroups(cids, sec); if (!R) return []; const out = [];
+  A.bell.pRanges = (p, cids, sec, s0) => { try {
+    const R = A.bell.pGroups(cids, sec, s0); if (!R) return []; const out = [];
     R.groups.forEach(g => { const it = g.tl.items.find(x => x.k === 'p' && x.i === p); if (!it) return; const o = out.find(x => x.from === it.from && x.to === it.to); if (o) o.lbl.push(g.label); else out.push({ from: it.from, to: it.to, txt: A.bell.fmt(it.from, R.s) + ' – ' + A.bell.fmt(it.to, R.s), lbl: [g.label] }); });
-    return out.map(x => ({ from: x.from, to: x.to, txt: x.txt, label: out.length > 1 ? x.lbl.filter(Boolean).join(' و') : '' }));
+    const base = out.map(x => ({ from: x.from, to: x.to, txt: x.txt, label: out.length > 1 ? x.lbl.filter(Boolean).join(' و') : '' }));
+    // أيام لها توقيت خاص: تُضاف بأسمائها تحت التوقيت العام
+    const b = bellOf(sec || A.section()), s = R.s, extra = [];
+    if (s.dayTimes && s.dayRule === undefined) actDays(s, sec).forEach(d => { if (!s.dayTimes[d]) return; const e = window.DinaBell.forDay(b, s, d); if (e === s) return;
+      const G = A.bell.pGroups(cids, sec, e); (G ? G.groups : []).forEach(g => { const it = g.tl.items.find(x => x.k === 'p' && x.i === p); if (!it || base.some(x => x.from === it.from && x.to === it.to)) return;
+        const o = extra.find(x => x.from === it.from && x.to === it.to); if (o) { if (!o.days.includes(d)) o.days.push(d); } else extra.push({ from: it.from, to: it.to, days: [d], txt: A.bell.fmt(it.from, e) + ' – ' + A.bell.fmt(it.to, e) }); }); });
+    return base.concat(extra.map(x => ({ from: x.from, to: x.to, txt: x.txt, label: x.days.map(d => DAYS[d]).join('، '), day: true })));
   } catch (_) { return []; } };
+  // سطر مختصر يصف الأيام ذات التوقيت الخاص
+  A.bell.dayNote = (s, sec) => { try { sec = sec || A.section(); const b = bellOf(sec); if (!s || !s.dayTimes) return '';
+    return actDays(s, sec).filter(d => s.dayTimes[d]).map(d => { const e = window.DinaBell.forDay(b, s, d), tl = timeline(e, schedP(e, sec, d), null); return e === s ? '' : `${DAYS[d]}: من ${fmt(tl.start, e)} إلى ${fmt(tl.end, e)}`; }).filter(Boolean).join(' · ');
+  } catch (_) { return ''; } };
   // الفسح والصلاة لمجموعة فصول: [{after (رقم آخر حصة قبلها 0-based), label, t, from, to, part}] — part = اسم الفئة إن خصّت بعضها
   A.bell.pBreaks = (cids, sec) => { try {
     const R = A.bell.pGroups(cids, sec); if (!R) return []; const out = [], n = R.groups.length;
@@ -12621,7 +12679,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   A.bell.dayEnd = (sec, s) => { const R = A.bell.pGroups(null, sec, s); return R ? Math.max(...R.groups.map(g => g.tl.end)) : null; };
   A.bell.stageLabel = stgOf;
   // وقت الحصة في رؤوس الجداول (إن كان الإظهار مفعّلاً في الجدول الساري اليوم) — cid: فصل أو قائمة فصول أو لا شيء (كل الفصول)
-  A.ptime = (p, cid) => { try { const sec = A.section(); if (!sec || !sec.bell || !sec.bell.schedules) return ''; const s = activeSched(bellOf(sec)); if (!s || !s.show) return '';
+  A.ptime = (p, cid) => { try { const sec = A.section(); if (!sec || !sec.bell || !sec.bell.schedules) return ''; const s = baseSched(bellOf(sec)); if (!s || !s.show) return '';
     return A.bell.pRanges(p, cid, sec).map(r => `<small class="ptm" dir="rtl">${r.label ? `<em class="ptm-g">${esc(r.label)}</em> ` : ''}${r.txt}</small>`).join(''); } catch (_) { return ''; } };
 
   // ---------- الملصق ----------
@@ -12651,7 +12709,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       return `<div class="bp-row ${cl}"><span class="bp-tm"><b>${fmt(it.from, s)}</b><i>إلى</i><b>${fmt(it.to, s)}</b></span><span class="bp-dot">${it.k === 'b' ? (/صلا/.test(it.label || '') ? '🕌' : '☕') : AR(it.i + 1)}</span><span class="bp-lb"><b>${lb}</b><i>${AR(it.dur)} دقيقة</i></span></div>`;
     };
     const MX = !cid && window.DinaBell ? window.DinaBell.matrix(s, P, allCls()) : null;
-    const n = tl.items.length + 1, dense = n > 14 ? (n > 18 ? ' bp-xdense' : ' bp-dense') : '';
+    const n = tl.items.length + 1 + (s.dayTimes ? dd.filter(d => s.dayTimes[d]).length * 2 : 0), dense = n > 14 ? (n > 18 ? ' bp-xdense' : ' bp-dense') : '';
     return `<div class="bposter${dense}" dir="rtl">
       <div class="bp-top"><img src="assets/logo.svg" alt="مدارس دينا العالمية">${s.tag ? `<span class="bp-tag">${esc(s.tag)}</span>` : ''}</div>
       <div class="bp-title"><span class="bp-clock">${CLOCK}</span><h1>${esc(s.title || DEF_TITLE)}</h1></div>
@@ -12663,6 +12721,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div><span style="${ic(ICO.time)}"></span><i>مدة الحصة</i><b>${same ? AR(durs[0]) + ' دقيقة' : 'متفاوتة'}</b></div></div>
       ${MX ? mxHTML(MX, s) : `<div class="bp-line">${tl.items.map(row).join('')}
         <div class="bp-row bp-end"><span class="bp-tm"><b>${fmt(tl.end, s)}</b></span><span class="bp-dot">✓</span><span class="bp-lb"><b>نهاية اليوم الدراسي</b></span></div></div>`}
+      ${dd.some(d => s.dayTimes && s.dayTimes[d]) ? `<div class="bp-sd"><b>⏱ أيام بتوقيت خاص</b>${dd.filter(d => s.dayTimes[d]).map(d => { const e = window.DinaBell.forDay(bellOf(sec), s, d); if (e === s) return ''; const t = timeline(e, schedP(e, sec, d), cid); return `<div><strong>${DAYS[d]}:</strong> ${fmt(t.start, e)} – ${fmt(t.end, e)} · ${t.items.filter(x => x.k !== 't').map(x => `${x.k === 'p' ? 'ح' + AR(x.i + 1) : esc(x.label)} ${fmt(x.from, e)}`).join(' | ')}</div>`; }).join('')}</div>` : ''}
       <div class="bp-foot"><svg viewBox="0 0 800 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C 160 0 300 70 460 38 C 600 10 700 30 800 18 L800 120 L0 120 Z" fill="#3AB1DB" opacity=".55"/><path d="M0 60 C 170 18 320 92 480 56 C 620 26 720 52 800 36 L800 120 L0 120 Z" fill="#082B5A"/></svg><p>${esc(s.foot || '')}</p></div>
     </div>`;
   }
@@ -12684,6 +12743,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     .bp-mx{margin:4px 0 0}.bp-mx table{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:15px}.bp-mx th,.bp-mx td{padding:7px 8px;text-align:center;background:#F2F7FC}.bp-mx thead th{background:#082B5A;color:#fff;border-radius:10px;vertical-align:top}.bp-mx thead small{display:block;font-weight:400;font-size:11px;line-height:1.5;color:#CFE6F7;margin-top:2px}.bp-cat{font-weight:800;font-size:15px}
     .bp-mx tbody th{text-align:right;color:#082B5A;font-weight:800;border-radius:0 10px 10px 0;white-space:nowrap}.bp-mx tbody td:last-child{border-radius:10px 0 0 10px}.bp-mx td b{color:#005499}.bp-mx td i{font-style:normal;color:#8AA3BF;margin:0 4px}.bp-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#005499;color:#fff;font-size:13px;margin-inline-end:6px}
     .bp-mx tr.bp-mb th,.bp-mx tr.bp-mb td{background:#EAF6DF}.bp-mx tr.bp-mb th{color:#2E8B57}.bp-mx em{display:block;font-style:normal;font-size:11px;color:#2E8B57}.bp-na{color:#B7C6D6}.bp-mx tr.bp-me th,.bp-mx tr.bp-me td{background:#082B5A;color:#fff}.bp-mx tr.bp-me td b{color:#fff}
+    .bp-sd{margin-top:12px;border:2px dashed #E8B931;background:#FFF8E1;border-radius:14px;padding:8px 14px;font-size:13px;line-height:1.8;color:#5a3d05;position:relative;z-index:1}.bp-sd>b{font-size:15px}
     .bp-foot{position:absolute;left:0;right:0;bottom:0;height:130px}.bp-foot svg{position:absolute;inset:0;width:100%;height:100%}.bp-foot p{position:absolute;left:0;right:0;bottom:22px;margin:0;text-align:center;color:#fff;font-size:26px;font-weight:800}`;
   const FONT_CSS = `@font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2)}@font-face{font-family:'GE SS Two';font-weight:600 900;src:url(fonts/gess-two-bold.woff2)}`;
   if (!document.getElementById('bpCss')) { const st = document.createElement('style'); st.id = 'bpCss'; st.textContent = POSTER_CSS; document.head.appendChild(st); }
@@ -12710,7 +12770,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     if (!S.me.is_owner) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
     const sec = A.section(); let b = bellOf(sec);
     let cur = A.LS.get('bell_s_' + sec.id); if (!b.schedules.some(s => s.id === cur)) cur = b.def;
-    let pvCls = '', dirty = false, saving = null;
+    let pvCls = '', dirty = false, saving = null, dayOpen = false;
     const S0 = () => b.schedules.find(s => s.id === cur);
     const save = async (quiet) => {
       const r = await api.updateSection(sec.id, { bell: b }); Object.assign(sec, r); dirty = false; if (A._syncLiveTimes) A._syncLiveTimes();
@@ -12750,6 +12810,43 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const fitPv = () => { const st = $('.bl-stage', root), sc = $('#blPv', root); if (!st || !sc) return; const k = Math.min(1, (st.clientWidth - 4) / 794); sc.style.transform = `scale(${k})`; st.style.height = Math.ceil(((sc.firstElementChild || {}).offsetHeight || 1123) * k) + 'px'; };
     const ro = new ResizeObserver(fitPv); ro.observe($('.bl-stage', root));
 
+    // ---- توقيت خاص ليوم من الأسبوع (يتكرر أسبوعياً ولا يغيّر باقي الأيام) ----
+    const dayRulesHTML = (s, dd) => {
+      const R = s.dayTimes || {}, others = b.schedules.filter(x => x.id !== s.id), SP = sec.periods || 7, n = dd.filter(d => R[d]).length;
+      return `<details class="bl-det bl-day" ${n || dayOpen ? 'open' : ''}><summary>⏱ توقيت مختلف ليوم معيّن في الأسبوع ${n ? `<span class="pill st-warn">${AR(n)} ${n === 1 ? 'يوم' : 'أيام'}</span>` : '<span class="small muted">(مثل: الخميس حصص أقصر أو بداية متأخرة)</span>'}</summary>
+        ${dd.map(d => { const r = R[d], mode = !r ? '' : r.use ? 'u:' + r.use : 'own', e = r ? window.DinaBell.forDay(b, s, d) : s, t = timeline(e, schedP(e, sec, d), pvCls);
+          return `<div class="bl-dr ${r ? 'on' : ''}"><div class="bl-drh"><b>${DAYS[d]}</b><select class="in" data-dm="${d}" aria-label="توقيت يوم ${DAYS[d]}"><option value="" ${!mode ? 'selected' : ''}>مثل باقي الأيام</option><option value="own" ${mode === 'own' ? 'selected' : ''}>توقيت خاص بهذا اليوم</option>${others.map(o => `<option value="u:${o.id}" ${mode === 'u:' + o.id ? 'selected' : ''}>مثل جدول «${esc(o.name)}»</option>`).join('')}</select><span class="small" data-ds="${d}">${fmt(t.start, e)} – ${fmt(t.end, e)}</span></div>
+          ${mode === 'own' ? `<div class="bl-drb" data-dd="${d}">
+              <label>يبدأ <input class="in" type="time" data-dk="start" value="${esc(r.start || s.start)}"></label>
+              <label>مدة الحصة <input class="in" type="number" min="10" max="120" data-dk="dur" value="${+r.dur || 45}"></label>
+              <label>الانتقال <input class="in" type="number" min="0" max="20" data-dk="pass" value="${+r.pass || 0}"></label>
+              <label>عدد الحصص <select class="in" data-dk="np">${Array.from({ length: SP }, (_, i) => `<option value="${i + 1}" ${(+r.np || schedP(s, sec, d)) === i + 1 ? 'selected' : ''}>${AR(i + 1)}</option>`).join('')}</select></label>
+              <div class="bl-drbr">${(r.breaks || []).map((br, k) => `<div data-bi="${k}"><input class="in" data-bk="label" value="${esc(br.label || '')}" aria-label="اسم الفاصل"><label>بعد الحصة <select class="in" data-bk="after">${Array.from({ length: +r.np || SP }, (_, i) => `<option value="${i + 1}" ${+br.after === i + 1 ? 'selected' : ''}>${AR(i + 1)}</option>`).join('')}</select></label><label>المدة <input class="in" type="number" min="5" max="90" data-bk="dur" value="${+br.dur || 15}"></label><button type="button" class="btn bad sm" data-bdx aria-label="حذف الفاصل">×</button></div>`).join('')}<button type="button" class="btn ghost sm" data-bda>+ فسحة / صلاة لهذا اليوم</button></div>
+              <details><summary class="small">مدة مختلفة لحصة معينة في هذا اليوم</summary><div class="bl-pd">${Array.from({ length: +r.np || SP }, (_, p) => `<label><span>${PER[p] || AR(p + 1)}</span><input class="in" type="number" min="10" max="120" data-dpd="${p}" value="${(r.perDur || {})[p] || ''}" placeholder="${+r.dur || 45}"></label>`).join('')}</div></details>
+            </div>` : ''}</div>`; }).join('')}</details>`;
+    };
+    const bindDayRules = (ed, s) => {
+      const det = $('.bl-day', ed); if (det) det.addEventListener('toggle', () => { dayOpen = det.open; });
+      const sum = d => { const e = window.DinaBell.forDay(b, s, d), t = timeline(e, schedP(e, sec, d), pvCls), el = $(`[data-ds="${d}"]`, ed); if (el) el.textContent = fmt(t.start, e) + ' – ' + fmt(t.end, e); };
+      $$('[data-dm]', ed).forEach(sel => sel.onchange = () => {
+        const d = +sel.dataset.dm, v = sel.value; s.dayTimes = s.dayTimes || {};
+        if (!v) delete s.dayTimes[d];
+        else if (v === 'own') s.dayTimes[d] = { start: s.start, dur: +s.dur || 45, pass: +s.pass || 0, np: schedP(s, sec, d), perDur: Object.assign({}, s.perDur), breaks: JSON.parse(JSON.stringify(s.breaks || [])) };
+        else s.dayTimes[d] = { use: v.slice(2) };
+        if (!Object.keys(s.dayTimes).length) delete s.dayTimes;
+        dayOpen = true; later(); drawEd(); drawPv();
+      });
+      $$('[data-dd]', ed).forEach(box => {
+        const d = +box.dataset.dd, r = s.dayTimes[d], redo = () => { later(); drawEd(); drawPv(); }, touch = () => { later(); drawPv(); sum(d); };
+        $$('[data-dk]', box).forEach(i => i.onchange = () => { const k = i.dataset.dk; r[k] = k === 'start' ? i.value : +i.value; if (k === 'np') redo(); else touch(); });
+        $$('[data-bi]', box).forEach(row => { const br = r.breaks[+row.dataset.bi];
+          $$('[data-bk]', row).forEach(i => i.onchange = () => { br[i.dataset.bk] = i.dataset.bk === 'label' ? i.value : +i.value; touch(); });
+          $('[data-bdx]', row).onclick = () => { r.breaks.splice(+row.dataset.bi, 1); redo(); }; });
+        $('[data-bda]', box).onclick = () => { (r.breaks = r.breaks || []).push({ id: uid(), after: Math.min(3, +r.np || 3), dur: 15, label: 'الفسحة', classes: [] }); redo(); };
+        $$('[data-dpd]', box).forEach(i => i.onchange = () => { r.perDur = r.perDur || {}; if (i.value) r.perDur[i.dataset.dpd] = +i.value; else delete r.perDur[i.dataset.dpd]; touch(); });
+      });
+    };
+    if (!document.getElementById('blDayCss')) { const st = document.createElement('style'); st.id = 'blDayCss'; st.textContent = '.bl-day{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;margin-top:10px}.bl-dr{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;margin-top:8px}.bl-dr.on{border-color:#E8B931;background:var(--exb,#FFF8E1)}.bl-drh,.bl-drb,.bl-drbr>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bl-drh b{min-width:70px}.bl-drh select{width:auto;flex:1;min-width:180px}.bl-drb{margin-top:8px}.bl-drb label{display:flex;align-items:center;gap:6px;margin:0}.bl-drb .in{width:auto}.bl-drb input[type=number]{width:80px}.bl-drbr,.bl-drb details{flex-basis:100%}.bl-drbr{display:flex;flex-direction:column;gap:6px;align-items:flex-start}'; document.head.appendChild(st); }
     // ---- محرر الجدول الزمني ----
     const drawEd = () => {
       const s = S0(), SP = sec.periods || 7, P = maxP(s, sec), ed = $('#blEd', root), tl = timeline(s, P, pvCls), dd = actDays(s, sec);
@@ -12767,6 +12864,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="eNp">عدد الحصص في هذا الجدول</label><select class="in" id="eNp">${Array.from({ length: SP }, (_, i) => `<option value="${i + 1}" ${schedP(s, sec) === i + 1 ? 'selected' : ''}>${AR(i + 1)} حصص</option>`).join('')}</select></div><span class="small muted">الحد الأعلى ${AR(SP)} حسب إعداد القسم أعلاه.</span></div>
           <div class="bl-dg">${Array.from({ length: sec.days || 5 }, (_, d) => `<div class="bl-d ${dd.includes(d) ? 'on' : ''}"><label class="chk"><input type="checkbox" data-dy="${d}" ${dd.includes(d) ? 'checked' : ''}> ${DAYS[d]}</label><select class="in" data-dp="${d}" aria-label="حصص ${DAYS[d]}" ${dd.includes(d) ? '' : 'disabled'}>${Array.from({ length: schedP(s, sec) }, (_, i) => `<option value="${i + 1}" ${schedP(s, sec, d) === i + 1 ? 'selected' : ''}>${AR(i + 1)} حصص</option>`).join('')}</select></div>`).join('')}</div></div>
         <details class="bl-det"><summary>مدة مختلفة لحصة معينة <span class="small muted">(اتركها فارغة لتأخذ المدة العامة)</span></summary><div class="bl-pd">${Array.from({ length: P }, (_, p) => `<label><span>${PER[p] || AR(p + 1)}</span><input class="in" type="number" min="10" max="120" data-pd="${p}" value="${s.perDur[p] || ''}" placeholder="${+s.dur || 45}"></label>`).join('')}</div></details>
+        ${dayRulesHTML(s, dd)}
         <h4 style="margin:14px 0 6px">الفسحات والصلاة <span class="small muted">— يمكن أن تختلف حسب الصفوف</span></h4>
         <div class="bl-brs">${s.breaks.map(br => `<div class="bl-br" data-br="${br.id}">
             <input class="in" data-k="label" value="${esc(br.label || '')}" aria-label="الاسم" placeholder="الفسحة">
@@ -12779,6 +12877,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <div class="bl-sv" role="status"><span class="bl-sv-st ${dirty ? 'wait' : 'ok'}">${dirty ? 'تعديلات غير محفوظة — تُحفظ تلقائياً…' : '✓ محفوظ ومعتمد — يظهر في اللوحة والجداول والحضور'}</span><button class="btn ok sm" id="eSave">حفظ واعتماد التوقيت</button></div>
         <div class="bl-sum small">اليوم: من <b>${fmt(tl.start, s)}</b> إلى <b>${fmt(tl.end, s)}</b> · ${AR(Math.round((tl.end - tl.start) / 6) / 10)} ساعة${pvCls ? ` · محسوب لـ ${esc((allCls().find(c => c.id === pvCls) || {}).name || '')}` : ''}</div>`;
       const bind = (id, k, num) => { const i = $('#' + id, ed); i.oninput = () => { s[k] = i.type === 'checkbox' ? i.checked : num ? +i.value : i.value; if (k === 'name') { const ch = $(`[data-sc="${s.id}"]`, root); if (ch) ch.firstChild.textContent = i.value; } later(); drawPv(); if (num || k === 'start') sumOnly(); }; };
+      bindDayRules(ed, s);
       $('#eNp', ed).onchange = e => { s.np = +e.target.value; Object.keys(s.perDay || {}).forEach(k => { if (s.perDay[k] >= s.np) delete s.perDay[k]; }); later(); drawEd(); drawPv(); };
       $$('[data-dy]', ed).forEach(c => c.onchange = () => { const on = $$('[data-dy]', ed).filter(x => x.checked).map(x => +x.dataset.dy); if (!on.length) { c.checked = true; A.toast('اختر يوماً واحداً على الأقل', 'err'); return; } s.days = on.length === (sec.days || 5) ? null : on; later(); drawEd(); drawPv(); });
       $$('[data-dp]', ed).forEach(c => c.onchange = () => { s.perDay = s.perDay || {}; if (+c.value >= schedP(s, sec)) delete s.perDay[c.dataset.dp]; else s.perDay[c.dataset.dp] = +c.value; later(); drawPv(); });
@@ -13213,7 +13312,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       <div class="dz-who"><span>${esc(c.label || (c.kind === 'class' ? 'الصف:' : 'المعلم:'))}</span><b>${esc(who)}</b>${stat.length ? `<em class="dz-st">${stat.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</em>` : ''}</div>
       <table class="dz-t"><colgroup><col style="width:${dayW}px">${cols.map(x => `<col style="width:${x.k === 'b' ? bW : pW}px">`).join('')}</colgroup>
         <tbody><tr class="dz-h"><th class="dz-dh">اليوم</th>${cols.map(x => x.k === 'b' ? `<th class="dz-b" rowspan="${days.length + 1}"><div class="dz-bi"><span class="dz-ic sm" style="background-image:${svgUrl(IC.cup, T.a)}"></span><div class="dz-bv" style="height:${Math.max(200, days.length * 58 + 30)}px"><span><b>${esc(x.b.label || 'استراحة')}</b>${c.times ? `<i>${range(x.b)}</i>` : ''}</span></div></div></th>` : `<th class="dz-ph">${c.nums ? `<span class="dz-n">${AR(x.p + 1)}</span>` : ''}<span class="dz-pn">الحصة ${PER[x.p] || AR(x.p + 1)}</span>${ptx(x.p)}</th>`).join('')}</tr>
-        ${days.map(d => `<tr><th class="dz-d">${DAYS[d]}</th>${cols.filter(x => x.k === 'p').map(x => cell(d, x.p)).join('')}</tr>`).join('')}</tbody></table>
+        ${days.map(d => `<tr><th class="dz-d">${DAYS[d]}${c.times && s && s.dayTimes && s.dayTimes[d] && B === A.bell ? (() => { const e = window.DinaBell.forDay(A.bell.bellOf(sec), s, d), t = B.timeline(e, B.schedP(e, sec, d), cid); return `<small style="display:block;font-size:11px;font-weight:700">⏱ ${range({ from: t.start, to: t.end })}</small>`; })() : ''}</th>${cols.filter(x => x.k === 'p').map(x => cell(d, x.p)).join('')}</tr>`).join('')}</tbody></table>
       ${perSub || perDay ? `<div class="dz-sum">${perSub ? `<div><i>توزيع الحصص على المواد:</i>${perSub}</div>` : ''}${perDay ? `<div><i>الحصص اليومية:</i>${perDay}</div>` : ''}</div>` : ''}
       <div class="dz-foot"><svg viewBox="0 0 1123 140" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C 200 20 380 110 600 60 C 800 20 960 70 1123 40 L1123 140 L0 140Z" fill="${T.b}" opacity=".35"/><path d="M0 95 C 220 50 420 130 640 85 C 840 50 980 95 1123 70 L1123 140 L0 140Z" fill="${T.a}"/></svg>
         ${qr ? `<div class="dz-qr"><div class="dz-ql"><span class="dz-ic" style="background-image:${svgUrl(IC.link, T.a)}"></span><div><b>${esc(c.qrT)}</b><i>${esc(c.qrS)}</i></div></div><div class="dz-qc"><img alt="QR" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}"></div></div>` : c.foot ? `<p class="dz-ft">${esc(c.foot)}</p>` : ''}</div>
@@ -13256,10 +13355,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const rowH = perDay ? (c.who ? 40 : 30) : (c.who && cellW > 40 ? 34 : 24);
       const per = Math.max(6, Math.floor((794 - 18 - 72 - 40 - (perDay ? 54 : 44)) / rowH));
       const fs = perDay ? 14 : Math.max(8, Math.min(12, cellW / 4.6));
-      const tl = s && c.times && perDay ? B.timeline(s, P, null) : null;
+      const sD = s && perDay && B === A.bell && window.DinaBell.forDay ? window.DinaBell.forDay(A.bell.bellOf(sec), s, dl[0]) : s;
+      const tl = s && c.times && perDay ? B.timeline(sD, P, null) : null;
       const pt = p => tl ? tl.items.find(x => x.k === 'p' && x.i === p) : null;
       // عند اختلاف الفسح بين الفئات تختلف أوقات الحصة — تُعرض أوقات كل فئة (مطابق للملصق)
-      const ptH = p => { if (!tl) return ''; const G = B === A.bell && A.bell.pGroups ? A.bell.pGroups(null, sec, s) : null, L = [];
+      const ptH = p => { if (!tl) return ''; const G = B === A.bell && A.bell.pGroups ? A.bell.pGroups(null, sec, sD) : null, L = [];
         if (G && G.groups.length > 1) G.groups.forEach(g => { const it = g.tl.items.find(x => x.k === 'p' && x.i === p); if (!it) return; const o = L.find(x => x.from === it.from && x.to === it.to); if (o) o.l.push(g.label); else L.push({ from: it.from, to: it.to, l: [g.label] }); });
         else { const it = pt(p); if (it) L.push({ from: it.from, to: it.to, l: [] }); }
         return L.map(x => `<div style="font-family:'Myriad Pro',Arial;direction:ltr;font-size:11px">${fm(x.from)} – ${fm(x.to)}${L.length > 1 && x.l.length ? `<span style="direction:rtl;display:block;font-size:10px">${esc(x.l.join(' و'))}</span>` : ''}</div>`).join(''); };
@@ -13338,7 +13438,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const slotCache = {}; const slotsOf = async id => X ? xSlots() : slotCache[id] || (slotCache[id] = await api.list('timetable_slots', { version_id: id }));
     if (X) c.version = 'ds';
     let D = { slots: await slotsOf(c.version), sched: null, bell: XB, lk: X ? (k, t) => (k === 'class' ? (XL.cls || {})[t] : (XL.tch || {})[t]) || '' : null };
-    const pickSched = () => { if (X) { D.sched = (XM.times || []).length ? { id: 'ds', name: XM.schedName || X.label } : null; return; } D.sched = c.sched === 'none' ? null : (bell.schedules.find(s => s.id === c.sched) || A.bell.activeSched(bell)); };
+    const pickSched = () => { if (X) { D.sched = (XM.times || []).length ? { id: 'ds', name: XM.schedName || X.label } : null; return; } D.sched = c.sched === 'none' ? null : (bell.schedules.find(s => s.id === c.sched) || A.bell.baseSched(bell)); };
     pickSched();
     const targets = () => c.kind === 'class' ? (S.allClasses && S.allClasses.length ? S.allClasses : S.classes).filter(x => D.slots.some(s => s.class_id === x.id && s.subject_id)).map(x => [x.id, x.name]) : [...new Set(D.slots.filter(s => s.teacher_id && s.subject_id).map(s => s.teacher_id))].map(id => [id, pName(id) || '—']).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
     let tg = targets(); let cur = tg.some(t => t[0] === c.cur) ? c.cur : (tg[0] || [])[0];
@@ -13867,7 +13967,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // تثبيت معرّفات الجداول الزمنية (إن لم تُحفظ إعدادات القسم بعد) حتى يبقى الربط صحيحاً
   const ensureBell = async () => { const sec = A.section(); if (sec && !(sec.bell && Array.isArray(sec.bell.schedules) && sec.bell.schedules.length)) { const b = A.bell.bellOf(sec); b.schedules.forEach(x => { x.show = false; }); const r = await api.updateSection(sec.id, { bell: b }); Object.assign(sec, r); } };
   function metaFrom(schedId, lim) {
-    const sec = A.section(), b = A.bell.bellOf(sec), s = b.schedules.find(x => x.id === schedId) || A.bell.activeSched(b);
+    const sec = A.section(), b = A.bell.bellOf(sec), s = b.schedules.find(x => x.id === schedId) || A.bell.baseSched(b);
     const P = A.bell.maxP(s, sec), tl = A.bell.timeline(s, P, null);
     const m = { linked: true, sched: s.id, schedName: s.name, days: A.bell.actDays(s, sec), periods: P, perDay: Object.fromEntries(A.bell.actDays(s, sec).map(d => [d, A.bell.schedP(s, sec, d)])), times: tl.items.filter(x => x.k === 'p').map(x => [hhmm(x.from), hhmm(x.to)]), breaks: tl.items.filter(x => x.k === 'b').map((x, i, a) => ({ after: tl.items.slice(0, tl.items.indexOf(x)).filter(y => y.k === 'p').length, label: x.label, from: hhmm(x.from), to: hhmm(x.to) })) };
     // حدود الجدول المحوَّل: أيام محددة وعدد حصص موحّد
@@ -13984,7 +14084,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const vers = (await api.list('timetable_versions', { section_id: S.sectionId })).filter(v => v.status !== 'archived');
     const bell = A.bell.bellOf(A.section()); const [f, t] = curWeek();
     const pre = vers.find(v => /بعد|remote/i.test(v.label)) || vers.find(v => v.status === 'approved') || vers[0];
-    const preS = bell.schedules.find(s => /بعد/.test(s.name + ' ' + (s.tag || ''))) || A.bell.activeSched(bell);
+    const preS = bell.schedules.find(s => /بعد/.test(s.name + ' ' + (s.tag || ''))) || A.bell.baseSched(bell);
     const m = A.modal(`<h3>جدول استثنائي جديد</h3><p class="sub">تُؤخذ لقطة ثابتة من الجدول المختار. تعديل الجدول الأصلي لاحقاً لا يغيّرها (ويمكنك تحديثها يدوياً).</p>
       <div class="grid g2"><div class="field"><label for="lvL">الاسم</label><input class="in" id="lvL" value="جدول التعليم عن بعد"></div><div class="field"><label for="lvT">الشارة</label><input class="in" id="lvT" value="للتعليم عن بعد"></div>
       <div class="field"><label for="lvV">من جدول</label><select class="in" id="lvV"><option value="__file">استيراد من ملف PDF أو Excel (aSc)</option>${vers.map(v => `<option value="${v.id}" ${pre && v.id === pre.id ? 'selected' : ''}>${esc(A.verName ? A.verName(v) : v.label)}${v.status === 'approved' ? ' (المعتمد)' : ' (مسودة)'}</option>`).join('')}</select></div>
@@ -14337,7 +14437,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const vers = (await api.list('timetable_versions', { section_id: S.sectionId })).filter(v => v.status !== 'archived');
     const dss = (await api.list('display_schedules', { section_id: S.sectionId }));
     const appr = vers.find(v => v.status === 'approved') || vers[0];
-    const preS = bell.schedules.find(s => /بعد/.test(s.name + ' ' + (s.tag || ''))) || A.bell.activeSched(bell);
+    const preS = bell.schedules.find(s => /بعد/.test(s.name + ' ' + (s.tag || ''))) || A.bell.baseSched(bell);
     const [wf, wt] = H.curWeek(); const t0 = H.today();
     const WKS = []; (S.weeks || []).filter(w => !w.archived && w.start_date).slice().sort((x, y) => x.number - y.number).forEach(w => { if (!WKS.some(x => x.number === w.number)) WKS.push(w); });
     const WKT = (WKS.find(w => w.start_date <= t0 && t0 <= H.addD(w.start_date, 6)) || {}).id, WK0 = WKT || (WKS.find(w => w.start_date > t0) || WKS[WKS.length - 1] || {}).id;
@@ -18286,6 +18386,474 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 })();
 }catch(e){console.error('[dina] src/attendance/parent-requests.js',e)}
 
+/* ==== gatekit.js ==== */
+;try{
+/* منصة دينا — لوحة البوابة (النداء والاستئذان) — مكوّن مشترك بين المنصة V.pcall وصفحة الحارس gate.html (sql/134).
+   لا يعتمد على APP: يأخذ ناقلاً call(op,args) يستدعي gate_api. البحث بقوائم منبثقة، مسح QR، مؤقت الانتظار،
+   إعادة النداء، التسليم، الاستئذان، المفوضون بالصور، الإحصاءات التفاعلية، والعمل دون اتصال. */
+(function () {
+  const W = window;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = s => String(s ?? '').replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, ' ').trim().toLowerCase();
+  const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { } } };
+  const ST = {
+    requested: ['بانتظار الموافقة', '⏳', 'wait'], approved: ['معتمد — بانتظار النداء', '✅', 'ok'], coming: ['ولي الأمر في الطريق', '🚗', 'ok'],
+    called: ['تم النداء — بانتظار الخروج', '📣', 'call'], released: ['خرج من الفصل — في الطريق', '🚶', 'go'], handed: ['سُلّم — بانتظار تأكيد ولي الأمر', '✍️', 'done'],
+    done: ['تم التسليم', '🤝', 'done'], rejected: ['مرفوض', '✖', 'no'], cancelled: ['ملغى', '↺', 'off'], recall: ['إعادة نداء', '🔁', 'call'], seen: ['ظهر على شاشة الفصل', '👁', 'go'], late: ['تأخر', '⏱', 'no']
+  };
+  const OPEN = ['requested', 'approved', 'coming', 'called', 'released'];
+  const ERR = { NOPERM: 'ليست لديك صلاحية لهذا الإجراء', OFF: 'النداء غير مفعّل بعد', CLOSED: 'الطلب منتهٍ', STATE: 'تغيّرت حالة الطلب — حُدّثت القائمة', NOTE: 'اكتب سبب الرفض', NOTFOUND: 'لم يُعثر على الطلب', PIN: 'الرمز غير صحيح', LOCKED: 'أُوقفت المحاولة مؤقتاً — انتظر ١٠ دقائق', BAD_TOKEN: 'الرابط غير صالح — اطلب رابطاً جديداً', AUTH: 'سجّل الدخول أولاً', NAME: 'اكتب الاسم', PHOTO: 'الصورة كبيرة أو غير مدعومة', PINFORM: 'الرمز من ٤ إلى ٨ أرقام' };
+  const isNet = e => !navigator.onLine || (e && (e.net || /fetch|network|load failed|timeout|connection/i.test(e.message || '')));
+
+  const CSS = `
+.gk{--n:#082B5A;--b:#005499;--s:#3AB1DB;--g:#2E8B57;--l:#BADF93;--r:#b3261e;color:var(--n);font-family:'GE SS Two',Tahoma,sans-serif}
+.gk *,.gk-ov *{box-sizing:border-box}.gk button,.gk input,.gk select,.gk textarea,.gk-ov button,.gk-ov input,.gk-ov select,.gk-ov textarea{font:inherit}
+.gk button:focus-visible,.gk-ov button:focus-visible,.gk input:focus-visible,.gk-ov input:focus-visible,.gk select:focus-visible{outline:3px solid var(--s,#3AB1DB);outline-offset:2px}
+.gk-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.gk-find{flex:1 1 260px;display:flex;align-items:center;gap:10px;border:2px solid var(--b);background:#fff;color:var(--b);border-radius:18px;padding:0 16px;min-height:58px;cursor:pointer;font-weight:900;font-size:17px;text-align:start;box-shadow:0 12px 24px -18px rgba(8,43,90,.8)}
+.gk-btn{border:0;border-radius:16px;min-height:48px;padding:0 18px;font-weight:900;cursor:pointer;background:linear-gradient(180deg,#0a66b5,var(--b));color:#fff;box-shadow:0 5px 0 -1px #003c6e}
+.gk-btn:active{transform:translateY(2px)}.gk-btn[disabled]{opacity:.55;cursor:default}
+.gk-btn.g{background:linear-gradient(180deg,#34a26a,var(--g,#2E8B57));box-shadow:0 5px 0 -1px #1b5a37}
+.gk-btn.r{background:linear-gradient(180deg,#d0453b,#b3261e);box-shadow:0 5px 0 -1px #7a1812}
+.gk-btn.w{background:#fff;color:var(--b,#005499);border:1.5px solid #C9D7EC;box-shadow:0 5px 0 -1px #C9D7EC}
+.gk-btn.sm{min-height:44px;padding:0 12px;font-size:13.5px;border-radius:13px}
+.gk-sel{min-height:48px;border-radius:14px;border:1.5px solid #C9D7EC;background:#fff;color:var(--n,#082B5A);padding:0 12px;font-weight:800;max-width:100%}
+.gk-net{border-radius:99px;padding:6px 14px;font-weight:900;font-size:13px;background:#e3f5ea;color:#12663a}.gk-net.off{background:#fde8e6;color:#9b1c15}.gk-net.q{background:#fff1d6;color:#7a4b00}
+.gk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.gk-tabs button{border:1.5px solid #C9D7EC;background:#fff;color:var(--b);border-radius:99px;min-height:44px;padding:0 18px;font-weight:900;cursor:pointer}
+.gk-tabs button[aria-selected="true"]{background:var(--n);border-color:var(--n);color:#fff}
+.gk-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:12px}
+.gk-k{border:1.5px solid #DCE7F3;background:linear-gradient(180deg,#fff,#f2f7fd);border-radius:18px;padding:10px 12px;text-align:center;cursor:pointer;min-height:84px;color:#41506b;box-shadow:0 14px 24px -22px rgba(8,43,90,.9)}
+.gk-k b{display:block;font-size:30px;line-height:1.15;color:var(--n);font-variant-numeric:tabular-nums}
+.gk-k.wait b{color:#8a5200}.gk-k.call b{color:#005499}.gk-k.late b{color:var(--r)}.gk-k.done b{color:var(--g)}
+.gk-k.late.hot{background:linear-gradient(180deg,#fff,#fde8e6);border-color:#f0b4ae}
+.gk-k[aria-pressed="true"]{border-color:var(--n);box-shadow:0 0 0 3px rgba(8,43,90,.18)}
+.gk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.gk-c{position:relative;border:1px solid #DCE7F3;border-inline-start:8px solid var(--c,#3AB1DB);border-radius:18px;background:#fff;padding:12px 14px;box-shadow:0 16px 28px -22px rgba(8,43,90,.8)}
+.gk-c.wait{--c:#e29a12}.gk-c.call{--c:#005499}.gk-c.go{--c:#3AB1DB;background:#f2fafe}.gk-c.ok{--c:#2E8B57;background:#f1faf3}.gk-c.done{--c:#2E8B57;background:#f4f9f1}.gk-c.no{--c:#b3261e}.gk-c.off{--c:#93a2b8;opacity:.8}
+.gk-c.late{--c:#b3261e;background:linear-gradient(180deg,#fff,#fdeceb);border-color:#f0b4ae}
+.gk-c.flash{animation:gkf 1s ease-in-out 4}@keyframes gkf{50%{box-shadow:0 0 0 6px rgba(46,139,87,.45)}}
+.gk-c .h{display:flex;gap:8px;align-items:flex-start}.gk-c .h>div{flex:1;min-width:0}
+.gk-c .nm{font-size:19px;font-weight:900;line-height:1.35}.gk-c .m{font-size:13px;color:#52627d}
+.gk-t{font-variant-numeric:tabular-nums;font-weight:900;font-size:20px;direction:ltr;border-radius:12px;padding:2px 10px;background:#eef4fb;white-space:nowrap}
+.gk-c.late .gk-t{background:var(--r);color:#fff}
+.gk-tag{display:inline-block;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:900;background:#eef4fb;color:#24507f;margin-top:4px;margin-inline-end:4px}
+.gk-tag.lv{background:#f3e9fb;color:#5b2a86}.gk-tag.q{background:#fff1d6;color:#7a4b00}
+.gk-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.gk-acts .gk-btn.main{flex:1 1 140px}
+.gk-empty{text-align:center;padding:36px 12px;color:#52627d;border:2px dashed #C9D7EC;border-radius:20px;grid-column:1/-1}
+.gk-empty i{font-style:normal;font-size:42px;display:block}
+.gk-ov{position:fixed;inset:0;z-index:10050;background:rgba(4,20,44,.62);display:grid;place-items:center;padding:12px;font-family:'GE SS Two',Tahoma,sans-serif;color:#082B5A;direction:rtl}
+.gk-sh{background:#fff;border-radius:24px;width:min(680px,100%);max-height:min(92vh,880px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.gk-sh>header{display:flex;gap:10px;align-items:center;padding:12px 16px;background:linear-gradient(160deg,#082B5A,#0a3a73);color:#fff;border-bottom:4px solid #3AB1DB}
+.gk-sh>header h3{margin:0;font-size:18px;flex:1;color:#fff}
+.gk-x{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:12px;width:44px;height:44px;cursor:pointer;font-size:20px}
+.gk-body{padding:14px 16px;overflow:auto;flex:1}
+.gk-foot{padding:10px 16px;border-top:1px solid #E3ECF6;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f7fafd}
+.gk-in{width:100%;min-height:52px;border:1.5px solid #C9D7EC;border-radius:14px;padding:8px 14px;background:#fff;color:#082B5A}
+.gk-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.gk-chip{border:1.5px solid #C9D7EC;background:#fff;color:#005499;border-radius:99px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:800}
+.gk-chip[aria-pressed="true"]{background:#005499;border-color:#005499;color:#fff}
+.gk-row{display:flex;gap:10px;align-items:center;width:100%;text-align:start;border:1px solid #E3ECF6;background:#fff;color:#082B5A;border-radius:14px;padding:8px 12px;margin-bottom:6px;cursor:pointer;min-height:56px}
+.gk-row[aria-pressed="true"]{border-color:#2E8B57;background:#eef9f1;box-shadow:0 0 0 2px #2E8B57}
+.gk-av{width:40px;height:40px;border-radius:50%;background:#e5f1fb;color:#005499;display:grid;place-items:center;font-weight:900;flex:none;overflow:hidden}.gk-av img{width:100%;height:100%;object-fit:cover}
+.gk-row[aria-pressed="true"] .gk-av{background:#2E8B57;color:#fff}
+.gk-row small{display:block;color:#52627d}
+.gk-sib{border:1.5px solid #BADF93;background:#f4faec;border-radius:14px;padding:8px 12px;margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gk-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:6px 0}
+.gk-p{border:1.5px solid #C9D7EC;background:#fff;color:#082B5A;border-radius:16px;padding:10px 6px;text-align:center;cursor:pointer;min-height:96px}
+.gk-p img{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
+.gk-p .gk-av{margin:0 auto 4px;width:52px;height:52px;font-size:22px}
+.gk-p[aria-pressed="true"]{border-color:#2E8B57;background:#eef9f1;box-shadow:0 0 0 3px #2E8B57}
+.gk-p small{display:block;color:#52627d}
+.gk-step{font-weight:900;margin:12px 0 4px;color:#082B5A}
+.gk-form{border:1px solid #DCE7F3;border-radius:20px;background:linear-gradient(180deg,#fff,#f5f9fd);padding:14px 16px;max-width:760px}
+.gk-trail{list-style:none;margin:8px 0;padding:0}.gk-trail li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #DCE7F3}.gk-trail li b{min-width:76px;font-variant-numeric:tabular-nums}
+.gk-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}
+.gk-box{border:1px solid #DCE7F3;border-radius:18px;padding:12px 14px;background:#fff}
+.gk-box h4{margin:0 0 8px;font-size:15px}
+.gk-bar{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto;gap:8px;align-items:center;width:100%;border:0;background:none;color:#082B5A;cursor:pointer;min-height:44px;text-align:start;padding:2px 0}
+.gk-bar i{height:14px;border-radius:99px;background:#eef4fb;overflow:hidden;display:flex}.gk-bar i s{background:#2E8B57;height:100%}.gk-bar i u{background:#b3261e;height:100%}
+.gk-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.gk-bar b{font-variant-numeric:tabular-nums}
+.gk-bar[aria-pressed="true"] span{font-weight:900;text-decoration:underline}
+.gk-scroll{overflow:auto}.gk-tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}.gk-tbl th,.gk-tbl td{border-bottom:1px solid #E3ECF6;padding:8px 6px;text-align:start}.gk-tbl th{background:#f2f7fd}
+.gk-tbl tr.late td{background:#fdeceb}.gk-tbl tr.done td{background:#f4faf5}.gk-tbl button{border:0;background:none;color:#005499;font-weight:900;cursor:pointer;min-height:44px;text-align:start;padding:0}
+.gk-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:#52627d;margin:0 0 8px}.gk-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:4px;vertical-align:-1px}
+.gk-toast{position:fixed;inset-inline:12px;bottom:16px;z-index:10080;margin:auto;max-width:460px;border-radius:16px;padding:12px 16px;font-weight:900;background:#082B5A;color:#fff;text-align:center;box-shadow:0 18px 30px -12px rgba(0,0,0,.6);font-family:'GE SS Two',Tahoma,sans-serif}
+.gk-toast.ok{background:#1f6b42}.gk-toast.err{background:#9b1c15}
+.gk-video{width:100%;max-height:50vh;border-radius:16px;background:#000;object-fit:cover}
+@media (max-width:600px){.gk-ov{padding:0;place-items:end center}.gk-sh{border-radius:22px 22px 0 0;max-height:96vh;height:96vh}.gk-kpis{grid-template-columns:repeat(3,1fr)}.gk-k b{font-size:24px}.gk-k{font-size:12px;padding:8px 6px}}
+@media (prefers-reduced-motion:reduce){.gk-c.flash{animation:none}}
+`;
+  const style = () => { if (!document.getElementById('gkcss')) { const s = document.createElement('style'); s.id = 'gkcss'; s.textContent = CSS; document.head.appendChild(s); } };
+
+  let AC = null;
+  const unlock = () => { try { AC = AC || new (W.AudioContext || W.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (_) { } };
+  const tone = notes => { unlock(); if (!AC) return; try { const t = AC.currentTime; notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0, t + i * .18); g.gain.linearRampToValueAtTime(.2, t + i * .18 + .02); g.gain.exponentialRampToValueAtTime(.001, t + i * .18 + .5); o.start(t + i * .18); o.stop(t + i * .18 + .55); }); } catch (_) { } };
+
+  function toastEl(msg, kind) { const t = document.createElement('div'); t.className = 'gk-toast ' + (kind || ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3600); }
+
+  function sheet(title, bodyHtml, footHtml, onClose) {
+    const prev = document.activeElement, ov = document.createElement('div'); ov.className = 'gk-ov';
+    ov.innerHTML = `<div class="gk-sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3><button class="gk-x" aria-label="إغلاق">✕</button></header><div class="gk-body">${bodyHtml}</div>${footHtml ? `<div class="gk-foot">${footHtml}</div>` : ''}</div>`;
+    document.body.appendChild(ov);
+    const close = () => { ov.remove(); document.removeEventListener('keydown', key); onClose && onClose(); try { prev && prev.focus && prev.focus(); } catch (_) { } };
+    const key = e => { if (e.key === 'Escape' && ov === [...document.querySelectorAll('.gk-ov')].pop()) close(); };
+    document.addEventListener('keydown', key);
+    ov.querySelector('.gk-x').onclick = close; ov.onclick = e => { if (e.target === ov) close(); };
+    return { el: ov, body: ov.querySelector('.gk-body'), foot: ov.querySelector('.gk-foot'), close };
+  }
+
+  /** o: {call(op,args)->Promise, key, AR, toast, printHtml(title,html), poll(ms), start:'live'|'leave'|'stats'} */
+  function mount(root, o) {
+    style();
+    const AR = o.AR || (s => String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]));
+    const toast = o.toast || toastEl, K = 'dina_gate_' + (o.key || 'x');
+    const hm = d => d ? new Date(d).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' }) : '—';
+    const dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    let B = LS.get(K + '_boot'), roster = LS.get(K + '_roster') || [], rows = [], queue = LS.get(K + '_q') || [], tab = o.start || 'live', filt = 'open', gate = LS.get(K + '_gate') || '', online = navigator.onLine, timers = [], dead = false, flashing = {}, known = null, skew = 0;
+    const now = () => Date.now() + skew;
+    const can = (p, cid) => { const P = B && B.me.perms; if (!P || !(p in P)) return false; return !cid || !P[p] || P[p].includes(cid); };
+    const cls = id => (B.classes.find(c => c.id === id) || {});
+    const secName = id => (B.sections.find(s => s.id === id) || {}).name || '';
+    const stu = id => roster.find(s => s.id === id);
+    const saveQ = () => LS.set(K + '_q', queue);
+    const raw = async (op, args) => { const r = await o.call(op, args || {}); if (r && r.error) { const e = new Error(ERR[r.error] || r.error); e.code = r.error; throw e; } return r; };
+    const $ = s => root.querySelector(s);
+
+    /* ---------- التحميل والمزامنة ---------- */
+    async function boot() {
+      root.innerHTML = '<div class="gk"><div class="gk-empty"><i>⏳</i>جارٍ التحميل…</div></div>';
+      try {
+        B = await raw('boot'); skew = new Date(B.now) - Date.now(); online = true;
+        LS.set(K + '_boot', B);
+        if (can('call') || can('leave') || can('delegates')) { roster = await raw('roster'); LS.set(K + '_roster', roster.map(({ i, ...s }) => s)); }
+      } catch (e) { if (e.code || !B) { root.innerHTML = `<div class="gk"><div class="gk-empty"><i>⚠️</i>${esc(e.message || 'تعذّر الاتصال')}</div></div>`; o.onError && o.onError(e); return; } online = false; }
+      if (!B.gates.includes(gate)) gate = (B.me.gate && B.gates.includes(B.me.gate)) ? B.me.gate : (B.me.gate || B.gates[0] || '');
+      shell(); await refresh();
+      timers.push(setInterval(() => { if (!alive()) return; if (document.visibilityState === 'visible') refresh(); }, o.poll || 5000));
+      timers.push(setInterval(() => { if (alive()) tick(); }, 1000));
+    }
+    const alive = () => { if (dead || !root.isConnected) { destroy(); return false; } return true; };
+    function destroy() { dead = true; timers.forEach(clearInterval); timers = []; removeEventListener('online', onNet); removeEventListener('offline', onNet); }
+    const onNet = () => { online = navigator.onLine; netBadge(); if (online) refresh(); };
+    addEventListener('online', onNet); addEventListener('offline', onNet);
+
+    let flushing = false;
+    async function flush() {
+      if (flushing || !queue.length) return; flushing = true;
+      while (queue.length) {
+        const q = queue[0];
+        try { await raw(q.op, q.args); }
+        catch (e) { if (isNet(e)) { online = false; break; } toast('لم يُقبل إجراء محفوظ: ' + e.message, 'err'); }
+        queue.shift(); saveQ();
+      }
+      flushing = false;
+    }
+    /** صفوف محلية متفائلة للإجراءات المحفوظة دون اتصال */
+    function overlay(list) {
+      const L = list.map(x => ({ ...x }));
+      queue.forEach(q => {
+        if (q.op === 'act') { const r = L.find(x => (q.args.id && x.id === q.args.id) || (q.args.cid && x.cid === q.args.cid)); if (!r) return; r.local = true;
+          if (q.args.act === 'done') { r.status = 'done'; r.done_at = q.args.at; } else if (q.args.act === 'recall') r.recalls = (r.recalls || 0) + 1; else r.status = { approve: 'called', reject: 'rejected', call: 'called', release: 'released', cancel: 'cancelled' }[q.args.act] || r.status; return; }
+        q.args.items.forEach(it => {
+          if (L.some(x => x.cid === it.cid || (x.student_id === it.student && OPEN.includes(x.status)))) return;
+          const s = stu(it.student) || {}, c = cls(s.c), st = q.op === 'call' ? 'called' : 'requested';
+          L.unshift({ id: null, cid: it.cid, student_id: it.student, student: s.n, class_id: s.c, class: c.name, section_id: c.section, kind: q.op === 'call' ? 'dismiss' : 'leave', gate: q.args.gate, status: st, reason: q.args.reason, person: q.args.person, at: q.args.at, called_at: st === 'called' ? q.args.at : null, recalls: 0, trail: [{ st: 'requested', at: q.args.at, name: B.me.name }], local: true });
+        });
+      });
+      return L;
+    }
+    let server = LS.get(K + '_rows') || [];
+    async function refresh() {
+      await flush();
+      try {
+        const r = await raw('list'); online = true; skew = new Date(r.now) - Date.now(); server = r.rows; LS.set(K + '_rows', server);
+      } catch (e) { if (isNet(e)) online = false; else if (e.code === 'PIN' || e.code === 'BAD_TOKEN') { destroy(); o.onError && o.onError(e); return; } }
+      rows = overlay(server);
+      if (known) {
+        rows.forEach(x => {
+          const was = known[x.cid || x.id] || known[x.id]; if (!was || was === x.status) return;
+          if (was === 'requested' && ['approved', 'called'].includes(x.status)) { flashing[x.id || x.cid] = now() + 5000; tone([660, 880, 1175]); toast('✅ تمت الموافقة على استئذان ' + x.student, 'ok'); }
+          if (x.status === 'rejected') { tone([330, 247]); toast('✖ رُفض استئذان ' + x.student, 'err'); }
+          if (x.status === 'released') { flashing[x.id || x.cid] = now() + 5000; tone([784, 988]); toast('🚶 خرج ' + x.student + ' من الفصل', 'ok'); }
+        });
+        if (can('approve') && rows.some(x => x.status === 'requested' && !known[x.cid || x.id] && !known[x.id])) { tone([523, 659, 523]); toast('📝 طلب استئذان جديد بانتظار موافقتك'); }
+      }
+      known = {}; rows.forEach(x => { if (x.id) known[x.id] = x.status; if (x.cid) known[x.cid] = x.status; });
+      netBadge(); if (tab === 'live') drawLive();
+    }
+    function netBadge() { const e = $('#gkNet'); if (!e) return; e.className = 'gk-net' + (!online ? ' off' : queue.length ? ' q' : ''); e.textContent = !online ? `دون اتصال${queue.length ? ' · ' + AR(queue.length) + ' محفوظ' : ''}` : queue.length ? 'تجري المزامنة ' + AR(queue.length) : 'متصل'; }
+
+    async function send(op, args, okMsg) {
+      const a = { ...args, at: new Date(now()).toISOString() };
+      if (online && !queue.length) {
+        try { const r = await raw(op, a); if (okMsg) toast(okMsg, 'ok'); await refresh(); return r; }
+        catch (e) { if (!isNet(e) || B.offline === false) { toast(e.message, 'err'); await refresh(); return null; } online = false; }
+      }
+      if (B.offline === false) { toast('لا يوجد اتصال — لم يُنفَّذ', 'err'); return null; }
+      queue.push({ op, args: { ...a, offline: true } }); saveQ(); rows = overlay(server); netBadge(); if (tab === 'live') drawLive();
+      toast('حُفظ على الجهاز — يُرسل تلقائياً عند عودة الاتصال');
+      return { ok: true, queued: true };
+    }
+
+    /* ---------- الهيكل ---------- */
+    function shell() {
+      const tabs = [['live', 'المناداة المباشرة'], ...(can('leave') ? [['leave', 'استئذان جديد']] : []), ...(can('stats') ? [['stats', 'الإحصاءات']] : [])];
+      if (!tabs.some(t => t[0] === tab)) tab = 'live';
+      root.innerHTML = `<div class="gk">
+        ${B.on ? '' : '<div class="gk-empty" style="margin-bottom:10px"><i>⏸</i>النداء غير مفعّل بعد — فعّله من إعدادات النداء</div>'}
+        <div class="gk-top">
+          ${can('call') ? '<button class="gk-find" id="gkFind">🔎 بحث ونداء — بالاسم أو الهوية</button><button class="gk-btn w" id="gkScan">▣ مسح بطاقة</button>' : ''}
+          ${B.gates.length > 1 ? `<select class="gk-sel" id="gkGate" aria-label="البوابة">${B.gates.map(g => `<option ${g === gate ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : gate ? `<span class="gk-net">🚪 ${esc(gate)}</span>` : ''}
+          <span class="gk-net" id="gkNet" aria-live="polite"></span>
+        </div>
+        <div class="gk-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" data-gt="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div>
+        <div id="gkB"></div></div>`;
+      root.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { unlock(); tab = b.dataset.gt; shell(); view(); });
+      if ($('#gkFind')) $('#gkFind').onclick = () => { unlock(); picker({ title: 'نداء طالب أو إخوة', ok: n => `📣 إرسال نداء (${AR(n)})`, done: ids => doCall(ids) }); };
+      if ($('#gkScan')) $('#gkScan').onclick = () => { unlock(); scan(code => picker({ title: 'نداء من البطاقة', ok: n => `📣 إرسال نداء (${AR(n)})`, done: ids => doCall(ids), code })); };
+      if ($('#gkGate')) $('#gkGate').onchange = e => { gate = e.target.value; LS.set(K + '_gate', gate); };
+      netBadge(); view();
+    }
+    function view() { if (tab === 'live') drawLive(); else if (tab === 'leave') leaveForm(); else stats(); }
+
+    async function doCall(ids) {
+      const r = await send('call', { items: ids.map(id => ({ student: id, cid: uid() })), gate });
+      if (!r || r.queued) return;
+      const open = (r.items || []).filter(i => i.res === 'open'), sent = (r.items || []).filter(i => i.res !== 'open' && i.res !== 'dup');
+      if (sent.length) { tone([880, 1175]); toast('📣 أُرسل النداء (' + AR(sent.length) + ')', 'ok'); }
+      if (open.length) toast(open.map(i => (stu(i.student) || {}).n).join('، ') + ' — لديه طلب مفتوح بالفعل', 'err');
+    }
+
+    /* ---------- القائمة المنبثقة للبحث ---------- */
+    function picker({ title, ok, done, single, code }) {
+      let q = '', sec = '', cl = '', sel = new Set();
+      const m = sheet(title, `<input class="gk-in" id="pkQ" type="search" autocomplete="off" placeholder="اسم الطالب أو رقم الهوية / الإقامة أو رقم الطالب" aria-label="بحث"><div class="gk-chips" id="pkSec"></div><div class="gk-chips" id="pkCl"></div><div id="pkSib"></div><div id="pkL"></div>`,
+        `<button class="gk-btn g" id="pkOk" style="flex:1" disabled></button><button class="gk-btn w" id="pkClr">مسح الاختيار</button>`);
+      const inp = m.el.querySelector('#pkQ');
+      const byCode = c => { const x = String(c || '').trim().match(/^DINA(FM|PK):([\w-]+)$/i); if (!x) return false; const L = roster.filter(s => x[1].toUpperCase() === 'FM' ? s.f === x[2] : s.id === x[2]); if (!L.length) { toast('البطاقة غير معروفة', 'err'); return false; } if (single) sel = new Set([L[0].id]); else L.forEach(s => sel.add(s.id)); tone([988, 1319]); return true; };
+      const match = () => {
+        const nq = norm(q), digits = /^\d{3,}$/.test(nq);
+        return roster.filter(s => { const c = cls(s.c); if (can('call') || can('leave') || can('delegates')) { if (!(can('call', s.c) || can('leave', s.c) || can('delegates', s.c))) return false; }
+          if (sec && c.section !== sec) return false; if (cl && s.c !== cl) return false; if (!nq) return true;
+          if (digits) return String(s.i || '').includes(nq) || String(s.no || '').includes(nq);
+          const n = norm(s.n); return nq.split(' ').every(w => n.includes(w)); });
+      };
+      const row = s => `<button class="gk-row" data-s="${s.id}" aria-pressed="${sel.has(s.id)}"><span class="gk-av" aria-hidden="true">${sel.has(s.id) ? '✓' : esc((s.n || '؟')[0])}</span><span><b>${esc(s.n)}</b><small>${esc(cls(s.c).name || '')}${B.sections.length > 1 ? ' · ' + esc(secName(cls(s.c).section)) : ''}${rows.some(r => r.student_id === s.id && OPEN.includes(r.status)) ? ' · <b style="color:#005499">في قائمة الانتظار</b>' : ''}</small></span></button>`;
+      function draw() {
+        m.el.querySelector('#pkSec').innerHTML = B.sections.length > 1 ? [['', 'كل الأقسام'], ...B.sections.map(s => [s.id, s.name])].map(([id, n]) => `<button class="gk-chip" data-se="${id}" aria-pressed="${sec === id}">${esc(n)}</button>`).join('') : '';
+        const C = B.classes.filter(c => !sec || c.section === sec);
+        m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
+        const picked = roster.filter(s => sel.has(s.id)), sibs = single ? [] : roster.filter(s => s.f && !sel.has(s.id) && picked.some(p => p.f === s.f));
+        m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
+        const L = match();
+        m.el.querySelector('#pkL').innerHTML = (q || sec || cl ? L.slice(0, 60).map(row).join('') : '') || `<div class="gk-empty">${q || sec || cl ? 'لا نتائج' : 'اكتب الاسم أو الرقم، أو اختر الفصل'}</div>`;
+        if (L.length > 60 && (q || sec || cl)) m.el.querySelector('#pkL').insertAdjacentHTML('beforeend', `<div class="gk-empty">${AR(L.length - 60)} نتيجة أخرى — دقّق البحث</div>`);
+        const bt = m.el.querySelector('#pkOk'); bt.disabled = !sel.size; bt.textContent = ok(sel.size);
+        m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); } draw(); });
+        m.el.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { sel.delete(b.dataset.un); draw(); });
+        m.el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { sel.add(b.dataset.ad); draw(); });
+        m.el.querySelectorAll('[data-se]').forEach(b => b.onclick = () => { sec = b.dataset.se; cl = ''; draw(); });
+        m.el.querySelector('#pkC').onchange = e => { cl = e.target.value; draw(); };
+        const all = m.el.querySelector('#pkAll'); if (all) all.onclick = () => { sibs.forEach(s => sel.add(s.id)); draw(); };
+      }
+      inp.oninput = () => { q = inp.value; if (byCode(q)) { inp.value = ''; q = ''; } draw(); };
+      inp.onkeydown = e => { if (e.key === 'Enter') { const L = match(); if (!sel.size && L.length === 1) { sel.add(L[0].id); draw(); } else if (sel.size) m.el.querySelector('#pkOk').click(); } };
+      m.el.querySelector('#pkOk').onclick = () => { const ids = [...sel]; m.close(); done(ids); };
+      m.el.querySelector('#pkClr').onclick = () => { sel.clear(); draw(); };
+      if (code) byCode(code);
+      draw(); setTimeout(() => inp.focus(), 60);
+    }
+
+    /* ---------- مسح QR ---------- */
+    function scan(done) {
+      let stream = null, stop = false;
+      const m = sheet('مسح بطاقة ولي الأمر', `<video class="gk-video" playsinline muted></video><p style="text-align:center;margin:8px 0">وجّه الكاميرا إلى رمز البطاقة</p><label class="gk-btn w" style="display:inline-flex;align-items:center">📷 تصوير الرمز<input type="file" accept="image/*" capture="environment" hidden></label>`, '', () => { stop = true; stream && stream.getTracks().forEach(t => t.stop()); });
+      const v = m.el.querySelector('video'), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+      const read = (src, w, h) => { if (!W.jsQR || !w) return null; const k = Math.min(1, 900 / Math.max(w, h)); cv.width = w * k; cv.height = h * k; cx.drawImage(src, 0, 0, cv.width, cv.height); const d = cx.getImageData(0, 0, cv.width, cv.height), r = W.jsQR(d.data, d.width, d.height); return r && r.data; };
+      const hit = c => { if (!/^DINA(FM|PK):/i.test(c)) return toast('ليست بطاقة نداء', 'err'); m.close(); done(c); };
+      m.el.querySelector('input').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { const c = read(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(im.src); c ? hit(c) : toast('لم يُقرأ الرمز — قرّب الصورة', 'err'); }; im.src = URL.createObjectURL(f); };
+      if (!W.jsQR && !document.getElementById('gkQr')) { const j = document.createElement('script'); j.id = 'gkQr'; j.src = 'vendor/jsQR.js'; document.head.appendChild(j); }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { v.remove(); return; }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => { if (stop) return s.getTracks().forEach(t => t.stop()); stream = s; v.srcObject = s; v.play(); const loop = () => { if (stop) return; const c = read(v, v.videoWidth, v.videoHeight); if (c && /^DINA(FM|PK):/i.test(c)) return hit(c); setTimeout(loop, 220); }; loop(); })
+        .catch(() => { v.remove(); toast('تعذّر فتح الكاميرا — استخدم «تصوير الرمز»', 'err'); });
+    }
+
+    /* ---------- اللوحة المباشرة ---------- */
+    const since = x => x.status === 'requested' || x.status === 'approved' || x.status === 'coming' ? x.at : x.called_at || x.at;
+    const waited = x => (x.done_at ? new Date(x.done_at) : now()) - new Date(x.called_at || x.at);
+    const isLate = x => ['requested', 'called', 'released'].includes(x.status) && now() - new Date(since(x)) >= B.late * 60000;
+    const FIL = {
+      open: ['في الانتظار', x => OPEN.includes(x.status), ''], requested: ['بانتظار الموافقة', x => x.status === 'requested', 'wait'], called: ['تم النداء', x => x.status === 'called' || x.status === 'approved' || x.status === 'coming', 'call'],
+      released: ['في الطريق', x => x.status === 'released', 'call'], late: ['متأخر', isLate, 'late'], done: ['اكتمل اليوم', x => ['done', 'handed'].includes(x.status), 'done'], closed: ['مرفوض / ملغى', x => ['rejected', 'cancelled'].includes(x.status), '']
+    };
+    let lastSig = '';
+    function drawLive() {
+      const box = $('#gkB'); if (!box) return;
+      const counts = Object.fromEntries(Object.entries(FIL).map(([k, [, f]]) => [k, rows.filter(f).length]));
+      const L = rows.filter(FIL[filt][1]).sort((a, b) => filt === 'done' || filt === 'closed' ? new Date(b.done_at || b.at) - new Date(a.done_at || a.at) : new Date(since(a)) - new Date(since(b)));
+      const sig = JSON.stringify([filt, counts, L.map(x => [x.id || x.cid, x.status, x.recalls, x.local, isLate(x), flashing[x.id || x.cid] > now()])]);
+      if (box.dataset.v === 'live' && sig === lastSig) return; lastSig = sig; box.dataset.v = 'live';
+      box.innerHTML = `<div class="gk-kpis">${Object.entries(FIL).map(([k, [n, , c]]) => `<button class="gk-k ${c} ${k === 'late' && counts.late ? 'hot' : ''}" data-f="${k}" aria-pressed="${filt === k}"><b>${AR(counts[k])}</b>${n}</button>`).join('')}</div>
+        <div class="gk-list">${L.map(card).join('') || `<div class="gk-empty"><i>🕊️</i>لا شيء في «${FIL[filt][0]}»</div>`}</div>`;
+      box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filt = b.dataset.f; drawLive(); });
+      box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { unlock(); const x = rows.find(r => (r.id || r.cid) === b.dataset.k); if (x) action(x, b.dataset.a, b); });
+      tick();
+    }
+    function card(x) {
+      const s = ST[x.status] || ST.requested, late = isLate(x), k = x.id || x.cid, c = x.class_id;
+      const A = [];
+      if (x.status === 'requested') { if (can('approve', c)) A.push(['approve', '✓ موافقة', 'g main'], ['reject', 'رفض', 'r']); else if (can('leave', c)) A.push(['cancel', 'إلغاء الطلب', 'w']); }
+      if (['approved', 'coming'].includes(x.status) && can('call', c)) A.push(['call', '📣 نداء الآن', 'main']);
+      if (['called', 'released'].includes(x.status)) {
+        if (can('handover', c)) A.push(['done', x.kind === 'leave' ? '✓ إتمام الخروج' : '✓ تأكيد التسليم', 'g main']);
+        if (x.status === 'called' && can('release', c)) A.push(['release', '🚶 خرج من الفصل', 'w']);
+        if (x.status === 'called' && can('call', c)) A.push(['recall', '🔁 إعادة النداء', late ? 'r' : 'w']);
+      }
+      if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
+      return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
+        <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
+          ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
+        <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">🔁 ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
+        ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
+        <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
+    }
+    function tick() {
+      root.querySelectorAll('[data-since]').forEach(e => e.textContent = dur(now() - new Date(e.dataset.since)).replace(/\d/g, d => AR(d)));
+      if (tab === 'live' && rows.some(x => isLate(x) !== !!root.querySelector(`[data-k="${x.id || x.cid}"]`)?.closest('.gk-c.late') && root.querySelector(`[data-k="${x.id || x.cid}"]`))) drawLive();
+    }
+    const ref = x => x.id ? { id: x.id } : { cid: x.cid };
+    async function action(x, a, btn) {
+      if (a === 'info') return info(x);
+      if (a === 'reject') return askText('سبب الرفض', ['لم يتم التحقق من المستلم', 'لدى الطالب اختبار', 'يُرجى مراجعة الإدارة'], v => send('act', { ...ref(x), act: 'reject', note: v }, 'رُفض الطلب'));
+      if (a === 'done') return handover(x);
+      if (a === 'cancel') return askText('سبب الإلغاء (اختياري)', ['طلب ولي الأمر', 'أُرسل بالخطأ'], v => send('act', { ...ref(x), act: 'cancel', note: v }, 'أُلغي'), true);
+      btn.disabled = true;
+      await send('act', { ...ref(x), act: a }, a === 'approve' ? 'تمت الموافقة — أُطلق النداء' : a === 'recall' ? '🔁 أُعيد النداء' : a === 'release' ? 'سُجّل خروج الطالب' : '📣 أُرسل النداء');
+      if (btn.isConnected) btn.disabled = false;
+    }
+    function askText(title, quick, done, optional) {
+      const m = sheet(title, `<div class="gk-chips">${quick.map(q => `<button class="gk-chip" data-q>${esc(q)}</button>`).join('')}</div><input class="gk-in" id="atx" maxlength="300" aria-label="${esc(title)}">`, '<button class="gk-btn" id="atok" style="flex:1">تأكيد</button>');
+      const i = m.el.querySelector('#atx'); m.el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => i.value = b.textContent);
+      m.el.querySelector('#atok').onclick = () => { const v = i.value.trim(); if (!v && !optional) return toast('اكتب السبب', 'err'); m.close(); done(v); };
+    }
+
+    /* ---------- المستلمون: الأب، الأم، المفوضون ---------- */
+    async function people(sid) { try { return await raw('student', { id: sid }); } catch (_) { return { delegates: [] }; } }
+    const personCards = (info, cur) => [['الأب', info.guardian || '', '👨'], ['الأم', '', '👩'], ...(info.delegates || []).map(d => [d.name, d.relation || 'مفوض', d.photo]), ['السائق', '', '🚗']]
+      .map(([n, sub, ic]) => `<button class="gk-p" data-p="${esc(n)}" aria-pressed="${cur === n}">${String(ic || '').startsWith('data:image/') ? `<img src="${esc(ic)}" alt="صورة ${esc(n)}">` : `<span class="gk-av" aria-hidden="true">${ic || '👤'}</span>`}<b>${esc(n)}</b><small>${esc(sub)}</small></button>`).join('');
+    function bindPeople(el, set) { el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { el.querySelectorAll('[data-p]').forEach(q => q.setAttribute('aria-pressed', q === b)); set(b.dataset.p); }); }
+    function handover(x) {
+      let person = x.person || '';
+      const label = x.kind === 'leave' ? 'إتمام الخروج' : 'تأكيد التسليم';
+      const m = sheet(label + ' — ' + x.student, `<p style="margin:0 0 6px">${esc(x.class || '')}${x.kind === 'leave' && x.reason ? ' · ' + esc(x.reason) : ''}</p><div class="gk-step">من استلم الطالب؟</div><div class="gk-dg" id="hoP">${personCards({}, person)}</div><input class="gk-in" id="hoO" placeholder="أو اكتب اسم المستلم" value="${esc(person)}" maxlength="120">`, `<button class="gk-btn g" id="hoOk" style="flex:1">✓ ${label}</button>`);
+      const o2 = m.el.querySelector('#hoO'), P = m.el.querySelector('#hoP'), set = v => { person = v; o2.value = v; };
+      bindPeople(P, set); o2.oninput = () => person = o2.value;
+      people(x.student_id).then(i => { if (!P.isConnected) return; P.innerHTML = personCards(i, person); bindPeople(P, set); });
+      m.el.querySelector('#hoOk').onclick = async () => { if (!person.trim()) return toast('اختر المستلم', 'err'); m.close(); await send('act', { ...ref(x), act: 'done', person: person.trim() }, '🤝 وُثّق التسليم'); };
+    }
+    function info(x) {
+      const T = (x.trail || []).map(t => `<li><b>${esc(hm(t.at))}</b><span>${(ST[t.st] || ['', ''])[1]} ${(ST[t.st] || [t.st])[0]}${t.name ? ' — ' + esc(t.name) : ''}${t.note ? ` <small style="color:#52627d">(${esc(t.note)})</small>` : ''}</span></li>`).join('');
+      const m = sheet(x.student, `<p style="margin:0">${esc(x.class || '')} · ${x.kind === 'leave' ? 'استئذان' : 'انصراف'}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}${x.person ? ' · المستلم: ' + esc(x.person) : ''}</p><ul class="gk-trail">${T}</ul><div id="inD"><div class="gk-empty">جارٍ تحميل المفوضين…</div></div>`);
+      delegates(m.el.querySelector('#inD'), x.student_id);
+    }
+    async function delegates(el, sid) {
+      const i = await people(sid); if (!el.isConnected) return;
+      const edit = can('delegates', (stu(sid) || {}).c), s = stu(sid) || {}, sibs = roster.filter(q => q.f && q.f === s.f && q.id !== sid);
+      el.innerHTML = `${i.phone ? `<p>📞 ولي الأمر: <a href="tel:${esc(i.phone)}" dir="ltr">${esc(i.phone)}</a></p>` : ''}<div class="gk-step">المفوضون بالاستلام</div><div class="gk-dg">${(i.delegates || []).map(d => `<div class="gk-p">${d.photo ? `<img src="${esc(d.photo)}" alt="صورة ${esc(d.name)}">` : '<span class="gk-av">👤</span>'}<b>${esc(d.name)}</b><small>${esc(d.relation || '')}${d.phone ? ' · ' + esc(d.phone) : ''}</small>${edit ? `<button class="gk-chip" data-dd="${d.id}">حذف</button>` : ''}</div>`).join('') || '<div class="gk-empty">لا مفوضين مسجلين</div>'}</div>
+        ${edit ? `<div class="gk-form"><div class="gk-step">إضافة مفوض</div><input class="gk-in" id="dgN" placeholder="الاسم الكامل" maxlength="120"><div class="gk-chips">${['عم', 'خال', 'أخ', 'جد', 'سائق', 'قريب'].map(r => `<button class="gk-chip" data-rel aria-pressed="false">${r}</button>`).join('')}</div><input class="gk-in" id="dgP" placeholder="الجوال (اختياري)" inputmode="tel" maxlength="20">
+          <label class="gk-btn w" style="display:inline-flex;align-items:center;margin-top:8px">📷 صورة المفوض<input type="file" accept="image/*" id="dgF" hidden></label> <img id="dgV" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;vertical-align:middle;display:none">
+          ${sibs.length ? `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dgS" checked style="width:22px;height:22px"> أضِفه أيضاً لإخوته (${AR(sibs.length)})</label>` : ''}<div style="margin-top:8px"><button class="gk-btn g" id="dgOk">حفظ المفوض</button></div></div>` : ''}`;
+      if (!edit) return;
+      let photo = null, rel = '';
+      el.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => { el.querySelectorAll('[data-rel]').forEach(q => q.setAttribute('aria-pressed', q === b)); rel = b.textContent; });
+      el.querySelector('#dgF').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = Math.min(im.naturalWidth, im.naturalHeight); c.width = c.height = 240; c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 240, 240); photo = c.toDataURL('image/jpeg', .72); URL.revokeObjectURL(im.src); const v = el.querySelector('#dgV'); v.src = photo; v.style.display = ''; }; im.src = URL.createObjectURL(f); };
+      el.querySelector('#dgOk').onclick = async ev => { ev.currentTarget.disabled = true; try { await raw('delegate_save', { student: sid, name: el.querySelector('#dgN').value.trim(), relation: rel, phone: el.querySelector('#dgP').value.trim(), photo, also: el.querySelector('#dgS') && el.querySelector('#dgS').checked ? sibs.map(q => q.id) : [] }); toast('حُفظ المفوض', 'ok'); delegates(el, sid); } catch (e) { toast(e.message, 'err'); ev.target.disabled = false; } };
+      el.querySelectorAll('[data-dd]').forEach(b => b.onclick = async () => { try { await raw('delegate_del', { id: b.dataset.dd }); delegates(el, sid); } catch (e) { toast(e.message, 'err'); } });
+    }
+
+    /* ---------- استئذان جديد ---------- */
+    let lv = { ids: [], person: '', reason: '', other: '' };
+    function leaveForm() {
+      const box = $('#gkB'); box.dataset.v = 'leave';
+      const picked = lv.ids.map(stu).filter(Boolean);
+      box.innerHTML = `<div class="gk-form"><div class="gk-step">١ · الطالب</div>
+          <div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} · ${esc(cls(s.c).name || '')} ✕</button>`).join('')}<button class="gk-btn w sm" id="lvPick">🔎 ${picked.length ? 'إضافة / تغيير' : 'اختيار الطالب'}</button></div>
+          <div class="gk-step">٢ · المستلم</div><div class="gk-dg" id="lvP">${personCards({}, lv.person)}</div><input class="gk-in" id="lvO" placeholder="أو اكتب اسم المستلم" value="${esc(lv.person)}" maxlength="120">
+          ${picked.length && can('delegates') ? '<button class="gk-btn w sm" id="lvDg" style="margin-top:6px">المفوضون وصورهم</button>' : ''}
+          <div class="gk-step">٣ · السبب</div><div class="gk-chips">${B.reasons.map(r => `<button class="gk-chip" data-rs="${esc(r)}" aria-pressed="${lv.reason === r}">${esc(r)}</button>`).join('')}</div><input class="gk-in" id="lvN" placeholder="تفاصيل (اختياري)" value="${esc(lv.other)}" maxlength="160">
+          <div style="margin-top:12px"><button class="gk-btn g" id="lvGo" style="width:100%;min-height:60px;font-size:19px">${can('approve') ? '✓ اعتماد الاستئذان وإرسال النداء' : '📨 إرسال طلب موافقة'}</button></div></div>`;
+      const P = box.querySelector('#lvP'), O = box.querySelector('#lvO'), set = v => { lv.person = v; O.value = v; };
+      bindPeople(P, set); O.oninput = () => lv.person = O.value; box.querySelector('#lvN').oninput = e => lv.other = e.target.value;
+      if (picked.length) people(picked[0].id).then(i => { if (!P.isConnected) return; P.innerHTML = personCards(i, lv.person); bindPeople(P, set); });
+      box.querySelector('#lvPick').onclick = () => { unlock(); picker({ title: 'اختيار الطالب للاستئذان', ok: n => `اختيار (${AR(n)})`, done: ids => { lv.ids = ids; leaveForm(); } }); };
+      box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { lv.ids = lv.ids.filter(i => i !== b.dataset.un); leaveForm(); });
+      box.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { lv.reason = b.dataset.rs; box.querySelectorAll('[data-rs]').forEach(q => q.setAttribute('aria-pressed', q === b)); });
+      const dg = box.querySelector('#lvDg'); if (dg) dg.onclick = () => { const m = sheet('المفوضون — ' + picked[0].n, '<div id="dgW"></div>', '', () => tab === 'leave' && leaveForm()); delegates(m.el.querySelector('#dgW'), picked[0].id); };
+      box.querySelector('#lvGo').onclick = async e => {
+        if (!lv.ids.length) return toast('اختر الطالب', 'err'); if (!lv.person.trim()) return toast('اختر المستلم', 'err'); if (!lv.reason) return toast('اختر السبب', 'err');
+        e.currentTarget.disabled = true;
+        const r = await send('leave', { items: lv.ids.map(id => ({ student: id, cid: uid() })), gate, person: lv.person.trim(), reason: lv.reason + (lv.other.trim() ? ' — ' + lv.other.trim() : '') });
+        if (r) { const open = (r.items || []).filter(i => i.res === 'open'); if (open.length) toast('يوجد طلب مفتوح لبعض الطلاب', 'err'); else if (!r.queued) toast(can('approve') ? 'اعتُمد وأُطلق النداء' : '📨 أُرسل طلب الموافقة', 'ok'); lv = { ids: [], person: '', reason: '', other: '' }; tab = 'live'; filt = 'open'; shell(); }
+        else leaveForm();
+      };
+    }
+
+    /* ---------- الإحصاءات التفاعلية ---------- */
+    let range = 'today', from = '', to = '', data = null, pick = null;
+    const iso = d => new Date(d + 3 * 36e5).toISOString().slice(0, 10);
+    async function stats() {
+      const box = $('#gkB'); box.dataset.v = 'stats';
+      const t = iso(now()); if (range === 'today') from = to = t; else if (range !== 'custom') { to = t; from = iso(now() - (range === 'week' ? 6 : 29) * 864e5); }
+      box.innerHTML = '<div class="gk-empty"><i>⏳</i>جارٍ التحميل…</div>';
+      try { data = (await raw('range', { from, to })).rows; } catch (e) { box.innerHTML = `<div class="gk-empty">${esc(isNet(e) ? 'الإحصاءات تحتاج اتصالاً' : e.message)}</div>`; return; }
+      pick = pick || { k: 'all' }; drawStats();
+    }
+    const lateRow = x => x.called_at && !['rejected', 'cancelled'].includes(x.status) && ((x.done_at ? new Date(x.done_at) : x.day === iso(now()) ? now() : new Date(x.called_at)) - new Date(x.called_at)) >= B.late * 60000;
+    const isDone = x => ['done', 'handed'].includes(x.status);
+    const who = (x, st) => ((x.trail || []).find(q => q.st === st) || {}).name || '';
+    const DIM = { class: ['حسب الفصل', x => x.class || '—'], section: ['حسب القسم', x => secName(x.section_id) || '—'], gate: ['حسب البوابة', x => x.gate || 'بلا تحديد'], hour: ['حسب ساعة النداء', x => x.called_at ? new Date(x.called_at).toLocaleTimeString('ar-SA', { hour: 'numeric' }) : null], caller: ['من أرسل النداء', x => who(x, 'called') || null], taker: ['من وثّق التسليم', x => who(x, 'done') || who(x, 'handed') || null], reason: ['أسباب الاستئذان', x => x.kind === 'leave' ? String(x.reason || '—').split(' — ')[0] : null] };
+    const KF = { all: ['كل الطلبات', () => true, ''], dismiss: ['انصراف', x => x.kind === 'dismiss', 'call'], leave: ['استئذان', x => x.kind === 'leave', 'wait'], done: ['اكتمل', isDone, 'done'], open: ['لم يُغلق', x => OPEN.includes(x.status), 'call'], late: ['تأخر', lateRow, 'late'], rejected: ['مرفوض', x => x.status === 'rejected', 'late'] };
+    const picked = () => pick.k ? data.filter(KF[pick.k][1]) : data.filter(x => DIM[pick.dim][1](x) === pick.val);
+    const sheetRows = L => L.map(x => ({ 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'القسم': secName(x.section_id), 'النوع': x.kind === 'leave' ? 'استئذان' : 'انصراف', 'البوابة': x.gate || '', 'السبب': x.kind === 'leave' ? x.reason || '' : '', 'المستلم': x.person || '', 'الحالة': (ST[x.status] || [x.status])[0], 'وقت الطلب': hm(x.at), 'من أرسل النداء': who(x, 'called'), 'وقت النداء': x.called_at ? hm(x.called_at) : '', 'وقت الخروج من الفصل': x.released_at ? hm(x.released_at) : '', 'وقت التسليم': x.done_at ? hm(x.done_at) : '', 'من وثّق التسليم': who(x, 'done') || who(x, 'handed'), 'دقائق الانتظار': x.done_at && x.called_at ? Math.round((new Date(x.done_at) - new Date(x.called_at)) / 6e4) : '', 'تأخر': lateRow(x) ? 'نعم' : '', 'إعادات النداء': x.recalls || 0 }));
+    function exportRows(L) {
+      if (!L.length) return toast('لا بيانات', 'err');
+      const R = sheetRows(L), name = `النداء ${from}${to !== from ? ' - ' + to : ''}`;
+      if (W.XLSX) { const ws = XLSX.utils.json_to_sheet(R); ws['!views'] = [{ RTL: true }]; ws['!cols'] = Object.keys(R[0]).map(() => ({ wch: 16 })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'النداء'); return XLSX.writeFile(wb, name + '.xlsx'); }
+      const H = Object.keys(R[0]), csv = '﻿' + [H, ...R.map(r => H.map(h => r[h]))].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name + '.csv'; a.click();
+    }
+    const table = L => `<div class="gk-scroll"><table class="gk-tbl"><thead><tr><th>الطالب</th><th>الفصل</th><th>النوع</th><th>الحالة</th><th>النداء</th><th>التسليم</th><th>الانتظار</th><th>المستلم</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr class="${lateRow(x) ? 'late' : isDone(x) ? 'done' : ''}"><td><button data-in="${x.id}">${esc(x.student)}</button>${range !== 'today' ? `<div style="font-size:11px;color:#52627d">${esc(x.day)}</div>` : ''}</td><td>${esc(x.class || '')}</td><td>${x.kind === 'leave' ? 'استئذان' : 'انصراف'}</td><td>${(ST[x.status] || [x.status])[0]}</td><td>${x.called_at ? hm(x.called_at) : '—'}</td><td>${x.done_at ? hm(x.done_at) : '—'}</td><td>${x.done_at && x.called_at ? AR(dur(new Date(x.done_at) - new Date(x.called_at))) : '—'}</td><td>${esc(x.person || '—')}</td></tr>`).join('') || '<tr><td colspan="8">لا سجلات</td></tr>'}</tbody></table></div>`;
+    function drawStats() {
+      const box = $('#gkB'), waits = data.filter(x => x.done_at && x.called_at).map(x => new Date(x.done_at) - new Date(x.called_at)), avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, max = waits.length ? Math.max(...waits) : null;
+      const bars = ([dk, [title, f]]) => { const G = new Map(); data.forEach(x => { const v = f(x); if (v == null) return; const g = G.get(v) || { n: 0, late: 0 }; g.n++; if (lateRow(x)) g.late++; G.set(v, g); }); if (!G.size || (dk === 'section' && B.sections.length < 2)) return '';
+        let E = [...G.entries()]; if (dk !== 'hour') E.sort((a, b) => b[1].n - a[1].n); const mx = Math.max(...E.map(e => e[1].n));
+        return `<div class="gk-box"><h4>${title}</h4>${E.slice(0, 10).map(([v, g]) => `<button class="gk-bar" data-dim="${dk}" data-val="${esc(v)}" aria-pressed="${pick.dim === dk && pick.val === v}"><span title="${esc(v)}">${esc(v)}</span><i><s style="width:${(g.n - g.late) / mx * 100}%"></s><u style="width:${g.late / mx * 100}%"></u></i><b>${AR(g.n)}</b></button>`).join('')}</div>`; };
+      const L = picked();
+      box.innerHTML = `<div class="gk-chips">${[['today', 'اليوم'], ['week', 'آخر ٧ أيام'], ['month', 'آخر ٣٠ يوماً'], ['custom', 'فترة محددة']].map(([k, n]) => `<button class="gk-chip" data-rg="${k}" aria-pressed="${range === k}">${n}</button>`).join('')}${range === 'custom' ? `<input type="date" class="gk-sel" id="stF" value="${from}" aria-label="من"><input type="date" class="gk-sel" id="stT" value="${to}" aria-label="إلى">` : ''}</div>
+        <div class="gk-kpis">${Object.entries(KF).map(([k, [n, f, c]]) => { const v = data.filter(f).length; return `<button class="gk-k ${c} ${k === 'late' && v ? 'hot' : ''}" data-kf="${k}" aria-pressed="${pick.k === k}"><b>${AR(v)}</b>${n}</button>`; }).join('')}
+          <div class="gk-k done" style="cursor:default"><b>${avg == null ? '—' : AR(dur(avg))}</b>متوسط الانتظار</div><div class="gk-k" style="cursor:default"><b>${max == null ? '—' : AR(dur(max))}</b>أطول انتظار</div></div>
+        <div class="gk-legend"><span><i style="background:#2E8B57"></i>ضمن الوقت</span><span><i style="background:#b3261e"></i>تأخر أكثر من ${AR(B.late)} دقائق</span><span>اضغط أي رقم أو شريط لعرض تفاصيله</span></div>
+        <div class="gk-bars">${Object.entries(DIM).map(bars).join('')}</div>
+        <div class="gk-box"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><h4 style="margin:0;flex:1">${pick.k ? KF[pick.k][0] : DIM[pick.dim][0] + ': ' + esc(pick.val)} (${AR(L.length)})</h4><button class="gk-btn w sm" id="stX">⬇ Excel</button>${o.printHtml ? '<button class="gk-btn w sm" id="stP">🖨 طباعة</button>' : ''}</div>${table(L)}</div>`;
+      box.querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { range = b.dataset.rg; if (range === 'custom') drawStats(); else stats(); });
+      ['#stF', '#stT'].forEach(s => { const e = box.querySelector(s); if (e) e.onchange = () => { from = box.querySelector('#stF').value || from; to = box.querySelector('#stT').value || to; stats(); }; });
+      box.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { pick = { k: b.dataset.kf }; drawStats(); });
+      box.querySelectorAll('[data-dim]').forEach(b => b.onclick = () => { pick = { dim: b.dataset.dim, val: b.dataset.val }; drawStats(); });
+      box.querySelectorAll('[data-in]').forEach(b => b.onclick = () => info(data.find(x => x.id === b.dataset.in)));
+      box.querySelector('#stX').onclick = () => exportRows(picked());
+      const p = box.querySelector('#stP'); if (p) p.onclick = () => o.printHtml('تقرير النداء والاستئذان', from === to ? from : from + ' — ' + to, `<table class="tbl"><thead><tr>${Object.keys(sheetRows(L)[0] || { 'لا بيانات': 1 }).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${sheetRows(L).map(r => `<tr>${Object.values(r).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+    }
+
+    boot();
+    return { refresh, destroy, open: t => { tab = t; if (B) shell(); }, state: () => ({ B, rows, roster, queue }) };
+  }
+
+  W.GateKit = { mount, ST, ERR, sheet, norm };
+})();
+}catch(e){console.error('[dina] gatekit.js',e)}
+
 /* ==== src/attendance/pickup.js ==== */
 ;try{
 /* منصة دينا — النداء الآلي للاستئذان (V.pcall) — sql/106، بوابة ولي الأمر family.html، شاشة الفصل call.html
@@ -18294,13 +18862,24 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
    مخفي عن الجميع حتى يفعّله المالك: لولي الأمر بـ settings.pickup.mode (off|all|some + phones)، وللموظفين بـ tfeat('pcall'). */
 (function () {
   const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  /* فصول كل الأقسام — S.classes تخص القسم المفتوح فقط */
+  let ALL = [];
+  const loadClasses = async () => {
+    const secs = A.S.sections || [], pos = x => secs.findIndex(q => q.id === x.section_id);
+    try { ALL = (await api.list('classes', { section_id: secs.map(q => q.id) })).filter(x => x.active !== false && !x.is_test); }
+    catch (_) { ALL = (A.S.allClasses || A.S.classes || []).filter(x => x.active !== false); }
+    ALL.sort((a, b) => pos(a) - pos(b) || (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name), 'ar'));
+    return ALL;
+  };
+  const secShort = id => { const x = (A.S.sections || []).find(q => q.id === id) || {}; return x.short_name || x.name || ''; };
   const { S, api, $, $$, esc, AR } = A;
   A.I.pcall = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
   if (A.NOTIF_KINDS && !A.NOTIF_KINDS.pickup) A.NOTIF_KINDS.pickup = ['النداء والاستئذان', 'طلبات الاستئذان ونداءات أولياء الأمور'];
   const isOwner = () => !!(S.me && S.me.is_owner);
   const cfgRaw = () => ((S.school || {}).settings || {}).pickup || {};
   const inStaff = () => { const c = cfgRaw().staff || {}, id = S.me && S.me.id; return [...(c.approve || []), ...(c.gate || [])].includes(id); };
-  const isStaff = () => !!(S.me && (isOwner() || inStaff() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k)))));
+  const inRole = () => (cfgRaw().roles || []).some(r => (r.staff || []).includes(S.me && S.me.id));
+  const isStaff = () => !!(S.me && (isOwner() || inStaff() || inRole() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k)))));
   const on = () => !!(S.me && (isOwner() || (A.tfeat && A.tfeat('pcall') && isStaff())));
   if (A.NAV && !A.NAV.some(n => n[0] === 'pcall')) { const i = A.NAV.findIndex(n => n[0] === 'pmsg'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['pcall', 'النداء والاستئذان', () => on()]); }
   const DEF = { mode: 'off', phones: [], approve: true, auto: true, confirm: true, alerts: true, radius: 300, stages: { coming: true, release: true, handover: true }, staff: { approve: [], gate: [] }, from: '06:30', to: '14:00', voice: true, reasons: ['موعد طبي', 'ظرف عائلي', 'وعكة صحية', 'سفر', 'أخرى'] };
@@ -18318,7 +18897,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const DM = { calls: [] };
   A.__pickDemo = DM;
   async function demo(n, a) {
-    const nm = (S.me || {}).full_name, stu = await api.list('students', {}), cl = S.allClasses || S.classes || [];
+    const nm = (S.me || {}).full_name, stu = await api.list('students', {}), cl = ALL.length ? ALL : await loadClasses();
     const step = (c, st, note) => { c.status = st; c.trail.push({ st, at: new Date().toISOString(), name: nm, note }); if (st === 'called') c.called_at = new Date().toISOString(); };
     if (n === 'pickup_list') return DM.calls.map(c => { const s = stu.find(x => x.id === c.student_id) || {}; return Object.assign({}, c, { student: s.full_name, class: (cl.find(x => x.id === s.class_id) || {}).name, class_id: s.class_id, phone: s.guardian_phone, parent: 'ولي الأمر' }); }).reverse();
     if (n === 'pickup_new') { const c = { id: Math.random().toString(36).slice(2), student_id: a.p_student, reason: a.p_reason, person: a.p_person, day: today(), status: 'requested', trail: [{ st: 'requested', at: new Date().toISOString(), name: nm, note: 'سُجّل من المدرسة' }], at: new Date().toISOString() }; DM.calls.push(c); step(c, 'approved'); if (a.p_call) step(c, 'called'); return { id: c.id, status: c.status }; }
@@ -18352,60 +18931,176 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 `; document.head.appendChild(st); }
 
   let tab = null, timer = null, seen = new Set();
-  const TABS = () => [['today', 'اليوم'], ['log', 'السجل'], ...(isOwner() ? [['set', 'الإعدادات']] : [])];
+  const fullStaff = () => !!(isOwner() || inStaff() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k))));
+  const TABS = () => [['today', 'لوحة البوابة'], ...(fullStaff() ? [['log', 'سجل أولياء الأمور']] : []), ...(isOwner() ? [['gset', 'البوابة والأدوار'], ['set', 'أولياء الأمور والشاشات']] : [])];
+  let kit = null;
   V.pcall = async function (root) {
     if (!on()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     tab = tab || 'today'; if (!TABS().some(t => t[0] === tab)) tab = 'today';
-    clearInterval(timer);
+    clearInterval(timer); if (kit) { kit.destroy(); kit = null; }
     const c = cfg();
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">النداء الآلي والاستئذان</h2><p class="sub" style="margin:2px 0 0">ولي الأمر يطلب الاستئذان من البوابة، وعند اقترابه من المدرسة يُنادى ابنه على شاشة الفصل ويُبلَّغ المسؤولون — وكل مرحلة موثّقة بوقتها ومنفّذها.</p></div>
-      <span class="pill ${c.mode === 'off' ? 'st-returned' : 'st-approved'}">${c.mode === 'off' ? 'متوقف لأولياء الأمور' : c.mode === 'all' ? 'مفعّل للجميع' : 'مفعّل لـ ' + AR((c.phones || []).length) + ' حساب'}</span></div>
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">النداء الآلي والاستئذان</h2><p class="sub" style="margin:2px 0 0">النداء عند الانصراف والاستئذان المبكر — يظهر على شاشة الفصل، وكل مرحلة موثّقة بوقتها ومنفّذها.</p></div>
+      ${isOwner() ? `<span class="pill ${c.gate_on ? 'st-approved' : 'st-returned'}">${c.gate_on ? 'البوابة تعمل' : 'البوابة متوقفة'}</span><span class="pill ${c.mode === 'off' ? 'st-returned' : 'st-approved'}">${c.mode === 'off' ? 'متوقف لأولياء الأمور' : c.mode === 'all' ? 'مفعّل للأهالي' : 'مفعّل لـ ' + AR((c.phones || []).length) + ' حساب'}</span>` : ''}</div>
       <div class="pc-tabs" role="tablist">${TABS().map(([k, n]) => `<button role="tab" data-pt="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div><div id="pcB"></div></div>`;
     $$('[data-pt]', root).forEach(b => b.onclick = () => { tab = b.dataset.pt; V.pcall(root); });
     const B = $('#pcB', root);
-    if (tab === 'today') return board(B);
+    if (tab === 'today') return board(B, root);
     if (tab === 'log') return log(B);
+    if (tab === 'gset') return gateSettings(B, root);
     return settings(B, root);
   };
 
-  /* ---------- اللوحة الحية ---------- */
-  const COLS = [['new', 'بانتظار الاعتماد', ['requested'], '📝'], ['wait', 'معتمد / في الطريق', ['approved', 'coming'], '🚗'], ['call', 'نداء — أرسلوا الطالب', ['called'], '📣'], ['out', 'خرج / بانتظار تأكيد ولي الأمر', ['released', 'handed'], '🚶'], ['end', 'منتهٍ اليوم', ['done', 'rejected', 'cancelled'], '🤝']];
-  const beep = () => { try { const x = new (window.AudioContext || window.webkitAudioContext)(), o = x.createOscillator(), g = x.createGain(); o.connect(g); g.connect(x.destination); o.frequency.value = 880; g.gain.setValueAtTime(.15, x.currentTime); g.gain.exponentialRampToValueAtTime(.001, x.currentTime + .6); o.start(); o.stop(x.currentTime + .6); } catch (_) { } };
-  async function board(B) {
-    const c = cfg();
-    B.innerHTML = `${c.mode === 'off' && isOwner() ? '<div class="pc-note">الميزة متوقفة لأولياء الأمور الآن — يمكنك تجربتها من هنا بتسجيل استئذان يدوي، ثم فعّلها من «الإعدادات» للجميع أو لحسابات تختارها.</div>' : ''}
-      <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn ok" id="pcNew">+ تسجيل استئذان</button>${c.token ? `<a class="btn ghost" href="call.html?t=${encodeURIComponent(c.token)}" target="_blank" rel="noopener">فتح شاشة النداء</a>` : ''}<button class="btn ghost" id="pcRf">تحديث</button><span class="small muted" id="pcAt"></span></div>
-      <div class="pc-board" id="pcL"><div class="spinner"></div></div>`;
-    let L = [];
-    const draw = () => {
-      const by = {}; COLS.forEach(([k, , sts]) => by[k] = L.filter(x => sts.includes(x.status)));
-      $('#pcL', B).innerHTML = COLS.map(([k, n, , e]) => `<section class="pc-col" aria-label="${n}"><h3><span aria-hidden="true">${e}</span>${n}<span class="n">${AR(by[k].length)}</span></h3>${by[k].map(x => card(x)).join('') || '<div class="small muted" style="text-align:center;padding:12px">—</div>'}</section>`).join('');
-      $$('[data-pa]', B).forEach(b => b.onclick = () => A.run(b, async () => { let note = null; if (b.dataset.pa === 'reject') { note = await ask('سبب الرفض (يصل لولي الأمر)'); if (note === null) return; } if (b.dataset.pa === 'done' && b.dataset.st === 'handed') { note = await ask('سبب الإغلاق دون تأكيد ولي الأمر (يُوثَّق)'); if (note === null || !note) return; } await rpc('pickup_act', { p_id: b.dataset.id, p_act: b.dataset.pa, p_note: note }); await load(); }));
-      $('#pcAt', B).textContent = 'آخر تحديث ' + hm(new Date());
-    };
-    const card = x => { const s = ST[x.status] || ST.requested, fl = x.status === 'called' && !seen.has(x.id);
-      const acts = { requested: [['approve', 'اعتماد', 'ok'], ['reject', 'رفض', 'ghost']], approved: [['call', 'نداء الآن', ''], ['cancel', 'إلغاء', 'ghost']], coming: [['call', 'نداء الآن', ''], ['cancel', 'إلغاء', 'ghost']], called: c.stages.release ? [['release', 'خرج من الفصل', 'ok'], ['done', 'سُلّم', 'ghost']] : [['done', 'سُلّم', 'ok']], released: [['done', 'تم التسليم', 'ok']], handed: [['done', 'إغلاق دون تأكيد', 'ghost']] }[x.status] || [];
-      return `<div class="pc-card ${fl ? 'flash' : ''}" style="--c:${s[1]}"><b>${esc(x.student || '')}</b><div class="m">${esc(x.class || '')} · ${esc(x.reason || 'استئذان')}</div><div class="m">المستلم: ${esc(x.person || '—')}${x.phone ? ` · <a href="tel:${esc(x.phone)}" dir="ltr">${esc(x.phone)}</a>` : ''}${x.dist != null && ['approved', 'coming'].includes(x.status) ? ` · يبعد ${x.dist >= 1000 ? AR((x.dist / 1000).toFixed(1)) + ' كم' : AR(x.dist) + ' م'}` : ''}</div>
-        <div class="pc-trail">${tlChips(x.trail)}</div>
-        ${acts.length ? `<div class="acts">${acts.map(([a, n, cl]) => `<button class="btn ${cl} sm" data-pa="${a}" data-id="${x.id}" data-st="${x.status}">${n}</button>`).join('')}</div>` : ''}</div>`; };
-    const load = async () => { try { const l = await rpc('pickup_list', { p_from: null, p_to: null }) || []; const nw = l.filter(x => x.status === 'called' && !seen.has(x.id)); if (L.length && nw.length) { beep(); A.toast('📣 نداء جديد: ' + nw.map(x => x.student).join('، '), 'ok'); } L = l; draw(); L.filter(x => x.status === 'called').forEach(x => seen.add(x.id)); } catch (e) { $('#pcL', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); } };
-    $('#pcRf', B).onclick = load; $('#pcNew', B).onclick = () => newCall(load);
-    await load();
-    timer = setInterval(() => { if (!document.body.contains(B)) return clearInterval(timer); if (document.visibilityState === 'visible') load(); }, 15000);
+  /* ---------- لوحة البوابة (gatekit.js المشترك مع gate.html) ---------- */
+  const PERM = [['view', 'عرض قائمة الانتظار'], ['call', 'إرسال النداء'], ['leave', 'طلب استئذان'], ['approve', 'الموافقة على الاستئذان'], ['release', 'تأكيد خروج الطالب من الفصل'], ['handover', 'تأكيد التسليم'], ['delegates', 'إدارة المفوضين'], ['stats', 'الإحصاءات والتقارير']];
+  const myPerms = () => { if (fullStaff()) return Object.fromEntries(PERM.map(([k]) => [k, null])); const P = {}, id = S.me.id;
+    (cfgRaw().roles || []).filter(r => (r.staff || []).includes(id)).forEach(r => (r.perms || []).forEach(p => { const sc = (r.classes || []).length ? r.classes : null; P[p] = !(p in P) ? sc : P[p] && sc ? P[p].concat(sc) : null; })); return P; };
+  const DG = { delegates: [], guards: [] };
+  /** محاكاة gate_api في وضع التجربة (مطابقة لسلوك sql/134 الأساسي) */
+  async function demoGate(op, a) {
+    const c = cfg(), me = S.me, P = myPerms(), can = (p, cl) => p in P && (!cl || !P[p] || P[p].includes(cl));
+    const cl = await loadClasses(), stu = (await api.list('students', {})).filter(x => x.active !== false);
+    const t = () => new Date().toISOString(), step = (r, st, note) => { r.status = st; r.trail.push({ st, at: t(), name: me.full_name, note }); if (st === 'called') r.called_at = r.called_at || t(); if (st === 'released') r.released_at = t(); if (st === 'done') r.done_at = t(); };
+    const open = r => !['done', 'rejected', 'cancelled'].includes(r.status);
+    if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
+    if (op === 'roster') return stu.map(x => ({ id: x.id, n: x.full_name, c: x.class_id, f: String(x.guardian_phone || '').slice(-9) || null, i: x.national_id || null, no: x.student_no || null }));
+    if (op === 'student') { const x = stu.find(q => q.id === a.id) || {}; return { id: x.id, name: x.full_name, guardian: x.guardian_name, phone: x.guardian_phone, delegates: DG.delegates.filter(d => d.student === a.id) }; }
+    if (op === 'list' || op === 'range') return { now: t(), rows: DM.calls.map(r => { const x = stu.find(q => q.id === r.student_id) || {}, k = cl.find(q => q.id === x.class_id) || {}; return Object.assign({ kind: 'leave', recalls: 0 }, r, { student: x.full_name, class_id: x.class_id, class: k.name, section_id: k.section_id }); }).filter(r => (op === 'list' ? r.day === today() : r.day >= a.from && r.day <= a.to) && can('view', r.class_id)).reverse() };
+    if (op === 'call' || op === 'leave') {
+      if (!(c.gate_on || c.mode !== 'off')) return { error: 'OFF' };
+      return { ok: true, items: a.items.map(it => { let r = DM.calls.find(q => q.student_id === it.student && q.day === today() && open(q)); if (r) return { student: it.student, res: 'open', id: r.id };
+        r = { id: Math.random().toString(36).slice(2), cid: it.cid, student_id: it.student, kind: op === 'call' ? 'dismiss' : 'leave', gate: a.gate, reason: a.reason, person: a.person, day: today(), status: 'requested', recalls: 0, trail: [{ st: 'requested', at: t(), name: me.full_name }], at: t() }; DM.calls.push(r);
+        if (op === 'call') step(r, 'called'); else if (can('approve')) { step(r, 'approved'); step(r, 'called'); } return { student: it.student, res: r.status, id: r.id }; }) };
+    }
+    if (op === 'act') { const r = DM.calls.find(q => (a.id && q.id === a.id) || (a.cid && q.cid === a.cid)); if (!r) return { error: 'NOTFOUND' }; if (!open(r)) return { error: 'CLOSED' };
+      if (a.act === 'recall') { r.recalls = (r.recalls || 0) + 1; r.trail.push({ st: 'recall', at: t(), name: me.full_name }); return { ok: true }; }
+      if (a.act === 'reject' && !a.note) return { error: 'NOTE' };
+      if (a.person) r.person = a.person; step(r, { approve: 'approved', reject: 'rejected', call: 'called', release: 'released', done: 'done', cancel: 'cancelled' }[a.act], a.note); if (a.act === 'approve') step(r, 'called'); return { ok: true, status: r.status }; }
+    if (op === 'delegate_save') { [a.student, ...(a.also || [])].forEach(id => DG.delegates.push({ id: Math.random().toString(36).slice(2), student: id, name: a.name, relation: a.relation, phone: a.phone, photo: a.photo })); return { ok: true }; }
+    if (op === 'delegate_del') { DG.delegates = DG.delegates.filter(d => d.id !== a.id); return { ok: true }; }
+    if (op === 'guards') return DG.guards;
+    if (op === 'guard_save') { if (!a.id && !/^\d{4,8}$/.test(a.pin || '')) return { error: 'PINFORM' }; let g = DG.guards.find(x => x.id === a.id); if (!g) { g = { id: Math.random().toString(36).slice(2), token: 'demo' + Math.random().toString(36).slice(2).padEnd(14, 'x'), active: true }; DG.guards.push(g); } Object.assign(g, { name: a.name, gate: a.gate, perms: a.perms, classes: a.classes, active: a.active !== false }); return { ok: true, id: g.id }; }
+    if (op === 'guard_del') { DG.guards = DG.guards.filter(x => x.id !== a.id); return { ok: true }; }
+    return { error: 'OP' };
   }
-  const ask = label => new Promise(res => { const m = A.modal(`<h3>${esc(label)}</h3><input class="in" id="pcAsk" maxlength="300"><div class="row" style="margin-top:10px;gap:8px"><button class="btn" id="pcOk">تأكيد</button><button class="btn ghost" id="pcNo">إلغاء</button></div>`, { onClose: () => res(null) });
-    $('#pcOk', m.el).onclick = () => { const v = $('#pcAsk', m.el).value.trim(); res(v); m.close(); }; $('#pcNo', m.el).onclick = () => m.close(); });
-  function newCall(done) {
-    const C = (S.allClasses || S.classes || []).filter(c => c.active !== false).slice().sort(A.cmpCls || (() => 0)), c = cfg();
-    const m = A.modal(`<h3>تسجيل استئذان</h3><p class="sub">عندما يتصل ولي الأمر أو يحضر دون البوابة الإلكترونية. يُوثَّق باسمك.</p>
-      <div class="pc-grid"><label class="small">الفصل <select class="in" id="ncC">${C.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><label class="small">الطالب <select class="in" id="ncS"></select></label>
-        <label class="small">السبب <select class="in" id="ncR">${(c.reasons || DEF.reasons).map(x => `<option>${esc(x)}</option>`).join('')}</select></label><label class="small">المستلم <input class="in" id="ncP" placeholder="مثال: الأب"></label></div>
-      <label class="row small" style="gap:6px;margin-top:8px"><input type="checkbox" id="ncNow" checked> ولي الأمر موجود الآن — أطلق النداء فوراً</label>
-      <div class="row" style="margin-top:10px"><button class="btn ok" id="ncGo">تسجيل</button></div>`, { cls: 'wide' });
-    const fill = async () => { const l = (await api.list('students', { class_id: $('#ncC', m.el).value })).filter(s => s.active !== false).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar')); $('#ncS', m.el).innerHTML = l.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join(''); };
-    $('#ncC', m.el).onchange = fill; fill();
-    $('#ncGo', m.el).onclick = e => A.run(e.currentTarget, async () => { if (!$('#ncS', m.el).value) throw new Error('اختر الطالب'); if ($('#ncP', m.el).value.trim().length < 2) throw new Error('اكتب اسم المستلم');
-      await rpc('pickup_new', { p_student: $('#ncS', m.el).value, p_reason: $('#ncR', m.el).value, p_person: $('#ncP', m.el).value.trim(), p_call: $('#ncNow', m.el).checked }); m.close(); A.toast('سُجّل', 'ok'); done && done(); });
+  const gcall = (op, args) => api.demo ? demoGate(op, args || {}) : api.rpc('gate_api', { p_op: op, p_args: args || {} });
+  A.gateCall = gcall;
+  function board(B) {
+    if (!window.GateKit) { B.innerHTML = A.emptyBox('تعذّر تحميل اللوحة', 'حدّث الصفحة'); return; }
+    B.innerHTML = '';
+    const box = document.createElement('div'); B.appendChild(box);
+    kit = window.GateKit.mount(box, { key: (S.me.id || '').slice(0, 8), call: gcall, AR, toast: (m, k) => A.toast(m, k || 'ok'), printHtml: (t, sub, html) => A.printDoc(t, sub, html, true) });
+  }
+
+  /* ---------- البوابة والأدوار (المالك) ---------- */
+  const PRESETS = [['حارس البوابة', ['view', 'call', 'leave', 'handover']], ['وكيل / موجه طلابي', ['view', 'call', 'leave', 'approve', 'release', 'handover', 'delegates', 'stats']], ['مراقب دور', ['view', 'release']], ['معلم محدد', ['view', 'release']], ['متابع الإحصاءات', ['view', 'stats']]];
+  const classList = () => ALL;
+  const staffList = () => (S.staff || []).filter(x => x.active !== false).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
+  const token = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
+  const qrSvg = u => { try { const q = window.qrcode(0, 'M'); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (_) { return ''; } };
+  /** حفظ جزئي فوق الإعدادات الحالية — لا يمسّ بقية المفاتيح */
+  async function savePickup(patch, extra) {
+    const settings = { ...(S.school.settings || {}), ...(extra || {}), pickup: { ...cfgRaw(), ...patch } };
+    const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings;
+  }
+  /** قائمة منبثقة للاختيار المتعدد ببحث */
+  function chooser(title, items, selected, done) {
+    const sel = new Set(selected);
+    const m = A.modal(`<h3>${esc(title)}</h3><input class="in" id="chQ" placeholder="بحث"><div class="row" style="gap:6px;margin:6px 0"><button class="btn ghost sm" id="chA">اختيار الظاهر</button><button class="btn ghost sm" id="chN">إلغاء الكل</button><span class="small muted" id="chC"></span></div><div class="pc-pick" style="max-height:46vh">${items.map(([id, n, sub]) => `<label data-q="${esc(window.GateKit.norm(n + ' ' + (sub || '')))}"><input type="checkbox" value="${id}" ${sel.has(id) ? 'checked' : ''}>${esc(n)}${sub ? ` <span class="small muted">· ${esc(sub)}</span>` : ''}</label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn ok" id="chOk">اعتماد</button></div>`);
+    const count = () => $('#chC', m.el).textContent = 'المختار: ' + AR($$('.pc-pick input:checked', m.el).length);
+    $('#chQ', m.el).oninput = e => { const q = window.GateKit.norm(e.target.value); $$('.pc-pick label', m.el).forEach(l => l.style.display = !q || l.dataset.q.includes(q) ? '' : 'none'); };
+    $('#chA', m.el).onclick = () => { $$('.pc-pick label', m.el).filter(l => l.style.display !== 'none').forEach(l => l.querySelector('input').checked = true); count(); };
+    $('#chN', m.el).onclick = () => { $$('.pc-pick input', m.el).forEach(i => i.checked = false); count(); };
+    $$('.pc-pick input', m.el).forEach(i => i.onchange = count); count();
+    $('#chOk', m.el).onclick = () => { const v = $$('.pc-pick input:checked', m.el).map(i => i.value); m.close(); done(v); };
+  }
+  async function quickStart(root) {
+    const m = A.modal(`<h3>🚀 تشغيل للتجربة</h3><p>يفعّل لوحة البوابة وشاشات الفصول فوراً، وينشئ الروابط الناقصة. لا يظهر شيء لأولياء الأمور.</p>
+      <label class="pc-opt"><input type="checkbox" id="qsT" checked><span><b>إظهار تنبيه النداء للمعلمين</b><div class="small muted">يظهر للمعلم نداء طلاب فصله أثناء حصته.</div></span></label><div class="row"><button class="btn ok" id="qsGo">تشغيل الآن</button></div>`);
+    $('#qsGo', m.el).onclick = e => A.run(e.currentTarget, async () => {
+      await loadClasses(); const c = cfgRaw(), ct = Object.assign({}, c.ctokens || {}); classList().forEach(x => { if (!ct[x.id]) ct[x.id] = token(); });
+      const extra = $('#qsT', m.el).checked && (S.school.settings || {}).tfeat?.pcls !== true ? { tfeat: { ...((S.school.settings || {}).tfeat || {}), pcls: true } } : {};
+      await savePickup({ gate_on: true, gates: (c.gates || []).length ? c.gates : ['البوابة الرئيسية'], ctokens: ct, token: c.token || token(), cls: { alert: 'full', repeat: 20, esc1: 3, esc2: 6, ...(c.cls || {}), on: true, teacher: true } }, extra);
+      m.close(); A.toast('البوابة تعمل الآن', 'ok'); V.pcall(root);
+    });
+  }
+  async function gateSettings(B, root) {
+    const c = cfg(), roles = JSON.parse(JSON.stringify(cfgRaw().roles || [])), tf = (S.school.settings || {}).tfeat || {};
+    const staff = staffList(), CL = await loadClasses();
+    B.innerHTML = `<div class="pc-note">خطوات التشغيل: ① «تشغيل للتجربة» ② أضف رابط حارس ③ افتح رابط فصل على شاشة الفصل ④ أسند الأدوار لمن يعتمد الاستئذان.</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ok" id="gsQuick">🚀 تشغيل للتجربة</button><button class="btn ghost" id="gsCards">🪪 طباعة بطاقات أولياء الأمور (QR)</button></div>
+      <div class="pc-grid">
+        <div class="pc-box"><h3>البوابة</h3>
+          <label class="pc-opt"><input type="checkbox" id="gsOn" ${c.gate_on ? 'checked' : ''}><span><b>تشغيل لوحة البوابة والنداء</b><div class="small muted">مستقل عن بوابة أولياء الأمور.</div></span></label>
+          <label class="small" style="display:block">أسماء البوابات (سطر لكل بوابة)<textarea class="in" id="gsGates" rows="3" placeholder="البوابة الرئيسية">${esc((c.gates || []).join('\n'))}</textarea></label>
+          <label class="small" style="display:block;margin-top:8px">يُعدّ متأخراً بعد (دقيقة)<input class="in" type="number" min="1" max="60" id="gsLate" value="${+c.late || 5}"></label>
+          <label class="small" style="display:block;margin-top:8px">نغمة شاشة الفصل<select class="in" id="gsSnd">${[['bells', 'أجراس (مميزة)'], ['chime', 'رنين هادئ'], ['urgent', 'تنبيه قوي'], ['soft', 'خافتة']].map(([k, n]) => `<option value="${k}" ${(c.sound || 'bells') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label class="pc-opt" style="margin-top:8px"><input type="checkbox" id="gsOff" ${c.offline !== false ? 'checked' : ''}><span><b>العمل دون اتصال</b><div class="small muted">تُحفظ إجراءات الحارس على جهازه وتُزامن تلقائياً.</div></span></label>
+          <label class="pc-opt"><input type="checkbox" id="gsShow" ${tf.pcall ? 'checked' : ''}><span><b>إظهار صفحة «النداء» لأصحاب الأدوار</b><div class="small muted">تظهر في قائمتهم لمن أسندت لهم دوراً فقط.</div></span></label>
+          <button class="btn ok" id="gsSave">حفظ</button></div>
+        <div class="pc-box" style="grid-column:span 1"><h3>الأدوار والصلاحيات</h3><p class="small muted" style="margin:0 0 8px">يمكن إسناد أكثر من دور للشخص الواحد، وحصر الدور في فصول محددة (مراقب دور).</p>
+          <div id="gsRoles"></div><div class="row" style="gap:6px;flex-wrap:wrap">${PRESETS.map(([n], i) => `<button class="btn ghost sm" data-pre="${i}">+ ${n}</button>`).join('')}<button class="btn ghost sm" data-pre="-1">+ دور مخصص</button></div></div>
+        <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
+      </div>`;
+    const syncShow = () => { const ids = [...new Set([...roles.flatMap(r => r.staff || []), ...(c.staff.approve || []), ...(c.staff.gate || [])])]; const st = S.school.settings || {}; return $('#gsShow', B).checked ? { tfeat: { ...(st.tfeat || {}), pcall: 'some' }, tfeatTo: { ...(st.tfeatTo || {}), pcall: ids } } : { tfeat: { ...(st.tfeat || {}), pcall: false } }; };
+    const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, roles }, syncShow()); };
+    $('#gsSave', B).onclick = e => A.run(e.currentTarget, async () => { await persist(); A.toast('حُفظت', 'ok'); });
+    const draw = () => {
+      $('#gsRoles', B).innerHTML = roles.map((r, i) => `<div class="pc-card" style="--c:#005499"><b>${esc(r.name)}</b>
+        <div class="m">${(r.perms || []).map(p => (PERM.find(q => q[0] === p) || [p, p])[1]).join(' · ') || 'بلا صلاحيات'}</div>
+        <div class="m">الأشخاص: ${(r.staff || []).length ? esc(r.staff.map(id => (staff.find(q => q.id === id) || {}).full_name || '').filter(Boolean).join('، ')) : '<b style="display:inline;color:#a85d00">لم يُحدَّد أحد</b>'}</div>
+        <div class="m">الفصول: ${(r.classes || []).length ? esc(r.classes.map(id => (CL.find(q => q.id === id) || {}).name || '').filter(Boolean).join('، ')) : 'كل الفصول'}</div>
+        <div class="acts"><button class="btn sm" data-rs="${i}">الأشخاص</button><button class="btn ghost sm" data-rp="${i}">الصلاحيات</button><button class="btn ghost sm" data-rc="${i}">الفصول</button><button class="btn ghost sm" data-rn="${i}">الاسم</button><button class="btn ghost sm" data-rd="${i}">حذف</button></div></div>`).join('') || '<div class="small muted" style="margin-bottom:8px">لا أدوار بعد — أضف دوراً من الأزرار.</div>';
+      const after = async () => { draw(); try { await persist(); A.toast('حُفظ الدور', 'ok'); } catch (e) { A.toast(e.message, 'err'); } };
+      $$('[data-rs]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rs]; chooser('أشخاص دور «' + r.name + '»', staff.map(x => [x.id, x.full_name, x.job_title || '']), r.staff || [], v => { r.staff = v; after(); }); });
+      $$('[data-rp]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rp]; chooser('صلاحيات «' + r.name + '»', PERM, r.perms || [], v => { r.perms = v; after(); }); });
+      $$('[data-rc]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rc]; chooser('فصول «' + r.name + '» (بلا اختيار = الكل)', CL.map(x => [x.id, x.name, ((S.sections || []).find(q => q.id === x.section_id) || {}).name]), r.classes || [], v => { r.classes = v; after(); }); });
+      $$('[data-rn]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rn], m = A.modal(`<h3>اسم الدور</h3><input class="in" id="rnI" maxlength="60" value="${esc(r.name)}"><div class="row" style="margin-top:10px"><button class="btn ok" id="rnOk">حفظ</button></div>`); $('#rnOk', m.el).onclick = () => { r.name = $('#rnI', m.el).value.trim() || r.name; m.close(); after(); }; });
+      $$('[data-rd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الدور؟', 'حذف', true))) return; roles.splice(+b.dataset.rd, 1); after(); });
+    };
+    draw();
+    $$('[data-pre]', B).forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre] || ['دور جديد', ['view']]; roles.push({ id: Math.random().toString(36).slice(2, 9), name: p[0], perms: p[1].slice(), staff: [], classes: [] }); draw(); const i = roles.length - 1; chooser('أشخاص دور «' + p[0] + '»', staff.map(x => [x.id, x.full_name, x.job_title || '']), [], async v => { roles[i].staff = v; draw(); await persist(); A.toast('أُضيف الدور', 'ok'); }); });
+    $('#gsQuick', B).onclick = () => quickStart(root);
+    $('#gsCards', B).onclick = cards;
+    // روابط الحراس
+    const gurl = g => base() + 'gate.html?t=' + g.token;
+    const guards = async () => {
+      let L; try { L = await gcall('guards'); if (L && L.error) throw new Error(window.GateKit.ERR[L.error] || L.error); } catch (e) { $('#gsG', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
+      $('#gsG', B).innerHTML = L.map((g, i) => `<div class="cl-row"><div><b>${esc(g.name)}</b>${g.active ? '' : ' <span class="pill st-returned">موقوف</span>'}<div class="small muted">${g.gate ? '🚪 ' + esc(g.gate) + ' · ' : ''}${g.seen ? 'آخر دخول ' + esc(new Date(g.seen).toLocaleString('ar-SA')) : 'لم يدخل بعد'}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn sm" href="${gurl(g)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-gc="${i}">نسخ الرابط</button><button class="btn ghost sm" data-ge="${i}">تعديل / الرمز</button><button class="btn ghost sm" data-gd="${i}">حذف</button></div></div><div class="qr" aria-hidden="true">${qrSvg(gurl(g))}</div></div>`).join('') || '<div class="small muted" style="margin-bottom:8px">لا حراس بعد.</div>';
+      $$('[data-gc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(gurl(L[+b.dataset.gc])).then(() => A.toast('نُسخ رابط الحارس', 'ok')));
+      $$('[data-ge]', B).forEach(b => b.onclick = () => guardForm(L[+b.dataset.ge]));
+      $$('[data-gd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الرابط؟ يتوقف فوراً.', 'حذف', true))) return; await gcall('guard_del', { id: L[+b.dataset.gd].id }); guards(); });
+    };
+    function guardForm(g) {
+      const gates = $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean);
+      let perms = (g && g.perms) || ['view', 'call', 'leave', 'handover'], classes = (g && g.classes) || [];
+      const m = A.modal(`<h3>${g ? 'تعديل الحارس' : 'حارس جديد'}</h3><label class="small">الاسم<input class="in" id="gfN" maxlength="80" value="${esc(g ? g.name : '')}"></label>
+        <label class="small" style="display:block;margin-top:8px">رمز الدخول (٤–٨ أرقام)${g ? ' — اتركه فارغاً ليبقى' : ''}<input class="in" id="gfP" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></label>
+        <label class="small" style="display:block;margin-top:8px">البوابة<select class="in" id="gfG"><option value="">—</option>${gates.map(x => `<option ${g && g.gate === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="gfPm">الصلاحيات</button><button class="btn ghost sm" id="gfCl">الفصول</button></div>
+        ${g ? `<label class="pc-opt" style="margin-top:8px"><input type="checkbox" id="gfA" ${g.active ? 'checked' : ''}><span><b>الرابط يعمل</b></span></label><label class="pc-opt"><input type="checkbox" id="gfR"><span><b>تجديد الرابط</b><div class="small muted">يتوقف الرابط القديم.</div></span></label>` : ''}
+        <div class="row" style="margin-top:10px"><button class="btn ok" id="gfOk">حفظ</button></div>`);
+      $('#gfPm', m.el).onclick = () => chooser('صلاحيات الحارس', PERM, perms, v => perms = v);
+      $('#gfCl', m.el).onclick = () => chooser('فصول الحارس (بلا اختيار = الكل)', CL.map(x => [x.id, x.name]), classes, v => classes = v);
+      $('#gfOk', m.el).onclick = e => A.run(e.currentTarget, async () => {
+        const r = await gcall('guard_save', { id: g && g.id, name: $('#gfN', m.el).value.trim(), pin: $('#gfP', m.el).value.trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), gate: $('#gfG', m.el).value, perms, classes, active: g ? $('#gfA', m.el).checked : true, renew: g ? $('#gfR', m.el).checked : false });
+        if (r && r.error) throw new Error(window.GateKit.ERR[r.error] || r.error);
+        m.close(); A.toast('حُفظ — انسخ الرابط وأرسله للحارس مع رمزه', 'ok'); guards();
+      });
+    }
+    $('#gsAdd', B).onclick = () => guardForm(null);
+    guards();
+  }
+  function cards() {
+    const CL = ALL;
+    chooser('بطاقات أي الفصول؟', CL.map(x => [x.id, x.name, ((S.sections || []).find(q => q.id === x.section_id) || {}).name]), [], async ids => {
+      if (!ids.length) return;
+      const R = await gcall('roster'); if (R.error) return A.toast('تعذّر', 'err');
+      const seen = new Set(), out = [];
+      R.filter(s => ids.includes(s.c)).forEach(s => { const key = s.f ? 'FM:' + s.f : 'PK:' + s.id; if (seen.has(key)) return; seen.add(key); out.push({ code: 'DINA' + key, kids: s.f ? R.filter(q => q.f === s.f) : [s] }); });
+      if (!out.length) return A.toast('لا طلاب في الفصول المختارة', 'err');
+      A.printDoc('بطاقات استلام الطلاب', 'تُسلَّم لولي الأمر ويمسحها الحارس — لا تغني عن التحقق من هوية المستلم', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${out.map(k => `<div style="border:2px solid #082B5A;border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center;break-inside:avoid"><div style="width:110px;flex:none">${qrSvg(k.code)}</div><div style="text-align:start"><b style="color:#005499">بطاقة استلام</b>${k.kids.map(q => `<div style="font-weight:800">${esc(q.n)}</div><div style="font-size:11px">${esc((CL.find(x => x.id === q.c) || {}).name || '')}</div>`).join('')}</div></div>`).join('')}</div>`, false);
+    });
   }
 
   /* ---------- السجل ---------- */
@@ -18469,11 +19164,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <div id="ssScr"></div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="ssTok">${c.token ? 'تجديد الرمز' : 'إنشاء رمز الشاشة'}</button></div></div></div>
       <div class="row" style="margin-top:10px"><button class="btn ok" id="ssSave">حفظ الإعدادات</button></div>`;
     let token = c.token || '';
-    const ct = Object.assign({}, c.ctokens || {}), asg = JSON.parse(JSON.stringify(cl0.assign || {})), CL = (S.allClasses || S.classes || []).filter(x => x.active !== false).slice().sort(A.cmpCls || (() => 0));
+    const ct = Object.assign({}, c.ctokens || {}), asg = JSON.parse(JSON.stringify(cl0.assign || {})), CL = await loadClasses();
     const gen = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
     const url = id => `${base()}call.html?t=${encodeURIComponent(ct[id])}`;
     const qr = u => { try { const q = window.qrcode(0, 'M'); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (_) { return ''; } };
-    const rows = () => { $('#clRows', B).innerHTML = CL.map(x => `<div class="cl-row"><div><b>${esc(x.name)}</b><div class="small muted">${ct[x.id] ? 'الرابط جاهز' : 'لا رابط بعد'} · المسؤولون: ${AR((asg[x.id] || []).length)}${(asg[x.id] || []).length ? ' (' + esc((asg[x.id] || []).map(i => (staff.find(q => q.id === i) || {}).full_name || '').filter(Boolean).slice(0, 2).join('، ')) + ')' : ''}</div>
+    const rows = () => { $('#clRows', B).innerHTML = CL.map(x => `<div class="cl-row"><div><b>${esc(x.name)}${(S.sections || []).length > 1 ? ` <span class="small muted">· ${esc(secShort(x.section_id))}</span>` : ''}</b><div class="small muted">${ct[x.id] ? 'الرابط جاهز' : 'لا رابط بعد'} · المسؤولون: ${AR((asg[x.id] || []).length)}${(asg[x.id] || []).length ? ' (' + esc((asg[x.id] || []).map(i => (staff.find(q => q.id === i) || {}).full_name || '').filter(Boolean).slice(0, 2).join('، ')) + ')' : ''}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${ct[x.id] ? `<a class="btn sm" href="${url(x.id)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-cc="${x.id}">نسخ الرابط</button>` : ''}<button class="btn ghost sm" data-cg="${x.id}">${ct[x.id] ? 'تجديد' : 'إنشاء رابط'}</button><button class="btn ghost sm" data-ca="${x.id}">المسؤولون</button></div></div>${ct[x.id] ? `<div class="qr" aria-hidden="true">${qr(base() + 'call.html?t=' + ct[x.id])}</div>` : '<span></span>'}</div>`).join('') || '<div class="small muted">لا فصول</div>';
       $$('[data-cc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(url(b.dataset.cc)).then(() => A.toast('نُسخ رابط الفصل', 'ok')));
       $$('[data-cg]', B).forEach(b => b.onclick = async () => { if (ct[b.dataset.cg] && !(await A.confirmBox('تجديد رابط هذا الفصل؟ يتوقف الرابط القديم بعد الحفظ.', 'تجديد'))) return; ct[b.dataset.cg] = gen(); rows(); A.toast('أُنشئ الرابط — احفظ الإعدادات لاعتماده', 'ok'); });
@@ -18482,9 +19177,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     };
     rows();
     $('#clAll', B).onclick = () => { CL.forEach(x => { if (!ct[x.id]) ct[x.id] = gen(); }); rows(); A.toast('أُنشئت الروابط — احفظ الإعدادات لاعتمادها', 'ok'); };
-    $('#clPr', B).onclick = () => { const L = CL.filter(x => ct[x.id]); if (!L.length) return A.toast('أنشئ الروابط أولاً', 'err'); A.printDoc('روابط شاشات النداء للفصول', 'اجعل الشاشة على متصفح مفتوح في الفصل — لا تُشارك الرابط خارج المدرسة', `<table class="tbl"><thead><tr><th>الفصل</th><th>الرابط</th><th>QR</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="font-size:11px;word-break:break-all">${esc(url(x.id))}</td><td style="width:110px">${qr(url(x.id))}</td></tr>`).join('')}</tbody></table>`, false); };
+    $('#clPr', B).onclick = () => { const L = CL.filter(x => ct[x.id]); if (!L.length) return A.toast('أنشئ الروابط أولاً', 'err'); A.printDoc('روابط شاشات النداء للفصول', 'افتح الرابط على شاشة الفصل ثم ثبّتها كتطبيق — لا تُشارك الرابط خارج المدرسة', `<table class="tbl"><thead><tr><th>الفصل</th><th>الرابط</th><th>QR</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="font-size:11px;word-break:break-all">${esc(url(x.id))}</td><td style="width:110px">${qr(url(x.id))}</td></tr>`).join('')}</tbody></table>`, false); };
     const mapLink = () => { const la = $('#ssLa', B).value.trim(), lo = $('#ssLo', B).value.trim(); $('#ssMap', B).href = la && lo ? `https://www.google.com/maps/search/?api=1&query=${la},${lo}` : '#'; };
-    const scr = () => { const C = (S.allClasses || S.classes || []).filter(x => x.active !== false).slice().sort(A.cmpCls || (() => 0));
+    const scr = () => { const C = CL;
       $('#ssScr', B).innerHTML = token ? `<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn sm" href="call.html?t=${encodeURIComponent(token)}" target="_blank" rel="noopener">شاشة البوابة (كل الفصول)</a><button class="btn ghost sm" data-cp="${base()}call.html?t=${encodeURIComponent(token)}">نسخ الرابط</button></div>
         <label class="small" style="display:block;margin-top:8px">رابط شاشة فصل <select class="in" id="ssCl">${C.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><div class="row" style="gap:6px;margin-top:6px"><a class="btn ghost sm" id="ssClGo" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" id="ssClCp">نسخ</button></div>` : '<div class="small muted">لا يوجد رمز بعد.</div>';
       $$('[data-cp]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.cp).then(() => A.toast('نُسخ', 'ok')));
@@ -18505,11 +19200,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         reasons: $('#ssR', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), lat: la ? +la : null, lng: lo ? +lo : null, radius: +$('#ssRa', B).value,
         stages: { coming: $('#ssS1', B).checked, release: $('#ssS2', B).checked, handover: $('#ssS3', B).checked }, voice: $('#ssV', B).checked, confirm: $('#ssCf', B).checked, alerts: $('#ssAl', B).checked,
         staff: { approve: $$('[data-pk="approve"] input:checked', B).map(i => i.value), gate: $$('[data-pk="gate"] input:checked', B).map(i => i.value) }, token,
-        ctokens: Object.fromEntries(Object.entries(ct).filter(([k, v]) => v && CL.some(q => q.id === k))),
+        ctokens: Object.fromEntries(Object.entries(ct).filter(([k, v]) => v)),
         cls: { on: $('#clOn', B).checked, alert: $('#clAl', B).value, repeat: Math.max(0, +$('#clRp', B).value || 0), esc1: Math.max(1, +$('#clE1', B).value || 3), esc2: Math.max(1, +$('#clE2', B).value || 6), teacher: $('#clT', B).checked, esc_to: $$('[data-pk="escto"] input:checked', B).map(i => i.value), assign: Object.fromEntries(Object.entries(asg).filter(([k, v]) => (v || []).length)) } };
-      if (pickup.cls.on && mode === 'off') throw new Error('فعّل النداء لأولياء الأمور أولاً (أو لحسابات مختارة) ليعمل النداء الذكي');
+      if (pickup.cls.on && mode === 'off' && !cfgRaw().gate_on) throw new Error('فعّل النداء لأولياء الأمور أولاً (أو لحسابات مختارة) ليعمل النداء الذكي');
       if (mode === 'some' && !pickup.phones.length) throw new Error('اختر حساباً واحداً على الأقل');
-      const settings = { ...(S.school.settings || {}), pickup }; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings;
+      await savePickup(pickup);
       A.toast('حُفظت الإعدادات', 'ok'); V.pcall(root);
     });
   }
@@ -18525,7 +19220,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const A = window.APP; if (!A) return;
   const { S, api, esc, AR } = A;
   const cfg = () => ((S.school || {}).settings || {}).pickup || {};
-  const enabled = () => { const c = cfg(); return !!(S.me && c.mode && c.mode !== 'off' && c.cls && c.cls.on && c.cls.teacher !== false && (S.me.is_owner || (A.tfeat && A.tfeat('pcls')))); };
+  const enabled = () => { const c = cfg(); return !!(S.me && ((c.mode && c.mode !== 'off') || c.gate_on) && c.cls && c.cls.on && c.cls.teacher !== false && (S.me.is_owner || (A.tfeat && A.tfeat('pcls')))); };
   if (!document.getElementById('pcalcss')) { const st = document.createElement('style'); st.id = 'pcalcss'; st.textContent = `
 #pcAlert{position:fixed;inset-inline-start:14px;bottom:14px;z-index:9990;display:grid;gap:10px;width:min(94vw,400px);pointer-events:none}
 .pa{pointer-events:auto;position:relative;background:linear-gradient(160deg,#082B5A,#0a3a73);color:#fff;border-radius:22px;padding:14px 16px 14px 16px;box-shadow:0 22px 44px -14px rgba(4,20,44,.85),0 0 0 3px rgba(186,223,147,.55);animation:paIn .35s cubic-bezier(.2,1.2,.3,1)}
@@ -18543,23 +19238,40 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 @media (prefers-reduced-motion:reduce){.pa,.pa::before,.pa .t i{animation:none}}
 `; document.head.appendChild(st); }
   const hm = d => new Date(d).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' });
-  const TL = { called: '📣 نُودي', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', late: '⏱ تأخر' };
+  const TL = { recall: '🔁 أعيد النداء', called: '📣 نُودي', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', late: '⏱ تأخر' };
   let box = null, dismissed = {}, known = new Set(), busy = false;
   const dow = () => new Date(Date.now() + 3 * 36e5).getUTCDay();
   const mineNow = x => { if (x.mine !== 'teach' || !S.tt || !A.curPeriod) return true; const cs = S.tt.slots.filter(s => s.class_id === x.class_id); if (!cs.length) return true; const p = A.curPeriod(x.class_id); return cs.some(s => s.teacher_id === S.me.id && s.day === dow() && s.period === p); };
   const chime = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), t = a.currentTime; [784, 1047, 1319].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, t + i * .25); g.gain.linearRampToValueAtTime(.22, t + i * .25 + .03); g.gain.exponentialRampToValueAtTime(.001, t + i * .25 + .8); o.start(t + i * .25); o.stop(t + i * .25 + .9); }); } catch (_) { } };
+  /** إشعار الجهاز (يظهر فوق أي تطبيق ما دامت المنصة مفتوحة أو مصغّرة) */
+  async function sysNote(L) {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+    for (const x of L) { const o = { body: [x.class, x.gate, x.person && 'المستلم: ' + x.person].filter(Boolean).join(' · '), tag: 'pcall-' + x.id, renotify: true, requireInteraction: true, vibrate: [300, 120, 300, 120, 500], icon: 'assets/icon-192.png', dir: 'rtl', lang: 'ar', data: { link: '#/pcall' } };
+      try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.showNotification('📣 نداء: ' + x.student, o); else new Notification('📣 نداء: ' + x.student, o); } catch (_) { } }
+  }
+  function askPerm() {
+    if (!enabled() || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get('pc_perm_no') || document.getElementById('pcPerm')) return;
+    const d = document.createElement('div'); d.id = 'pcPerm'; d.className = 'pa'; d.style.cssText = 'position:fixed;inset-inline-start:14px;bottom:14px;z-index:9989;width:min(94vw,400px)';
+    d.innerHTML = '<div class="t"><i aria-hidden="true">🔔</i>تنبيهات نداء طلابك</div><div class="c" style="font-size:14px;margin-top:6px">اسمح بالإشعارات ليظهر لك النداء بصوت حتى لو كانت المنصة مصغّرة.</div><div class="b"><button class="go" id="pcPermY">السماح بالإشعارات</button><button class="lt" id="pcPermN">ليس الآن</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#pcPermY').onclick = async () => { chime(); try { await Notification.requestPermission(); } catch (_) { } d.remove(); };
+    d.querySelector('#pcPermN').onclick = () => { A.LS.set('pc_perm_no', 1); d.remove(); };
+  }
+  setTimeout(askPerm, 9000);
   async function fetchCalls() {
     if (api.demo) { const L = (A.__pickDemo && A.__pickDemo.calls) || [], stu = await api.list('students', {}).catch(() => []), cl = S.allClasses || S.classes || [];
-      return L.filter(c => ['called', 'released'].includes(c.status)).map(c => { const s = stu.find(x => x.id === c.student_id) || {}; return { id: c.id, student: s.full_name || '', class: (cl.find(x => x.id === s.class_id) || {}).name, class_id: s.class_id, status: c.status, person: c.person, at: c.called_at || c.at, trail: c.trail || [], mine: 'staff' }; }); }
+      return L.filter(c => ['called', 'released'].includes(c.status)).map(c => { const s = stu.find(x => x.id === c.student_id) || {}; return { id: c.id, gate: c.gate, recalls: c.recalls, student: s.full_name || '', class: (cl.find(x => x.id === s.class_id) || {}).name, class_id: s.class_id, status: c.status, person: c.person, at: c.called_at || c.at, trail: c.trail || [], mine: 'staff' }; }); }
     return (await api.rpc('pickup_my_calls', {})) || [];
   }
   function draw(L) {
     if (!box) { box = document.createElement('div'); box.id = 'pcAlert'; box.setAttribute('aria-live', 'assertive'); document.body.appendChild(box); }
     const relAt = x => { const t = (x.trail || []).filter(q => q.st === 'released').pop(); return t ? new Date(t.at).getTime() : Date.now(); };
-    const vis = L.filter(x => mineNow(x) && !(dismissed[x.id] > Date.now()) && (x.status !== 'released' || Date.now() - relAt(x) < 25000));
-    const fresh = vis.filter(x => x.status === 'called' && !known.has(x.id)); if (fresh.length) { chime(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } vis.forEach(x => known.add(x.id));
+    const onBoard = location.hash.startsWith('#/pcall'); // اللوحة نفسها تعرض النداءات
+    const vis = L.filter(x => !onBoard && mineNow(x) && !(dismissed[x.id] > Date.now()) && (x.status !== 'released' || Date.now() - relAt(x) < 25000));
+    const key = x => x.id + ':' + (x.recalls || 0);
+    const fresh = vis.filter(x => x.status === 'called' && !known.has(key(x))); if (fresh.length) { fresh.forEach(x => delete dismissed[x.id]); chime(); if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); sysNote(fresh); } vis.forEach(x => known.add(key(x)));
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
-      <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}</div>
+      <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
       <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
       <div class="b">${x.status === 'called' ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
@@ -18567,9 +19279,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       try { if (api.demo) { const c = (A.__pickDemo.calls || []).find(y => y.id === b.dataset.rl); if (c) { c.status = 'released'; c.trail.push({ st: 'released', at: new Date().toISOString(), name: S.me.full_name, note: 'من تنبيه المنصة' }); } } else { const r = await api.rpc('pickup_cls_release', { p_id: b.dataset.rl }); if (r && r.error) throw new Error('لا يمكن تنفيذ ذلك في هذه المرحلة'); }
         A.toast('وُثّق خروج الطالب', 'ok'); } catch (e) { A.toast(e.message || 'تعذّر التنفيذ', 'err'); } poll(); });
   }
-  async function poll() { if (busy || !enabled() || document.visibilityState === 'hidden') { if (box && !enabled()) { box.remove(); box = null; } return; } busy = true; try { draw(await fetchCalls()); } catch (_) { } busy = false; }
+  async function poll() { if (busy || !enabled() || (document.visibilityState === 'hidden' && !(window.Notification && Notification.permission === 'granted'))) { if (box && !enabled()) { box.remove(); box = null; } return; } busy = true; try { draw(await fetchCalls()); } catch (_) { } busy = false; }
   A.pickupAlertPoll = poll;
-  setInterval(poll, 12000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); }); setTimeout(poll, 4000);
+  setInterval(poll, 8000); addEventListener('hashchange', () => setTimeout(poll, 60)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); }); setTimeout(poll, 4000);
 })();
 }catch(e){console.error('[dina] src/attendance/pickup-alert.js',e)}
 
@@ -26953,7 +27665,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const bkTh = b => `<th class="bk" data-bk="${b.after}"><span>${esc(b.label)}</span>${C().times && b.t ? `<small>${esc(b.t)}</small>` : ''}</th>`;
   const bkTd = (b, rs) => `<td class="bk" data-bk="${b.after}"${rs ? ` rowspan="${rs}"` : ''}><span>${esc(b.label)}</span></td>`;
   const pHead = (cid, B) => Array.from({ length: np() }, (_, p) => { const t = C().times ? ptxt(p, cid) : ''; const b = B.find(x => x.after === p); return `<th data-hp="${p}">${PER[p]}${t ? `<small>${t}</small>` : ''}</th>${b ? bkTh(b) : ''}`; }).join('');
-  const varies = (p, cids) => C().times && pRng(p, cids).length > 1;
+  const varies = (p, cids) => C().times && pRng(p, cids).filter(r => !r.day).length > 1;
   function gClass(cid, ed) {
     const c = C(), B = brks(cid); let h = `<table class="tvg tvg-w" data-tc="${cid}"><thead><tr><th class="cn">اليوم</th>${pHead(cid, B)}</tr></thead><tbody>`;
     for (let d = 0; d < nd(); d++) { h += `<tr><th class="rh" data-hd="${d}">${DAYS[d]}</th>`; for (let p = 0; p < np(); p++) { const s = at(cid, d, p); h += s ? cell(s, c.showS ? sN(s.subject_id) : '', c.showT ? (s.teacher_id ? tN(s.teacher_id) : 'بلا معلم') : '', ed) : emptyC(ed ? `${cid}|${d}|${p}` : '', d, p, cid); const b = B.find(x => x.after === p); if (b && d === 0) h += bkTd(b, nd()); } h += '</tr>'; }

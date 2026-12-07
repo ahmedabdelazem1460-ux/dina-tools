@@ -56,12 +56,7 @@ const now = () => new Date().toISOString(), today = () => { const d = new Date()
   await q.goto(U + 'index.html?demo=1'); await q.click('[data-demo="a.abdelazim@dinaschool.com"]'); await q.waitForTimeout(2000);
   await q.evaluate(() => { location.hash = '#/pcall'; }); await q.waitForTimeout(900);
   res.tabs = await q.$$eval('[data-pt]', x => x.map(e => e.dataset.pt));
-  await q.click('#pcNew'); await q.waitForTimeout(600); await q.fill('#ncP', 'الأب'); await q.click('#ncGo'); await q.waitForTimeout(900);
-  res.callCol = await q.$$eval('.pc-col', x => x.map(e => e.querySelectorAll('.pc-card').length));
-  await q.screenshot({ path: 'p0/t199_board_1440.png' });
-  await q.click('[data-pa="release"]'); await q.waitForTimeout(500); await q.click('[data-pa="done"]'); await q.waitForTimeout(500);
-  res.trail = await q.evaluate(() => APP.__pickDemo.calls[0].trail.map(t => t.st));
-  await q.click('[data-pt="log"]'); await q.waitForTimeout(600); res.logRows = await q.$$eval('#lgL tbody tr', x => x.length);
+  await q.click('[data-pt="log"]'); await q.waitForTimeout(600); res.logRows = await q.$$eval('#lgL', x => x.length);
   await q.click('[data-pt="set"]'); await q.waitForTimeout(600);
   await q.fill('#ssL', 'https://www.google.com/maps/place/Dina/@21.5433,39.1728,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d21.54331!4d39.17288'); await q.waitForTimeout(200);
   res.parsed = [await q.inputValue('#ssLa'), await q.inputValue('#ssLo')];
@@ -83,24 +78,25 @@ const now = () => new Date().toISOString(), today = () => { const d = new Date()
   await q.close();
 
   // ---------- 3) شاشة النداء ----------
-  const s = await b.newPage({ viewport: { width: 1440, height: 900 } }); s.on('pageerror', e => errs.push('call: ' + e.message));
+  const s = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); s.on('pageerror', e => errs.push('call: ' + e.message));
   let SC = [{ id: 'x1', name: 'عمار علي حوفان', class: 'أول متوسط أ', class_id: 'c9', status: 'called', person: 'الأب', at: now() }], rel = 0;
   await s.route('**/rest/v1/rpc/*', async r => { const fn = r.request().url().split('/').pop(); let out;
-    if (fn === 'pickup_screen') out = { school: 'مدارس دينا العالمية', voice: false, classes: [{ id: 'c9', name: 'أول متوسط أ' }], calls: SC };
-    else { rel++; SC[0].status = 'released'; out = { ok: true }; }
+    if (fn === 'pickup_screen') out = { school: 'مدارس دينا العالمية', voice: false, cls: { on: false }, classes: [{ id: 'c9', name: 'أول متوسط أ' }], calls: SC };
+    else if (fn === 'pickup_screen_release') { rel++; SC[0].status = 'released'; out = { ok: true }; }
+    else out = fn === 'screen_day' ? { error: 'NOCLASS' } : { ok: true };
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }); });
   await s.goto(U + 'call.html?t=TESTTOKEN1234567890'); await s.waitForTimeout(300); res.overlay = await s.$$eval('.ov', x => x.length);
   await s.click('#go'); await s.waitForTimeout(700); res.card = await s.$eval('.call .nm', e => e.textContent);
   await s.screenshot({ path: 'p0/t199_screen_1440.png' });
   await s.click('[data-r="x1"]'); await s.waitForTimeout(700); res.released = rel === 1 && await s.$$eval('.call.rel', x => x.length) === 1;
   await s.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => { }); await s.waitForTimeout(300); await s.setViewportSize({ width: 375, height: 812 }); await s.waitForTimeout(200); res.sh375 = await s.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); await s.screenshot({ path: 'p0/t199_screen_375.png' });
-  await s.goto(U + 'call.html'); await s.waitForTimeout(300); res.noTok = await s.$eval('#m', e => e.textContent.includes('الرابط'));
+  await s.evaluate(() => localStorage.removeItem('dina_call_t')); await s.goto(U + 'call.html'); await s.waitForTimeout(300); res.noTok = await s.$eval('#m', e => e.textContent.includes('رابط'));
   await s.close();
 
   console.log(JSON.stringify(res, null, 1));
   const ok = res.navPick === 1 && res.linkArgs === 'ABCD-EFGH' && res.pendingChip && res.reqArgs && res.reqArgs.kid === 'k1' && res.reqArgs.person === 'الأب علي' && res.stepsOn >= 2
     && res.statusComing === 'coming' && res.statusCalled === 'called' && res.calledNote === 1 && res.cfBtnCalled === 1 && /أكّد الاستلام/.test(res.toastHanded) && /أكّد الاستلام/.test(res.banner) && res.confirmed === 'done' && res.afterConfirm === 0 && !res.fh375 && !res.fh768
-    && res.tabs.join() === 'today,log,set' && res.callCol[2] === 1 && res.trail.join() === 'requested,approved,called,released,done' && res.logRows >= 1
+    && res.tabs.join() === 'today,log,gset,set' && res.logRows === 1
     && res.parsed[0] === '21.54331' && res.parsed[1] === '39.17288' && res.parse2[0] && res.parse2[0].lat === 21.4858 && res.parse2[1] && res.parse2[1].lng === 39.2 && res.parse2[2] === null
     && res.saved.mode === 'all' && res.saved.lat === 21.54331 && res.saved.tok >= 16 && res.saved.gate === 1 && !res.ps375
     && res.manage === 2 && res.tNav === false && res.tNavOn === true && res.overlay === 1 && /عمار/.test(res.card) && res.released && !res.sh375 && res.noTok;

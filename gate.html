@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>بوابة المدرسة — النداء والاستئذان</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#082B5A">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="gate.webmanifest">
+<style>
+@font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'GE SS Two';font-weight:600 900;src:url(fonts/gess-two-bold.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box}body{margin:0;font-family:'GE SS Two',Tahoma,sans-serif;background:#F3F7FC;color:#082B5A;min-height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:linear-gradient(160deg,#061f42,#0a3a73);color:#fff;border-bottom:4px solid #3AB1DB;position:sticky;top:0;z-index:5}
+header img{height:40px}header div{flex:1;min-width:0}header b{display:block;font-size:17px}header small{color:#BFD7EE}
+header button{font:inherit;border:0;border-radius:12px;min-height:44px;padding:0 14px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;font-weight:800}
+main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+.pin{max-width:380px;margin:6vh auto 0;background:#fff;border-radius:26px;padding:24px;text-align:center;box-shadow:0 26px 50px -28px rgba(8,43,90,.7)}
+.pin h1{margin:0 0 6px;font-size:22px}.pin p{margin:0 0 14px;color:#52627d}
+.pin input{width:100%;font:900 30px/1 inherit;text-align:center;letter-spacing:10px;border:2px solid #C9D7EC;border-radius:16px;min-height:64px;color:#082B5A}
+.pin input:focus-visible,.pin button:focus-visible,header button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+.pin button{margin-top:14px;width:100%;font:inherit;font-weight:900;font-size:19px;border:0;border-radius:16px;min-height:58px;color:#fff;background:linear-gradient(180deg,#0a66b5,#005499);box-shadow:0 6px 0 -1px #003c6e;cursor:pointer}
+.err{color:#9b1c15;font-weight:800;min-height:24px;margin-top:10px}
+</style>
+<script src="digits.js?v=1796612777"></script>
+</head>
+<body>
+<header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="inst" hidden>⬇ تثبيت</button><button id="out" hidden>قفل</button></header>
+<main id="m"></main>
+<script src="config.js?v=1796612777"></script>
+<script src="brand.js?v=1796612777"></script>
+<script src="vendor/jsQR.js?v=1796612777"></script>
+<script src="vendor/xlsx.full.min.js?v=1796612777"></script>
+<script src="gatekit.js?v=1796612777"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.APP_CONFIG, m = document.getElementById('m'), QS = new URLSearchParams(location.search);
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { } }, del: k => { try { localStorage.removeItem(k); } catch (_) { } } };
+  const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (_) { } }, del: k => { try { sessionStorage.removeItem(k); } catch (_) { } } };
+  const pick = v => { const x = String(v || '').match(/[?&]t=([\w-]{16,})/); return x ? x[1] : /^[\w-]{16,}$/.test(String(v || '').trim()) ? String(v).trim() : ''; };
+  let token = pick(location.search) || ls.get('dina_gate_token') || '', pin = '', kit = null;
+  if (token) ls.set('dina_gate_token', token);
+  async function call(op, args) {
+    let r; try { r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/gate_api`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_op: op, p_args: args || {}, p_token: token, p_pin: pin }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); }
+    catch (e) { const n = new Error('لا يوجد اتصال'); n.net = true; throw n; }
+    const j = await r.json().catch(() => null);
+    if (!r.ok) { const e = new Error((j && j.message) || 'تعذّر الاتصال'); if (r.status >= 500) e.net = true; throw e; }
+    return j;
+  }
+  const hash = async s => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } };
+  const out = document.getElementById('out');
+  function lock(msg) {
+    if (kit) { kit.destroy(); kit = null; }
+    ss.del('dina_gate_pin'); pin = ''; out.hidden = true;
+    if (!token) { m.innerHTML = '<form class="pin" id="f"><h1>رابط الحارس</h1><p>الصق الرابط الذي أرسلته لك الإدارة</p><input id="p" style="font-size:14px;letter-spacing:0" dir="ltr" aria-label="الرابط"><button>متابعة</button><div class="err" id="e"></div></form>';
+      document.getElementById('f').onsubmit = e => { e.preventDefault(); const t = pick(document.getElementById('p').value); if (!t) return document.getElementById('e').textContent = 'الرابط غير صحيح'; token = t; ls.set('dina_gate_token', t); lock(); }; return; }
+    m.innerHTML = `<form class="pin" id="f"><h1>أدخل رمز الدخول</h1><p>الرمز الخاص بك من إدارة المدرسة</p><input id="p" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="رمز الدخول"><button>دخول</button><div class="err" id="e" role="alert">${msg || ''}</div></form>`;
+    const i = document.getElementById('p'); i.focus();
+    document.getElementById('f').onsubmit = async e => { e.preventDefault(); const v = i.value.trim(); if (v.length < 4) return; const er = document.getElementById('e'); er.textContent = '…'; pin = v;
+      try { const b = await call('boot'); if (b.error) { er.textContent = GateKit.ERR[b.error] || b.error; i.value = ''; if (b.error === 'BAD_TOKEN') { ls.del('dina_gate_token'); token = ''; setTimeout(() => lock(), 1500); } return; } ls.set('dina_gate_ph', await hash(token + ':' + v)); enter(); }
+      catch (x) { if (ls.get('dina_gate_ph') && ls.get('dina_gate_ph') === await hash(token + ':' + v)) return enter(); er.textContent = x.message; } };
+  }
+  function enter() {
+    ss.set('dina_gate_pin', pin); out.hidden = false; m.innerHTML = '<div></div>';
+    kit = GateKit.mount(m.firstChild, { key: token.slice(0, 8), call: async (op, args) => { const r = await call(op, args); if (op === 'boot' && r && !r.error) { document.getElementById('ht').textContent = r.me.name + (r.me.gate ? ' · ' + r.me.gate : ''); document.getElementById('hs').textContent = r.school; } return r; }, onError: e => { if (['PIN', 'BAD_TOKEN', 'LOCKED'].includes(e.code)) lock(e.message); } });
+  }
+  out.onclick = () => lock();
+  let dp = null; const inst = document.getElementById('inst');
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; inst.hidden = false; });
+  inst.onclick = () => { if (dp) { dp.prompt(); dp = null; inst.hidden = true; } };
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  const saved = ss.get('dina_gate_pin');
+  if (token && saved) { pin = saved; enter(); } else lock();
+})();
+</script>
+</body>
+</html>

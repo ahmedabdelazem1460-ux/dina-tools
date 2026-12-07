@@ -90,7 +90,7 @@
     const vers = (await api.list('timetable_versions', { section_id: S.sectionId })).filter(v => v.status !== 'archived');
     const dss = (await api.list('display_schedules', { section_id: S.sectionId }));
     const appr = vers.find(v => v.status === 'approved') || vers[0];
-    const preS = bell.schedules.find(s => /بعد/.test(s.name + ' ' + (s.tag || ''))) || A.bell.activeSched(bell);
+    const preS = bell.schedules.find(s => /بعد/.test(s.name + ' ' + (s.tag || ''))) || A.bell.baseSched(bell);
     const [wf, wt] = H.curWeek(); const t0 = H.today();
     const WKS = []; (S.weeks || []).filter(w => !w.archived && w.start_date).slice().sort((x, y) => x.number - y.number).forEach(w => { if (!WKS.some(x => x.number === w.number)) WKS.push(w); });
     const WKT = (WKS.find(w => w.start_date <= t0 && t0 <= H.addD(w.start_date, 6)) || {}).id, WK0 = WKT || (WKS.find(w => w.start_date > t0) || WKS[WKS.length - 1] || {}).id;

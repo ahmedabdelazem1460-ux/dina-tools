@@ -4,13 +4,24 @@
    مخفي عن الجميع حتى يفعّله المالك: لولي الأمر بـ settings.pickup.mode (off|all|some + phones)، وللموظفين بـ tfeat('pcall'). */
 (function () {
   const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  /* فصول كل الأقسام — S.classes تخص القسم المفتوح فقط */
+  let ALL = [];
+  const loadClasses = async () => {
+    const secs = A.S.sections || [], pos = x => secs.findIndex(q => q.id === x.section_id);
+    try { ALL = (await api.list('classes', { section_id: secs.map(q => q.id) })).filter(x => x.active !== false && !x.is_test); }
+    catch (_) { ALL = (A.S.allClasses || A.S.classes || []).filter(x => x.active !== false); }
+    ALL.sort((a, b) => pos(a) - pos(b) || (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name), 'ar'));
+    return ALL;
+  };
+  const secShort = id => { const x = (A.S.sections || []).find(q => q.id === id) || {}; return x.short_name || x.name || ''; };
   const { S, api, $, $$, esc, AR } = A;
   A.I.pcall = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
   if (A.NOTIF_KINDS && !A.NOTIF_KINDS.pickup) A.NOTIF_KINDS.pickup = ['النداء والاستئذان', 'طلبات الاستئذان ونداءات أولياء الأمور'];
   const isOwner = () => !!(S.me && S.me.is_owner);
   const cfgRaw = () => ((S.school || {}).settings || {}).pickup || {};
   const inStaff = () => { const c = cfgRaw().staff || {}, id = S.me && S.me.id; return [...(c.approve || []), ...(c.gate || [])].includes(id); };
-  const isStaff = () => !!(S.me && (isOwner() || inStaff() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k)))));
+  const inRole = () => (cfgRaw().roles || []).some(r => (r.staff || []).includes(S.me && S.me.id));
+  const isStaff = () => !!(S.me && (isOwner() || inStaff() || inRole() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k)))));
   const on = () => !!(S.me && (isOwner() || (A.tfeat && A.tfeat('pcall') && isStaff())));
   if (A.NAV && !A.NAV.some(n => n[0] === 'pcall')) { const i = A.NAV.findIndex(n => n[0] === 'pmsg'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['pcall', 'النداء والاستئذان', () => on()]); }
   const DEF = { mode: 'off', phones: [], approve: true, auto: true, confirm: true, alerts: true, radius: 300, stages: { coming: true, release: true, handover: true }, staff: { approve: [], gate: [] }, from: '06:30', to: '14:00', voice: true, reasons: ['موعد طبي', 'ظرف عائلي', 'وعكة صحية', 'سفر', 'أخرى'] };
@@ -28,7 +39,7 @@
   const DM = { calls: [] };
   A.__pickDemo = DM;
   async function demo(n, a) {
-    const nm = (S.me || {}).full_name, stu = await api.list('students', {}), cl = S.allClasses || S.classes || [];
+    const nm = (S.me || {}).full_name, stu = await api.list('students', {}), cl = ALL.length ? ALL : await loadClasses();
     const step = (c, st, note) => { c.status = st; c.trail.push({ st, at: new Date().toISOString(), name: nm, note }); if (st === 'called') c.called_at = new Date().toISOString(); };
     if (n === 'pickup_list') return DM.calls.map(c => { const s = stu.find(x => x.id === c.student_id) || {}; return Object.assign({}, c, { student: s.full_name, class: (cl.find(x => x.id === s.class_id) || {}).name, class_id: s.class_id, phone: s.guardian_phone, parent: 'ولي الأمر' }); }).reverse();
     if (n === 'pickup_new') { const c = { id: Math.random().toString(36).slice(2), student_id: a.p_student, reason: a.p_reason, person: a.p_person, day: today(), status: 'requested', trail: [{ st: 'requested', at: new Date().toISOString(), name: nm, note: 'سُجّل من المدرسة' }], at: new Date().toISOString() }; DM.calls.push(c); step(c, 'approved'); if (a.p_call) step(c, 'called'); return { id: c.id, status: c.status }; }
@@ -62,60 +73,176 @@
 `; document.head.appendChild(st); }
 
   let tab = null, timer = null, seen = new Set();
-  const TABS = () => [['today', 'اليوم'], ['log', 'السجل'], ...(isOwner() ? [['set', 'الإعدادات']] : [])];
+  const fullStaff = () => !!(isOwner() || inStaff() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k))));
+  const TABS = () => [['today', 'لوحة البوابة'], ...(fullStaff() ? [['log', 'سجل أولياء الأمور']] : []), ...(isOwner() ? [['gset', 'البوابة والأدوار'], ['set', 'أولياء الأمور والشاشات']] : [])];
+  let kit = null;
   V.pcall = async function (root) {
     if (!on()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     tab = tab || 'today'; if (!TABS().some(t => t[0] === tab)) tab = 'today';
-    clearInterval(timer);
+    clearInterval(timer); if (kit) { kit.destroy(); kit = null; }
     const c = cfg();
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">النداء الآلي والاستئذان</h2><p class="sub" style="margin:2px 0 0">ولي الأمر يطلب الاستئذان من البوابة، وعند اقترابه من المدرسة يُنادى ابنه على شاشة الفصل ويُبلَّغ المسؤولون — وكل مرحلة موثّقة بوقتها ومنفّذها.</p></div>
-      <span class="pill ${c.mode === 'off' ? 'st-returned' : 'st-approved'}">${c.mode === 'off' ? 'متوقف لأولياء الأمور' : c.mode === 'all' ? 'مفعّل للجميع' : 'مفعّل لـ ' + AR((c.phones || []).length) + ' حساب'}</span></div>
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">النداء الآلي والاستئذان</h2><p class="sub" style="margin:2px 0 0">النداء عند الانصراف والاستئذان المبكر — يظهر على شاشة الفصل، وكل مرحلة موثّقة بوقتها ومنفّذها.</p></div>
+      ${isOwner() ? `<span class="pill ${c.gate_on ? 'st-approved' : 'st-returned'}">${c.gate_on ? 'البوابة تعمل' : 'البوابة متوقفة'}</span><span class="pill ${c.mode === 'off' ? 'st-returned' : 'st-approved'}">${c.mode === 'off' ? 'متوقف لأولياء الأمور' : c.mode === 'all' ? 'مفعّل للأهالي' : 'مفعّل لـ ' + AR((c.phones || []).length) + ' حساب'}</span>` : ''}</div>
       <div class="pc-tabs" role="tablist">${TABS().map(([k, n]) => `<button role="tab" data-pt="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div><div id="pcB"></div></div>`;
     $$('[data-pt]', root).forEach(b => b.onclick = () => { tab = b.dataset.pt; V.pcall(root); });
     const B = $('#pcB', root);
-    if (tab === 'today') return board(B);
+    if (tab === 'today') return board(B, root);
     if (tab === 'log') return log(B);
+    if (tab === 'gset') return gateSettings(B, root);
     return settings(B, root);
   };
 
-  /* ---------- اللوحة الحية ---------- */
-  const COLS = [['new', 'بانتظار الاعتماد', ['requested'], '📝'], ['wait', 'معتمد / في الطريق', ['approved', 'coming'], '🚗'], ['call', 'نداء — أرسلوا الطالب', ['called'], '📣'], ['out', 'خرج / بانتظار تأكيد ولي الأمر', ['released', 'handed'], '🚶'], ['end', 'منتهٍ اليوم', ['done', 'rejected', 'cancelled'], '🤝']];
-  const beep = () => { try { const x = new (window.AudioContext || window.webkitAudioContext)(), o = x.createOscillator(), g = x.createGain(); o.connect(g); g.connect(x.destination); o.frequency.value = 880; g.gain.setValueAtTime(.15, x.currentTime); g.gain.exponentialRampToValueAtTime(.001, x.currentTime + .6); o.start(); o.stop(x.currentTime + .6); } catch (_) { } };
-  async function board(B) {
-    const c = cfg();
-    B.innerHTML = `${c.mode === 'off' && isOwner() ? '<div class="pc-note">الميزة متوقفة لأولياء الأمور الآن — يمكنك تجربتها من هنا بتسجيل استئذان يدوي، ثم فعّلها من «الإعدادات» للجميع أو لحسابات تختارها.</div>' : ''}
-      <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn ok" id="pcNew">+ تسجيل استئذان</button>${c.token ? `<a class="btn ghost" href="call.html?t=${encodeURIComponent(c.token)}" target="_blank" rel="noopener">فتح شاشة النداء</a>` : ''}<button class="btn ghost" id="pcRf">تحديث</button><span class="small muted" id="pcAt"></span></div>
-      <div class="pc-board" id="pcL"><div class="spinner"></div></div>`;
-    let L = [];
-    const draw = () => {
-      const by = {}; COLS.forEach(([k, , sts]) => by[k] = L.filter(x => sts.includes(x.status)));
-      $('#pcL', B).innerHTML = COLS.map(([k, n, , e]) => `<section class="pc-col" aria-label="${n}"><h3><span aria-hidden="true">${e}</span>${n}<span class="n">${AR(by[k].length)}</span></h3>${by[k].map(x => card(x)).join('') || '<div class="small muted" style="text-align:center;padding:12px">—</div>'}</section>`).join('');
-      $$('[data-pa]', B).forEach(b => b.onclick = () => A.run(b, async () => { let note = null; if (b.dataset.pa === 'reject') { note = await ask('سبب الرفض (يصل لولي الأمر)'); if (note === null) return; } if (b.dataset.pa === 'done' && b.dataset.st === 'handed') { note = await ask('سبب الإغلاق دون تأكيد ولي الأمر (يُوثَّق)'); if (note === null || !note) return; } await rpc('pickup_act', { p_id: b.dataset.id, p_act: b.dataset.pa, p_note: note }); await load(); }));
-      $('#pcAt', B).textContent = 'آخر تحديث ' + hm(new Date());
-    };
-    const card = x => { const s = ST[x.status] || ST.requested, fl = x.status === 'called' && !seen.has(x.id);
-      const acts = { requested: [['approve', 'اعتماد', 'ok'], ['reject', 'رفض', 'ghost']], approved: [['call', 'نداء الآن', ''], ['cancel', 'إلغاء', 'ghost']], coming: [['call', 'نداء الآن', ''], ['cancel', 'إلغاء', 'ghost']], called: c.stages.release ? [['release', 'خرج من الفصل', 'ok'], ['done', 'سُلّم', 'ghost']] : [['done', 'سُلّم', 'ok']], released: [['done', 'تم التسليم', 'ok']], handed: [['done', 'إغلاق دون تأكيد', 'ghost']] }[x.status] || [];
-      return `<div class="pc-card ${fl ? 'flash' : ''}" style="--c:${s[1]}"><b>${esc(x.student || '')}</b><div class="m">${esc(x.class || '')} · ${esc(x.reason || 'استئذان')}</div><div class="m">المستلم: ${esc(x.person || '—')}${x.phone ? ` · <a href="tel:${esc(x.phone)}" dir="ltr">${esc(x.phone)}</a>` : ''}${x.dist != null && ['approved', 'coming'].includes(x.status) ? ` · يبعد ${x.dist >= 1000 ? AR((x.dist / 1000).toFixed(1)) + ' كم' : AR(x.dist) + ' م'}` : ''}</div>
-        <div class="pc-trail">${tlChips(x.trail)}</div>
-        ${acts.length ? `<div class="acts">${acts.map(([a, n, cl]) => `<button class="btn ${cl} sm" data-pa="${a}" data-id="${x.id}" data-st="${x.status}">${n}</button>`).join('')}</div>` : ''}</div>`; };
-    const load = async () => { try { const l = await rpc('pickup_list', { p_from: null, p_to: null }) || []; const nw = l.filter(x => x.status === 'called' && !seen.has(x.id)); if (L.length && nw.length) { beep(); A.toast('📣 نداء جديد: ' + nw.map(x => x.student).join('، '), 'ok'); } L = l; draw(); L.filter(x => x.status === 'called').forEach(x => seen.add(x.id)); } catch (e) { $('#pcL', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); } };
-    $('#pcRf', B).onclick = load; $('#pcNew', B).onclick = () => newCall(load);
-    await load();
-    timer = setInterval(() => { if (!document.body.contains(B)) return clearInterval(timer); if (document.visibilityState === 'visible') load(); }, 15000);
+  /* ---------- لوحة البوابة (gatekit.js المشترك مع gate.html) ---------- */
+  const PERM = [['view', 'عرض قائمة الانتظار'], ['call', 'إرسال النداء'], ['leave', 'طلب استئذان'], ['approve', 'الموافقة على الاستئذان'], ['release', 'تأكيد خروج الطالب من الفصل'], ['handover', 'تأكيد التسليم'], ['delegates', 'إدارة المفوضين'], ['stats', 'الإحصاءات والتقارير']];
+  const myPerms = () => { if (fullStaff()) return Object.fromEntries(PERM.map(([k]) => [k, null])); const P = {}, id = S.me.id;
+    (cfgRaw().roles || []).filter(r => (r.staff || []).includes(id)).forEach(r => (r.perms || []).forEach(p => { const sc = (r.classes || []).length ? r.classes : null; P[p] = !(p in P) ? sc : P[p] && sc ? P[p].concat(sc) : null; })); return P; };
+  const DG = { delegates: [], guards: [] };
+  /** محاكاة gate_api في وضع التجربة (مطابقة لسلوك sql/134 الأساسي) */
+  async function demoGate(op, a) {
+    const c = cfg(), me = S.me, P = myPerms(), can = (p, cl) => p in P && (!cl || !P[p] || P[p].includes(cl));
+    const cl = await loadClasses(), stu = (await api.list('students', {})).filter(x => x.active !== false);
+    const t = () => new Date().toISOString(), step = (r, st, note) => { r.status = st; r.trail.push({ st, at: t(), name: me.full_name, note }); if (st === 'called') r.called_at = r.called_at || t(); if (st === 'released') r.released_at = t(); if (st === 'done') r.done_at = t(); };
+    const open = r => !['done', 'rejected', 'cancelled'].includes(r.status);
+    if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
+    if (op === 'roster') return stu.map(x => ({ id: x.id, n: x.full_name, c: x.class_id, f: String(x.guardian_phone || '').slice(-9) || null, i: x.national_id || null, no: x.student_no || null }));
+    if (op === 'student') { const x = stu.find(q => q.id === a.id) || {}; return { id: x.id, name: x.full_name, guardian: x.guardian_name, phone: x.guardian_phone, delegates: DG.delegates.filter(d => d.student === a.id) }; }
+    if (op === 'list' || op === 'range') return { now: t(), rows: DM.calls.map(r => { const x = stu.find(q => q.id === r.student_id) || {}, k = cl.find(q => q.id === x.class_id) || {}; return Object.assign({ kind: 'leave', recalls: 0 }, r, { student: x.full_name, class_id: x.class_id, class: k.name, section_id: k.section_id }); }).filter(r => (op === 'list' ? r.day === today() : r.day >= a.from && r.day <= a.to) && can('view', r.class_id)).reverse() };
+    if (op === 'call' || op === 'leave') {
+      if (!(c.gate_on || c.mode !== 'off')) return { error: 'OFF' };
+      return { ok: true, items: a.items.map(it => { let r = DM.calls.find(q => q.student_id === it.student && q.day === today() && open(q)); if (r) return { student: it.student, res: 'open', id: r.id };
+        r = { id: Math.random().toString(36).slice(2), cid: it.cid, student_id: it.student, kind: op === 'call' ? 'dismiss' : 'leave', gate: a.gate, reason: a.reason, person: a.person, day: today(), status: 'requested', recalls: 0, trail: [{ st: 'requested', at: t(), name: me.full_name }], at: t() }; DM.calls.push(r);
+        if (op === 'call') step(r, 'called'); else if (can('approve')) { step(r, 'approved'); step(r, 'called'); } return { student: it.student, res: r.status, id: r.id }; }) };
+    }
+    if (op === 'act') { const r = DM.calls.find(q => (a.id && q.id === a.id) || (a.cid && q.cid === a.cid)); if (!r) return { error: 'NOTFOUND' }; if (!open(r)) return { error: 'CLOSED' };
+      if (a.act === 'recall') { r.recalls = (r.recalls || 0) + 1; r.trail.push({ st: 'recall', at: t(), name: me.full_name }); return { ok: true }; }
+      if (a.act === 'reject' && !a.note) return { error: 'NOTE' };
+      if (a.person) r.person = a.person; step(r, { approve: 'approved', reject: 'rejected', call: 'called', release: 'released', done: 'done', cancel: 'cancelled' }[a.act], a.note); if (a.act === 'approve') step(r, 'called'); return { ok: true, status: r.status }; }
+    if (op === 'delegate_save') { [a.student, ...(a.also || [])].forEach(id => DG.delegates.push({ id: Math.random().toString(36).slice(2), student: id, name: a.name, relation: a.relation, phone: a.phone, photo: a.photo })); return { ok: true }; }
+    if (op === 'delegate_del') { DG.delegates = DG.delegates.filter(d => d.id !== a.id); return { ok: true }; }
+    if (op === 'guards') return DG.guards;
+    if (op === 'guard_save') { if (!a.id && !/^\d{4,8}$/.test(a.pin || '')) return { error: 'PINFORM' }; let g = DG.guards.find(x => x.id === a.id); if (!g) { g = { id: Math.random().toString(36).slice(2), token: 'demo' + Math.random().toString(36).slice(2).padEnd(14, 'x'), active: true }; DG.guards.push(g); } Object.assign(g, { name: a.name, gate: a.gate, perms: a.perms, classes: a.classes, active: a.active !== false }); return { ok: true, id: g.id }; }
+    if (op === 'guard_del') { DG.guards = DG.guards.filter(x => x.id !== a.id); return { ok: true }; }
+    return { error: 'OP' };
   }
-  const ask = label => new Promise(res => { const m = A.modal(`<h3>${esc(label)}</h3><input class="in" id="pcAsk" maxlength="300"><div class="row" style="margin-top:10px;gap:8px"><button class="btn" id="pcOk">تأكيد</button><button class="btn ghost" id="pcNo">إلغاء</button></div>`, { onClose: () => res(null) });
-    $('#pcOk', m.el).onclick = () => { const v = $('#pcAsk', m.el).value.trim(); res(v); m.close(); }; $('#pcNo', m.el).onclick = () => m.close(); });
-  function newCall(done) {
-    const C = (S.allClasses || S.classes || []).filter(c => c.active !== false).slice().sort(A.cmpCls || (() => 0)), c = cfg();
-    const m = A.modal(`<h3>تسجيل استئذان</h3><p class="sub">عندما يتصل ولي الأمر أو يحضر دون البوابة الإلكترونية. يُوثَّق باسمك.</p>
-      <div class="pc-grid"><label class="small">الفصل <select class="in" id="ncC">${C.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><label class="small">الطالب <select class="in" id="ncS"></select></label>
-        <label class="small">السبب <select class="in" id="ncR">${(c.reasons || DEF.reasons).map(x => `<option>${esc(x)}</option>`).join('')}</select></label><label class="small">المستلم <input class="in" id="ncP" placeholder="مثال: الأب"></label></div>
-      <label class="row small" style="gap:6px;margin-top:8px"><input type="checkbox" id="ncNow" checked> ولي الأمر موجود الآن — أطلق النداء فوراً</label>
-      <div class="row" style="margin-top:10px"><button class="btn ok" id="ncGo">تسجيل</button></div>`, { cls: 'wide' });
-    const fill = async () => { const l = (await api.list('students', { class_id: $('#ncC', m.el).value })).filter(s => s.active !== false).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar')); $('#ncS', m.el).innerHTML = l.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join(''); };
-    $('#ncC', m.el).onchange = fill; fill();
-    $('#ncGo', m.el).onclick = e => A.run(e.currentTarget, async () => { if (!$('#ncS', m.el).value) throw new Error('اختر الطالب'); if ($('#ncP', m.el).value.trim().length < 2) throw new Error('اكتب اسم المستلم');
-      await rpc('pickup_new', { p_student: $('#ncS', m.el).value, p_reason: $('#ncR', m.el).value, p_person: $('#ncP', m.el).value.trim(), p_call: $('#ncNow', m.el).checked }); m.close(); A.toast('سُجّل', 'ok'); done && done(); });
+  const gcall = (op, args) => api.demo ? demoGate(op, args || {}) : api.rpc('gate_api', { p_op: op, p_args: args || {} });
+  A.gateCall = gcall;
+  function board(B) {
+    if (!window.GateKit) { B.innerHTML = A.emptyBox('تعذّر تحميل اللوحة', 'حدّث الصفحة'); return; }
+    B.innerHTML = '';
+    const box = document.createElement('div'); B.appendChild(box);
+    kit = window.GateKit.mount(box, { key: (S.me.id || '').slice(0, 8), call: gcall, AR, toast: (m, k) => A.toast(m, k || 'ok'), printHtml: (t, sub, html) => A.printDoc(t, sub, html, true) });
+  }
+
+  /* ---------- البوابة والأدوار (المالك) ---------- */
+  const PRESETS = [['حارس البوابة', ['view', 'call', 'leave', 'handover']], ['وكيل / موجه طلابي', ['view', 'call', 'leave', 'approve', 'release', 'handover', 'delegates', 'stats']], ['مراقب دور', ['view', 'release']], ['معلم محدد', ['view', 'release']], ['متابع الإحصاءات', ['view', 'stats']]];
+  const classList = () => ALL;
+  const staffList = () => (S.staff || []).filter(x => x.active !== false).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
+  const token = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
+  const qrSvg = u => { try { const q = window.qrcode(0, 'M'); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (_) { return ''; } };
+  /** حفظ جزئي فوق الإعدادات الحالية — لا يمسّ بقية المفاتيح */
+  async function savePickup(patch, extra) {
+    const settings = { ...(S.school.settings || {}), ...(extra || {}), pickup: { ...cfgRaw(), ...patch } };
+    const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings;
+  }
+  /** قائمة منبثقة للاختيار المتعدد ببحث */
+  function chooser(title, items, selected, done) {
+    const sel = new Set(selected);
+    const m = A.modal(`<h3>${esc(title)}</h3><input class="in" id="chQ" placeholder="بحث"><div class="row" style="gap:6px;margin:6px 0"><button class="btn ghost sm" id="chA">اختيار الظاهر</button><button class="btn ghost sm" id="chN">إلغاء الكل</button><span class="small muted" id="chC"></span></div><div class="pc-pick" style="max-height:46vh">${items.map(([id, n, sub]) => `<label data-q="${esc(window.GateKit.norm(n + ' ' + (sub || '')))}"><input type="checkbox" value="${id}" ${sel.has(id) ? 'checked' : ''}>${esc(n)}${sub ? ` <span class="small muted">· ${esc(sub)}</span>` : ''}</label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn ok" id="chOk">اعتماد</button></div>`);
+    const count = () => $('#chC', m.el).textContent = 'المختار: ' + AR($$('.pc-pick input:checked', m.el).length);
+    $('#chQ', m.el).oninput = e => { const q = window.GateKit.norm(e.target.value); $$('.pc-pick label', m.el).forEach(l => l.style.display = !q || l.dataset.q.includes(q) ? '' : 'none'); };
+    $('#chA', m.el).onclick = () => { $$('.pc-pick label', m.el).filter(l => l.style.display !== 'none').forEach(l => l.querySelector('input').checked = true); count(); };
+    $('#chN', m.el).onclick = () => { $$('.pc-pick input', m.el).forEach(i => i.checked = false); count(); };
+    $$('.pc-pick input', m.el).forEach(i => i.onchange = count); count();
+    $('#chOk', m.el).onclick = () => { const v = $$('.pc-pick input:checked', m.el).map(i => i.value); m.close(); done(v); };
+  }
+  async function quickStart(root) {
+    const m = A.modal(`<h3>🚀 تشغيل للتجربة</h3><p>يفعّل لوحة البوابة وشاشات الفصول فوراً، وينشئ الروابط الناقصة. لا يظهر شيء لأولياء الأمور.</p>
+      <label class="pc-opt"><input type="checkbox" id="qsT" checked><span><b>إظهار تنبيه النداء للمعلمين</b><div class="small muted">يظهر للمعلم نداء طلاب فصله أثناء حصته.</div></span></label><div class="row"><button class="btn ok" id="qsGo">تشغيل الآن</button></div>`);
+    $('#qsGo', m.el).onclick = e => A.run(e.currentTarget, async () => {
+      await loadClasses(); const c = cfgRaw(), ct = Object.assign({}, c.ctokens || {}); classList().forEach(x => { if (!ct[x.id]) ct[x.id] = token(); });
+      const extra = $('#qsT', m.el).checked && (S.school.settings || {}).tfeat?.pcls !== true ? { tfeat: { ...((S.school.settings || {}).tfeat || {}), pcls: true } } : {};
+      await savePickup({ gate_on: true, gates: (c.gates || []).length ? c.gates : ['البوابة الرئيسية'], ctokens: ct, token: c.token || token(), cls: { alert: 'full', repeat: 20, esc1: 3, esc2: 6, ...(c.cls || {}), on: true, teacher: true } }, extra);
+      m.close(); A.toast('البوابة تعمل الآن', 'ok'); V.pcall(root);
+    });
+  }
+  async function gateSettings(B, root) {
+    const c = cfg(), roles = JSON.parse(JSON.stringify(cfgRaw().roles || [])), tf = (S.school.settings || {}).tfeat || {};
+    const staff = staffList(), CL = await loadClasses();
+    B.innerHTML = `<div class="pc-note">خطوات التشغيل: ① «تشغيل للتجربة» ② أضف رابط حارس ③ افتح رابط فصل على شاشة الفصل ④ أسند الأدوار لمن يعتمد الاستئذان.</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ok" id="gsQuick">🚀 تشغيل للتجربة</button><button class="btn ghost" id="gsCards">🪪 طباعة بطاقات أولياء الأمور (QR)</button></div>
+      <div class="pc-grid">
+        <div class="pc-box"><h3>البوابة</h3>
+          <label class="pc-opt"><input type="checkbox" id="gsOn" ${c.gate_on ? 'checked' : ''}><span><b>تشغيل لوحة البوابة والنداء</b><div class="small muted">مستقل عن بوابة أولياء الأمور.</div></span></label>
+          <label class="small" style="display:block">أسماء البوابات (سطر لكل بوابة)<textarea class="in" id="gsGates" rows="3" placeholder="البوابة الرئيسية">${esc((c.gates || []).join('\n'))}</textarea></label>
+          <label class="small" style="display:block;margin-top:8px">يُعدّ متأخراً بعد (دقيقة)<input class="in" type="number" min="1" max="60" id="gsLate" value="${+c.late || 5}"></label>
+          <label class="small" style="display:block;margin-top:8px">نغمة شاشة الفصل<select class="in" id="gsSnd">${[['bells', 'أجراس (مميزة)'], ['chime', 'رنين هادئ'], ['urgent', 'تنبيه قوي'], ['soft', 'خافتة']].map(([k, n]) => `<option value="${k}" ${(c.sound || 'bells') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label class="pc-opt" style="margin-top:8px"><input type="checkbox" id="gsOff" ${c.offline !== false ? 'checked' : ''}><span><b>العمل دون اتصال</b><div class="small muted">تُحفظ إجراءات الحارس على جهازه وتُزامن تلقائياً.</div></span></label>
+          <label class="pc-opt"><input type="checkbox" id="gsShow" ${tf.pcall ? 'checked' : ''}><span><b>إظهار صفحة «النداء» لأصحاب الأدوار</b><div class="small muted">تظهر في قائمتهم لمن أسندت لهم دوراً فقط.</div></span></label>
+          <button class="btn ok" id="gsSave">حفظ</button></div>
+        <div class="pc-box" style="grid-column:span 1"><h3>الأدوار والصلاحيات</h3><p class="small muted" style="margin:0 0 8px">يمكن إسناد أكثر من دور للشخص الواحد، وحصر الدور في فصول محددة (مراقب دور).</p>
+          <div id="gsRoles"></div><div class="row" style="gap:6px;flex-wrap:wrap">${PRESETS.map(([n], i) => `<button class="btn ghost sm" data-pre="${i}">+ ${n}</button>`).join('')}<button class="btn ghost sm" data-pre="-1">+ دور مخصص</button></div></div>
+        <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
+      </div>`;
+    const syncShow = () => { const ids = [...new Set([...roles.flatMap(r => r.staff || []), ...(c.staff.approve || []), ...(c.staff.gate || [])])]; const st = S.school.settings || {}; return $('#gsShow', B).checked ? { tfeat: { ...(st.tfeat || {}), pcall: 'some' }, tfeatTo: { ...(st.tfeatTo || {}), pcall: ids } } : { tfeat: { ...(st.tfeat || {}), pcall: false } }; };
+    const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, roles }, syncShow()); };
+    $('#gsSave', B).onclick = e => A.run(e.currentTarget, async () => { await persist(); A.toast('حُفظت', 'ok'); });
+    const draw = () => {
+      $('#gsRoles', B).innerHTML = roles.map((r, i) => `<div class="pc-card" style="--c:#005499"><b>${esc(r.name)}</b>
+        <div class="m">${(r.perms || []).map(p => (PERM.find(q => q[0] === p) || [p, p])[1]).join(' · ') || 'بلا صلاحيات'}</div>
+        <div class="m">الأشخاص: ${(r.staff || []).length ? esc(r.staff.map(id => (staff.find(q => q.id === id) || {}).full_name || '').filter(Boolean).join('، ')) : '<b style="display:inline;color:#a85d00">لم يُحدَّد أحد</b>'}</div>
+        <div class="m">الفصول: ${(r.classes || []).length ? esc(r.classes.map(id => (CL.find(q => q.id === id) || {}).name || '').filter(Boolean).join('، ')) : 'كل الفصول'}</div>
+        <div class="acts"><button class="btn sm" data-rs="${i}">الأشخاص</button><button class="btn ghost sm" data-rp="${i}">الصلاحيات</button><button class="btn ghost sm" data-rc="${i}">الفصول</button><button class="btn ghost sm" data-rn="${i}">الاسم</button><button class="btn ghost sm" data-rd="${i}">حذف</button></div></div>`).join('') || '<div class="small muted" style="margin-bottom:8px">لا أدوار بعد — أضف دوراً من الأزرار.</div>';
+      const after = async () => { draw(); try { await persist(); A.toast('حُفظ الدور', 'ok'); } catch (e) { A.toast(e.message, 'err'); } };
+      $$('[data-rs]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rs]; chooser('أشخاص دور «' + r.name + '»', staff.map(x => [x.id, x.full_name, x.job_title || '']), r.staff || [], v => { r.staff = v; after(); }); });
+      $$('[data-rp]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rp]; chooser('صلاحيات «' + r.name + '»', PERM, r.perms || [], v => { r.perms = v; after(); }); });
+      $$('[data-rc]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rc]; chooser('فصول «' + r.name + '» (بلا اختيار = الكل)', CL.map(x => [x.id, x.name, ((S.sections || []).find(q => q.id === x.section_id) || {}).name]), r.classes || [], v => { r.classes = v; after(); }); });
+      $$('[data-rn]', B).forEach(b => b.onclick = () => { const r = roles[+b.dataset.rn], m = A.modal(`<h3>اسم الدور</h3><input class="in" id="rnI" maxlength="60" value="${esc(r.name)}"><div class="row" style="margin-top:10px"><button class="btn ok" id="rnOk">حفظ</button></div>`); $('#rnOk', m.el).onclick = () => { r.name = $('#rnI', m.el).value.trim() || r.name; m.close(); after(); }; });
+      $$('[data-rd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الدور؟', 'حذف', true))) return; roles.splice(+b.dataset.rd, 1); after(); });
+    };
+    draw();
+    $$('[data-pre]', B).forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre] || ['دور جديد', ['view']]; roles.push({ id: Math.random().toString(36).slice(2, 9), name: p[0], perms: p[1].slice(), staff: [], classes: [] }); draw(); const i = roles.length - 1; chooser('أشخاص دور «' + p[0] + '»', staff.map(x => [x.id, x.full_name, x.job_title || '']), [], async v => { roles[i].staff = v; draw(); await persist(); A.toast('أُضيف الدور', 'ok'); }); });
+    $('#gsQuick', B).onclick = () => quickStart(root);
+    $('#gsCards', B).onclick = cards;
+    // روابط الحراس
+    const gurl = g => base() + 'gate.html?t=' + g.token;
+    const guards = async () => {
+      let L; try { L = await gcall('guards'); if (L && L.error) throw new Error(window.GateKit.ERR[L.error] || L.error); } catch (e) { $('#gsG', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
+      $('#gsG', B).innerHTML = L.map((g, i) => `<div class="cl-row"><div><b>${esc(g.name)}</b>${g.active ? '' : ' <span class="pill st-returned">موقوف</span>'}<div class="small muted">${g.gate ? '🚪 ' + esc(g.gate) + ' · ' : ''}${g.seen ? 'آخر دخول ' + esc(new Date(g.seen).toLocaleString('ar-SA')) : 'لم يدخل بعد'}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn sm" href="${gurl(g)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-gc="${i}">نسخ الرابط</button><button class="btn ghost sm" data-ge="${i}">تعديل / الرمز</button><button class="btn ghost sm" data-gd="${i}">حذف</button></div></div><div class="qr" aria-hidden="true">${qrSvg(gurl(g))}</div></div>`).join('') || '<div class="small muted" style="margin-bottom:8px">لا حراس بعد.</div>';
+      $$('[data-gc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(gurl(L[+b.dataset.gc])).then(() => A.toast('نُسخ رابط الحارس', 'ok')));
+      $$('[data-ge]', B).forEach(b => b.onclick = () => guardForm(L[+b.dataset.ge]));
+      $$('[data-gd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الرابط؟ يتوقف فوراً.', 'حذف', true))) return; await gcall('guard_del', { id: L[+b.dataset.gd].id }); guards(); });
+    };
+    function guardForm(g) {
+      const gates = $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean);
+      let perms = (g && g.perms) || ['view', 'call', 'leave', 'handover'], classes = (g && g.classes) || [];
+      const m = A.modal(`<h3>${g ? 'تعديل الحارس' : 'حارس جديد'}</h3><label class="small">الاسم<input class="in" id="gfN" maxlength="80" value="${esc(g ? g.name : '')}"></label>
+        <label class="small" style="display:block;margin-top:8px">رمز الدخول (٤–٨ أرقام)${g ? ' — اتركه فارغاً ليبقى' : ''}<input class="in" id="gfP" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></label>
+        <label class="small" style="display:block;margin-top:8px">البوابة<select class="in" id="gfG"><option value="">—</option>${gates.map(x => `<option ${g && g.gate === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="gfPm">الصلاحيات</button><button class="btn ghost sm" id="gfCl">الفصول</button></div>
+        ${g ? `<label class="pc-opt" style="margin-top:8px"><input type="checkbox" id="gfA" ${g.active ? 'checked' : ''}><span><b>الرابط يعمل</b></span></label><label class="pc-opt"><input type="checkbox" id="gfR"><span><b>تجديد الرابط</b><div class="small muted">يتوقف الرابط القديم.</div></span></label>` : ''}
+        <div class="row" style="margin-top:10px"><button class="btn ok" id="gfOk">حفظ</button></div>`);
+      $('#gfPm', m.el).onclick = () => chooser('صلاحيات الحارس', PERM, perms, v => perms = v);
+      $('#gfCl', m.el).onclick = () => chooser('فصول الحارس (بلا اختيار = الكل)', CL.map(x => [x.id, x.name]), classes, v => classes = v);
+      $('#gfOk', m.el).onclick = e => A.run(e.currentTarget, async () => {
+        const r = await gcall('guard_save', { id: g && g.id, name: $('#gfN', m.el).value.trim(), pin: $('#gfP', m.el).value.trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), gate: $('#gfG', m.el).value, perms, classes, active: g ? $('#gfA', m.el).checked : true, renew: g ? $('#gfR', m.el).checked : false });
+        if (r && r.error) throw new Error(window.GateKit.ERR[r.error] || r.error);
+        m.close(); A.toast('حُفظ — انسخ الرابط وأرسله للحارس مع رمزه', 'ok'); guards();
+      });
+    }
+    $('#gsAdd', B).onclick = () => guardForm(null);
+    guards();
+  }
+  function cards() {
+    const CL = ALL;
+    chooser('بطاقات أي الفصول؟', CL.map(x => [x.id, x.name, ((S.sections || []).find(q => q.id === x.section_id) || {}).name]), [], async ids => {
+      if (!ids.length) return;
+      const R = await gcall('roster'); if (R.error) return A.toast('تعذّر', 'err');
+      const seen = new Set(), out = [];
+      R.filter(s => ids.includes(s.c)).forEach(s => { const key = s.f ? 'FM:' + s.f : 'PK:' + s.id; if (seen.has(key)) return; seen.add(key); out.push({ code: 'DINA' + key, kids: s.f ? R.filter(q => q.f === s.f) : [s] }); });
+      if (!out.length) return A.toast('لا طلاب في الفصول المختارة', 'err');
+      A.printDoc('بطاقات استلام الطلاب', 'تُسلَّم لولي الأمر ويمسحها الحارس — لا تغني عن التحقق من هوية المستلم', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${out.map(k => `<div style="border:2px solid #082B5A;border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center;break-inside:avoid"><div style="width:110px;flex:none">${qrSvg(k.code)}</div><div style="text-align:start"><b style="color:#005499">بطاقة استلام</b>${k.kids.map(q => `<div style="font-weight:800">${esc(q.n)}</div><div style="font-size:11px">${esc((CL.find(x => x.id === q.c) || {}).name || '')}</div>`).join('')}</div></div>`).join('')}</div>`, false);
+    });
   }
 
   /* ---------- السجل ---------- */
@@ -179,11 +306,11 @@
         <div id="ssScr"></div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="ssTok">${c.token ? 'تجديد الرمز' : 'إنشاء رمز الشاشة'}</button></div></div></div>
       <div class="row" style="margin-top:10px"><button class="btn ok" id="ssSave">حفظ الإعدادات</button></div>`;
     let token = c.token || '';
-    const ct = Object.assign({}, c.ctokens || {}), asg = JSON.parse(JSON.stringify(cl0.assign || {})), CL = (S.allClasses || S.classes || []).filter(x => x.active !== false).slice().sort(A.cmpCls || (() => 0));
+    const ct = Object.assign({}, c.ctokens || {}), asg = JSON.parse(JSON.stringify(cl0.assign || {})), CL = await loadClasses();
     const gen = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
     const url = id => `${base()}call.html?t=${encodeURIComponent(ct[id])}`;
     const qr = u => { try { const q = window.qrcode(0, 'M'); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (_) { return ''; } };
-    const rows = () => { $('#clRows', B).innerHTML = CL.map(x => `<div class="cl-row"><div><b>${esc(x.name)}</b><div class="small muted">${ct[x.id] ? 'الرابط جاهز' : 'لا رابط بعد'} · المسؤولون: ${AR((asg[x.id] || []).length)}${(asg[x.id] || []).length ? ' (' + esc((asg[x.id] || []).map(i => (staff.find(q => q.id === i) || {}).full_name || '').filter(Boolean).slice(0, 2).join('، ')) + ')' : ''}</div>
+    const rows = () => { $('#clRows', B).innerHTML = CL.map(x => `<div class="cl-row"><div><b>${esc(x.name)}${(S.sections || []).length > 1 ? ` <span class="small muted">· ${esc(secShort(x.section_id))}</span>` : ''}</b><div class="small muted">${ct[x.id] ? 'الرابط جاهز' : 'لا رابط بعد'} · المسؤولون: ${AR((asg[x.id] || []).length)}${(asg[x.id] || []).length ? ' (' + esc((asg[x.id] || []).map(i => (staff.find(q => q.id === i) || {}).full_name || '').filter(Boolean).slice(0, 2).join('، ')) + ')' : ''}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${ct[x.id] ? `<a class="btn sm" href="${url(x.id)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-cc="${x.id}">نسخ الرابط</button>` : ''}<button class="btn ghost sm" data-cg="${x.id}">${ct[x.id] ? 'تجديد' : 'إنشاء رابط'}</button><button class="btn ghost sm" data-ca="${x.id}">المسؤولون</button></div></div>${ct[x.id] ? `<div class="qr" aria-hidden="true">${qr(base() + 'call.html?t=' + ct[x.id])}</div>` : '<span></span>'}</div>`).join('') || '<div class="small muted">لا فصول</div>';
       $$('[data-cc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(url(b.dataset.cc)).then(() => A.toast('نُسخ رابط الفصل', 'ok')));
       $$('[data-cg]', B).forEach(b => b.onclick = async () => { if (ct[b.dataset.cg] && !(await A.confirmBox('تجديد رابط هذا الفصل؟ يتوقف الرابط القديم بعد الحفظ.', 'تجديد'))) return; ct[b.dataset.cg] = gen(); rows(); A.toast('أُنشئ الرابط — احفظ الإعدادات لاعتماده', 'ok'); });
@@ -192,9 +319,9 @@
     };
     rows();
     $('#clAll', B).onclick = () => { CL.forEach(x => { if (!ct[x.id]) ct[x.id] = gen(); }); rows(); A.toast('أُنشئت الروابط — احفظ الإعدادات لاعتمادها', 'ok'); };
-    $('#clPr', B).onclick = () => { const L = CL.filter(x => ct[x.id]); if (!L.length) return A.toast('أنشئ الروابط أولاً', 'err'); A.printDoc('روابط شاشات النداء للفصول', 'اجعل الشاشة على متصفح مفتوح في الفصل — لا تُشارك الرابط خارج المدرسة', `<table class="tbl"><thead><tr><th>الفصل</th><th>الرابط</th><th>QR</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="font-size:11px;word-break:break-all">${esc(url(x.id))}</td><td style="width:110px">${qr(url(x.id))}</td></tr>`).join('')}</tbody></table>`, false); };
+    $('#clPr', B).onclick = () => { const L = CL.filter(x => ct[x.id]); if (!L.length) return A.toast('أنشئ الروابط أولاً', 'err'); A.printDoc('روابط شاشات النداء للفصول', 'افتح الرابط على شاشة الفصل ثم ثبّتها كتطبيق — لا تُشارك الرابط خارج المدرسة', `<table class="tbl"><thead><tr><th>الفصل</th><th>الرابط</th><th>QR</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="font-size:11px;word-break:break-all">${esc(url(x.id))}</td><td style="width:110px">${qr(url(x.id))}</td></tr>`).join('')}</tbody></table>`, false); };
     const mapLink = () => { const la = $('#ssLa', B).value.trim(), lo = $('#ssLo', B).value.trim(); $('#ssMap', B).href = la && lo ? `https://www.google.com/maps/search/?api=1&query=${la},${lo}` : '#'; };
-    const scr = () => { const C = (S.allClasses || S.classes || []).filter(x => x.active !== false).slice().sort(A.cmpCls || (() => 0));
+    const scr = () => { const C = CL;
       $('#ssScr', B).innerHTML = token ? `<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn sm" href="call.html?t=${encodeURIComponent(token)}" target="_blank" rel="noopener">شاشة البوابة (كل الفصول)</a><button class="btn ghost sm" data-cp="${base()}call.html?t=${encodeURIComponent(token)}">نسخ الرابط</button></div>
         <label class="small" style="display:block;margin-top:8px">رابط شاشة فصل <select class="in" id="ssCl">${C.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label><div class="row" style="gap:6px;margin-top:6px"><a class="btn ghost sm" id="ssClGo" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" id="ssClCp">نسخ</button></div>` : '<div class="small muted">لا يوجد رمز بعد.</div>';
       $$('[data-cp]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.cp).then(() => A.toast('نُسخ', 'ok')));
@@ -215,11 +342,11 @@
         reasons: $('#ssR', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), lat: la ? +la : null, lng: lo ? +lo : null, radius: +$('#ssRa', B).value,
         stages: { coming: $('#ssS1', B).checked, release: $('#ssS2', B).checked, handover: $('#ssS3', B).checked }, voice: $('#ssV', B).checked, confirm: $('#ssCf', B).checked, alerts: $('#ssAl', B).checked,
         staff: { approve: $$('[data-pk="approve"] input:checked', B).map(i => i.value), gate: $$('[data-pk="gate"] input:checked', B).map(i => i.value) }, token,
-        ctokens: Object.fromEntries(Object.entries(ct).filter(([k, v]) => v && CL.some(q => q.id === k))),
+        ctokens: Object.fromEntries(Object.entries(ct).filter(([k, v]) => v)),
         cls: { on: $('#clOn', B).checked, alert: $('#clAl', B).value, repeat: Math.max(0, +$('#clRp', B).value || 0), esc1: Math.max(1, +$('#clE1', B).value || 3), esc2: Math.max(1, +$('#clE2', B).value || 6), teacher: $('#clT', B).checked, esc_to: $$('[data-pk="escto"] input:checked', B).map(i => i.value), assign: Object.fromEntries(Object.entries(asg).filter(([k, v]) => (v || []).length)) } };
-      if (pickup.cls.on && mode === 'off') throw new Error('فعّل النداء لأولياء الأمور أولاً (أو لحسابات مختارة) ليعمل النداء الذكي');
+      if (pickup.cls.on && mode === 'off' && !cfgRaw().gate_on) throw new Error('فعّل النداء لأولياء الأمور أولاً (أو لحسابات مختارة) ليعمل النداء الذكي');
       if (mode === 'some' && !pickup.phones.length) throw new Error('اختر حساباً واحداً على الأقل');
-      const settings = { ...(S.school.settings || {}), pickup }; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings;
+      await savePickup(pickup);
       A.toast('حُفظت الإعدادات', 'ok'); V.pcall(root);
     });
   }

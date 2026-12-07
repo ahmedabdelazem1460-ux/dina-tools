@@ -96,3 +96,8 @@
 
 ## المتواجدون وآخر ظهور (133)
 - `staff_presence` و`presence_viewers`: لا وصول مباشر؛ عبر `presence_beat` (كل موظف لنفسه)، `can_see_presence`, `presence_list` (المالك ومن مُنح)، `presence_viewers_get/set` (المالك). `login_events` وآخر دخول الطلاب/أولياء الأمور تتبع `can_see_presence()`.
+
+## بوابة المدرسة (134)
+- `pickup_calls` (+ kind, gate, client_id, recalls)، `pickup_guards` (رابط ورمز لكل حارس)، `student_delegates` (المفوّضون وصورهم): لا وصول مباشر.
+- كل عمليات اللوحة عبر `gate_api(p_op,p_args,p_token,p_pin)`؛ الصلاحيات: view, call, leave, approve, release, handover, stats, delegates من `settings.pickup.roles[]`.
+- `screen_day(token,class)` توقيت وحصص شاشة الفصل (قراءة فقط). `settings.pickup`: gate_on, gates[], roles[], late, sound, offline.

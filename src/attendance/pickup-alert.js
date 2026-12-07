@@ -5,7 +5,7 @@
   const A = window.APP; if (!A) return;
   const { S, api, esc, AR } = A;
   const cfg = () => ((S.school || {}).settings || {}).pickup || {};
-  const enabled = () => { const c = cfg(); return !!(S.me && c.mode && c.mode !== 'off' && c.cls && c.cls.on && c.cls.teacher !== false && (S.me.is_owner || (A.tfeat && A.tfeat('pcls')))); };
+  const enabled = () => { const c = cfg(); return !!(S.me && ((c.mode && c.mode !== 'off') || c.gate_on) && c.cls && c.cls.on && c.cls.teacher !== false && (S.me.is_owner || (A.tfeat && A.tfeat('pcls')))); };
   if (!document.getElementById('pcalcss')) { const st = document.createElement('style'); st.id = 'pcalcss'; st.textContent = `
 #pcAlert{position:fixed;inset-inline-start:14px;bottom:14px;z-index:9990;display:grid;gap:10px;width:min(94vw,400px);pointer-events:none}
 .pa{pointer-events:auto;position:relative;background:linear-gradient(160deg,#082B5A,#0a3a73);color:#fff;border-radius:22px;padding:14px 16px 14px 16px;box-shadow:0 22px 44px -14px rgba(4,20,44,.85),0 0 0 3px rgba(186,223,147,.55);animation:paIn .35s cubic-bezier(.2,1.2,.3,1)}
@@ -23,23 +23,40 @@
 @media (prefers-reduced-motion:reduce){.pa,.pa::before,.pa .t i{animation:none}}
 `; document.head.appendChild(st); }
   const hm = d => new Date(d).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' });
-  const TL = { called: '📣 نُودي', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', late: '⏱ تأخر' };
+  const TL = { recall: '🔁 أعيد النداء', called: '📣 نُودي', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', late: '⏱ تأخر' };
   let box = null, dismissed = {}, known = new Set(), busy = false;
   const dow = () => new Date(Date.now() + 3 * 36e5).getUTCDay();
   const mineNow = x => { if (x.mine !== 'teach' || !S.tt || !A.curPeriod) return true; const cs = S.tt.slots.filter(s => s.class_id === x.class_id); if (!cs.length) return true; const p = A.curPeriod(x.class_id); return cs.some(s => s.teacher_id === S.me.id && s.day === dow() && s.period === p); };
   const chime = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), t = a.currentTime; [784, 1047, 1319].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, t + i * .25); g.gain.linearRampToValueAtTime(.22, t + i * .25 + .03); g.gain.exponentialRampToValueAtTime(.001, t + i * .25 + .8); o.start(t + i * .25); o.stop(t + i * .25 + .9); }); } catch (_) { } };
+  /** إشعار الجهاز (يظهر فوق أي تطبيق ما دامت المنصة مفتوحة أو مصغّرة) */
+  async function sysNote(L) {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+    for (const x of L) { const o = { body: [x.class, x.gate, x.person && 'المستلم: ' + x.person].filter(Boolean).join(' · '), tag: 'pcall-' + x.id, renotify: true, requireInteraction: true, vibrate: [300, 120, 300, 120, 500], icon: 'assets/icon-192.png', dir: 'rtl', lang: 'ar', data: { link: '#/pcall' } };
+      try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.showNotification('📣 نداء: ' + x.student, o); else new Notification('📣 نداء: ' + x.student, o); } catch (_) { } }
+  }
+  function askPerm() {
+    if (!enabled() || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get('pc_perm_no') || document.getElementById('pcPerm')) return;
+    const d = document.createElement('div'); d.id = 'pcPerm'; d.className = 'pa'; d.style.cssText = 'position:fixed;inset-inline-start:14px;bottom:14px;z-index:9989;width:min(94vw,400px)';
+    d.innerHTML = '<div class="t"><i aria-hidden="true">🔔</i>تنبيهات نداء طلابك</div><div class="c" style="font-size:14px;margin-top:6px">اسمح بالإشعارات ليظهر لك النداء بصوت حتى لو كانت المنصة مصغّرة.</div><div class="b"><button class="go" id="pcPermY">السماح بالإشعارات</button><button class="lt" id="pcPermN">ليس الآن</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#pcPermY').onclick = async () => { chime(); try { await Notification.requestPermission(); } catch (_) { } d.remove(); };
+    d.querySelector('#pcPermN').onclick = () => { A.LS.set('pc_perm_no', 1); d.remove(); };
+  }
+  setTimeout(askPerm, 9000);
   async function fetchCalls() {
     if (api.demo) { const L = (A.__pickDemo && A.__pickDemo.calls) || [], stu = await api.list('students', {}).catch(() => []), cl = S.allClasses || S.classes || [];
-      return L.filter(c => ['called', 'released'].includes(c.status)).map(c => { const s = stu.find(x => x.id === c.student_id) || {}; return { id: c.id, student: s.full_name || '', class: (cl.find(x => x.id === s.class_id) || {}).name, class_id: s.class_id, status: c.status, person: c.person, at: c.called_at || c.at, trail: c.trail || [], mine: 'staff' }; }); }
+      return L.filter(c => ['called', 'released'].includes(c.status)).map(c => { const s = stu.find(x => x.id === c.student_id) || {}; return { id: c.id, gate: c.gate, recalls: c.recalls, student: s.full_name || '', class: (cl.find(x => x.id === s.class_id) || {}).name, class_id: s.class_id, status: c.status, person: c.person, at: c.called_at || c.at, trail: c.trail || [], mine: 'staff' }; }); }
     return (await api.rpc('pickup_my_calls', {})) || [];
   }
   function draw(L) {
     if (!box) { box = document.createElement('div'); box.id = 'pcAlert'; box.setAttribute('aria-live', 'assertive'); document.body.appendChild(box); }
     const relAt = x => { const t = (x.trail || []).filter(q => q.st === 'released').pop(); return t ? new Date(t.at).getTime() : Date.now(); };
-    const vis = L.filter(x => mineNow(x) && !(dismissed[x.id] > Date.now()) && (x.status !== 'released' || Date.now() - relAt(x) < 25000));
-    const fresh = vis.filter(x => x.status === 'called' && !known.has(x.id)); if (fresh.length) { chime(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } vis.forEach(x => known.add(x.id));
+    const onBoard = location.hash.startsWith('#/pcall'); // اللوحة نفسها تعرض النداءات
+    const vis = L.filter(x => !onBoard && mineNow(x) && !(dismissed[x.id] > Date.now()) && (x.status !== 'released' || Date.now() - relAt(x) < 25000));
+    const key = x => x.id + ':' + (x.recalls || 0);
+    const fresh = vis.filter(x => x.status === 'called' && !known.has(key(x))); if (fresh.length) { fresh.forEach(x => delete dismissed[x.id]); chime(); if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); sysNote(fresh); } vis.forEach(x => known.add(key(x)));
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
-      <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}</div>
+      <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
       <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
       <div class="b">${x.status === 'called' ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
@@ -47,7 +64,7 @@
       try { if (api.demo) { const c = (A.__pickDemo.calls || []).find(y => y.id === b.dataset.rl); if (c) { c.status = 'released'; c.trail.push({ st: 'released', at: new Date().toISOString(), name: S.me.full_name, note: 'من تنبيه المنصة' }); } } else { const r = await api.rpc('pickup_cls_release', { p_id: b.dataset.rl }); if (r && r.error) throw new Error('لا يمكن تنفيذ ذلك في هذه المرحلة'); }
         A.toast('وُثّق خروج الطالب', 'ok'); } catch (e) { A.toast(e.message || 'تعذّر التنفيذ', 'err'); } poll(); });
   }
-  async function poll() { if (busy || !enabled() || document.visibilityState === 'hidden') { if (box && !enabled()) { box.remove(); box = null; } return; } busy = true; try { draw(await fetchCalls()); } catch (_) { } busy = false; }
+  async function poll() { if (busy || !enabled() || (document.visibilityState === 'hidden' && !(window.Notification && Notification.permission === 'granted'))) { if (box && !enabled()) { box.remove(); box = null; } return; } busy = true; try { draw(await fetchCalls()); } catch (_) { } busy = false; }
   A.pickupAlertPoll = poll;
-  setInterval(poll, 12000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); }); setTimeout(poll, 4000);
+  setInterval(poll, 8000); addEventListener('hashchange', () => setTimeout(poll, 60)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); }); setTimeout(poll, 4000);
 })();

@@ -1,6 +1,6 @@
 /* منصة دينا — Service Worker: تثبيت كتطبيق، فتح أسرع، وعرض الإشعارات والضغط عليها.
    الاستراتيجية: الشبكة أولاً لكل شيء (حتى لا تظهر نسخة قديمة)، والمخزن احتياطي عند انقطاع الاتصال. */
-const MADA = /almenasa|madarisera/i.test(self.location.hostname); // المنصة الأم مدارسيرا: أيقونتها واسمها
+const MADA = /almenasa|madarisera/i.test(self.location.hostname) && !/^(dina\.|dinaschool)/i.test(self.location.hostname); // المنصة الأم مدارسيرا: أيقونتها واسمها
 const ICON = MADA ? 'assets/madarisera/icon-192.png' : 'assets/icon-192.png', APPN = MADA ? 'مدارسيرا' : 'منصة دينا';
 const CACHE = 'dina-v2';
 const SHELL = ['./', './index.html', './assets/logo_white.svg', './' + ICON];
@@ -15,6 +15,8 @@ self.addEventListener('fetch', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const d = e.notification.data || {};
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    // إشعار شاشة الفصل يعيد الشاشة نفسها إلى الأمام
+    if (d.app === 'call') { const w = cs.find(x => x.url.includes('call.html')); return w ? w.focus() : self.clients.openWindow('./call.html'); }
     const c = cs.find(x => x.url.includes('index.html') || x.url.endsWith('/'));
     if (c) { c.postMessage({ type: 'nf-open', id: d.id, link: d.link }); return c.focus(); }
     return self.clients.openWindow('./index.html' + (d.id ? '?nf=' + encodeURIComponent(d.id) : '') + (d.link && d.link.startsWith('#/') ? d.link : ''));

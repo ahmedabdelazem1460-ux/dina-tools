@@ -18,6 +18,19 @@
   const pinOn = (b, iso) => { const p = b && b.pin; return p && p.id && (!p.from || p.from <= iso) && (!p.to || iso <= p.to) ? p : null; };
   const actOn = (b, d) => b.acts.find(a => a.from && a.to && a.from <= d && d <= a.to && b.schedules.some(s => s.id === a.sid));
   const activeSched = (b, d) => { const pn = pinOn(b, d); if (pn && pn.kind === 'sched') { const ps = b.schedules.find(s => s.id === pn.id); if (ps) return ps; } const a = actOn(b, d); return b.schedules.find(s => s.id === (a ? a.sid : b.def)) || b.schedules[0] || null; };
+  /* توقيت خاص ليوم من الأسبوع داخل الجدول نفسه: s.dayTimes[0..6] = {start,dur,pass,np,perDur,breaks} أو {use: معرّف جدول آخر}.
+     يتكرر أسبوعياً ولا يغيّر باقي الأيام. */
+  const DOW_N = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function forDay(b, s, dow) {
+    const r = s && s.dayTimes && s.dayTimes[dow]; if (!r) return s;
+    const src = r.use ? ((b && b.schedules) || []).find(x => x.id === r.use && x.id !== s.id) : r; if (!src) return s;
+    const out = Object.assign({}, s);
+    ['start', 'dur', 'pass'].forEach(k => { if (src[k] !== undefined && src[k] !== '') out[k] = src[k]; });
+    out.perDur = src.perDur || {}; out.breaks = src.breaks || s.breaks || [];
+    const np = +src.np || 0; if (np) out.perDay = Object.assign({}, s.perDay, { [dow]: np });
+    out.dayRule = dow; out.baseName = s.name; out.name = `${String(s.name || '').trim()} — توقيت ${DOW_N[dow]}`;
+    return out;
+  }
   const applies = (br, cid) => !(br.classes || []).length || (cid && br.classes.includes(cid));
   // مطابق تماماً لـ A.bell.timeline
   function timeline(s, P, cid) {
@@ -79,9 +92,9 @@
       warn.push('الجدول المعتمد يدوياً لم يعد متاحاً — يُعرض التوقيت التلقائي');
     }
     if (pn && pn.kind === 'sched' && b.schedules.some(x => x.id === pn.id)) {
-      const s = b.schedules.find(x => x.id === pn.id);
-      if (dow >= nDays || !actDays(s, nDays).includes(dow)) return R({ src: 'off', name: s.name, pin: pn });
-      const tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
+      const s0 = b.schedules.find(x => x.id === pn.id);
+      if (dow >= nDays || !actDays(s0, nDays).includes(dow)) return R({ src: 'off', name: s0.name, pin: pn });
+      const s = forDay(b, s0, dow), tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
       return R({ src: 'pin', name: s.name, sched: s, pin: pn, h24: !!s.h24, items, start: tl.start, end: tl.end });
     }
     const ds = dispOn(disp, iso);
@@ -93,10 +106,10 @@
       return R({ src: 'disp', name: d.label || 'جدول استثنائي', tag: d.tag || '', ref: d, items, start: items.length ? items[0].from : null, end: items.length ? items[items.length - 1].to : null });
     }
     if (dow >= nDays) return R({ src: 'off', name: 'يوم غير دراسي' });
-    const s = activeSched(b, iso); if (!s) return R({ src: 'none', name: 'لم يُحدَّد جدول زمني' });
+    const s0 = activeSched(b, iso); if (!s0) return R({ src: 'none', name: 'لم يُحدَّد جدول زمني' });
     const a = actOn(b, iso);
-    if (!actDays(s, nDays).includes(dow)) return R({ src: 'off', name: s.name });
-    const tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
+    if (!actDays(s0, nDays).includes(dow)) return R({ src: 'off', name: s0.name });
+    const s = forDay(b, s0, dow), tl = timeline(s, schedP(s, nPer, dow), cid), items = tidy(tl.items, warn);
     return R({ src: a ? 'act' : 'def', name: s.name, sched: s, act: a, h24: !!s.h24, items, start: tl.start, end: tl.end });
   }
   const SRC = { pin: 'معتمد يدوياً', holiday: 'إجازة', off: 'لا دراسة', disp: 'جدول استثنائي منشور', act: 'جدول مفعّل لهذه الفترة', def: 'الجدول الأساسي', none: 'غير محدد' };
@@ -168,5 +181,5 @@
     const G = groups(pl.sched, P, classes); if (G.length < 2) return null;
     return G.map((g, k) => { const items = tidy(timeline(pl.sched, P, g.classes[0].id).items); return { n: k + 1, name: g.name, classes: g.classes, items, start: items.length ? items[0].from : pl.start, end: items.length ? items[items.length - 1].to : pl.end, breaks: items.filter(x => x.k === 'b') }; });
   }
-  window.DinaBell = { planGroups, matrix, groups, pinOn, toMin, hhmm, norm, activeSched, actOn, timeline, actDays, schedP, dowOf, addDays, holidayOn, tidy, fromMeta, dispOn, dayPlan, check, SRC };
+  window.DinaBell = { forDay, DOW_N, planGroups, matrix, groups, pinOn, toMin, hhmm, norm, activeSched, actOn, timeline, actDays, schedP, dowOf, addDays, holidayOn, tidy, fromMeta, dispOn, dayPlan, check, SRC };
 })();

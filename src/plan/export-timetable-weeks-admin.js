@@ -737,13 +737,44 @@
     const lab = [sec, gen].filter(Boolean).join(' ');
     return { name: p.join(' '), stage: STG[p[1]], grade_word: ORDW[p[0]], class_label: lab ? `${p[0]} - ${lab}` : p[0] };
   }
+  // القسم العالمي/الدولي: أسماء فصول حرة (Grade 1 A، KG2 B…)
+  const isIntl = sec => /عالمي|دولي|international/i.test(((sec || {}).name || '') + ' ' + ((sec || {}).short_name || ''));
+  function parseIntlClass(n) {
+    const name = String(n || '').trim().replace(/\s+/g, ' '); if (name.length < 2) return null;
+    const ar = parseClassName(name); if (ar) return ar;
+    const m = name.match(/^(KG|Grade|Year|G)\s*-?\s*(\d{1,2})\s*[-/ ]?\s*(.*)$/i);
+    if (!m) return { name, stage: 'العالمي', grade_word: name, class_label: name };
+    const st = /^kg/i.test(m[1]) ? 'KG' : 'Grade', lab = m[3].trim();
+    return { name, stage: st, grade_word: m[2], class_label: lab ? `${m[2]} - ${lab}` : m[2] };
+  }
+  // إضافة قسم كامل في خطوة واحدة: القسم ← فصوله ← توقيته
+  function intlWizard() {
+    const has = S.sections.some(isIntl), cur = A.section();
+    const m = A.modal(`<h3>🌍 إضافة القسم العالمي</h3>${has ? '<p class="notice info">يوجد قسم عالمي بالفعل — يمكنك إضافة قسم آخر باسم مختلف.</p>' : ''}
+      <div class="grid g2"><div class="field"><label for="iwN">اسم القسم</label><input class="in" id="iwN" value="${has ? '' : 'القسم العالمي'}"></div><div class="field"><label for="iwS">الاسم المختصر</label><input class="in" id="iwS" value="${has ? '' : 'العالمي'}"></div>
+      <div class="field"><label for="iwD">أيام الدراسة</label><select class="in" id="iwD">${[4, 5, 6].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${AR(n)} أيام</option>`).join('')}</select></div><div class="field"><label for="iwP">الحصص اليومية</label><input class="in" type="number" id="iwP" min="1" max="12" value="${cur.periods || 7}"></div></div>
+      <div class="field"><label for="iwC">الفصول — اسم في كل سطر (يمكن تركها وإضافتها لاحقاً)</label><textarea class="in" id="iwC" rows="6" dir="auto" placeholder="KG1 A&#10;Grade 1 A&#10;Grade 1 B"></textarea></div>
+      <label class="chk"><input type="checkbox" id="iwB" ${cur.bell ? 'checked' : 'disabled'}> نسخ توقيت «${esc(cur.name)}» إليه (يمكن تعديله بعدها)</label>
+      <div class="acts"><button class="btn" id="iwGo">إنشاء القسم</button></div>`, { cls: 'wide' });
+    m.el.querySelector('#iwGo').onclick = e => A.run(e.currentTarget, async () => {
+      const v = id => m.el.querySelector(id).value.trim(), name = v('#iwN'); if (!name) throw new Error('اكتب اسم القسم');
+      if (S.sections.some(x => x.name.trim() === name)) throw new Error('يوجد قسم بهذا الاسم');
+      const names = [...new Set(v('#iwC').split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+      const row = { school_id: S.school.id, name, short_name: v('#iwS') || name.replace(/^القسم\s*|^قسم\s*/, ''), days: +v('#iwD') || 5, periods: Math.max(1, Math.min(12, +v('#iwP') || 7)), sort: S.sections.length + 1 };
+      let sec = await api.addSection(row);
+      if (m.el.querySelector('#iwB').checked && cur.bell) { const bell = JSON.parse(JSON.stringify(cur.bell)); delete bell.pin; bell.acts = []; (bell.schedules || []).forEach(x => { (x.breaks || []).forEach(br => br.classes = []); Object.values(x.dayTimes || {}).forEach(r => (r.breaks || []).forEach(br => br.classes = [])); }); sec = Object.assign(sec, await api.updateSection(sec.id, { bell })); }
+      S.sections.push(sec);
+      let k = 0; for (const n of names) { const info = parseIntlClass(n); if (info) await api.addClass({ section_id: sec.id, ...info, sort: ++k, active: true }); }
+      m.close(); A.shell(); A.route(); A.toast(`أُنشئ «${name}»${k ? ` و${AR(k)} فصلاً` : ''} — اختره من قائمة الأقسام أعلى الصفحة`, 'ok');
+    });
+  }
   function admClasses(box, again) {
     box.innerHTML = `<p class="sub">فصول ${esc(A.section().name)}. التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ» أو «أول ابتدائي ب بنات». من الرابع الابتدائي إلى الثالث الثانوي لكل فصل حرف (أ، ب).</p>
       <div class="row" style="margin-bottom:12px"><input class="in" id="nc" placeholder="مثال: سادس ابتدائي ب" style="max-width:300px"><button class="btn" id="ac">${I.plus} إضافة فصل</button></div>
       <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>الاسم</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>نشط</th></tr></thead><tbody>${S.classes.map(c => `<tr><td><input class="in" type="number" data-o="${c.id}" value="${c.sort}" style="width:76px"></td><td><b>${esc(c.name)}</b></td><td>${esc(c.stage)}</td><td>${esc(c.grade_word)}</td><td><input class="in" data-l="${c.id}" value="${esc(c.class_label)}" style="max-width:180px"></td><td><input type="checkbox" data-act="${c.id}" ${c.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
       <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده.</p>`;
     $('#ac', box).onclick = e => A.run(e.currentTarget, async () => {
-      const info = parseClassName($('#nc', box).value); if (!info) throw new Error('الاسم لا يتبع التسمية المعتمدة، مثل: سادس ابتدائي ب');
+      const info = (isIntl(A.section()) ? parseIntlClass : parseClassName)($('#nc', box).value); if (!info) throw new Error('الاسم لا يتبع التسمية المعتمدة، مثل: سادس ابتدائي ب');
       await api.addClass({ section_id: S.sectionId, ...info, sort: S.classes.length }); S.allClasses = S.classes = await api.classes(S.sectionId); again(); A.toast('أُضيف الفصل', 'ok');
     });
     $$('[data-o]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.o, { sort: +i.value }); S.allClasses = S.classes = await api.classes(S.sectionId); }));
@@ -755,7 +786,7 @@
       <button class="btn" id="os">حفظ</button>
       <h3 style="margin-top:24px">الأقسام</h3><p class="sub">كل قسم له فصوله وجدوله وأسابيعه ومعلموه. أضف قسماً جديداً (أو مدرسة/فرعاً) عند الحاجة.</p>
       <table class="tbl"><thead><tr><th>القسم</th><th>الاسم المختصر</th><th>أيام الأسبوع</th><th>عدد الحصص</th></tr></thead><tbody>${S.sections.map(s => `<tr><td><input class="in" data-sn="${s.id}" value="${esc(s.name)}"></td><td><input class="in" data-ss="${s.id}" value="${esc(s.short_name)}"></td><td>${AR(s.days)}</td><td><input class="in" type="number" min="4" max="10" data-sp="${s.id}" value="${s.periods}" style="width:80px"></td></tr>`).join('')}</tbody></table>
-      <div class="row" style="margin-top:12px"><input class="in" id="nsn" placeholder="اسم القسم، مثل: قسم الطفولة المبكرة" style="max-width:320px"><input class="in" id="nss" placeholder="مختصر" style="max-width:140px"><button class="btn" id="nsb">${I.plus} إضافة قسم</button></div>`;
+      <div class="row" style="margin-top:12px"><input class="in" id="nsn" placeholder="اسم القسم، مثل: قسم الطفولة المبكرة" style="max-width:320px"><input class="in" id="nss" placeholder="مختصر" style="max-width:140px"><button class="btn" id="nsb">${I.plus} إضافة قسم</button>${S.me.is_owner ? '<button class="btn sky" id="nsi">🌍 إضافة القسم العالمي مع فصوله</button>' : ''}</div>`;
     box.insertAdjacentHTML('beforeend', `<h3 style="margin-top:24px">النسخ الاحتياطي</h3><p class="sub">تنزيل نسخة كاملة من بيانات المنصة (الأقسام والفصول والمعلمين والجداول وكل الخطط) في ملف Excel واحد. يُنصح بتنزيلها أسبوعياً وحفظها في الدرايف.</p><button class="btn ghost" id="bk">${I.down} تنزيل نسخة احتياطية</button>`);
     $('#bk', box).onclick = e => A.run(e.currentTarget, async () => {
       const wb = XLSX.utils.book_new(); const add = (name, rows) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, name); };
@@ -779,6 +810,7 @@
     const upd = (sel, key, num) => $$(`[${sel}]`, box).forEach(i => i.onchange = () => A.run(null, async () => { const id = i.getAttribute(sel); const r = await api.updateSection(id, { [key]: num ? +i.value : i.value.trim() }); Object.assign(S.sections.find(s => s.id === id), r); A.toast('حُفظ', 'ok'); }));
     upd('data-sn', 'name'); upd('data-ss', 'short_name'); upd('data-sp', 'periods', true);
     if (V._sectionLook) V._sectionLook(box);
+    if ($('#nsi', box)) $('#nsi', box).onclick = intlWizard;
     $('#nsb', box).onclick = e => A.run(e.currentTarget, async () => { const n = $('#nsn', box).value.trim(); if (!n) throw new Error('اكتب اسم القسم'); const s = await api.addSection({ school_id: S.school.id, name: n, short_name: $('#nss', box).value.trim() || n.replace(/^قسم\s*/, ''), sort: S.sections.length + 1 }); S.sections.push(s); A.shell(); A.route(); A.toast('أُضيف القسم — أضف فصوله وجدوله', 'ok'); });
   }
   async function admAudit(box) {

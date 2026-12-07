@@ -39,6 +39,7 @@
   .pfs .pv{max-width:100%;max-height:200px;border-radius:12px;margin-top:8px;border:1px solid #D5E1F0}
   .pfe{text-align:center;color:#4D6A8F;padding:22px 8px}
   .pf,.pf2{cursor:pointer}.pf:focus-visible,.pf2:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+  @media (max-width:860px){body:has(.bnav) .pfb{bottom:calc(84px + env(safe-area-inset-bottom))}}
   @media print{.pfb,.pfo{display:none!important}}`;
   const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>';
 

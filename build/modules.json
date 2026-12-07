@@ -68,6 +68,7 @@
     {"src": "src/attendance/family-accounts.js", "about": "حسابات أولياء الأمور برمز عائلة + التصدير الشامل + ما يراه ولي الأمر (sql/103)"},
     {"src": "src/attendance/family-staff.js", "about": "أولياء الأمور لجهة المدرسة V.pmsg: رسائل خاصة، تقارير واعتمادها، تدريب من البنك، أعذار (sql/104، family.html)"},
     {"src": "src/attendance/parent-requests.js", "about": "طلبات وشكاوى أولياء الأمور وتقييمهم للمعلمين وإحصاءات المراسلة V.preq (sql/121، family.html)"},
+    {"src": "gatekit.js", "about": "لوحة البوابة المشتركة (المنصة وgate.html): بحث منبثق، QR، مؤقت وتأخر، استئذان، مفوضون، إحصاءات تفاعلية، دون اتصال — sql/134"},
     {"src": "src/attendance/pickup.js", "about": "النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106"},
     {"src": "src/attendance/pickup-alert.js", "old": "", "about": "تنبيه النداء المميز داخل المنصة للمعلم والمُسنَدين (sql/127)"},
     {"src": "src/assess/games.js", "old": "app42.js", "about": "الألعاب التعليمية V.games (play.html)"},

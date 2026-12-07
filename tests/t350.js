@@ -1,0 +1,67 @@
+// لوحة البوابة: البحث المنبثق، النداء، الاستئذان، التسليم، الإحصاءات، الأدوار وروابط الحراس — ثلاثة مقاسات
+const { chromium } = require('playwright');
+(async () => {
+  const br = await chromium.launch(), errs = []; let fail = 0;
+  const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fail++; };
+  for (const w of [1440, 768, 375]) {
+    const p = await br.newPage({ viewport: { width: w, height: 900 } });
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto('http://localhost:8766/index.html?demo=1');
+    await p.click('[data-demo="a.abdelazim@dinaschool.com"]');
+    await p.waitForSelector('#onlineBtn', { timeout: 15000 });
+    await p.evaluate(() => location.hash = '#/pcall'); await p.waitForSelector('[data-pt=gset]');
+    await p.click('[data-pt=gset]'); await p.click('#gsQuick'); await p.click('#qsGo');
+    await p.waitForSelector('.pill.st-approved');
+    await p.click('[data-pt=today]'); await p.waitForSelector('#gkFind');
+    // نداء
+    await p.click('#gkFind'); await p.waitForSelector('#pkQ');
+    const name = await p.evaluate(async () => { const s = (await APP.api.list('students', {})).filter(s => s.active !== false); return s[0].full_name; });
+    await p.fill('#pkQ', name.split(' ')[0]); await p.waitForSelector('.gk-row');
+    await p.locator('.gk-row').first().click();
+    await p.screenshot({ path: `/tmp/t350_pick_${w}.png` });
+    await p.click('#pkOk'); await p.waitForSelector('.gk-c');
+    ok(await p.locator('.gk-c.call').count() === 1, `${w}: أُرسل النداء وظهر في الانتظار`);
+    await p.click('[data-a=recall]'); await p.waitForTimeout(400);
+    ok(/🔁/.test(await p.locator('.gk-c').first().innerText()), `${w}: إعادة النداء`);
+    // تأخر
+    await p.evaluate(() => { const c = APP.__pickDemo.calls[0]; c.called_at = c.at = new Date(Date.now() - 7 * 60000).toISOString(); });
+    await p.waitForSelector('.gk-c.late', { timeout: 9000 });
+    ok(true, `${w}: تلوّن المتأخر بعد ٥ دقائق`);
+    await p.screenshot({ path: `/tmp/t350_live_${w}.png` });
+    // استئذان
+    await p.click('[data-gt=leave]'); await p.click('#lvPick'); await p.waitForSelector('#pkQ');
+    const cid = await p.locator('#pkC option').nth(2).getAttribute('value'); await p.selectOption('#pkC', cid); await p.waitForSelector('.gk-row');
+    await p.locator('.gk-row').first().click(); await p.click('#pkOk');
+    await p.click('#lvP [data-p="الأم"]'); await p.click('[data-rs]'); 
+    await p.screenshot({ path: `/tmp/t350_leave_${w}.png`, fullPage: true });
+    await p.click('#lvGo'); await p.waitForSelector('.gk-c');
+    ok(await p.locator('.gk-c').count() === 2, `${w}: الاستئذان أُضيف`);
+    // تسليم
+    await p.locator('[data-a=done]').first().click(); await p.click('#hoP [data-p="الأب"]');
+    await p.screenshot({ path: `/tmp/t350_hand_${w}.png` });
+    await p.click('#hoOk'); await p.waitForTimeout(500);
+    await p.click('[data-f=done]'); ok(await p.locator('.gk-c.done').count() === 1, `${w}: وُثّق التسليم`);
+    // إحصاءات
+    await p.click('[data-gt=stats]'); await p.waitForSelector('[data-kf=late]');
+    await p.click('[data-kf=done]'); ok(await p.locator('.gk-tbl tbody tr').count() === 1, `${w}: الأرقام تفاعلية`);
+    await p.locator('.gk-bar').first().click();
+    await p.screenshot({ path: `/tmp/t350_stats_${w}.png`, fullPage: true });
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${w}: بلا تمرير أفقي`);
+    // الأدوار والحراس
+    await p.click('[data-pt=gset]'); await p.waitForSelector('#gsAdd');
+    await p.click('[data-pre="0"]'); await p.waitForSelector('#chOk'); await p.locator('.ovl .pc-pick input').nth(1).check(); await p.click('#chOk'); await p.waitForTimeout(300);
+    await p.click('#gsAdd'); await p.fill('#gfN', 'حارس تجربة'); await p.fill('#gfP', '1234'); await p.click('#gfOk'); await p.waitForSelector('#gsG .cl-row');
+    ok(await p.locator('#gsRoles .pc-card').count() === 1 && await p.locator('#gsG .cl-row').count() === 1, `${w}: دور ورابط حارس`);
+    await p.screenshot({ path: `/tmp/t350_set_${w}.png`, fullPage: true });
+    // حفظ إعدادات الأهالي لا يمسح مفاتيح البوابة
+    await p.click('[data-pt=set]'); await p.click('#ssSave'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => { const c = APP.S.school.settings.pickup; return c.gate_on === true && c.roles.length === 1 && c.gates.length === 1; }), `${w}: الحفظ يحافظ على إعدادات البوابة`);
+    if (w === 1440) {
+      // صاحب دور الحارس: يرى النداء ولا يرى الإحصاءات
+      const r = await p.evaluate(async () => { const A = APP, id = A.S.school.settings.pickup.roles[0].staff[0]; A.S.me = A.S.staff.find(x => x.id === id); A.S.school.settings.tfeat = { ...A.S.school.settings.tfeat, pcall: true }; location.hash = '#/home'; await new Promise(r => setTimeout(r, 200)); location.hash = '#/pcall'; await new Promise(r => setTimeout(r, 900)); return { tabs: [...document.querySelectorAll('[data-pt]')].map(b => b.dataset.pt), gt: [...document.querySelectorAll('[data-gt]')].map(b => b.dataset.gt), owner: /المالك/.test(document.querySelector('main, #view, body').innerText) }; });
+      ok(!r.tabs.includes('set') && !r.tabs.includes('gset') && r.gt.includes('live'), 'صاحب الدور: لا إعدادات ' + JSON.stringify(r));
+    }
+    await p.close();
+  }
+  console.log(errs.length ? 'أخطاء: ' + [...new Set(errs)].join(' | ') : 'بلا أخطاء'); await br.close(); process.exit(fail || errs.length ? 1 : 0);
+})();

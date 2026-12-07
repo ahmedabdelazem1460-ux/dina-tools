@@ -7,6 +7,9 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#082B5A">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="manifest" href="call.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 @font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'GE SS Two';font-weight:600 900;src:url(fonts/gess-two-bold.woff2) format('woff2');font-display:swap}
@@ -41,7 +44,7 @@ main{padding:22px}
 .ov .bx{max-width:560px}.ov h1{font-size:30px;margin:0 0 8px}.ov p{color:#BFD7EE;font-size:18px}
 .ov button{margin-top:16px;border:0;border-radius:18px;padding:16px 28px;font-size:22px;font-weight:900;color:var(--navy);background:linear-gradient(180deg,#fff,#dbe9f8);box-shadow:0 7px 0 -1px #8fb1d6;cursor:pointer;min-height:60px}
 .err{color:#ffd0cb;font-size:20px}
-.pop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(900px 600px at 50% 40%,rgba(58,177,219,.35),rgba(4,20,44,.94));text-align:center;padding:20px}
+.pop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(900px 600px at 50% 40%,#12558c,#04142c);text-align:center;padding:20px;overflow:auto}
 .pop .ring{position:absolute;width:min(70vw,520px);aspect-ratio:1;border-radius:50%;border:6px solid rgba(186,223,147,.55);animation:ring 2s ease-out infinite}
 .pop .ring.r2{animation-delay:.7s}.pop .ring.r3{animation-delay:1.4s}
 @keyframes ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.5);opacity:0}}
@@ -60,73 +63,271 @@ main{padding:22px}
 .foot{position:fixed;bottom:8px;inset-inline:0;text-align:center;color:#8fb1d6;font-size:12px}
 @media (max-width:600px){header{flex-wrap:wrap}.clock{font-size:26px}}
 @media (prefers-reduced-motion:reduce){.call.new,.pop .ring,.pop .bell{animation:none}}
+
+/* ── نافذة الحصة ── */
+.wrap{display:grid;gap:18px;align-items:start}
+.wrap.two{grid-template-columns:minmax(320px,440px) minmax(0,1fr)}
+@media (max-width:980px){.wrap.two{grid-template-columns:minmax(0,1fr)}.wrap.two.calling .lsn{order:2}}
+.lsn{border-radius:26px;background:linear-gradient(165deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.18);box-shadow:0 26px 44px -26px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.18);padding:20px;min-width:0}
+.lsn[hidden]{display:none}
+.lsn .k{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px;color:#BFD7EE}
+.lsn .pn{font-size:clamp(26px,3vw,36px);font-weight:900;margin:8px 0 0;line-height:1.35}
+.lsn .sj{font-size:clamp(22px,2.4vw,30px);font-weight:800;color:#BADF93;line-height:1.4}
+.lsn .tc{font-size:18px;color:#DCEBFA}.lsn .tc em{font-style:normal;background:#ffe1a8;color:#5a3a00;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:800;margin-inline-start:6px}
+.lsn .rm{margin-top:14px;text-align:center}
+.lsn .rm b{display:block;font-size:clamp(56px,7vw,86px);font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;direction:ltr}
+.lsn .rm span{color:#BFD7EE;font-size:16px}
+.lsn .bar{height:14px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:10px}
+.lsn .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3AB1DB,#BADF93);transition:width .9s linear}
+.lsn.soon{border-color:#ffc861}.lsn.soon .rm b{color:#ffd27a}.lsn.soon .bar i{background:#ffc861}
+.lsn.brk .sj{color:#8fd8f2}
+.lsn .nx{margin-top:14px;border-radius:18px;background:rgba(4,20,44,.45);padding:12px 14px}
+.lsn .nx small{display:block;color:#8fb1d6;font-size:13px}.lsn .nx b{font-size:19px;display:block;line-height:1.5}
+.lsn ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:5px;max-height:300px;overflow:auto}
+.lsn li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border-radius:12px;padding:6px 12px;background:rgba(255,255,255,.06);font-size:15px}
+.lsn li time{font-variant-numeric:tabular-nums;color:#BFD7EE;font-size:13px}
+.lsn li.on{background:#fff;color:var(--navy);font-weight:800}.lsn li.on time{color:var(--blue)}
+.lsn li.past{opacity:.45}.lsn li.b{color:#8fd8f2}.lsn li.on.b{color:#06648f}
+.alarm{position:fixed;z-index:50;top:14px;inset-inline:14px;margin:auto;max-width:640px;border-radius:22px;padding:16px 20px;background:linear-gradient(180deg,#fff3d6,#ffd98a);color:#3d2800;box-shadow:0 22px 40px -14px rgba(0,0,0,.7);display:flex;gap:14px;align-items:center;animation:drop .35s ease-out}
+.alarm b{font-size:24px;display:block}.alarm span{font-size:16px}.alarm button{margin-inline-start:auto;border:0;border-radius:14px;padding:10px 18px;background:var(--navy);color:#fff;font-weight:800;cursor:pointer;min-height:44px}
+@keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+.ib{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;min-height:44px;min-width:44px;cursor:pointer;padding:6px 12px;font-weight:800}
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(4,20,44,.8);display:grid;place-items:center;padding:16px}
+.sheet .bx{background:#fff;color:var(--navy);border-radius:24px;padding:20px;width:min(480px,100%);max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 10px;font-size:22px}.sheet label{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e2eaf4;min-height:48px}
+.sheet select,.sheet input[type=text]{border:1px solid #b9cbe0;border-radius:10px;padding:8px;color:var(--navy);min-height:44px;font:inherit;max-width:100%}
+.sheet input[type=checkbox]{width:24px;height:24px}.sheet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sheet .acts button{border:0;border-radius:14px;padding:10px 18px;background:#e7eff8;color:var(--navy);font-weight:800;cursor:pointer;min-height:46px}.sheet .acts button.p{background:var(--green);color:#fff}
+.paste{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.paste input{border-radius:12px;border:0;padding:12px;min-width:min(320px,80vw);font:inherit;direction:ltr}
+.call .gt,.pop .gt{display:inline-block;margin-top:8px;border-radius:14px;padding:4px 16px;font-weight:900;font-size:clamp(20px,2.4vw,30px);background:#fff3d6;color:#5a3a00}
+.again{display:inline-block;background:#fde8e5;color:#b03a2e;border-radius:99px;padding:2px 12px;font-size:15px;font-weight:800;margin-inline-start:6px}
+.call.late{border-inline-start-color:#d9534f}.call.late .tag{background:#fde8e5;color:#b03a2e}
+.foot{position:static;padding:6px 10px 12px}
+@media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
+@media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796582060"></script>
+<script src="digits.js?v=1796612777"></script>
 </head>
 <body>
-<header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة النداء</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><div class="clock" id="ck" aria-live="off"></div></header>
-<main id="m" aria-live="polite"></main>
+<header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
+<main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796582060"></script>
-<script src="brand.js?v=1796582060"></script>
+<script src="config.js?v=1796612777"></script>
+<script src="brand.js?v=1796612777"></script>
+<script src="bellcore.js?v=1796612777"></script>
 <script>
 (function () {
   'use strict';
-  const C = window.APP_CONFIG, m = document.getElementById('m'), QS = new URLSearchParams(location.search);
+  const C = window.APP_CONFIG, m = document.getElementById('m'), QS = new URLSearchParams(location.search), $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const AR = s => String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const LS = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { } } };
-  const token = QS.get('t') || '';
-  let cls = QS.get('c') || LS.get('dina_call_c') || '', D = null, seen = new Set(JSON.parse(LS.get('dina_call_seen_' + new Date().toDateString()) || '[]')), audio = null, voice = true, first = true;
+  // الرابط الخاص يُحفظ على الجهاز حتى يعمل التطبيق المثبّت دون إعادة إدخاله
+  let token = QS.get('t') || '';
+  if (token) LS.set('dina_call_t', token); else token = LS.get('dina_call_t') || '';
+  let cls = QS.get('c') || LS.get('dina_call_c') || '', D = null, audio = null, voice = true, first = true;
+  const seenKey = 'dina_call_seen_' + new Date().toDateString();
+  let seen = new Set(JSON.parse(LS.get(seenKey) || '[]'));
+  const key = x => x.id + ':' + (x.recalls || 0); // إعادة النداء تُنبّه من جديد
+  const opt = Object.assign({ warn: 5, endBell: true, startBell: true, speakAlarm: false, lesson: true, notify: true, vol: 'high' }, (() => { try { return JSON.parse(LS.get('dina_call_opt') || '{}'); } catch (_) { return {}; } })());
+  const saveOpt = () => LS.set('dina_call_opt', JSON.stringify(opt));
   async function rpc(fn, body) { const r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || 'تعذّر الاتصال'); return j; }
-  const TL = { called: '📣 نُودي', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', handed: '🤝 سُلّم', done: '✅ اكتمل', late: '⏱ تأخر' };
+  const TL = { called: '📣 نُودي', recall: '🔁 أُعيد النداء', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', handed: '🤝 سُلّم', done: '✅ اكتمل', late: '⏱ تأخر' };
   const hm = d => new Date(d).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' });
-  setInterval(() => { document.getElementById('ck').textContent = new Date().toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', second: '2-digit' }); }, 1000);
-  function chime() { if (!audio) return; try { const t = audio.currentTime; [784, 1047, 1319].forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(0, t + i * .28); g.gain.linearRampToValueAtTime(.25, t + i * .28 + .03); g.gain.exponentialRampToValueAtTime(.001, t + i * .28 + .9); o.start(t + i * .28); o.stop(t + i * .28 + 1); }); } catch (_) { } }
-  function say(t) { if (!voice || !('speechSynthesis' in window)) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'ar-SA'; const v = speechSynthesis.getVoices().find(x => /^ar/i.test(x.lang)); if (v) u.voice = v; u.rate = .9; speechSynthesis.speak(u); } catch (_) { } }
-  function start() {
-    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="bx"><h1>شاشة النداء</h1><p>اضغط لتشغيل الشاشة مع الصوت. تبقى مفتوحة وتتحدّث تلقائياً، ويظهر اسم الطالب ويُنادى عند وصول ولي أمره.</p><button id="go">▶ تشغيل الشاشة</button></div>`;
-    document.body.appendChild(ov); const b = ov.querySelector('#go'); b.focus();
-    b.onclick = () => { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { } ov.remove(); if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); load(); setInterval(() => { if (document.visibilityState === 'visible') load(); }, 5000); };
+
+  /* ── الأصوات ── */
+  const TUNES = { bells: [[988, 0], [1319, .22], [988, .44], [1568, .66]], chime: [[784, 0], [1047, .28], [1319, .56]], urgent: [[1175, 0], [1175, .18], [1175, .36], [1568, .6], [1175, .85], [1568, 1.05]], soft: [[523, 0], [659, .4]], warn: [[880, 0], [880, .35]], end: [[1047, 0], [784, .3], [523, .6]], start: [[523, 0], [784, .25], [1047, .5]] };
+  function play(name) {
+    if (!audio) return; try { if (audio.state === 'suspended') audio.resume(); const t = audio.currentTime, v = opt.vol === 'low' ? .12 : .35;
+      (TUNES[name] || TUNES.bells).forEach(([f, d]) => { [[f, 'sine', v], [f * 2.01, 'triangle', v * .25]].forEach(([fq, ty, g0]) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = ty; o.frequency.value = fq; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(g0, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .8); o.start(t + d); o.stop(t + d + .85); }); });
+    } catch (_) { }
   }
-  let cur = [], spoke = {};
-  function tickSince() { document.querySelectorAll('[data-since]').forEach(e => { const s = Math.max(0, Math.floor((Date.now() - new Date(e.dataset.since)) / 1000)); e.textContent = 'منذ ' + AR(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); }); }
-  setInterval(tickSince, 1000);
+  const chime = () => play((D && D.sound) || 'bells');
+  function say(t) { if (!voice || !('speechSynthesis' in window)) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'ar-SA'; const v = speechSynthesis.getVoices().find(x => /^ar/i.test(x.lang)); if (v) u.voice = v; u.rate = .9; speechSynthesis.speak(u); } catch (_) { } }
+
+  /* ── إشعار النظام (حين تكون الشاشة مصغّرة) ── */
+  let reg = null;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => { });
+  const askPerm = () => { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (_) { } };
+  function sysNote(title, body, tag) {
+    if (!opt.notify || !('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+    const o = { body, tag, renotify: true, requireInteraction: true, vibrate: [300, 120, 300, 120, 500], icon: (window.Brand && window.Brand.icon && window.Brand.icon()) || 'assets/icon-192.png', dir: 'rtl', lang: 'ar', data: { app: 'call' } };
+    try { if (reg && reg.showNotification) reg.showNotification(title, o); else new Notification(title, o); } catch (_) { }
+  }
+
+  /* ── التثبيت كتطبيق ── */
+  let dp = null;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; $('inst').hidden = false; });
+  if (!standalone && /iPad|iPhone|iPod/.test(navigator.userAgent)) $('inst').hidden = false;
+  $('inst').onclick = async () => { if (dp) { dp.prompt(); await dp.userChoice; dp = null; $('inst').hidden = true; } else sheet('<h2>التثبيت على الآيباد/الآيفون</h2><p>في Safari: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».</p><div class="acts"><button class="p" data-x>حسناً</button></div>'); };
+  function sheet(html) { const d = document.createElement('div'); d.className = 'sheet'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.innerHTML = `<div class="bx">${html}</div>`; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) d.remove(); }); d.addEventListener('keydown', e => { if (e.key === 'Escape') d.remove(); }); const f = d.querySelector('button,select,input'); if (f) f.focus(); return d; }
+  $('set').onclick = () => {
+    const ck = (k, t) => `<label>${t}<input type="checkbox" data-o="${k}" ${opt[k] ? 'checked' : ''}></label>`;
+    const d = sheet(`<h2>إعدادات هذه الشاشة</h2>${ck('lesson', 'نافذة الحصة والوقت المتبقي')}
+      <label>تنبيه قبل نهاية الحصة<select data-o="warn">${[0, 2, 3, 5, 10].map(n => `<option value="${n}" ${+opt.warn === n ? 'selected' : ''}>${n ? AR(n) + ' دقائق' : 'بلا تنبيه'}</option>`).join('')}</select></label>
+      ${ck('endBell', 'جرس نهاية الحصة')}${ck('startBell', 'جرس بداية الحصة')}${ck('speakAlarm', 'نطق التنبيه بالصوت')}${ck('notify', 'إشعار منبثق حين تكون الشاشة مصغّرة')}
+      <label>علو الصوت<select data-o="vol"><option value="high" ${opt.vol !== 'low' ? 'selected' : ''}>مرتفع</option><option value="low" ${opt.vol === 'low' ? 'selected' : ''}>هادئ</option></select></label>
+      <div class="acts"><button class="p" data-x>تم</button><button id="tst">🔔 تجربة صوت النداء</button><button id="prm">السماح بالإشعارات</button><button id="chg">تغيير رابط الشاشة</button></div>`);
+    d.querySelectorAll('[data-o]').forEach(e => e.onchange = () => { opt[e.dataset.o] = e.type === 'checkbox' ? e.checked : e.dataset.o === 'warn' ? +e.value : e.value; saveOpt(); drawLesson(true); });
+    d.querySelector('#tst').onclick = () => chime();
+    d.querySelector('#prm').onclick = () => { askPerm(); };
+    d.querySelector('#chg').onclick = () => { d.remove(); LS.set('dina_call_t', ''); LS.set('dina_call_c', ''); location.href = 'call.html'; };
+  };
+
+  /* ── الحصة والوقت (التوقيت المعتمد من المنصة) ── */
+  let day = null, skew = 0, dayFor = '', dayAt = 0, plan = null, prevSec = null, lsnSig = '';
+  const ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة', 'الحادية عشرة', 'الثانية عشرة'];
+  const riyadh = () => new Date(Date.now() + skew + 3 * 3600e3);
+  const classId = () => (D && D.locked && D.classes[0]) ? D.classes[0].id : cls;
+  async function loadDay() {
+    const cid = classId(); if (!cid) { day = null; plan = null; drawLesson(true); return; }
+    try {
+      const t0 = Date.now(), r = await rpc('screen_day', { p_token: token, p_class: cid });
+      if (r.error) { day = null; plan = null; } else { day = r; skew = new Date(r.now).getTime() - (t0 + Date.now()) / 2; if (Math.abs(skew) < 3000) skew = 0; LS.set('dina_call_day_' + cid, JSON.stringify(r)); }
+    } catch (_) { try { const c = JSON.parse(LS.get('dina_call_day_' + cid) || 'null'); if (c && c.day === riyadh().toISOString().slice(0, 10)) day = c; } catch (e) { } }
+    dayFor = cid; dayAt = Date.now(); buildPlan(); drawLesson(true);
+  }
+  function buildPlan() {
+    plan = null; if (!day || !window.DinaBell) return;
+    plan = window.DinaBell.dayPlan({ bell: day.bell, periods: day.periods, days: day.days }, riyadh().toISOString().slice(0, 10), day.disp || [], day.class.id);
+  }
+  const clock12 = min => { const h = Math.floor(min / 60) % 24, mm = String(min % 60).padStart(2, '0'); return AR((h % 12 || 12) + ':' + mm) + (plan && plan.h24 ? (h < 12 ? ' ص' : ' م') : ''); };
+  const slotOf = i => { const s = ((day && day.slots) || []).find(x => x.d === plan.dow && x.p === i), cv = ((day && day.cover) || []).find(x => x.p === i); return { s: s && s.s, t: cv ? cv.t : s && s.t, cover: !!cv }; };
+  const nameOf = it => it.k === 'p' ? 'الحصة ' + (ORD[it.i] || AR(it.i + 1)) : it.k === 'b' ? (it.label || 'استراحة') : 'انتقال بين الحصص';
+  const mmss = sec => { const h = Math.floor(sec / 3600), mi = Math.floor(sec % 3600 / 60), se = sec % 60; return AR((h ? h + ':' + String(mi).padStart(2, '0') : mi) + ':' + String(se).padStart(2, '0')); };
+  function nowSec() { const d = riyadh(); let s = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds(); if (plan && plan.end > 1440 && s < plan.start * 60) s += 86400; return s; }
+  function drawLesson(force) {
+    const box = $('lsn'), show = !!(opt.lesson && day && plan);
+    box.hidden = !show; $('wr').classList.toggle('two', show);
+    if (!show) return;
+    const now = nowSec(), L = plan.items || [], i = L.findIndex(x => now >= x.from * 60 && now < x.to * 60), cur = i >= 0 ? L[i] : null;
+    const next = L.find(x => x.from * 60 > now && x.k !== 't');
+    const sig = [plan.iso, plan.name, i, next && next.from, L.length, JSON.stringify(day.slots && day.slots.length), JSON.stringify(day.cover)].join('|');
+    if (force || sig !== lsnSig) {
+      lsnSig = sig;
+      const info = cur && cur.k === 'p' ? slotOf(cur.i) : null, ni = next && next.k === 'p' ? slotOf(next.i) : null;
+      let top;
+      if (!L.length) top = `<div class="pn">${plan.src === 'holiday' ? '🌴 ' : '🌙 '}${esc(plan.name)}</div><div class="tc">${plan.src === 'holiday' ? 'إجازة' : 'لا توجد حصص اليوم'}</div>`;
+      else if (cur) top = `<div class="pn">${esc(nameOf(cur))}</div>${info && info.s ? `<div class="sj">${esc(info.s)}</div>` : ''}${info && info.t ? `<div class="tc">${esc(info.t)}${info.cover ? '<em>احتياط</em>' : ''}</div>` : ''}<div class="k"><span>${clock12(cur.from)} — ${clock12(cur.to)}</span></div><div class="rm"><span>المتبقي</span><b id="lrm"></b></div><div class="bar" role="progressbar" aria-label="ما مضى من الوقت" aria-valuemin="0" aria-valuemax="100"><i id="lbar"></i></div>`;
+      else if (now < plan.start * 60) top = `<div class="pn">صباح الخير ☀️</div><div class="rm"><span>يبدأ اليوم الدراسي بعد</span><b id="lrm"></b></div>`;
+      else if (now >= plan.end * 60) top = `<div class="pn">انتهى اليوم الدراسي ✅</div><div class="tc">نلقاكم على خير</div>`;
+      else top = `<div class="pn">استعداد للحصة التالية</div><div class="rm"><span>تبدأ بعد</span><b id="lrm"></b></div>`;
+      box.innerHTML = `<div class="k"><span>${esc(day.class.name)} · ${esc(day.section || '')}</span><span>${esc(new Date().toLocaleDateString('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>${top}
+        ${next ? `<div class="nx"><small>القادم · ${clock12(next.from)}</small><b>${esc(nameOf(next))}${ni && ni.s ? ' — ' + esc(ni.s) : ''}</b>${ni && ni.t ? `<small>${esc(ni.t)}${ni.cover ? ' (احتياط)' : ''}</small>` : ''}</div>` : ''}
+        ${L.length ? `<ol aria-label="حصص اليوم">${L.filter(x => x.k !== 't').map(x => { const q = x.k === 'p' ? slotOf(x.i) : null; return `<li class="${x === cur ? 'on' : x.to * 60 <= now ? 'past' : ''} ${x.k === 'b' ? 'b' : ''}"><span>${x.k === 'p' ? AR(x.i + 1) : '☕'}</span><span>${esc(x.k === 'p' ? (q.s || nameOf(x)) : x.label || 'استراحة')}</span><time>${clock12(x.from)}</time></li>`; }).join('')}</ol>` : ''}
+        <div class="k" style="margin-top:10px"><span>${esc(plan.name)}</span></div>`;
+    }
+    const rm = $('lrm'); box.classList.toggle('brk', !!(cur && cur.k !== 'p'));
+    let soon = false;
+    if (rm) {
+      const target = cur ? cur.to * 60 : now < plan.start * 60 ? plan.start * 60 : next ? next.from * 60 : null;
+      const left = target == null ? 0 : Math.max(0, target - now); rm.textContent = mmss(left);
+      if (cur) { const pc = Math.min(100, Math.round((now - cur.from * 60) / ((cur.to - cur.from) * 60) * 100)); const b = $('lbar'); if (b) { b.style.width = pc + '%'; b.parentNode.setAttribute('aria-valuenow', pc); } soon = cur.k === 'p' && opt.warn > 0 && left <= opt.warn * 60; }
+    }
+    box.classList.toggle('soon', soon);
+  }
+  function alarm(title, text, tune) {
+    const o = document.querySelector('.alarm'); if (o) o.remove();
+    const d = document.createElement('div'); d.className = 'alarm'; d.setAttribute('role', 'alert'); d.innerHTML = `<span aria-hidden="true" style="font-size:36px">⏰</span><div><b>${esc(title)}</b><span>${esc(text)}</span></div><button>حسناً</button>`;
+    d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 20000);
+    play(tune); if (opt.speakAlarm) say(title + '. ' + text); sysNote('⏰ ' + title, text, 'lesson');
+  }
+  // يُطلق التنبيه عند عبور اللحظة فعلاً (لا عند فتح الشاشة متأخرة)
+  function alarms() {
+    if (!plan || !opt.lesson) { prevSec = null; return; }
+    const now = nowSec(), prev = prevSec; prevSec = now;
+    if (prev == null || now <= prev || now - prev > 90) return;
+    const hit = t => prev < t && now >= t, L = plan.items || [];
+    for (let i = 0; i < L.length; i++) {
+      const x = L[i]; if (x.k !== 'p') continue; const q = slotOf(x.i);
+      if (opt.warn > 0 && (x.to - x.from) > opt.warn && hit((x.to - opt.warn) * 60)) alarm('بقي ' + AR(opt.warn) + ' دقائق', 'على نهاية ' + nameOf(x) + (q.s ? ' — ' + q.s : ''), 'warn');
+      else if (opt.endBell && hit(x.to * 60)) alarm('انتهت ' + nameOf(x), (() => { const n = L.slice(i + 1).find(y => y.k !== 't'); return n ? 'القادم: ' + nameOf(n) + (n.k === 'p' && slotOf(n.i).s ? ' — ' + slotOf(n.i).s : '') : 'انتهى اليوم الدراسي'; })(), 'end');
+      else if (opt.startBell && hit(x.from * 60) && !(i && L[i - 1].to === x.from && L[i - 1].k === 'p' && opt.endBell)) alarm('بدأت ' + nameOf(x), [q.s, q.t].filter(Boolean).join(' — ') || 'وقت الحصة', 'start');
+    }
+  }
+
+  /* ── النداءات ── */
+  let cur = [], spoke = {}, loading = false;
+  function tickSince() { document.querySelectorAll('[data-since]').forEach(e => { const s = Math.max(0, Math.floor((Date.now() + skew - new Date(e.dataset.since)) / 1000)); e.textContent = 'منذ ' + AR(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); const c = e.closest('.call'); if (c && D) c.classList.toggle('late', s >= (D.late || 5) * 60); }); }
+  const who = x => `${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}`;
+  const gateTxt = x => x.gate ? `<div><span class="gt">🚪 ${esc(x.gate)}</span></div>` : '';
+  const headTxt = x => x.kind === 'leave' ? 'استئذان معتمد — يخرج الآن' : 'نداء — ولي الأمر بانتظار ابنه';
   function showPop() {
-    let p = document.getElementById('pop'); const x = cur[0], style = (D && D.cls && D.cls.alert) || 'full';
-    if (!x || (D && D.cls && D.cls.on === false) || style === 'off') { if (p) p.remove(); return; }
-    if (D && D.cls && !D.cls.on && !D.locked) { if (p) p.remove(); return; }
+    let p = $('pop'); const x = cur[0], style = (D && D.cls && D.cls.alert) || 'full';
+    if (!x || style === 'off' || (D && D.cls && D.cls.on === false)) { if (p) p.remove(); return; }
     if (!p) { p = document.createElement('div'); p.id = 'pop'; p.setAttribute('role', 'alertdialog'); p.setAttribute('aria-live', 'assertive'); document.body.appendChild(p); }
     p.className = 'pop' + (style === 'bubble' ? ' bubble' : '');
-    p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">نداء — ولي الأمر بانتظار ابنه</span><div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div><div class="mt">${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">✓ أُرسل الطالب إلى البوابة</button></div>`;
-    p.querySelector('[data-pr]').onclick = async e => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: x.id }); } catch (_) { } load(); };
-    tickSince();
+    const sig = key(x) + '|' + cur.length + '|' + style + '|' + (x.gate || '');
+    if (p.dataset.sig !== sig) {
+      p.dataset.sig = sig;
+      p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">${headTxt(x)}</span>${x.recalls ? `<span class="again">أُعيد النداء ${AR(x.recalls)}×</span>` : ''}<div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">✓ أُرسل الطالب إلى البوابة</button></div>`;
+      const b = p.querySelector('[data-pr]'); b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: x.id }); } catch (_) { p.dataset.sig = ''; } load(); };
+      tickSince();
+    }
   }
-  setInterval(() => { const rp = D && D.cls && +D.cls.repeat; if (!rp || !cur.length || !voice) return; cur.forEach(x => { if (Date.now() - (spoke[x.id] || 0) >= rp * 1000 && seen.has(x.id)) { spoke[x.id] = Date.now(); chime(); say(`تذكير. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك.`); } }); }, 2000);
-  try { if (navigator.wakeLock) { const wl = () => navigator.wakeLock.request('screen').catch(() => { }); wl(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wl(); }); } } catch (_) { }
+  const gateMsg = x => x.gate ? '، من ' + x.gate : '';
   async function load() {
-    try { D = await rpc('pickup_screen', { p_token: token, p_class: cls || null, p_section: null }); } catch (e) { m.innerHTML = `<div class="empty"><div><b>⚠️</b><p class="err">${esc(e.message)}</p></div></div>`; return; }
-    if (D.error) { m.innerHTML = `<div class="empty"><div><b>🔒</b><p>${D.error === 'OFF' ? 'النداء غير مفعّل حالياً' : 'رابط الشاشة غير صالح — اطلب رابطاً جديداً من الإدارة'}</p></div></div>`; return; }
-    voice = D.voice !== false;
-    document.getElementById('hs').textContent = D.school || '';
-    const sel = document.getElementById('cls');
-    if (D.locked) { sel.hidden = true; cls = ''; } else if (sel.hidden) { sel.innerHTML = `<option value="">كل الفصول (البوابة)</option>` + D.classes.map(c => `<option value="${c.id}" ${c.id === cls ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); sel.hidden = false; sel.onchange = () => { cls = sel.value; LS.set('dina_call_c', cls); load(); }; }
-    const c0 = D.locked ? D.classes[0] : D.classes.find(c => c.id === cls); document.getElementById('ht').textContent = c0 ? 'شاشة النداء — ' + c0.name : 'شاشة النداء';
-    const calls = D.calls || [], fresh = calls.filter(x => x.status === 'called' && !seen.has(x.id));
-    m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
-        <span class="tag">${x.status === 'called' ? '📣 نداء' : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>
-        <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div><div class="mt">ولي الأمر بانتظاره${x.person ? ' — ' + esc(x.person) : ''} · ${esc(hm(x.at))}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
-        <div class="tl">${(x.trail || []).filter(t => ['called', 'seen', 'released', 'handed', 'done', 'late'].includes(t.st)).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
-        ${x.status === 'called' ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
-      : `<div class="empty"><div><b>🕊️</b><p>لا نداءات الآن</p></div></div>`;
-    m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: b.dataset.r }); } catch (_) { } load(); });
-    cur = calls.filter(x => x.status === 'called'); showPop();
-    fresh.forEach(x => rpc('pickup_screen_ack', { p_token: token, p_id: x.id }).catch(() => { }));
-    if (fresh.length) { chime(); fresh.forEach((x, i) => setTimeout(() => say(`نداء. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك عند البوابة.`), (first ? 0 : 1200) + i * 5000)); fresh.forEach(x => seen.add(x.id)); LS.set('dina_call_seen_' + new Date().toDateString(), JSON.stringify([...seen])); }
-    first = false;
-    document.getElementById('ft').textContent = 'آخر تحديث ' + hm(new Date()) + ' · يتحدّث تلقائياً كل ٥ ثوانٍ';
+    if (loading) return; loading = true; try { await load0(); } finally { loading = false; }
   }
-  if (!token) { m.innerHTML = '<div class="empty"><div><b>🔒</b><p>افتح الشاشة من الرابط الذي تنشئه الإدارة في «النداء والاستئذان ← الإعدادات».</p></div></div>'; return; }
+  async function load0() {
+    try { D = await rpc('pickup_screen', { p_token: token, p_class: cls || null, p_section: null }); }
+    catch (e) { $('ft').textContent = '⚠️ انقطع الاتصال — تُعاد المحاولة تلقائياً'; if (!D) m.innerHTML = `<div class="empty"><div><b>⚠️</b><p class="err">${esc(e.message)}</p></div></div>`; return; }
+    if (D.error) { D = null; m.dataset.sig = ''; m.innerHTML = `<div class="empty"><div><b>🔒</b><p>رابط الشاشة غير صالح — اطلب رابطاً جديداً من الإدارة</p>${pasteHtml}</div></div>`; bindPaste(); return; }
+    voice = D.voice !== false;
+    $('hs').textContent = D.school || '';
+    const sel = $('cls');
+    if (D.locked) { sel.hidden = true; cls = ''; } else if (sel.hidden) { sel.innerHTML = `<option value="">كل الفصول (البوابة)</option>` + D.classes.map(c => `<option value="${c.id}" ${c.id === cls ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); sel.hidden = false; sel.onchange = () => { cls = sel.value; LS.set('dina_call_c', cls); load(); loadDay(); }; }
+    const c0 = D.locked ? D.classes[0] : D.classes.find(c => c.id === cls); $('ht').textContent = c0 ? c0.name : 'شاشة النداء';
+    document.title = (c0 ? c0.name + ' — ' : '') + 'شاشة الفصل';
+    if (classId() !== dayFor) loadDay();
+    const calls = D.calls || [], fresh = calls.filter(x => x.status === 'called' && !seen.has(key(x)));
+    const sig = JSON.stringify([calls, !!D.off]), same = m.dataset.sig === sig && !!m.firstElementChild;
+    if (!same) m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
+        <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">أُعيد ${AR(x.recalls)}×</span>` : ''}
+        <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
+        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
+        ${x.status === 'called' ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
+      : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;
+    m.dataset.sig = sig;
+    m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: b.dataset.r }); } catch (_) { m.dataset.sig = ''; } load(); });
+    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop();
+    if (fresh.length) {
+      fresh.forEach(x => { rpc('pickup_screen_ack', { p_token: token, p_id: x.id }).catch(() => { }); sysNote('🔔 ' + x.name, [x.class, x.gate ? 'الخروج من ' + x.gate : '', x.person ? 'المستلم: ' + x.person : ''].filter(Boolean).join(' · '), 'call-' + x.id); });
+      chime(); fresh.forEach((x, i) => { spoke[x.id] = Date.now(); seen.add(key(x)); setTimeout(() => say(`نداء. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك${gateMsg(x)}.`), (first ? 0 : 1200) + i * 5000); });
+      LS.set(seenKey, JSON.stringify([...seen]));
+    }
+    first = false;
+    $('ft').textContent = 'آخر تحديث ' + hm(new Date()) + ' · يتحدّث تلقائياً';
+  }
+
+  /* ── نبض الشاشة: عامل خلفي حتى يستمر التحديث والتنبيه والشاشة مصغّرة ── */
+  let n = 0;
+  function tick() {
+    n++;
+    $('ck').textContent = new Date(Date.now() + skew).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    if (plan && plan.iso !== riyadh().toISOString().slice(0, 10)) loadDay(); else if (dayFor && Date.now() - dayAt > 300000) { dayAt = Date.now(); loadDay(); }
+    drawLesson(false); alarms(); tickSince();
+    if (n % 5 === 0) load();
+    const rp = D && D.cls && +D.cls.repeat;
+    if (rp && voice) cur.forEach(x => { if (Date.now() - (spoke[x.id] || 0) >= rp * 1000 && seen.has(key(x))) { spoke[x.id] = Date.now(); chime(); say(`تذكير. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك${gateMsg(x)}.`); } });
+  }
+  function heartbeat() {
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},1000)'], { type: 'text/javascript' }))); w.onmessage = tick; w.onerror = () => setInterval(tick, 1000); }
+    catch (_) { setInterval(tick, 1000); }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { prevSec = null; load(); } });
+  }
+  try { if (navigator.wakeLock) { const wl = () => navigator.wakeLock.request('screen').catch(() => { }); wl(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wl(); }); } } catch (_) { }
+
+  function start() {
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="bx"><h1>شاشة الفصل</h1><p>اضغط لتشغيل الشاشة مع الصوت والتنبيهات. اسمح بالإشعارات عند السؤال ليظهر النداء حتى والشاشة مصغّرة.</p><button id="go">▶ تشغيل الشاشة</button></div>`;
+    document.body.appendChild(ov); const b = ov.querySelector('#go'); b.focus();
+    b.onclick = () => { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { } ov.remove(); $('set').hidden = false; askPerm(); if (!standalone && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); load(); heartbeat(); };
+  }
+  const pasteHtml = '<form class="paste" id="pf"><input id="pl" aria-label="رابط الشاشة" placeholder="ألصق رابط الشاشة هنا"><button class="ib">فتح</button></form>';
+  function bindPaste() { const f = $('pf'); if (!f) return; f.onsubmit = e => { e.preventDefault(); const v = $('pl').value.trim(); let t = v; try { t = new URL(v).searchParams.get('t') || ''; } catch (_) { } if (!t) return; LS.set('dina_call_t', t); LS.set('dina_call_c', ''); location.href = 'call.html?t=' + encodeURIComponent(t); }; }
+  if (!token) { m.innerHTML = `<div class="empty"><div><b>🔒</b><p>افتح الشاشة من رابط الفصل الذي تنشئه الإدارة في «النداء والاستئذان ← أولياء الأمور والشاشات».</p>${pasteHtml}</div></div>`; bindPaste(); return; }
+  $('ck').textContent = new Date().toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   start();
 })();
 </script>

@@ -10,7 +10,7 @@
   const ST = {
     requested: ['بانتظار الموافقة', '⏳', 'wait'], approved: ['معتمد — بانتظار النداء', '✅', 'ok'], coming: ['ولي الأمر في الطريق', '🚗', 'ok'],
     called: ['تم النداء — بانتظار الخروج', '📣', 'call'], released: ['خرج من الفصل — في الطريق', '🚶', 'go'], handed: ['سُلّم — بانتظار تأكيد ولي الأمر', '✍️', 'done'],
-    done: ['تم التسليم', '🤝', 'done'], rejected: ['مرفوض', '✖', 'no'], cancelled: ['ملغى', '↺', 'off'], recall: ['إعادة نداء', '🔁', 'call'], seen: ['ظهر على شاشة الفصل', '👁', 'go'], late: ['تأخر', '⏱', 'no']
+    done: ['تم التسليم', '🤝', 'done'], rejected: ['مرفوض', '✖', 'no'], cancelled: ['ملغى', '↺', 'off'], recall: ['استعجال', '⚡', 'call'], seen: ['ظهر على شاشة الفصل', '👁', 'go'], late: ['تأخر', '⏱', 'no']
   };
   const OPEN = ['requested', 'approved', 'coming', 'called', 'released'];
   const ERR = { NOPERM: 'ليست لديك صلاحية لهذا الإجراء', OFF: 'النداء غير مفعّل بعد', CLOSED: 'الطلب منتهٍ', STATE: 'تغيّرت حالة الطلب — حُدّثت القائمة', NOTE: 'اكتب سبب الرفض', NOTFOUND: 'لم يُعثر على الطلب', PIN: 'الرمز غير صحيح', LOCKED: 'أُوقفت المحاولة مؤقتاً — انتظر ١٠ دقائق', BAD_TOKEN: 'الرابط غير صالح — اطلب رابطاً جديداً', AUTH: 'سجّل الدخول أولاً', NAME: 'اكتب الاسم', PHOTO: 'الصورة كبيرة أو غير مدعومة', PINFORM: 'الرمز من ٤ إلى ٨ أرقام' };
@@ -427,14 +427,16 @@
       if (['called', 'released'].includes(x.status)) {
         if (can('handover', c)) A.push(['done', x.kind === 'leave' ? '✓ إتمام الخروج' : '✓ تأكيد التسليم', 'g main']);
         if (x.status === 'called' && can('release', c)) A.push(['release', '🚶 خرج من الفصل', 'w']);
-        if (x.status === 'called' && can('call', c)) A.push(['recall', '🔁 إعادة النداء', late ? 'r' : 'w']);
+        if (x.status === 'called' && can('call', c)) A.push(['recall', '⚡ استعجال', 'r']);
       }
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
+      const hb = (x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed');
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
           ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
-        <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">🔁 ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
+        <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
+        ${hb && hb.name ? `<div class="m">🤝 سلّمه: <b>${esc(hb.name)}</b> · ${esc(hm(hb.at))}</div>` : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
     }
     function tick() {
@@ -448,7 +450,7 @@
       if (a === 'done') return handover(x);
       if (a === 'cancel') return askText('سبب الإلغاء (اختياري)', ['طلب ولي الأمر', 'أُرسل بالخطأ'], v => send('act', { ...ref(x), act: 'cancel', note: v }, 'أُلغي'), true);
       btn.disabled = true;
-      await send('act', { ...ref(x), act: a }, a === 'approve' ? 'تمت الموافقة — أُطلق النداء' : a === 'recall' ? '🔁 أُعيد النداء' : a === 'release' ? 'سُجّل خروج الطالب' : '📣 أُرسل النداء');
+      await send('act', { ...ref(x), act: a }, a === 'approve' ? 'تمت الموافقة — أُطلق النداء' : a === 'recall' ? '⚡ أُرسل الاستعجال' : a === 'release' ? 'سُجّل خروج الطالب' : '📣 أُرسل النداء');
       if (btn.isConnected) btn.disabled = false;
     }
     function askText(title, quick, done, optional) {
@@ -556,7 +558,7 @@
           <div class="gk-step">٢ · المستلم</div><div class="gk-dg" id="lvP">${personCards({}, lv.person)}</div><input class="gk-in" id="lvO" placeholder="أو اكتب اسم المستلم" value="${esc(lv.person)}" maxlength="120">
           ${picked.length && can('delegates') ? '<button class="gk-btn w sm" id="lvDg" style="margin-top:6px">المفوضون وصورهم</button>' : ''}
           <div class="gk-step">٣ · السبب</div><div class="gk-chips">${B.reasons.map(r => `<button class="gk-chip" data-rs="${esc(r)}" aria-pressed="${lv.reason === r}">${esc(r)}</button>`).join('')}</div><input class="gk-in" id="lvN" placeholder="تفاصيل (اختياري)" value="${esc(lv.other)}" maxlength="160">
-          <div style="margin-top:12px"><button class="gk-btn g" id="lvGo" style="width:100%;min-height:60px;font-size:19px">${can('approve') ? '✓ اعتماد الاستئذان وإرسال النداء' : '📨 إرسال طلب موافقة'}</button></div></div>`;
+          <div style="margin-top:12px"><button class="gk-btn g" id="lvGo" style="width:100%;min-height:60px;font-size:19px">${can('approve') ? '✓ اعتماد الاستئذان وإرسال النداء' : B.direct ? '📣 تسجيل الاستئذان والنداء الآن' : '📨 إرسال طلب موافقة'}</button></div></div>`;
       const P = box.querySelector('#lvP'), O = box.querySelector('#lvO'), set = v => { lv.person = v; O.value = v; };
       const other = () => otherPerson((picked[0] || {}).id, v => { lv.person = v; leaveForm(); });
       bindPeople(P, set, other); O.oninput = () => lv.person = O.value; box.querySelector('#lvN').oninput = e => lv.other = e.target.value;
@@ -569,7 +571,7 @@
         if (!lv.ids.length) return toast('اختر الطالب', 'err'); if (!lv.person.trim()) return toast('اختر المستلم', 'err'); if (!lv.reason) return toast('اختر السبب', 'err');
         e.currentTarget.disabled = true;
         const r = await send('leave', { items: lv.ids.map(id => ({ student: id, cid: uid() })), gate, person: lv.person.trim(), reason: lv.reason + (lv.other.trim() ? ' — ' + lv.other.trim() : '') });
-        if (r) { const open = (r.items || []).filter(i => i.res === 'open'); if (open.length) toast('يوجد طلب مفتوح لبعض الطلاب', 'err'); else if (!r.queued) toast(can('approve') ? 'اعتُمد وأُطلق النداء' : '📨 أُرسل طلب الموافقة', 'ok'); lv = { ids: [], person: '', reason: '', other: '' }; tab = 'live'; filt = 'open'; shell(); }
+        if (r) { const open = (r.items || []).filter(i => i.res === 'open'); if (open.length) toast('يوجد طلب مفتوح لبعض الطلاب', 'err'); else if (!r.queued) toast(can('approve') || B.direct ? 'اعتُمد وأُطلق النداء' : '📨 أُرسل طلب الموافقة', 'ok'); lv = { ids: [], person: '', reason: '', other: '' }; tab = 'live'; filt = 'open'; shell(); }
         else leaveForm();
       };
     }

@@ -29,7 +29,12 @@ const { chromium } = require('playwright');
     await p.click('#pkOk'); await p.waitForSelector('.gk-c');
     ok(await p.locator('.gk-c.call').count() === 1, `${w}: أُرسل النداء وظهر في الانتظار`);
     await p.click('[data-a=recall]'); await p.waitForTimeout(400);
-    ok(/🔁/.test(await p.locator('.gk-c').first().innerText()), `${w}: إعادة النداء`);
+    ok(/⚡/.test(await p.locator('.gk-c').first().innerText()), `${w}: إعادة النداء`);
+    // اسم من ضغط «تسليم» على البطاقة، وخيار النداء المباشر في بيانات البوابة
+    { const nm = await p.evaluate(async () => { const c = APP.__pickDemo.calls[0], t = new Date().toISOString(); c.trail.push({ st: 'done', at: t, name: 'علي الحارس' }); return !!c; });
+      await p.waitForTimeout(100); await p.click('[data-a=recall]'); await p.waitForTimeout(500);
+      ok(nm && /سلّمه: علي الحارس/.test(await p.locator('.gk-c').first().innerText()), `${w}: يظهر من سلّم`);
+      await p.evaluate(() => { const c = APP.__pickDemo.calls[0]; c.trail = c.trail.filter(q => q.st !== 'done'); }); }
     // تأخر
     await p.evaluate(() => { const c = APP.__pickDemo.calls[0]; c.called_at = c.at = new Date(Date.now() - 7 * 60000).toISOString(); });
     await p.waitForSelector('.gk-c.late', { timeout: 9000 });

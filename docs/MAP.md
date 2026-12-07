@@ -74,7 +74,7 @@
 | 66 | `src/attendance/family-staff.js` | — | 35 | أولياء الأمور لجهة المدرسة V.pmsg: رسائل خاصة، تقارير واعتمادها، تدريب من البنك، أعذار (sql/104، family.html) | pmsg | __famDemo sendToParents |
 | 67 | `src/attendance/parent-requests.js` | — | 15 | طلبات وشكاوى أولياء الأمور وتقييمهم للمعلمين وإحصاءات المراسلة V.preq (sql/121، family.html) | preq | — |
 | 68 | `gatekit.js` | — | 78 | لوحة البوابة المشتركة (المنصة وgate.html): بحث منبثق، QR، مؤقت وتأخر، استئذان، مفوضون، إحصاءات تفاعلية، دون اتصال — sql/134 | — | — |
-| 69 | `src/attendance/pickup.js` | — | 67 | النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106 | pcall | __pickDemo gateCall parseLatLng |
+| 69 | `src/attendance/pickup.js` | — | 68 | النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106 | pcall | __pickDemo gateCall parseLatLng |
 | 70 | `src/attendance/pickup-alert.js` |  | 11 | تنبيه النداء المميز داخل المنصة للمعلم والمُسنَدين (sql/127) | — | pickupAlertPoll |
 | 71 | `src/assess/games.js` | app42.js | 21 | الألعاب التعليمية V.games (play.html) | games | — |
 | 72 | `src/assess/whiteboard-labs.js` | app43.js | 15 | السبورة التفاعلية والمعامل الافتراضية | labs wboard | — |

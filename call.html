@@ -110,15 +110,15 @@ main{padding:22px}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796626294"></script>
+<script src="digits.js?v=1796628881"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796626294"></script>
-<script src="brand.js?v=1796626294"></script>
-<script src="bellcore.js?v=1796626294"></script>
+<script src="config.js?v=1796628881"></script>
+<script src="brand.js?v=1796628881"></script>
+<script src="bellcore.js?v=1796628881"></script>
 <script>
 (function () {
   'use strict';
@@ -139,7 +139,7 @@ main{padding:22px}
   const canApk = !NATIVE && !/Windows|iPhone|iPad|Macintosh|CrOS/.test(navigator.userAgent); // أندرويد، ولو بوضع «موقع الكمبيوتر»
   const apkLinks = () => `<a class="apk" href="assets/app/class-screen.apk" download="class-screen.apk">⬇ ١ · تنزيل تطبيق الشاشة الذكية</a><a class="apk" href="intent://open?u=${encodeURIComponent(location.origin + location.pathname + '?t=' + encodeURIComponent(token))}#Intent;scheme=dinacall;package=com.madarisera.classscreen;end">▶ ٢ · فتح هذا الفصل في التطبيق</a>`;
   async function rpc(fn, body) { const r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || 'تعذّر الاتصال'); return j; }
-  const TL = { called: '📣 نُودي', recall: '🔁 أُعيد النداء', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', handed: '🤝 سُلّم', done: '✅ اكتمل', late: '⏱ تأخر' };
+  const TL = { called: '📣 نُودي', recall: '⚡ استعجال', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', handed: '🤝 سُلّم', done: '✅ اكتمل', late: '⏱ تأخر' };
   const hm = d => new Date(d).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' });
 
   /* ── الأصوات ── */
@@ -278,7 +278,7 @@ main{padding:22px}
   function tickSince() { document.querySelectorAll('[data-since]').forEach(e => { const s = Math.max(0, Math.floor((Date.now() + skew - new Date(e.dataset.since)) / 1000)); e.textContent = 'منذ ' + AR(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); const c = e.closest('.call'); if (c && D) c.classList.toggle('late', s >= (D.late || 5) * 60); }); }
   const who = x => `${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}`;
   const gateTxt = x => x.gate ? `<div><span class="gt">🚪 ${esc(x.gate)}</span></div>` : '';
-  const headTxt = x => x.kind === 'leave' ? 'استئذان معتمد — يخرج الآن' : 'نداء — ولي الأمر بانتظار ابنه';
+  const headTxt = x => x.recalls ? '⚡ استعجال — ولي الأمر ينتظر' : x.kind === 'leave' ? 'استئذان معتمد — يخرج الآن' : 'نداء — ولي الأمر بانتظار ابنه';
   function showPop() {
     let p = $('pop'); const x = cur[0], style = (D && D.cls && D.cls.alert) || 'full';
     if (!x || style === 'off' || (D && D.cls && D.cls.on === false)) { if (p) p.remove(); return; }
@@ -287,7 +287,7 @@ main{padding:22px}
     const sig = key(x) + '|' + cur.length + '|' + style + '|' + (x.gate || '');
     if (p.dataset.sig !== sig) {
       p.dataset.sig = sig;
-      p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">${headTxt(x)}</span>${x.recalls ? `<span class="again">أُعيد النداء ${AR(x.recalls)}×</span>` : ''}<div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">✓ أُرسل الطالب إلى البوابة</button></div>`;
+      p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">${headTxt(x)}</span>${x.recalls ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}<div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">✓ أُرسل الطالب إلى البوابة</button></div>`;
       const b = p.querySelector('[data-pr]'); b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: x.id }); } catch (_) { p.dataset.sig = ''; } load(); };
       tickSince();
     }
@@ -310,9 +310,9 @@ main{padding:22px}
     const calls = D.calls || [], fresh = calls.filter(x => x.status === 'called' && !seen.has(key(x)));
     const sig = JSON.stringify([calls, !!D.off]), same = m.dataset.sig === sig && !!m.firstElementChild;
     if (!same) m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
-        <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">أُعيد ${AR(x.recalls)}×</span>` : ''}
+        <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}
         <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
-        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
+        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}${(t.st === 'handed' || t.st === 'done') && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
         ${x.status === 'called' ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
       : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;
     m.dataset.sig = sig;
@@ -321,7 +321,7 @@ main{padding:22px}
     if (NATIVE) { try { if (fresh.length) NATIVE.alert(); else if (!cur.length) NATIVE.calm(); } catch (_) { } }
     if (fresh.length) {
       fresh.forEach(x => { rpc('pickup_screen_ack', { p_token: token, p_id: x.id }).catch(() => { }); sysNote('🔔 ' + x.name, [x.class, x.gate ? 'الخروج من ' + x.gate : '', x.person ? 'المستلم: ' + x.person : ''].filter(Boolean).join(' · '), 'call-' + x.id); });
-      chime(); fresh.forEach((x, i) => { spoke[x.id] = Date.now(); seen.add(key(x)); setTimeout(() => say(`نداء. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك${gateMsg(x)}.`), (first ? 0 : 1200) + i * 5000); });
+      if (fresh.some(x => x.recalls)) play('urgent'); else chime(); fresh.forEach((x, i) => { spoke[x.id] = Date.now(); seen.add(key(x)); setTimeout(() => say(`${x.recalls ? 'استعجال' : 'نداء'}. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك${gateMsg(x)}.`), (first ? 0 : 1200) + i * 5000); });
       LS.set(seenKey, JSON.stringify([...seen]));
     }
     first = false;
@@ -340,7 +340,7 @@ main{padding:22px}
     g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (x) {
       g.fillStyle = Math.floor(Date.now() / 1000) % 2 ? '#B3261E' : '#8C1D17'; g.fillRect(0, 0, 640, 360);
-      fit(g, x.kind === 'leave' ? '🟢 استئذان — يخرج الآن' : '🔔 نداء' + (x.recalls ? ' (أُعيد)' : ''), 46, 40, 600, '#FFE08A');
+      fit(g, x.recalls ? '⚡ استعجال' : x.kind === 'leave' ? '🟢 استئذان — يخرج الآن' : '🔔 نداء', 46, 40, 600, '#FFE08A');
       fit(g, x.name, 150, 78, 610, '#fff');
       fit(g, [x.class, x.gate ? '🚪 ' + x.gate : ''].filter(Boolean).join('  ·  '), 242, 36, 600, '#fff');
       fit(g, cur.length > 1 ? 'و ' + AR(cur.length - 1) + ' نداء آخر' : x.person ? 'المستلم: ' + x.person : 'ولي الأمر بانتظاره', 312, 30, 600, '#FFD7D4');

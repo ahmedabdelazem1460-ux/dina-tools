@@ -47,7 +47,7 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
     await p.click('#pop [data-pr]'); await p.waitForTimeout(1500);
     ok(released.includes('k1') && !(await p.$('#pop')), w + ': تأكيد الإرسال يغلق النافذة');
     calls = [Object.assign({}, calls[0], { status: 'called', recalls: 1 })]; await p.waitForSelector('#pop', { timeout: 9000 });
-    ok(/أُعيد النداء/.test(await p.innerText('#pop')), w + ': إعادة النداء تظهر');
+    ok(/استعجال/.test(await p.innerText('#pop')), w + ': إعادة النداء تظهر');
     calls = []; await p.waitForTimeout(6000);
     // التنبيه عند عبور وقت التنبيه: نقدّم ساعة الصفحة إلى قبيل نهاية الحصة بدقيقتين ونضبط التنبيه
     await p.click('#set'); await p.selectOption('[data-o="warn"]', '5'); await p.screenshot({ path: `/tmp/t351_set_${w}.png` }); await p.click('.sheet [data-x]');

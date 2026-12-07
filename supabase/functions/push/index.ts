@@ -1,4 +1,4 @@
-// إرسال إشعارات الجوال (Web Push). تُستدعى من مشغّل جدول notifications فقط (برأس x-push-secret). sql/143
+// إرسال إشعارات الجوال (Web Push). تُستدعى من مشغّلات القاعدة فقط (برأس x-push-secret): notifications وخطوات النداء لحارس الرابط. sql/143 + sql/144
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -30,10 +30,18 @@ Deno.serve(async (req: Request) => {
     const d = webpush.generateRequestDetails({ endpoint: "https://fcm.googleapis.com/fcm/send/x", keys: { p256dh: webpush.generateVAPIDKeys().publicKey, auth: btoa(String.fromCharCode(...r)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") } }, "{}", options);
     return json({ ok: true, bytes: d.body?.length ?? 0 });
   }
-  const { data: n } = await db.from("notifications").select("id, staff_id, kind, title, body, link, read_at").eq("id", body.id).maybeSingle();
-  if (!n || n.read_at) return json({ sent: 0 });
-  const { data: subs } = await db.from("push_subs").select("endpoint, p256dh, auth").eq("staff_id", n.staff_id);
-  const payload = JSON.stringify({ id: n.id, kind: n.kind, title: n.title, body: String(n.body ?? "").slice(0, 300), link: n.link ?? "" });
+  let subs, payload: string;
+  if (body.op === "guard") { // حارس الرابط: لا صف إشعار له، فالقاعدة ترسل النص والأجهزة (sql/144)
+    const eps = Array.isArray(body.endpoints) ? body.endpoints.slice(0, 50) : [];
+    if (!eps.length) return json({ sent: 0 });
+    subs = (await db.from("push_subs").select("endpoint, p256dh, auth").in("endpoint", eps).not("guard_id", "is", null)).data;
+    payload = JSON.stringify({ id: String(body.id ?? ""), kind: "pickup", app: "gate", title: String(body.title ?? ""), body: String(body.body ?? "").slice(0, 300), link: "" });
+  } else {
+    const { data: n } = await db.from("notifications").select("id, staff_id, kind, title, body, link, read_at").eq("id", body.id).maybeSingle();
+    if (!n || n.read_at) return json({ sent: 0 });
+    subs = (await db.from("push_subs").select("endpoint, p256dh, auth").eq("staff_id", n.staff_id)).data;
+    payload = JSON.stringify({ id: n.id, kind: n.kind, title: n.title, body: String(n.body ?? "").slice(0, 300), link: n.link ?? "" });
+  }
   let sent = 0, gone = 0;
   await Promise.all((subs ?? []).map(async (s) => {
     try {

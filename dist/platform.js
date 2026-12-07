@@ -18641,6 +18641,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           if (x.status === 'rejected') { tone([330, 247]); toast('✖ رُفض استئذان ' + x.student, 'err'); }
           if (x.status === 'released') { flashing[x.id || x.cid] = now() + 5000; tone([784, 988]); toast('🚶 خرج ' + x.student + ' من الفصل', 'ok'); }
         });
+        // نداء جديد من غيره (ولي أمر أو موظف): صوت وتنبيه لحارس الرابط
+        if (o.newCall) { const n = rows.find(x => x.status === 'called' && !known[x.cid || x.id] && !known[x.id] && !x.local && ((x.trail || []).slice(-1)[0] || {}).name !== B.me.name); if (n) { flashing[n.id || n.cid] = now() + 5000; tone([880, 1175, 880, 1175]); toast('📣 نداء: ' + n.student, 'ok'); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch (_) { } } }
         if (can('approve') && rows.some(x => x.status === 'requested' && !known[x.cid || x.id] && !known[x.id])) { tone([523, 659, 523]); toast('📝 طلب استئذان جديد بانتظار موافقتك'); }
       }
       known = {}; rows.forEach(x => { if (x.id) known[x.id] = x.status; if (x.cid) known[x.cid] = x.status; });
@@ -19142,7 +19144,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     return { refresh, destroy, open: t => { tab = t; if (B) shell(); }, state: () => ({ B, rows, roster, queue }) };
   }
 
-  W.GateKit = { mount, ST, ERR, sheet, norm };
+  W.GateKit = { mount, ST, ERR, sheet, norm, chime: () => tone([880, 1175, 1568]) };
 })();
 }catch(e){console.error('[dina] gatekit.js',e)}
 

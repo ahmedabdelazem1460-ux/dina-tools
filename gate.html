@@ -24,18 +24,25 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
 .pin input:focus-visible,.pin button:focus-visible,header button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
 .pin button{margin-top:14px;width:100%;font:inherit;font-weight:900;font-size:19px;border:0;border-radius:16px;min-height:58px;color:#fff;background:linear-gradient(180deg,#0a66b5,#005499);box-shadow:0 6px 0 -1px #003c6e;cursor:pointer}
 .err{color:#9b1c15;font-weight:800;min-height:24px;margin-top:10px}
+header button.bell{position:relative;min-width:48px;padding:0 10px;font-size:20px}header button.bell.on::after{content:'';position:absolute;top:7px;inset-inline-end:7px;width:10px;height:10px;border-radius:50%;background:#BADF93}
+header button[hidden]{display:none}
+.nbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:2px solid #3AB1DB;border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.nbar p{margin:0;flex:1 1 220px;font-weight:800;line-height:1.7}.nbar p.warn{color:#9b1c15}
+.nbar button{font:inherit;font-weight:900;border:0;border-radius:14px;min-height:52px;padding:0 18px;color:#fff;background:linear-gradient(180deg,#0a66b5,#005499);box-shadow:0 5px 0 -1px #003c6e;cursor:pointer;flex:1 1 auto}
+.nbar button:focus-visible{outline:3px solid #3AB1DB;outline-offset:3px}
+@media(max-width:420px){header{gap:8px;padding-inline:10px}header img{height:32px}header button{padding:0 10px}}
 </style>
-<script src="digits.js?v=1796639740"></script>
+<script src="digits.js?v=1796640583"></script>
 </head>
 <body>
-<header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="inst" hidden>⬇ تثبيت</button><button id="out" hidden>قفل</button></header>
+<header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="bell" class="bell" hidden aria-label="الإشعارات والصوت" title="الإشعارات والصوت">🔔</button><button id="inst" hidden>⬇ تثبيت</button><button id="out" hidden>قفل</button></header>
 <main id="m"></main>
-<script src="config.js?v=1796639740"></script>
-<script src="brand.js?v=1796639740"></script>
-<script src="vendor/jsQR.js?v=1796639740"></script>
-<script src="vendor/xlsx.full.min.js?v=1796639740"></script>
-<script src="bellcore.js?v=1796639740"></script>
-<script src="gatekit.js?v=1796639740"></script>
+<script src="config.js?v=1796640583"></script>
+<script src="brand.js?v=1796640583"></script>
+<script src="vendor/jsQR.js?v=1796640583"></script>
+<script src="vendor/xlsx.full.min.js?v=1796640583"></script>
+<script src="bellcore.js?v=1796640583"></script>
+<script src="gatekit.js?v=1796640583"></script>
 <script>
 (function () {
   'use strict';
@@ -54,10 +61,52 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
     return j;
   }
   const hash = async s => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } };
-  const out = document.getElementById('out');
+  const out = document.getElementById('out'), bell = document.getElementById('bell');
+  /* ---------- الإشعارات والصوت (تصل والتطبيق مغلق) — sql/144 ---------- */
+  const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isOn = () => canPush() && Notification.permission === 'granted' && ls.get('dina_gate_push') === '1';
+  const u8 = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  async function push(op, args) {
+    const r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/gate_push`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_op: op, p_token: token, p_pin: pin, p_args: args || {} }) });
+    const j = await r.json().catch(() => null); if (!r.ok || !j || j.error) throw new Error('تعذّر التسجيل — تأكد من الاتصال'); return j;
+  }
+  async function subscribe() {
+    const key = (await push('key')).key; if (!key) throw new Error('خدمة الإشعارات غير جاهزة');
+    const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+    const old = sub && sub.options && sub.options.applicationServerKey; if (old && String(new Uint8Array(old)) !== String(u8(key))) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    const j = sub.toJSON(); await push('sub', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) });
+  }
+  function nbar(msg) {
+    let b = document.getElementById('nbar'); bell.classList.toggle('on', isOn()); bell.setAttribute('aria-label', isOn() ? 'الإشعارات والصوت: مفعّلة' : 'تفعيل الإشعارات والصوت');
+    if (!kit || (isOn() && !msg)) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'nbar'; b.className = 'nbar'; m.prepend(b); }
+    b.innerHTML = `<p class="${msg ? 'warn' : ''}" role="status">${msg || 'ليصلك النداء بصوت حتى والتطبيق مغلق'}</p><button type="button">🔔 تفعيل الإشعارات والصوت</button>`;
+    b.querySelector('button').onclick = enable;
+  }
+  async function enable() {
+    GateKit.chime();
+    if (!canPush()) return nbar(/iPad|iPhone|iPod/.test(navigator.userAgent) ? 'الصوت يعمل. للإشعارات على الآيفون: افتح من أيقونة الشاشة الرئيسية (iOS 16.4 فأحدث)' : 'الصوت يعمل. هذا المتصفح لا يدعم الإشعارات — افتح الرابط في Chrome');
+    try {
+      if (await Notification.requestPermission() !== 'granted') return nbar('الصوت يعمل. الإشعارات محظورة: من رمز القفل بجانب العنوان اختر «السماح بالإشعارات»');
+      await subscribe(); ls.set('dina_gate_push', '1'); nbar();
+      const reg = await navigator.serviceWorker.ready; reg.showNotification('تم تفعيل الإشعارات ✅', { body: 'سيصلك النداء هنا حتى والتطبيق مغلق', icon: 'assets/app-gate-192.png', badge: 'assets/app-gate-192.png', dir: 'rtl', lang: 'ar', tag: 'gate-on', data: { app: 'gate' } });
+    } catch (e) { nbar(e.message || 'تعذّر التفعيل'); }
+  }
+  async function disable() {
+    ls.set('dina_gate_push', '0');
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await push('unsub', { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (_) { }
+    nbar();
+  }
+  bell.onclick = () => {
+    if (!isOn()) return enable();
+    const s = GateKit.sheet('الإشعارات والصوت', '<p style="font-weight:800;line-height:1.9">✅ الإشعارات مفعّلة على هذا الجوال.<br>ارفع صوت الجوال ولا تتركه على الصامت.</p>', '<button class="gk-btn" id="nTest">🔊 تجربة الصوت</button><button class="gk-btn w" id="nOff">إيقاف الإشعارات</button>');
+    s.el.querySelector('#nTest').onclick = () => GateKit.chime();
+    s.el.querySelector('#nOff').onclick = async () => { s.close(); await disable(); };
+  };
   function lock(msg) {
     if (kit) { kit.destroy(); kit = null; }
-    ss.del('dina_gate_pin'); pin = ''; out.hidden = true;
+    ss.del('dina_gate_pin'); pin = ''; out.hidden = true; bell.hidden = true;
     if (!token) { m.innerHTML = '<form class="pin" id="f"><h1>رابط الحارس</h1><p>الصق الرابط الذي أرسلته لك الإدارة</p><input id="p" style="font-size:14px;letter-spacing:0" dir="ltr" aria-label="الرابط"><button>متابعة</button><div class="err" id="e"></div></form>';
       document.getElementById('f').onsubmit = e => { e.preventDefault(); const t = pick(document.getElementById('p').value); if (!t) return document.getElementById('e').textContent = 'الرابط غير صحيح'; token = t; ls.set('dina_gate_token', t); lock(); }; return; }
     m.innerHTML = `<form class="pin" id="f"><h1>أدخل رمز الدخول</h1><p>الرمز الخاص بك من إدارة المدرسة</p><input id="p" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="رمز الدخول"><button>دخول</button><div class="err" id="e" role="alert">${msg || ''}</div></form>`;
@@ -68,7 +117,8 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
   }
   function enter() {
     ss.set('dina_gate_pin', pin); out.hidden = false; m.innerHTML = '<div></div>';
-    kit = GateKit.mount(m.firstChild, { key: token.slice(0, 8), call: async (op, args) => { const r = await call(op, args); if (op === 'boot' && r && !r.error) { document.getElementById('ht').textContent = r.me.name + (r.me.gate ? ' · ' + r.me.gate : ''); document.getElementById('hs').textContent = r.school + ((r.sections || []).length === 1 ? ' · ' + r.sections[0].name : ''); } return r; }, onError: e => { if (['PIN', 'BAD_TOKEN', 'LOCKED'].includes(e.code)) lock(e.message); } });
+    kit = GateKit.mount(m.firstChild, { key: token.slice(0, 8), newCall: true, call: async (op, args) => { const r = await call(op, args); if (op === 'boot' && r && !r.error) { document.getElementById('ht').textContent = r.me.name + (r.me.gate ? ' · ' + r.me.gate : ''); document.getElementById('hs').textContent = r.school + ((r.sections || []).length === 1 ? ' · ' + r.sections[0].name : ''); } return r; }, onError: e => { if (['PIN', 'BAD_TOKEN', 'LOCKED'].includes(e.code)) lock(e.message); } });
+    bell.hidden = false; nbar(); if (isOn()) subscribe().catch(() => { });
   }
   out.onclick = () => lock();
   let dp = null; const inst = document.getElementById('inst');

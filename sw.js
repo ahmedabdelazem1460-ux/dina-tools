@@ -17,6 +17,7 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     // إشعار شاشة الفصل يعيد الشاشة نفسها إلى الأمام
     if (d.app === 'call') { const w = cs.find(x => /\/call(\.html)?([?#]|$)/.test(x.url)); return w ? w.focus() : self.clients.openWindow('./call.html'); }
+    if (d.app === 'gate') { const w = cs.find(x => /\/gate(\.html)?([?#]|$)/.test(x.url)); return w ? w.focus() : self.clients.openWindow('./gate.html'); }
     const c = cs.find(x => x.url.includes('index.html') || x.url.endsWith('/'));
     if (c) { c.postMessage({ type: 'nf-open', id: d.id, link: d.link }); return c.focus(); }
     return self.clients.openWindow('./index.html' + (d.id ? '?nf=' + encodeURIComponent(d.id) : '') + (d.link && d.link.startsWith('#/') ? d.link : ''));
@@ -25,5 +26,6 @@ self.addEventListener('notificationclick', e => {
 // Web Push: يصل الإشعار والمنصة مغلقة (supabase/functions/push · sql/143)
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: APPN, body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || APPN, { body: d.body || '', icon: ICON, badge: ICON, dir: 'rtl', lang: 'ar', tag: 'dina-' + (d.id || Date.now()), vibrate: [300, 120, 300, 120, 500], requireInteraction: d.kind === 'pickup', data: { id: d.id, link: d.link || '' } }));
+  const ic = d.app === 'gate' ? 'assets/app-gate-192.png' : ICON;
+  e.waitUntil(self.registration.showNotification(d.title || APPN, { body: d.body || '', icon: ic, badge: ic, dir: 'rtl', lang: 'ar', tag: 'dina-' + (d.id || Date.now()), vibrate: [300, 120, 300, 120, 500], requireInteraction: d.kind === 'pickup', renotify: d.app === 'gate', data: { id: d.id, link: d.link || '', app: d.app } }));
 });

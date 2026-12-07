@@ -33,7 +33,7 @@
 | `build/build.py` | يبني `dist/platform.js` + `index.dev.html` + `docs/MAP.md` ويحدّث رقم الإصدار |
 | `docs/MAP.md` | خريطة مولَّدة: كل وحدة، وظيفتها، صفحاتها `V.*`، ما تصدّره `A.*`، واسمها القديم (`appNN.js`) |
 | `docs/DB.md` | الجداول، دوال الصلاحيات، الـ RPC، الإعدادات المخزنة JSON |
-| `sql/NNN_*.sql` | ترحيلات القاعدة بالترتيب (آخرها 143). كل ما فيها مطبَّق على المشروع |
+| `sql/NNN_*.sql` | ترحيلات القاعدة بالترتيب (آخرها 144). كل ما فيها مطبَّق على المشروع (144 على دينا فقط حتى الآن، وينتظر core) |
 | صفحات مستقلة | `student.html` (اختبار/واجب الطالب برابط)، `family.html` (بوابة ولي الأمر بحساب وكلمة مرور)، `call.html` (شاشة النداء للفصل/البوابة برمز)، `board.html` (شاشة اللوحة اليومية)، `parents.html`، `me.html`، `play.html`، `whiteboard.html`، `tools/*.html` (النصاب، الجدول الآلي، سجلات، تحليل، نماذج الإشراف) |
 | `vendor/` | مكتبات: supabase، xlsx، jszip، pdf.js، jspdf، html2canvas، qrcode، `tess/` (OCR عربي) |
 | `assets/tpl/` | قالب Excel و Word لبنك الأسئلة (يُبنيان بـ `python3 build/tpl/mk_qtpl.py assets/tpl`) |

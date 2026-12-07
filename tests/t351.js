@@ -19,7 +19,7 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
       let out = { ok: true };
       if (fn === 'pickup_screen') out = { school: 'مدارس دينا العالمية', voice: false, now: new Date().toISOString(), locked: true, cls: { on: true }, off: false, late: 5, sound: 'bells', classes: [{ id: 'c1', name: 'رابع ابتدائي أ' }], calls };
       if (fn === 'screen_day') out = day;
-      if (fn === 'pickup_screen_release') { released.push(body.p_id); calls = calls.map(c => c.id === body.p_id ? Object.assign({}, c, { status: 'released' }) : c); }
+      if (fn.startsWith('pickup_screen_release')) { released.push(body.p_id); calls = calls.map(c => c.id === body.p_id ? Object.assign({}, c, { status: 'released' }) : c); }
       await r.fulfill({ contentType: 'application/json', body: JSON.stringify(out) });
     });
     // داخل تطبيق الشاشة الذكية: تشغيل تلقائي وإظهار ونطق عند النداء

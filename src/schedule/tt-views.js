@@ -58,10 +58,14 @@
   const stg = c => A.stageOf ? A.stageOf(c) : (c.stage || '');
   const nd = () => (A.section() || {}).days || 5, np = () => (A.section() || {}).periods || 7;
   // أوقات الحصة حسب الجدول الزمني الساري — cid: فصل أو قائمة فصول أو null (كل الفصول). عند اختلاف الفسح بين الفئات تُعرض أوقات كل فئة
-  const pRng = (p, cid) => (A.bell.pRanges ? A.bell.pRanges(p, cid) : []);
+  // اليوم المميز: داخل جدول يوم بعينه تُحسب الأوقات والفسح بتوقيته (SCH)، وفي الجدول الأسبوعي تظهر بجانبه أيقونة ⏱
+  let SCH = null;
+  const spec = d => A.bell.spDays && A.bell.spDays().includes(d) ? A.bell.daySched(d) : null;
+  const badge = (d, cid) => (C().times && A.bell.dayBadge ? A.bell.dayBadge(d, cid) : '');
+  const pRng = (p, cid, s) => (A.bell.pRanges ? A.bell.pRanges(p, cid, null, s || SCH) : []);
   function ptxt(p, cid) { return pRng(p, cid).map(r => (r.label ? `<em class="tv-g">${esc(r.label)}</em>` : '') + r.txt).join('<br>'); }
   // وقت حصة بعينها لفصل بعينه (يظهر داخل الخلية حين تختلف الأوقات بين فصول المعلم)
-  const cellT = (p, cid) => { const r = pRng(p, cid)[0]; return r ? `<small class="tv-ct">${r.txt}</small>` : ''; };
+  const cellT = (p, cid, s) => { const r = pRng(p, cid, s)[0]; return r ? `<small class="tv-ct">${r.txt}</small>` : ''; };
   const tCls = tid => [...new Set(D.L.filter(s => s.teacher_id === tid && vis(s)).map(s => s.class_id))];
   const verTxt = () => D.src === 'wk' && D.wk ? `حصص الأسبوع ${D.wk.word || AR(D.wk.number)} بتعديلاته` : D.ver ? `الجدول المعتمد: ${A.verName ? A.verName(D.ver) : (D.ver.label || '')}${A.verWhen ? A.verWhen(D.ver) : ''}` : 'لا يوجد جدول معتمد';
 
@@ -70,7 +74,7 @@
   const emptyC = (ed, d, p, c) => `<td class="e"${d != null ? ` data-dp="${d}|${p}"${c ? ` data-c="${c}"` : ''}` : ''}${ed ? ` tabindex="0" role="button" data-ed="${ed}"` : ''}><span>—</span></td>`;
   // الفسح والصلاة بين الحصص حسب الجدول الزمني الساري: [{after, label, t}]
   function brks(cid) { if (!C().brk) return []; try { const out = [];
-    (A.bell.pBreaks ? A.bell.pBreaks(cid) : []).forEach(x => { if (x.after < 0 || x.after >= np()) return; const lb = x.label + (x.part ? ' (' + x.part + ')' : '');
+    (A.bell.pBreaks ? A.bell.pBreaks(cid, null, SCH) : []).forEach(x => { if (x.after < 0 || x.after >= np()) return; const lb = x.label + (x.part ? ' (' + x.part + ')' : '');
       const o = out.find(y => y.after === x.after); if (o) { if (!o.label.split(' + ').includes(lb)) { o.label += ' + ' + lb; o.t += ' / ' + x.t; } } else out.push({ after: x.after, label: lb, t: x.t }); });
     return out; } catch (_) { return []; } }
   const bkTh = b => `<th class="bk" data-bk="${b.after}"><span>${esc(b.label)}</span>${C().times && b.t ? `<small>${esc(b.t)}</small>` : ''}</th>`;
@@ -79,24 +83,27 @@
   const varies = (p, cids) => C().times && pRng(p, cids).filter(r => !r.day).length > 1;
   function gClass(cid, ed) {
     const c = C(), B = brks(cid); let h = `<table class="tvg tvg-w" data-tc="${cid}"><thead><tr><th class="cn">اليوم</th>${pHead(cid, B)}</tr></thead><tbody>`;
-    for (let d = 0; d < nd(); d++) { h += `<tr><th class="rh" data-hd="${d}">${DAYS[d]}</th>`; for (let p = 0; p < np(); p++) { const s = at(cid, d, p); h += s ? cell(s, c.showS ? sN(s.subject_id) : '', c.showT ? (s.teacher_id ? tN(s.teacher_id) : 'بلا معلم') : '', ed) : emptyC(ed ? `${cid}|${d}|${p}` : '', d, p, cid); const b = B.find(x => x.after === p); if (b && d === 0) h += bkTd(b, nd()); } h += '</tr>'; }
+    for (let d = 0; d < nd(); d++) { const sp = c.times ? spec(d) : null; h += `<tr${sp ? ' class="sp-day"' : ''}><th class="rh" data-hd="${d}">${DAYS[d]}${badge(d, cid)}</th>`; for (let p = 0; p < np(); p++) { const s = at(cid, d, p); h += s ? cell(s, c.showS ? sN(s.subject_id) : '', c.showT ? (s.teacher_id ? tN(s.teacher_id) : 'بلا معلم') : '', ed, '', sp ? cellT(p, cid, sp) : '') : emptyC(ed ? `${cid}|${d}|${p}` : '', d, p, cid); const b = B.find(x => x.after === p); if (b && d === 0) h += bkTd(b, nd()); } h += '</tr>'; }
     return h + '</tbody></table>';
   }
   function gTeacher(tid, ed) {
     const c = C(), TC = tCls(tid), B = brks(TC); let h = `<table class="tvg tvg-w"><thead><tr><th class="cn">اليوم</th>${pHead(TC, B)}</tr></thead><tbody>`;
     const VR = Array.from({ length: np() }, (_, p) => varies(p, TC));
-    for (let d = 0; d < nd(); d++) { h += `<tr><th class="rh" data-hd="${d}">${DAYS[d]}</th>`; for (let p = 0; p < np(); p++) { const l = D.L.filter(s => s.teacher_id === tid && s.day === d && s.period === p && vis(s));
-      h += l.length ? cell(l[0], l.map(x => cN(x.class_id)).join(' + '), c.showS ? sN(l[0].subject_id) : '', ed, l.length > 1 ? ' clash' : '', VR[p] ? cellT(p, l[0].class_id) : '') : emptyC('', d, p, ''); const b = B.find(x => x.after === p); if (b && d === 0) h += bkTd(b, nd()); } h += '</tr>'; }
+    for (let d = 0; d < nd(); d++) { const sp = c.times ? spec(d) : null; h += `<tr${sp ? ' class="sp-day"' : ''}><th class="rh" data-hd="${d}">${DAYS[d]}${badge(d, TC)}</th>`; for (let p = 0; p < np(); p++) { const l = D.L.filter(s => s.teacher_id === tid && s.day === d && s.period === p && vis(s));
+      h += l.length ? cell(l[0], l.map(x => cN(x.class_id)).join(' + '), c.showS ? sN(l[0].subject_id) : '', ed, l.length > 1 ? ' clash' : '', VR[p] || sp ? cellT(p, l[0].class_id, sp) : '') : emptyC('', d, p, ''); const b = B.find(x => x.after === p); if (b && d === 0) h += bkTd(b, nd()); } h += '</tr>'; }
     return h + '</tbody></table>';
   }
   const tLoad = tid => { const l = D.L.filter(s => s.teacher_id === tid && vis(s)); return { n: l.length, cls: new Set(l.map(s => s.class_id)).size, sub: new Set(l.map(s => s.subject_id)).size, free: nd() * np() - new Set(l.map(s => s.day + '|' + s.period)).size }; };
   function gDay(d, rows, ed) {
+    SCH = spec(d); try { return gDayIn(d, rows, ed); } finally { SCH = null; }
+  }
+  function gDayIn(d, rows, ed) {
     const c = C(), R = rows === 'teacher' ? teachers().map(t => ({ id: t.id, nm: tN(t.id) })) : classes().map(x => ({ id: x.id, nm: x.name }));
     const TCm = {}; if (rows === 'teacher') R.forEach(r => TCm[r.id] = tCls(r.id));
     const BR = {}; R.forEach(r => BR[r.id] = brks(rows === 'teacher' ? TCm[r.id] : r.id)); const pos = [...new Set(Object.values(BR).flat().map(b => b.after))].sort((a, b) => a - b);
     const B0 = brks(null), U = pos.map(a => B0.find(b => b.after === a) || Object.values(BR).flat().find(b => b.after === a));
     const VR = Array.from({ length: np() }, (_, p) => varies(p, null));
-    let h = `<table class="tvg tvg-d"><thead><tr><th class="cn">${rows === 'teacher' ? 'المعلم' : 'الفصل'}</th>${pHead(null, U)}</tr></thead><tbody>`;
+    let h = `<table class="tvg tvg-d"><thead><tr><th class="cn">${rows === 'teacher' ? 'المعلم' : 'الفصل'}${badge(d, null)}</th>${pHead(null, U)}</tr></thead><tbody>`;
     R.forEach(r => { h += `<tr><th class="rh" data-go="${rows === 'teacher' ? 'teacher' : 'class'}|${r.id}" tabindex="0">${esc(r.nm)}</th>`; for (let p = 0; p < np(); p++) {
       if (rows === 'teacher') { const l = D.L.filter(s => s.teacher_id === r.id && s.day === d && s.period === p && vis(s)); h += l.length ? cell(l[0], l.map(x => cN(x.class_id)).join(' + '), c.showS ? sN(l[0].subject_id) : '', ed, l.length > 1 ? ' clash' : '', VR[p] ? cellT(p, l[0].class_id) : '') : emptyC('', d, p, ''); }
       else { const s = at(r.id, d, p); h += s ? cell(s, c.showS ? sN(s.subject_id) : '', c.showT ? (s.teacher_id ? tN(s.teacher_id, true) : 'بلا معلم') : '', ed) : emptyC(ed ? `${r.id}|${d}|${p}` : '', d, p, r.id); }
@@ -113,7 +120,7 @@
   }
   function gMaster(rows) {
     const c = C(), R = rows === 'teacher' ? teachers().map(t => ({ id: t.id, nm: tN(t.id, true), n: t.n })) : classes().map(x => ({ id: x.id, nm: x.name }));
-    let h = `<table class="tvg tvg-m"><thead><tr><th class="cn" rowspan="2">${rows === 'teacher' ? 'المعلم' : 'الفصل'}</th>${Array.from({ length: nd() }, (_, d) => `<th colspan="${np()}" class="dg" data-hd="${d}">${DAYS[d]}</th>`).join('')}${rows === 'teacher' ? '<th rowspan="2" class="cn">النصاب</th>' : ''}</tr><tr>${Array.from({ length: nd() }, (_, d) => Array.from({ length: np() }, (_, p) => `<th class="pn${p === 0 ? ' d0' : ''}" data-hd="${d}" data-hp="${p}">${AR(p + 1)}</th>`).join('')).join('')}</tr></thead><tbody>`;
+    let h = `<table class="tvg tvg-m"><thead><tr><th class="cn" rowspan="2">${rows === 'teacher' ? 'المعلم' : 'الفصل'}</th>${Array.from({ length: nd() }, (_, d) => `<th colspan="${np()}" class="dg" data-hd="${d}">${DAYS[d]} ${badge(d, null)}</th>`).join('')}${rows === 'teacher' ? '<th rowspan="2" class="cn">النصاب</th>' : ''}</tr><tr>${Array.from({ length: nd() }, (_, d) => Array.from({ length: np() }, (_, p) => `<th class="pn${p === 0 ? ' d0' : ''}" data-hd="${d}" data-hp="${p}">${AR(p + 1)}</th>`).join('')).join('')}</tr></thead><tbody>`;
     R.forEach(r => { h += `<tr><th class="rh" data-go="${rows === 'teacher' ? 'teacher' : 'class'}|${r.id}" tabindex="0">${esc(r.nm)}</th>`; for (let d = 0; d < nd(); d++) for (let p = 0; p < np(); p++) {
       const s = rows === 'teacher' ? D.L.find(x => x.teacher_id === r.id && x.day === d && x.period === p && vis(x)) : at(r.id, d, p);
       h += s ? `<td class="c${p === 0 ? ' d0' : ''}${s.teacher_id ? '' : ' nt'}" style="--sc:${col(s.subject_id)}" data-dp="${d}|${p}" data-c="${s.class_id}" title="${esc(sN(s.subject_id) + (rows === 'teacher' ? ' · ' + cN(s.class_id) : s.teacher_id ? ' · ' + tN(s.teacher_id) : ''))}"><b>${esc(rows === 'teacher' ? (c.mFull ? cN(s.class_id) : cS(s.class_id)) : (c.mFull ? sN(s.subject_id) : sShort(s.subject_id)))}</b>${rows !== 'teacher' && c.mT ? `<i>${s.teacher_id ? esc(tN(s.teacher_id, true)) : 'بلا معلم'}</i>` : ''}</td>` : `<td class="e${p === 0 ? ' d0' : ''}" data-dp="${d}|${p}"${rows === 'teacher' ? '' : ` data-c="${r.id}"`}></td>`; }

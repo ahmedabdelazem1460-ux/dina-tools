@@ -26,8 +26,11 @@
     const src = r.use ? ((b && b.schedules) || []).find(x => x.id === r.use && x.id !== s.id) : r; if (!src) return s;
     const out = Object.assign({}, s);
     ['start', 'dur', 'pass'].forEach(k => { if (src[k] !== undefined && src[k] !== '') out[k] = src[k]; });
-    out.perDur = src.perDur || {}; out.breaks = src.breaks || s.breaks || [];
-    const np = +src.np || 0; if (np) out.perDay = Object.assign({}, s.perDay, { [dow]: np });
+    out.perDur = src.perDur || {}; const np = +src.np || 0;
+    // فواصل اليوم: src.breaks غير موجودة = «مثل باقي الأيام» (تتبع أي تغيير) · [] = بلا فواصل. وصلاة آخر الدوام تبقى بعد آخر حصة لهذا اليوم
+    const baseNp = +s.np || 0;
+    out.breaks = (src.breaks || s.breaks || []).map(x => np && (+x.after > np || (!src.breaks && baseNp && +x.after === baseNp)) ? Object.assign({}, x, { after: np }) : x);
+    if (np) out.perDay = Object.assign({}, s.perDay, { [dow]: np });
     out.dayRule = dow; out.baseName = s.name; out.name = `${String(s.name || '').trim()} — توقيت ${DOW_N[dow]}`;
     return out;
   }
@@ -137,6 +140,11 @@
       if ((s.breaks || []).some(x => (x.classes || []).length)) add('info', `«${nm}» فيه فسحات خاصة ببعض الصفوف — يُعرض التوقيت لكل فئة (كما في الملصق) في الفحص واللوحة.`);
       Object.entries(s.perDur || {}).forEach(([p, v]) => { if (+v > 0 && (+v < 20 || +v > 90)) add('warn', `في «${nm}» مدة الحصة ${+p + 1} = ${v} دقيقة (غير معتادة).`); });
     });
+    b.schedules.forEach(s => Object.keys(s.dayTimes || {}).forEach(d => {
+      const e = forDay(b, s, +d), nm = (s.name || '').trim();
+      if (e === s) { add('bad', `توقيت يوم ${DOW_N[d]} في «${nm}» يشير إلى جدول محذوف — لن يعمل.`); return; }
+      if ((s.breaks || []).length && !(e.breaks || []).length) add('warn', `يوم ${DOW_N[d]} في «${nm}» بلا فسحة ولا صلاة — إن لم يكن مقصوداً فاختر «الفسح مثل باقي الأيام».`);
+    }));
     Object.entries(names).filter(([, n]) => n > 1).forEach(([n]) => add('warn', `يوجد أكثر من جدول بالاسم «${n}».`));
     b.acts.forEach((a, i) => {
       const s = b.schedules.find(x => x.id === a.sid);

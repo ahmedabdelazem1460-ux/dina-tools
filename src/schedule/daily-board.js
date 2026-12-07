@@ -115,7 +115,9 @@
       const di = w ? Math.round((A.parseDate(day) - A.parseDate(w.start_date)) / 864e5) : -1;
       const todaySlots = ents.filter(e => e.day === di && e.subject_id); const passed = todaySlots.filter(e => A.attPassed ? A.attPassed(e.class_id, day, e.period) : cur >= 0 && e.period <= cur);
       const taken = new Set(pa.map(x => x.class_id + '|' + x.period));
-      const rc = passed.length ? Math.round(100 * passed.filter(e => taken.has(e.class_id + '|' + e.period)).length / passed.length) : null;
+      // مؤشرات «لم يُحضَّر» اختيارية (مغلقة افتراضياً): المعلم لا يرصد حضور الحصة في المنصة ما لم تُفعَّل
+      const miss = A.attMissOn && A.attMissOn();
+      const rc = miss && passed.length ? Math.round(100 * passed.filter(e => taken.has(e.class_id + '|' + e.period)).length / passed.length) : null;
       const sb = (((sec.standby || {}).roster) || {})[dw + '|' + cur] || [];
       const TT = await ttNow(), curV = TT.vers.find(v => v.section_id === sec.id);
       const mineAll = curV ? TT.slots.filter(x => x.version_id === curV.id && x.subject_id) : [];
@@ -128,13 +130,13 @@
       B.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px"><span class="rec-st ok" role="status">لحظي · يتحدّث كل دقيقة</span><span class="small muted">${DAYS[dw]} ${AR(A.dmy(A.parseDate(day)))}</span></div>
         <div class="pal-k">
           <div class="k info"><b>${cur >= 0 ? (PER[cur] || AR(cur + 1)) : brk.length ? bIco(brk[0]) + ' ' + esc(brk[0].label) : '—'}</b>${cur < 0 && brk.length ? 'الآن' : 'الحصة الآن'}</div>
-          <div class="k ${rc != null && rc < 80 ? 'bad' : 'ok'}"><b>${rc == null ? '—' : AR(rc) + '٪'}</b>رصد الحضور للحصص الماضية</div>
+          ${miss ? `<div class="k ${rc != null && rc < 80 ? 'bad' : 'ok'}"><b>${rc == null ? '—' : AR(rc) + '٪'}</b>رصد الحضور للحصص الماضية</div>` : ''}
           <div class="k bad"><b id="lvAb">${AR(uniq('absent'))}</b>طالب غائب</div><div class="k warn"><b id="lvLt">${AR(uniq('late'))}</b>متأخر</div><div class="k info"><b id="lvEx">${AR(uniq('excused') + uniq('early'))}</b>مستأذن/خروج</div>
           <div class="k"><b>${AR(subs.length)}</b>حصة مؤمَّنة اليوم</div><div class="k"><b>${AR(clicks.length)}</b>دخول لحصص عن بعد اليوم</div><div class="k"><b>${AR(beh.length)}</b>ملاحظة سلوك اليوم</div>
           <div class="k ${req.length && done / req.length < .8 ? 'warn' : 'ok'}"><b>${req.length ? AR(Math.round(100 * done / req.length)) + '٪' : '—'}</b>إنجاز خطط الأسبوع</div>
         </div>
         <div class="grid g2" style="margin-top:12px;align-items:start">
-          <div class="sec-box"><b>الآن — ${cur >= 0 ? 'الحصة ' + (PER[cur] || AR(cur + 1)) : brk.length ? brk.map(bTxt).join(' · ') : 'خارج وقت الحصص'}</b>${cur >= 0 && brk.length ? `<div class="small" style="margin-top:4px;color:#2E7D4F">${brk.map(bTxt).join(' · ')}</div>` : ''}${cur >= 0 ? `<table class="tbl" style="margin-top:6px"><tbody>${nowSlots.map(e => { const sbx = subs.find(x => x.class_id === e.class_id && x.period === cur); return `<tr><td><b>${esc((A.cls(e.class_id) || {}).name || '')}</b></td><td>${esc(A.subjName(e.subject_id))}</td><td class="small">${esc(sbx ? A.personName(sbx.sub_teacher) + ' (بديل)' : A.personName(e.teacher_id) || '')}</td><td>${taken.has(e.class_id + '|' + cur) ? '<span class="pill st-approved">حُضّر</span>' : '<span class="pill st-empty">لم يُحضَّر</span>'}</td></tr>`; }).join('') || `<tr><td>${noTxt}</td></tr>`}</tbody></table>` : ''}${freeBox}</div>
+          <div class="sec-box"><b>الآن — ${cur >= 0 ? 'الحصة ' + (PER[cur] || AR(cur + 1)) : brk.length ? brk.map(bTxt).join(' · ') : 'خارج وقت الحصص'}</b>${cur >= 0 && brk.length ? `<div class="small" style="margin-top:4px;color:#2E7D4F">${brk.map(bTxt).join(' · ')}</div>` : ''}${cur >= 0 ? `<table class="tbl" style="margin-top:6px"><tbody>${nowSlots.map(e => { const sbx = subs.find(x => x.class_id === e.class_id && x.period === cur); return `<tr><td><b>${esc((A.cls(e.class_id) || {}).name || '')}</b></td><td>${esc(A.subjName(e.subject_id))}</td><td class="small">${esc(sbx ? A.personName(sbx.sub_teacher) + ' (بديل)' : A.personName(e.teacher_id) || '')}</td>${miss ? `<td>${taken.has(e.class_id + '|' + cur) ? '<span class="pill st-approved">حُضّر</span>' : '<span class="pill st-empty">لم يُحضَّر</span>'}</td>` : ''}</tr>`; }).join('') || `<tr><td>${noTxt}</td></tr>`}</tbody></table>` : ''}${freeBox}</div>
           <div class="sec-box"><b>المنتظرون الآن</b><p style="margin:6px 0 0">${sb.filter(Boolean).map((t, k) => `منتظر ${AR(k + 1)}: <b>${esc(A.personName(t))}</b>`).join(' · ') || '<span class="small muted">لا يوجد</span>'}</p>
             <b style="display:block;margin-top:10px">تأمين اليوم</b>${subs.length ? `<ul class="small" style="margin:4px 0 0;padding-inline-start:18px">${subs.sort((a, b) => a.period - b.period).map(x => `<li>الحصة ${AR(x.period + 1)} · ${esc((A.cls(x.class_id) || {}).name || '')}: ${esc(A.personName(x.sub_teacher) || '—')} بدل ${esc(A.personName(x.absent_teacher) || '')}</li>`).join('')}</ul>` : '<p class="small muted" style="margin:4px 0 0">لا يوجد</p>'}</div>
         </div><div id="lvRm"></div><div id="lvRef"></div><div id="lvAtt"></div><div id="lvDu"></div>`;

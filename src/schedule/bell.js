@@ -57,7 +57,7 @@
   // أيام هذا الجدول وعدد حصص كل يوم (منفصلة عن إعداد القسم، ولا تتجاوزه)
   const actDays = (s, sec) => { const n = (sec || A.section()).days || 5, all = Array.from({ length: n }, (_, i) => i); return Array.isArray(s.days) && s.days.length ? all.filter(d => s.days.includes(d)) : all; };
   const schedP = (s, sec, d) => { const P = (sec || A.section()).periods || 7, base = Math.min(P, +s.np || P); return d == null ? base : Math.min(P, +(s.perDay || {})[d] || base); };
-  const maxP = (s, sec) => Math.max(1, ...actDays(s, sec).map(d => schedP(s, sec, d)));
+  const maxP = (s, sec) => s && s.dayRule !== undefined ? schedP(s, sec, s.dayRule) : Math.max(1, ...actDays(s, sec).map(d => schedP(s, sec, d)));
   A.bell = { norm, bellOf, activeSched, baseSched, timeline, fmt, actDays, schedP, maxP, posterHTML: (...a) => posterHTML(...a), printPoster: (...a) => printPoster(...a), pngPoster: (...a) => pngPoster(...a) };
   // توقيت اليوم الموحّد مع شاشة اللوحة (bellcore.js): إجازة ← استثنائي منشور ← تفعيل بتاريخ ← أساسي
   const DISP = {}, DISPT = {};
@@ -154,21 +154,51 @@
   A.bell.pRanges = (p, cids, sec, s0) => { try {
     const R = A.bell.pGroups(cids, sec, s0); if (!R) return []; const out = [];
     R.groups.forEach(g => { const it = g.tl.items.find(x => x.k === 'p' && x.i === p); if (!it) return; const o = out.find(x => x.from === it.from && x.to === it.to); if (o) o.lbl.push(g.label); else out.push({ from: it.from, to: it.to, txt: A.bell.fmt(it.from, R.s) + ' – ' + A.bell.fmt(it.to, R.s), lbl: [g.label] }); });
-    const base = out.map(x => ({ from: x.from, to: x.to, txt: x.txt, label: out.length > 1 ? x.lbl.filter(Boolean).join(' و') : '' }));
-    // أيام لها توقيت خاص: تُضاف بأسمائها تحت التوقيت العام
-    const b = bellOf(sec || A.section()), s = R.s, extra = [];
-    if (s.dayTimes && s.dayRule === undefined) actDays(s, sec).forEach(d => { if (!s.dayTimes[d]) return; const e = window.DinaBell.forDay(b, s, d); if (e === s) return;
-      const G = A.bell.pGroups(cids, sec, e); (G ? G.groups : []).forEach(g => { const it = g.tl.items.find(x => x.k === 'p' && x.i === p); if (!it || base.some(x => x.from === it.from && x.to === it.to)) return;
-        const o = extra.find(x => x.from === it.from && x.to === it.to); if (o) { if (!o.days.includes(d)) o.days.push(d); } else extra.push({ from: it.from, to: it.to, days: [d], txt: A.bell.fmt(it.from, e) + ' – ' + A.bell.fmt(it.to, e) }); }); });
-    return base.concat(extra.map(x => ({ from: x.from, to: x.to, txt: x.txt, label: x.days.map(d => DAYS[d]).join('، '), day: true })));
+    return out.map(x => ({ from: x.from, to: x.to, txt: x.txt, label: out.length > 1 ? x.lbl.filter(Boolean).join(' و') : '' }));
   } catch (_) { return []; } };
+  /* ---------- اليوم المميز (توقيت خاص ليوم من الأسبوع) ----------
+     كل ما يعرض يوماً بعينه يأخذ توقيته من هنا، وأيقونة ⏱ بجانب اسم اليوم تفتح جدوله كاملاً. */
+  const daySched = (d, sec, b) => { sec = sec || A.section(); b = b || bellOf(sec); const s = baseSched(b); return window.DinaBell ? window.DinaBell.forDay(b, s, d) : s; };
+  const spDays = (sec, b) => { sec = sec || A.section(); b = b || bellOf(sec); const s = baseSched(b); if (!s || !s.dayTimes) return []; return actDays(s, sec).filter(d => s.dayTimes[d] && window.DinaBell.forDay(b, s, d) !== s); };
+  // بداية ونهاية اليوم المميز لمجموعة فصول (أطول فئة — بفسحها وصلاتها)
+  const idsOf = c => { const l = [].concat(c || []).filter(Boolean); return l.length ? l : null; };
+  const daySpan = (d, cids, sec, b) => { cids = idsOf(cids); const e = daySched(d, sec, b), R = A.bell.pGroups(cids, sec, e); return R ? { s: e, from: Math.min(...R.groups.map(g => g.tl.start)), to: Math.max(...R.groups.map(g => g.tl.end)), P: R.P, groups: R.groups } : null; };
+  A.bell.daySched = daySched; A.bell.spDays = spDays; A.bell.daySpan = daySpan;
+  A.bell.dayBadge = (d, cids, sec) => { try {
+    if (!spDays(sec).includes(d)) return ''; const x = daySpan(d, cids, sec); if (!x) return '';
+    const c = [].concat(cids || []).filter(Boolean);
+    return `<button type="button" class="spd" data-spd="${d}" data-spc="${c.join(',')}" aria-label="يوم ${DAYS[d]} بتوقيت خاص — اعرض جدوله" title="توقيت خاص — اضغط لعرض جدول اليوم">⏱<small dir="rtl">${fmt(x.from, x.s)} – ${fmt(x.to, x.s)}</small></button>`;
+  } catch (_) { return ''; } };
+  // جدول اليوم المميز: الحصة × الفئة بفسحها وصلاتها
+  A.bell.dayTable = (d, cids, sec, b) => {
+    sec = sec || A.section(); const x = daySpan(d, cids, sec, b); if (!x) return ''; const f = m => fmt(m, x.s);
+    const G = x.groups, rows = [];
+    for (let p = 0; p < x.P; p++) {
+      rows.push({ k: 'p', i: p, cells: G.map(g => g.tl.items.find(y => y.k === 'p' && y.i === p) || null) });
+      const after = G.map(g => { const k = g.tl.items.findIndex(y => y.k === 'p' && y.i === p); const out = []; for (let n = k + 1; k >= 0 && n < g.tl.items.length && g.tl.items[n].k !== 'p'; n++) if (g.tl.items[n].k === 'b') out.push(g.tl.items[n]); return out; });
+      if (after.some(a => a.length)) rows.push({ k: 'b', label: [...new Set(after.flat().map(y => (y.label || 'الفسحة').trim()))].join(' / '), cells: after.map(a => a.length ? { from: a[0].from, to: a[a.length - 1].to } : null) });
+    }
+    const cell = c => c ? `<span style="white-space:nowrap">${f(c.from)} – ${f(c.to)}</span>` : '<span class="muted">—</span>';
+    return `<div class="scroll"><table class="tbl spd-t"><thead><tr><th>الحصة</th>${G.map(g => `<th>${esc(G.length > 1 ? g.label : 'الوقت')}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr class="${r.k === 'b' ? 'brk' : ''}"><th>${r.k === 'p' ? 'الحصة ' + (PER[r.i] || AR(r.i + 1)) : `${/صلا/.test(r.label) ? '🕌' : '☕'} ${esc(r.label)}`}</th>${r.cells.map(c => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}<tr class="end"><th>نهاية اليوم</th>${G.map(g => `<td><b>${f(g.tl.end)}</b></td>`).join('')}</tr></tbody></table></div>`;
+  };
+  A.bell.dayModal = (d, cids, sec, b) => {
+    sec = sec || A.section(); b = b || bellOf(sec); const x = daySpan(d, cids, sec, b); if (!x) return;
+    const base = A.bell.pGroups(idsOf(cids), sec, baseSched(b)), bEnd = base ? Math.max(...base.groups.map(g => g.tl.end)) : null, bStart = base ? Math.min(...base.groups.map(g => g.tl.start)) : null;
+    const f = m => fmt(m, x.s), diff = bEnd != null && (bEnd !== x.to || bStart !== x.from) ? `باقي الأيام: ${f(bStart)} – ${f(bEnd)}` : 'نفس بداية ونهاية باقي الأيام';
+    const m = A.modal(`<h3>⏱ جدول يوم ${DAYS[d]} <span class="pill st-warn">توقيت خاص</span></h3><p class="sub">${esc(sec.name)} · ${f(x.from)} – ${f(x.to)} · ${AR(x.P)} حصص · ${diff}</p>${A.bell.dayTable(d, cids, sec, b)}<div class="acts"><button class="btn" type="button" data-pr>${A.I.print || ''} طباعة ملصق اليوم</button>${S.me && S.me.is_owner && S.view !== 'studio' ? '<button class="btn ghost" type="button" data-edit>تعديل التوقيت</button>' : ''}</div>`, { cls: 'wide' });
+    const one = [].concat(cids || []).filter(Boolean);
+    m.el.querySelector('[data-pr]').onclick = () => printPoster(posterHTML(sec, daySched(d, sec, b), one.length === 1 ? one[0] : '', d), 'توقيت يوم ' + DAYS[d] + ' — ' + sec.name);
+    const ed = m.el.querySelector('[data-edit]'); if (ed) ed.onclick = () => { m.close(); A.LS.set('studio_t', 'bell'); location.hash = '#/studio'; };
+  };
+  document.addEventListener('click', ev => { const t = ev.target.closest && ev.target.closest('[data-spd]'); if (!t) return; ev.preventDefault(); ev.stopPropagation(); A.bell.dayModal(+t.dataset.spd, (t.dataset.spc || '').split(',').filter(Boolean)); }, true);
+  if (!document.getElementById('spdCss')) { const st = document.createElement('style'); st.id = 'spdCss'; st.textContent = '.spd{display:inline-flex;align-items:center;gap:4px;margin:3px 2px 0;min-height:28px;padding:2px 8px;border:1px solid #E8B931;border-radius:999px;background:#FFF4D6;color:#6B4A05;font:inherit;font-size:12px;font-weight:700;cursor:pointer;line-height:1.3;white-space:nowrap}.spd small{font-size:10.5px;font-weight:600;color:inherit}.spd:hover{background:#FFE9AD}.spd:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.tvg th .spd{display:flex;width:max-content;margin-inline:auto}.tvg-m th .spd small{display:none}.spd-t td,.spd-t th{text-align:center}.spd-t tbody th{text-align:start;white-space:nowrap}.spd-t tr.brk th,.spd-t tr.brk td{background:#EEF7E6;color:#1F5C35}.spd-t tr.end th,.spd-t tr.end td{background:#082B5A;color:#fff}@media print{.spd{border-color:#B8860B}}'; document.head.appendChild(st); }
   // سطر مختصر يصف الأيام ذات التوقيت الخاص
   A.bell.dayNote = (s, sec) => { try { sec = sec || A.section(); const b = bellOf(sec); if (!s || !s.dayTimes) return '';
-    return actDays(s, sec).filter(d => s.dayTimes[d]).map(d => { const e = window.DinaBell.forDay(b, s, d), tl = timeline(e, schedP(e, sec, d), null); return e === s ? '' : `${DAYS[d]}: من ${fmt(tl.start, e)} إلى ${fmt(tl.end, e)}`; }).filter(Boolean).join(' · ');
+    return actDays(s, sec).filter(d => s.dayTimes[d]).map(d => { const e = window.DinaBell.forDay(b, s, d); if (e === s) return ''; const R = A.bell.pGroups(null, sec, e); return `${DAYS[d]}: من ${fmt(toMin(e.start), e)} إلى ${fmt(Math.max(...R.groups.map(g => g.tl.end)), e)}`; }).filter(Boolean).join(' · ');
   } catch (_) { return ''; } };
   // الفسح والصلاة لمجموعة فصول: [{after (رقم آخر حصة قبلها 0-based), label, t, from, to, part}] — part = اسم الفئة إن خصّت بعضها
-  A.bell.pBreaks = (cids, sec) => { try {
-    const R = A.bell.pGroups(cids, sec); if (!R) return []; const out = [], n = R.groups.length;
+  A.bell.pBreaks = (cids, sec, s0) => { try {
+    const R = A.bell.pGroups(cids, sec, s0); if (!R) return []; const out = [], n = R.groups.length;
     R.groups.forEach(g => { let last = -1; g.tl.items.forEach(x => { if (x.k === 'p') { last = x.i; return; } if (x.k !== 'b' || last < 0) return;
       const lb = (x.label || 'الفسحة').trim(), o = out.find(y => y.after === last && y.label === lb && y.from === x.from && y.to === x.to);
       if (o) o.g.push(g.label); else out.push({ after: last, label: lb, from: x.from, to: x.to, t: A.bell.fmt(x.from, R.s) + ' – ' + A.bell.fmt(x.to, R.s), g: [g.label] }); }); });
@@ -198,8 +228,8 @@
       <tbody>${M.rows.map(r => `<tr class="${r.k === 'b' ? 'bp-mb' : ''}"><th>${r.k === 'p' ? `<span class="bp-n">${AR(r.i + 1)}</span> الحصة ${PER[r.i] || AR(r.i + 1)}` : `${/صلا/.test(r.label) ? '🕌' : '☕'} ${esc(r.label)}`}</th>${r.cells.map(c => `<td>${r.k === 'b' && c && c.label !== r.label ? `<em>${esc(c.label)}</em>` : ''}${cell(c)}</td>`).join('')}</tr>`).join('')}
       <tr class="bp-me"><th>✓ نهاية اليوم</th>${M.cols.map(c => `<td><b>${f(c.end)}</b></td>`).join('')}</tr></tbody></table></div>`;
   }
-  function posterHTML(sec, s, cid) {
-    const P = maxP(s, sec), dd = actDays(s, sec), tl = timeline(s, P, cid), durs = tl.items.filter(x => x.k === 'p').map(x => x.dur), same = durs.every(d => d === durs[0]);
+  function posterHTML(sec, s, cid, day) {
+    const one = day != null, P = maxP(s, sec), dd = one ? [day] : actDays(s, sec), tl = timeline(s, P, cid), durs = tl.items.filter(x => x.k === 'p').map(x => x.dur), same = durs.every(d => d === durs[0]);
     const cls = cid ? (allCls().find(c => c.id === cid) || {}).name : '';
     const row = it => {
       if (it.k === 't') return `<div class="bp-row bp-pass"><span class="bp-tm">${fmt(it.from, s)}</span><span class="bp-dot"></span><span class="bp-lb">انتقال · ${AR(it.dur)} د</span></div>`;
@@ -208,11 +238,12 @@
       return `<div class="bp-row ${cl}"><span class="bp-tm"><b>${fmt(it.from, s)}</b><i>إلى</i><b>${fmt(it.to, s)}</b></span><span class="bp-dot">${it.k === 'b' ? (/صلا/.test(it.label || '') ? '🕌' : '☕') : AR(it.i + 1)}</span><span class="bp-lb"><b>${lb}</b><i>${AR(it.dur)} دقيقة</i></span></div>`;
     };
     const MX = !cid && window.DinaBell ? window.DinaBell.matrix(s, P, allCls()) : null;
-    const n = tl.items.length + 1 + (s.dayTimes ? dd.filter(d => s.dayTimes[d]).length * 2 : 0), dense = n > 14 ? (n > 18 ? ' bp-xdense' : ' bp-dense') : '';
+    const sp = one || s.dayRule !== undefined ? [] : dd.filter(d => s.dayTimes && s.dayTimes[d] && window.DinaBell.forDay(bellOf(sec), s, d) !== s);
+    const n = tl.items.length + 1 + sp.length * 2, dense = n > 14 ? (n > 18 ? ' bp-xdense' : ' bp-dense') : '';
     return `<div class="bposter${dense}" dir="rtl">
       <div class="bp-top"><img src="assets/logo.svg" alt="مدارس دينا العالمية">${s.tag ? `<span class="bp-tag">${esc(s.tag)}</span>` : ''}</div>
       <div class="bp-title"><span class="bp-clock">${CLOCK}</span><h1>${esc(s.title || DEF_TITLE)}</h1></div>
-      <p class="bp-sub">${esc(sec.name)}${cls ? ' · ' + esc(cls) : ''}${s.name && s.name !== 'الجدول الأساسي' ? ' · ' + esc(s.name) : ''}<br><span class="bp-days">أيام الدراسة: ${dd.length === (sec.days || 5) ? `${DAYS[dd[0]]} – ${DAYS[dd[dd.length - 1]]}` : dd.map(d => DAYS[d]).join('، ')}${dd.some(d => schedP(s, sec, d) !== P) ? ' · ' + dd.filter(d => schedP(s, sec, d) !== P).map(d => `${DAYS[d]} ${AR(schedP(s, sec, d))} حصص`).join('، ') : ''}</span></p>
+      <p class="bp-sub">${esc(sec.name)}${cls ? ' · ' + esc(cls) : ''}${one ? ' · يوم ' + DAYS[day] + ' (توقيت خاص)' : s.name && s.name !== 'الجدول الأساسي' ? ' · ' + esc(s.name) : ''}<br><span class="bp-days">${one ? 'يتكرر كل ' + DAYS[day] : 'أيام الدراسة: '}${one ? '' : dd.length === (sec.days || 5) ? `${DAYS[dd[0]]} – ${DAYS[dd[dd.length - 1]]}` : dd.map(d => DAYS[d]).join('، ')}${!one && dd.some(d => schedP(s, sec, d) !== P) ? ' · ' + dd.filter(d => schedP(s, sec, d) !== P).map(d => `${DAYS[d]} ${AR(schedP(s, sec, d))} حصص`).join('، ') : ''}</span></p>
       <div class="bp-stats">
         <div><span style="${ic(ICO.sun)}"></span><i>بداية اليوم</i><b>${fmt(tl.start, s)}</b></div>
         <div><span style="${ic(ICO.flag)}"></span><i>نهاية اليوم</i><b>${fmt(MX ? Math.max(...MX.cols.map(c => c.end)) : tl.end, s)}</b></div>
@@ -220,7 +251,7 @@
         <div><span style="${ic(ICO.time)}"></span><i>مدة الحصة</i><b>${same ? AR(durs[0]) + ' دقيقة' : 'متفاوتة'}</b></div></div>
       ${MX ? mxHTML(MX, s) : `<div class="bp-line">${tl.items.map(row).join('')}
         <div class="bp-row bp-end"><span class="bp-tm"><b>${fmt(tl.end, s)}</b></span><span class="bp-dot">✓</span><span class="bp-lb"><b>نهاية اليوم الدراسي</b></span></div></div>`}
-      ${dd.some(d => s.dayTimes && s.dayTimes[d]) ? `<div class="bp-sd"><b>⏱ أيام بتوقيت خاص</b>${dd.filter(d => s.dayTimes[d]).map(d => { const e = window.DinaBell.forDay(bellOf(sec), s, d); if (e === s) return ''; const t = timeline(e, schedP(e, sec, d), cid); return `<div><strong>${DAYS[d]}:</strong> ${fmt(t.start, e)} – ${fmt(t.end, e)} · ${t.items.filter(x => x.k !== 't').map(x => `${x.k === 'p' ? 'ح' + AR(x.i + 1) : esc(x.label)} ${fmt(x.from, e)}`).join(' | ')}</div>`; }).join('')}</div>` : ''}
+      ${sp.length ? `<div class="bp-sd"><b>⏱ أيام بتوقيت خاص</b>${sp.map(d => { const x = daySpan(d, cid || null, sec); if (!x) return ''; const br = A.bell.pBreaks(cid || null, sec, x.s); return `<div><strong>${DAYS[d]}:</strong> ${fmt(x.from, x.s)} – ${fmt(x.to, x.s)} · ${AR(x.P)} حصص${br.length ? ' · ' + br.map(y => `${esc(y.label)}${y.part ? ' (' + esc(y.part) + ')' : ''} ${fmt(y.from, x.s)}`).join(' | ') : ' · بلا فسحة'}</div>`; }).join('')}</div>` : ''}
       <div class="bp-foot"><svg viewBox="0 0 800 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C 160 0 300 70 460 38 C 600 10 700 30 800 18 L800 120 L0 120 Z" fill="#3AB1DB" opacity=".55"/><path d="M0 60 C 170 18 320 92 480 56 C 620 26 720 52 800 36 L800 120 L0 120 Z" fill="#082B5A"/></svg><p>${esc(s.foot || '')}</p></div>
     </div>`;
   }
@@ -269,7 +300,7 @@
     if (!S.me.is_owner) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
     const sec = A.section(); let b = bellOf(sec);
     let cur = A.LS.get('bell_s_' + sec.id); if (!b.schedules.some(s => s.id === cur)) cur = b.def;
-    let pvCls = '', dirty = false, saving = null, dayOpen = false;
+    let pvCls = '', pvDay = null, dirty = false, saving = null, dayOpen = false;
     const S0 = () => b.schedules.find(s => s.id === cur);
     const save = async (quiet) => {
       const r = await api.updateSection(sec.id, { bell: b }); Object.assign(sec, r); dirty = false; if (A._syncLiveTimes) A._syncLiveTimes();
@@ -303,34 +334,41 @@
     </div>
     <div class="card bl-pv"><div class="head"><div class="grow"><h2>ملصق الجدول الزمني</h2><p class="sub" style="margin:2px 0 0">معاينة حية لما سيُطبع — A4 بهوية دينا.</p></div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><select class="in" id="blPvC" aria-label="الملصق لصف" style="width:auto"><option value="">كل الفئات</option>${allCls().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button class="btn sm" id="blPrint">${A.I.print || ''} طباعة / PDF</button><button class="btn ghost sm" id="blPng">${A.I.down || ''} صورة PNG</button></div></div>
-      <div class="bl-stage"><div class="bl-scale" id="blPv"></div></div></div>`;
+      <div id="blPvD" class="bl-pvd"></div><div class="bl-stage"><div class="bl-scale" id="blPv"></div></div></div>`;
 
-    const drawPv = () => { const s = S0(); const box = $('#blPv', root); box.innerHTML = posterHTML(sec, s, pvCls); fitPv(); };
+    const pvHTML = () => { const s = S0(); return pvDay == null ? posterHTML(sec, s, pvCls) : posterHTML(sec, window.DinaBell.forDay(b, s, pvDay), pvCls, pvDay); };
+    const drawPv = () => {
+      const s = S0(), sp = actDays(s, sec).filter(d => s.dayTimes && s.dayTimes[d]); if (pvDay != null && !sp.includes(pvDay)) pvDay = null;
+      const bar = $('#blPvD', root); if (bar) { bar.innerHTML = sp.length ? `<button type="button" data-pvd="" class="${pvDay == null ? 'on' : ''}" aria-pressed="${pvDay == null}">الأيام العادية</button>${sp.map(d => `<button type="button" data-pvd="${d}" class="sp ${pvDay === d ? 'on' : ''}" aria-pressed="${pvDay === d}">⏱ ${DAYS[d]}</button>`).join('')}` : '';
+        $$('[data-pvd]', bar).forEach(x => x.onclick = () => { pvDay = x.dataset.pvd === '' ? null : +x.dataset.pvd; drawPv(); }); }
+      $('#blPv', root).innerHTML = pvHTML(); fitPv(); };
     const fitPv = () => { const st = $('.bl-stage', root), sc = $('#blPv', root); if (!st || !sc) return; const k = Math.min(1, (st.clientWidth - 4) / 794); sc.style.transform = `scale(${k})`; st.style.height = Math.ceil(((sc.firstElementChild || {}).offsetHeight || 1123) * k) + 'px'; };
     const ro = new ResizeObserver(fitPv); ro.observe($('.bl-stage', root));
 
     // ---- توقيت خاص ليوم من الأسبوع (يتكرر أسبوعياً ولا يغيّر باقي الأيام) ----
+    // بداية ونهاية جدول: للصف المختار في المعاينة، وإلا لأطول فئة (حتى لا تسقط الفسح المخصصة لصفوف)
+    const span = e => { if (pvCls) { const t = timeline(e, maxP(e, sec), pvCls); return { start: t.start, end: t.end }; } const R = A.bell.pGroups(null, sec, e); return { start: Math.min(...R.groups.map(g => g.tl.start)), end: Math.max(...R.groups.map(g => g.tl.end)) }; };
     const dayRulesHTML = (s, dd) => {
       const R = s.dayTimes || {}, others = b.schedules.filter(x => x.id !== s.id), SP = sec.periods || 7, n = dd.filter(d => R[d]).length;
       return `<details class="bl-det bl-day" ${n || dayOpen ? 'open' : ''}><summary>⏱ توقيت مختلف ليوم معيّن في الأسبوع ${n ? `<span class="pill st-warn">${AR(n)} ${n === 1 ? 'يوم' : 'أيام'}</span>` : '<span class="small muted">(مثل: الخميس حصص أقصر أو بداية متأخرة)</span>'}</summary>
-        ${dd.map(d => { const r = R[d], mode = !r ? '' : r.use ? 'u:' + r.use : 'own', e = r ? window.DinaBell.forDay(b, s, d) : s, t = timeline(e, schedP(e, sec, d), pvCls);
+        ${dd.map(d => { const r = R[d], mode = !r ? '' : r.use ? 'u:' + r.use : 'own', e = window.DinaBell.forDay(b, s, d), t = span(r ? e : Object.assign({}, s, { dayRule: d })), bm = !r || !r.breaks ? 'same' : r.breaks.length ? 'own' : 'none';
           return `<div class="bl-dr ${r ? 'on' : ''}"><div class="bl-drh"><b>${DAYS[d]}</b><select class="in" data-dm="${d}" aria-label="توقيت يوم ${DAYS[d]}"><option value="" ${!mode ? 'selected' : ''}>مثل باقي الأيام</option><option value="own" ${mode === 'own' ? 'selected' : ''}>توقيت خاص بهذا اليوم</option>${others.map(o => `<option value="u:${o.id}" ${mode === 'u:' + o.id ? 'selected' : ''}>مثل جدول «${esc(o.name)}»</option>`).join('')}</select><span class="small" data-ds="${d}">${fmt(t.start, e)} – ${fmt(t.end, e)}</span></div>
           ${mode === 'own' ? `<div class="bl-drb" data-dd="${d}">
               <label>يبدأ <input class="in" type="time" data-dk="start" value="${esc(r.start || s.start)}"></label>
               <label>مدة الحصة <input class="in" type="number" min="10" max="120" data-dk="dur" value="${+r.dur || 45}"></label>
               <label>الانتقال <input class="in" type="number" min="0" max="20" data-dk="pass" value="${+r.pass || 0}"></label>
               <label>عدد الحصص <select class="in" data-dk="np">${Array.from({ length: SP }, (_, i) => `<option value="${i + 1}" ${(+r.np || schedP(s, sec, d)) === i + 1 ? 'selected' : ''}>${AR(i + 1)}</option>`).join('')}</select></label>
-              <div class="bl-drbr">${(r.breaks || []).map((br, k) => `<div data-bi="${k}"><input class="in" data-bk="label" value="${esc(br.label || '')}" aria-label="اسم الفاصل"><label>بعد الحصة <select class="in" data-bk="after">${Array.from({ length: +r.np || SP }, (_, i) => `<option value="${i + 1}" ${+br.after === i + 1 ? 'selected' : ''}>${AR(i + 1)}</option>`).join('')}</select></label><label>المدة <input class="in" type="number" min="5" max="90" data-bk="dur" value="${+br.dur || 15}"></label><button type="button" class="btn bad sm" data-bdx aria-label="حذف الفاصل">×</button></div>`).join('')}<button type="button" class="btn ghost sm" data-bda>+ فسحة / صلاة لهذا اليوم</button></div>
+              <div class="bl-drbr"><label>الفسح والصلاة <select class="in" data-dbm aria-label="فسح يوم ${DAYS[d]}"><option value="same" ${bm === 'same' ? 'selected' : ''}>مثل باقي الأيام (تتبع أي تعديل)</option><option value="own" ${bm === 'own' ? 'selected' : ''}>خاصة بهذا اليوم</option><option value="none" ${bm === 'none' ? 'selected' : ''}>بلا فسحة ولا صلاة</option></select></label>${(r.breaks || []).map((br, k) => `<div data-bi="${k}"><input class="in" data-bk="label" value="${esc(br.label || '')}" aria-label="اسم الفاصل"><label>بعد الحصة <select class="in" data-bk="after">${Array.from({ length: +r.np || SP }, (_, i) => `<option value="${i + 1}" ${+br.after === i + 1 ? 'selected' : ''}>${AR(i + 1)}</option>`).join('')}</select></label><label>المدة <input class="in" type="number" min="5" max="90" data-bk="dur" value="${+br.dur || 15}"></label><button type="button" class="btn ghost sm" data-bdc>${(br.classes || []).length ? `لـ ${AR(br.classes.length)} فصل` : 'لجميع الصفوف'}</button><button type="button" class="btn bad sm" data-bdx aria-label="حذف الفاصل">×</button></div>`).join('')}${bm === 'own' ? '<button type="button" class="btn ghost sm" data-bda>+ فسحة / صلاة لهذا اليوم</button>' : ''}<div class="bl-drtb" data-dtb="${d}">${A.bell.dayTable(d, pvCls || null, sec, b)}</div></div>
               <details><summary class="small">مدة مختلفة لحصة معينة في هذا اليوم</summary><div class="bl-pd">${Array.from({ length: +r.np || SP }, (_, p) => `<label><span>${PER[p] || AR(p + 1)}</span><input class="in" type="number" min="10" max="120" data-dpd="${p}" value="${(r.perDur || {})[p] || ''}" placeholder="${+r.dur || 45}"></label>`).join('')}</div></details>
             </div>` : ''}</div>`; }).join('')}</details>`;
     };
     const bindDayRules = (ed, s) => {
       const det = $('.bl-day', ed); if (det) det.addEventListener('toggle', () => { dayOpen = det.open; });
-      const sum = d => { const e = window.DinaBell.forDay(b, s, d), t = timeline(e, schedP(e, sec, d), pvCls), el = $(`[data-ds="${d}"]`, ed); if (el) el.textContent = fmt(t.start, e) + ' – ' + fmt(t.end, e); };
+      const sum = d => { const e = window.DinaBell.forDay(b, s, d), t = span(e), el = $(`[data-ds="${d}"]`, ed); if (el) el.textContent = fmt(t.start, e) + ' – ' + fmt(t.end, e); const tb = $(`[data-dtb="${d}"]`, ed); if (tb) tb.innerHTML = A.bell.dayTable(d, pvCls || null, sec, b); };
       $$('[data-dm]', ed).forEach(sel => sel.onchange = () => {
         const d = +sel.dataset.dm, v = sel.value; s.dayTimes = s.dayTimes || {};
         if (!v) delete s.dayTimes[d];
-        else if (v === 'own') s.dayTimes[d] = { start: s.start, dur: +s.dur || 45, pass: +s.pass || 0, np: schedP(s, sec, d), perDur: Object.assign({}, s.perDur), breaks: JSON.parse(JSON.stringify(s.breaks || [])) };
+        else if (v === 'own') s.dayTimes[d] = { start: s.start, dur: +s.dur || 45, pass: +s.pass || 0, np: schedP(s, sec, d), perDur: Object.assign({}, s.perDur) };
         else s.dayTimes[d] = { use: v.slice(2) };
         if (!Object.keys(s.dayTimes).length) delete s.dayTimes;
         dayOpen = true; later(); drawEd(); drawPv();
@@ -338,17 +376,20 @@
       $$('[data-dd]', ed).forEach(box => {
         const d = +box.dataset.dd, r = s.dayTimes[d], redo = () => { later(); drawEd(); drawPv(); }, touch = () => { later(); drawPv(); sum(d); };
         $$('[data-dk]', box).forEach(i => i.onchange = () => { const k = i.dataset.dk; r[k] = k === 'start' ? i.value : +i.value; if (k === 'np') redo(); else touch(); });
+        const copyBase = () => { const np = +r.np || schedP(s, sec, d), c = JSON.parse(JSON.stringify(window.DinaBell.forDay(b, Object.assign({}, s, { dayTimes: { [d]: { np } } }), d).breaks || [])); return c.length ? c : [{ id: uid(), after: Math.min(3, np), dur: 15, label: 'الفسحة', classes: [] }]; };
+        $('[data-dbm]', box).onchange = e => { const v = e.target.value; if (v === 'same') delete r.breaks; else r.breaks = v === 'none' ? [] : copyBase(); redo(); };
         $$('[data-bi]', box).forEach(row => { const br = r.breaks[+row.dataset.bi];
+          $('[data-bdc]', row).onclick = () => pickClasses(br, redo);
           $$('[data-bk]', row).forEach(i => i.onchange = () => { br[i.dataset.bk] = i.dataset.bk === 'label' ? i.value : +i.value; touch(); });
           $('[data-bdx]', row).onclick = () => { r.breaks.splice(+row.dataset.bi, 1); redo(); }; });
-        $('[data-bda]', box).onclick = () => { (r.breaks = r.breaks || []).push({ id: uid(), after: Math.min(3, +r.np || 3), dur: 15, label: 'الفسحة', classes: [] }); redo(); };
+        const add = $('[data-bda]', box); if (add) add.onclick = () => { (r.breaks = r.breaks || []).push({ id: uid(), after: Math.min(3, +r.np || 3), dur: 15, label: 'الفسحة', classes: [] }); redo(); };
         $$('[data-dpd]', box).forEach(i => i.onchange = () => { r.perDur = r.perDur || {}; if (i.value) r.perDur[i.dataset.dpd] = +i.value; else delete r.perDur[i.dataset.dpd]; touch(); });
       });
     };
-    if (!document.getElementById('blDayCss')) { const st = document.createElement('style'); st.id = 'blDayCss'; st.textContent = '.bl-day{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;margin-top:10px}.bl-dr{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;margin-top:8px}.bl-dr.on{border-color:#E8B931;background:var(--exb,#FFF8E1)}.bl-drh,.bl-drb,.bl-drbr>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bl-drh b{min-width:70px}.bl-drh select{width:auto;flex:1;min-width:180px}.bl-drb{margin-top:8px}.bl-drb label{display:flex;align-items:center;gap:6px;margin:0}.bl-drb .in{width:auto}.bl-drb input[type=number]{width:80px}.bl-drbr,.bl-drb details{flex-basis:100%}.bl-drbr{display:flex;flex-direction:column;gap:6px;align-items:flex-start}'; document.head.appendChild(st); }
+    if (!document.getElementById('blDayCss')) { const st = document.createElement('style'); st.id = 'blDayCss'; st.textContent = '.bl-day{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;margin-top:10px}.bl-dr{border:1px solid var(--border);border-radius:var(--r-sm);padding:8px;margin-top:8px}.bl-dr.on{border-color:#E8B931;background:var(--exb,#FFF8E1)}.bl-drh,.bl-drb,.bl-drbr>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bl-drh b{min-width:70px}.bl-drh select{width:auto;flex:1;min-width:180px}.bl-drb{margin-top:8px}.bl-drb label{display:flex;align-items:center;gap:6px;margin:0}.bl-drb .in{width:auto}.bl-drb input[type=number]{width:80px}.bl-drbr,.bl-drb details{flex-basis:100%}.bl-drbr{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.bl-drtb{align-self:stretch;overflow:auto}.bl-pvd{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.bl-pvd:empty{display:none}.bl-pvd button{font:inherit;font-size:13px;min-height:34px;padding:4px 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:inherit;cursor:pointer}.bl-pvd button.sp{border-color:#E8B931}.bl-pvd button.on{background:#082B5A;border-color:#082B5A;color:#fff}.bl-pvd button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}'; document.head.appendChild(st); }
     // ---- محرر الجدول الزمني ----
     const drawEd = () => {
-      const s = S0(), SP = sec.periods || 7, P = maxP(s, sec), ed = $('#blEd', root), tl = timeline(s, P, pvCls), dd = actDays(s, sec);
+      const s = S0(), SP = sec.periods || 7, P = maxP(s, sec), ed = $('#blEd', root), tl = span(s), dd = actDays(s, sec);
       ed.innerHTML = `<div class="grid g3">
           <div class="field"><label for="eN">اسم الجدول</label><input class="in" id="eN" value="${esc(s.name)}"></div>
           <div class="field"><label for="eTag">شارة أعلى الملصق (اختياري)</label><input class="in" id="eTag" value="${esc(s.tag || '')}" placeholder="مثال: للتعليم عن بعد" list="eTagL"><datalist id="eTagL"><option>للتعليم الحضوري</option><option>للتعليم عن بعد</option><option>دوام شهر رمضان</option><option>أيام الاختبارات</option><option>الدوام الشتوي</option></datalist></div>
@@ -392,7 +433,7 @@
       const df = $('#eDef', ed); if (df) df.onclick = () => { b.def = s.id; later(); V.bell(root); };
       const dl = $('#eDel', ed); if (dl) dl.onclick = async () => { if (!(await A.confirmBox(`حذف الجدول «${esc(s.name)}»؟ تُلغى فترات التفعيل المرتبطة به.`, 'حذف', true))) return; b.schedules = b.schedules.filter(x => x !== s); b.acts = b.acts.filter(a => a.sid !== s.id); cur = b.def; A.LS.set('bell_s_' + sec.id, cur); await save(); V.bell(root); };
     };
-    const sumOnly = () => { const s = S0(), tl = timeline(s, maxP(s, sec), pvCls), el = $('.bl-sum', root); if (el) el.innerHTML = `اليوم: من <b>${fmt(tl.start, s)}</b> إلى <b>${fmt(tl.end, s)}</b> · ${AR(Math.round((tl.end - tl.start) / 6) / 10)} ساعة`; };
+    const sumOnly = () => { const s = S0(), tl = span(s), el = $('.bl-sum', root); if (el) el.innerHTML = `اليوم: من <b>${fmt(tl.start, s)}</b> إلى <b>${fmt(tl.end, s)}</b> · ${AR(Math.round((tl.end - tl.start) / 6) / 10)} ساعة`; };
 
     function pickClasses(br, done) {
       const cs = allCls(), groups = {}; cs.forEach(c => { const g = A.stageOf ? A.stageOf(c) : 'الصفوف'; (groups[g] = groups[g] || []).push(c); });
@@ -450,8 +491,8 @@
       A.toast('حُفظت الأيام والحصص', 'ok'); V.bell(root);
     });
     $('#blPvC', root).onchange = e => { pvCls = e.target.value; drawPv(); sumOnly(); };
-    $('#blPrint', root).onclick = () => { A.toast('يجهّز الملصق للطباعة…'); printPoster(posterHTML(sec, S0(), pvCls), 'الجدول الزمني — ' + sec.name); };
-    $('#blPng', root).onclick = ev => A.run(ev.currentTarget, () => pngPoster(posterHTML(sec, S0(), pvCls), `الجدول الزمني — ${sec.name} — ${S0().name}`));
+    $('#blPrint', root).onclick = () => { A.toast('يجهّز الملصق للطباعة…'); printPoster(pvHTML(), 'الجدول الزمني — ' + sec.name + (pvDay == null ? '' : ' — ' + DAYS[pvDay])); };
+    $('#blPng', root).onclick = ev => A.run(ev.currentTarget, () => pngPoster(pvHTML(), `الجدول الزمني — ${sec.name} — ${S0().name}${pvDay == null ? '' : ' — ' + DAYS[pvDay]}`));
     const off = () => { if (!document.body.contains(root) || !$('#blEd', root)) { ro.disconnect(); window.removeEventListener('hashchange', off); if (dirty) save(true).catch(() => {}); } };
     window.addEventListener('hashchange', off);
     // ---- فحص التعارضات + توقيت الأيام القادمة (نفس حساب شاشة اللوحة) ----

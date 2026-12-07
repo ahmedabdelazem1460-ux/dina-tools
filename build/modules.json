@@ -60,6 +60,7 @@
     {"src": "src/plan/prep.js", "old": "app35.js", "about": "تحضير الدروس V.prep"},
     {"src": "src/assess/smart-bank.js", "old": "app36.js", "about": "بنك الأسئلة الذكي: بلوم، كشف التكرار، توليد من نص"},
     {"src": "src/schedule/duty.js", "old": "app37.js", "about": "جداول الإشراف والمناوبة V.duty"},
+    {"src": "src/schedule/teacher-now.js", "about": "أين المعلم الآن V.tnow والحصص الخالية (A.tnow) + أيقونتان في اللوحة اليومية (مفتاح tnow)"},
     {"src": "src/schedule/accountability.js", "old": "", "about": "نموذج المساءلة V.accountability وبطاقة المعلم"},
     {"src": "src/plan/prep-from-timetable.js", "old": "app38.js", "about": "التحضير من الجدول"},
     {"src": "src/plan/perf-submissions.js", "about": "تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html)"},

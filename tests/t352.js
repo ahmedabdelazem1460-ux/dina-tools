@@ -20,7 +20,8 @@ let bad = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + (
     ok(r.thu[0] === 510 && r.thu[1] === 30 && /الخميس/.test(r.thu[2]), w + ': الخميس بتوقيته', r.thu);
     ok(r.mon[0] !== 510 && r.mon[1] !== 30, w + ': باقي الأيام لم تتغير', r.mon);
     ok(r.act === '08:30', w + ': الجدول الساري الخميس بتوقيته', r.act);
-    ok(r.hdr.some(x => /الخميس/.test(x)), w + ': رؤوس الجداول تذكر الخميس', r.hdr);
+    ok(r.hdr.length === 1 && !/الخميس/.test(r.hdr[0]), w + ': رؤوس الجداول بالتوقيت العام (اليوم المميز بأيقونته)', r.hdr);
+    const bdg = await p.evaluate(() => APP.bell.dayBadge(4)); ok(/data-spd="4"/.test(bdg), w + ': أيقونة ⏱ ليوم الخميس', bdg);
     ok(r.poster && /الخميس/.test(r.note), w + ': الملصق يعرض اليوم الخاص');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), w + ': بلا تمرير أفقي');
     await (await p.$('.bl-day')).screenshot({ path: `/tmp/t352_ed_${w}.png` });

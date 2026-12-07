@@ -154,7 +154,7 @@
     const sec = A.section(); const cm = opt.clash || null;
     let h = `<div class="scroll"><table class="tt tt-days"><thead><tr><th style="width:90px"></th>${Array.from({ length: sec.periods }, (_, p) => `<th>الحصة ${PER[p]}${A.ptime ? A.ptime(p, c) : ''}</th>`).join('')}</tr></thead><tbody>`;
     for (let d = 0; d < sec.days; d++) {
-      h += `<tr class="dayrow d${d % 2}"><td class="dayh">${DAYS[d]}</td>`;
+      h += `<tr class="dayrow d${d % 2}"><td class="dayh">${DAYS[d]}${A.bell && A.bell.dayBadge ? A.bell.dayBadge(d, c) : ''}</td>`;
       for (let p = 0; p < sec.periods; p++) {
         const s = slots.find(x => x.class_id === c && x.day === d && x.period === p) || {};
         const b = base ? (base.find(x => x.class_id === c && x.day === d && x.period === p) || {}) : null;

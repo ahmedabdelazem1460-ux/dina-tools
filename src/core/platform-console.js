@@ -117,7 +117,7 @@
   };
   // باقات الاشتراك (خاصة بمدارسيرا: هذه اللوحة لا تظهر إلا لمدير المنصة). الباقة = مجموعة أقسام؛ تُطبَّق بنقرة ثم يُعدَّل عليها يدوياً إن لزم
   const PKG = {
-    core: ['الأساسية', 'الخطط والجداول والتصدير والحضور', ['my', 'dash', 'hwf', 'classes', 'export', 'studio', 'timetable', 'ttviews', 'standby', 'weeks', 'nisab', 'plan', 'builder', 'admin', 'reports', 'posts', 'pview', 'attendance', 'duty', 'board', 'notify', 'roles', 'archive', 'trash', 'tui', 'activity', 'forms', 'myforms', 'myreports']],
+    core: ['الأساسية', 'الخطط والجداول والتصدير والحضور', ['my', 'dash', 'hwf', 'classes', 'export', 'studio', 'timetable', 'ttviews', 'tnow', 'standby', 'weeks', 'nisab', 'plan', 'builder', 'admin', 'reports', 'posts', 'pview', 'attendance', 'duty', 'board', 'notify', 'roles', 'archive', 'trash', 'tui', 'activity', 'forms', 'myforms', 'myreports']],
     plus: ['المتقدمة', 'الأساسية + الاختبارات والتحضير والسجلات والإرشاد وأولياء الأمور', ['prep', 'assess', 'qbank', 'records', 'resources', 'analysis', 'noor', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'stucodes', 'pmsg', 'pcall', 'preq', 'pitems', 'staffwork', 'poll', 'slides', 'lijan']],
     full: ['المتكاملة', 'كل الأقسام بما فيها الذكاء والمعامل والإشراف والموارد', null]
   };

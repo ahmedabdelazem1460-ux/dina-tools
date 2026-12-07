@@ -124,7 +124,7 @@
           bh.filter(b => Object.values(REF_CAT).includes(b.category) && (b.note || '').startsWith(`الحصة ${AR(p + 1)}`)).forEach(b => refd.add(b.student_id));
         }
       } catch (er) { L.innerHTML = A.emptyBox('تعذّر التحميل', esc(er.message)); return; }
-      if (!stu.length) { L.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'تُستورد بيانات الطلاب من «الحضور والسلوك ← الطلاب».'); return; }
+      if (!stu.length) { L.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'تُستورد بيانات الطلاب من «شؤون الطلاب ← إدارة الطلاب».'); return; }
       const state = Object.fromEntries(stu.map(s => {
         const r = cur.find(x => x.student_id === s.id);
         if (r) return [s.id, { st: r.status, m: r.minutes, t: (r.time_at || '').slice(0, 5), n: r.note || '', ref: modeV === 'day' ? !!r.referred : refd.has(s.id), lock: modeV === 'period' && refd.has(s.id), src: '' }];

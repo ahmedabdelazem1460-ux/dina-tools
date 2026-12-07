@@ -36,14 +36,14 @@
     if (!(mod('attendance') || mod('counselor') || mod('supervision'))) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     root.innerHTML = '<div class="spinner"></div>';
     await loadStudents(true);
-    const tabs = [mod('attendance') && A.attRecord && ['record', 'رصد الحضور'], (A.liveOK ? A.liveOK() : (mod('attendance') || mod('counselor') || mod('supervision'))) && A.attLive && ['live', 'لوحة الحضور اللحظية'], mod('attendance') && A.attPeriods && ['periods', 'حضور الحصص'], mod('attendance') && ['take', 'الحضور الصباحي'], (mod('attendance') || mod('counselor')) && ['behavior', 'السلوك'], (mod('counselor') || S.me.is_owner) && ['refer', 'الإحالات'], ['reports', 'التقارير'], S.me.is_owner && ['students', 'الطلاب']].filter(Boolean);
+    const tabs = [mod('attendance') && A.attRecord && ['record', 'رصد الحضور'], (A.liveOK ? A.liveOK() : (mod('attendance') || mod('counselor') || mod('supervision'))) && A.attLive && ['live', 'لوحة الحضور اللحظية'], mod('attendance') && A.attPeriods && ['periods', 'حضور الحصص'], mod('attendance') && ['take', 'الحضور الصباحي'], (mod('attendance') || mod('counselor')) && ['behavior', 'السلوك'], (mod('counselor') || S.me.is_owner) && ['refer', 'الإحالات'], ['reports', 'التقارير']].filter(Boolean);
     let tab = A.LS.get('atttab'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>الحضور والغياب والسلوك</h2><p class="sub" style="margin:2px 0 0">${AR(STU.length)} طالب في قاعدة البيانات · المزامنة لحظية بين المشرفين والموجه الطلابي.</p></div></div>
       <div class="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="atb"></div></div>`;
     $$('.tabs button', root).forEach(b => b.onclick = () => { A.LS.set('atttab', b.dataset.t); V.attendance(root); });
     const box = $('#atb', root);
-    if (!STU.length && tab !== 'students') { box.innerHTML = A.emptyBox('لا يوجد طلاب بعد', S.me.is_owner ? 'استورد بيانات الطلاب من تبويب «الطلاب».' : 'يستورد مالك النظام بيانات الطلاب أولاً.'); return; }
-    ({ record: b => A.attRecord(b), live: b => A.attLive(b), periods: b => A.attPeriods(b), take: tTake, behavior: tBehavior, refer: tRefer, reports: b => (A.attReports ? A.attReports(b, { STU, stu }) : tReports(b)), students: tStudents })[tab](box);
+    if (!STU.length) { box.innerHTML = A.emptyBox('لا يوجد طلاب بعد', S.me.is_owner ? 'استورد بيانات الطلاب من <a href="#/stumgmt">شؤون الطلاب ← إدارة الطلاب</a>.' : 'يستورد مالك النظام بيانات الطلاب أولاً.'); return; }
+    ({ record: b => A.attRecord(b), live: b => A.attLive(b), periods: b => A.attPeriods(b), take: tTake, behavior: tBehavior, refer: tRefer, reports: b => (A.attReports ? A.attReports(b, { STU, stu }) : tReports(b)) })[tab](box);
   };
 
   // من رصد الغياب/التأخر ومن عدّله (يُسجَّل تلقائياً في قاعدة البيانات — 087)
@@ -173,9 +173,21 @@
     A.printDoc(`التقرير الشامل للطالب: ${s.full_name}`, `${(A.cls(s.class_id) || {}).name || ''} · ${from} إلى ${to}`, body, false);
   }
 
+  // إدارة الطلاب: صفحة مستقلة ضمن «شؤون الطلاب» (للمالك، كما كانت في تبويب «الطلاب» سابقاً)
+  A.I.stumgmt = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>';
+  if (A.NAV && !A.NAV.some(n => n[0] === 'stumgmt')) { const i = A.NAV.findIndex(n => n[0] === 'attendance'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['stumgmt', 'إدارة الطلاب', () => !!(S.me && S.me.is_owner)]); }
+  V.stumgmt = async function (root) {
+    if (!(S.me && S.me.is_owner)) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    root.innerHTML = '<div class="spinner"></div>';
+    await loadStudents(true);
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>إدارة الطلاب</h2><p class="sub" style="margin:2px 0 0"><span id="stN">${AR(STU.length)}</span> طالب في قاعدة البيانات · الإضافة إلى فصول القسم المختار أعلى الصفحة.</p></div></div><div id="atb"></div></div>`;
+    tStudents($('#atb', root));
+  };
+
   async function tStudents(box) {
     const draw = () => {
       const by = {}; STU.forEach(s => by[s.class_id] = (by[s.class_id] || 0) + 1);
+      const cnt = $('#stN'); if (cnt) cnt.textContent = AR(STU.length);
       box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0">استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
         <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد ملف</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}</div>
         <div id="stBr"></div>`;

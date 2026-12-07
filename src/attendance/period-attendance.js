@@ -44,7 +44,7 @@
     let stu = [], pa = [], daily = [];
     try { [stu, pa] = await Promise.all([api.list('students', { class_id: cid, active: true }, { order: 'full_name' }), api.list('period_attendance', { class_id: cid, day })]); } catch (er) { B.innerHTML = A.emptyBox('تعذّر التحميل', esc(er.message)); return; }
     try { daily = await api.list('attendance', { class_id: cid, day }); } catch (_) { daily = []; }
-    if (!stu.length) { B.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'يستورد مالك النظام بيانات الطلاب من «الحضور والسلوك ← الطلاب».'); return; }
+    if (!stu.length) { B.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'يستورد مالك النظام بيانات الطلاب من «شؤون الطلاب ← إدارة الطلاب».'); return; }
     const mine = pa.filter(x => x.period === p), prev = pa.filter(x => x.period < p).sort((a, b) => b.period - a.period);
     const st = Object.fromEntries(stu.map(s => { const r = mine.find(x => x.student_id === s.id); if (r) return [s.id, { st: r.status, m: r.minutes, n: r.note || '', src: '' }];
       const d = daily.find(x => x.student_id === s.id); if (d && ['absent', 'excused'].includes(d.status)) return [s.id, { st: d.status, m: null, n: '', src: 'من الحضور الصباحي' }];

@@ -6620,14 +6620,14 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     if (!(mod('attendance') || mod('counselor') || mod('supervision'))) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
     root.innerHTML = '<div class="spinner"></div>';
     await loadStudents(true);
-    const tabs = [mod('attendance') && A.attRecord && ['record', 'رصد الحضور'], (A.liveOK ? A.liveOK() : (mod('attendance') || mod('counselor') || mod('supervision'))) && A.attLive && ['live', 'لوحة الحضور اللحظية'], mod('attendance') && A.attPeriods && ['periods', 'حضور الحصص'], mod('attendance') && ['take', 'الحضور الصباحي'], (mod('attendance') || mod('counselor')) && ['behavior', 'السلوك'], (mod('counselor') || S.me.is_owner) && ['refer', 'الإحالات'], ['reports', 'التقارير'], S.me.is_owner && ['students', 'الطلاب']].filter(Boolean);
+    const tabs = [mod('attendance') && A.attRecord && ['record', 'رصد الحضور'], (A.liveOK ? A.liveOK() : (mod('attendance') || mod('counselor') || mod('supervision'))) && A.attLive && ['live', 'لوحة الحضور اللحظية'], mod('attendance') && A.attPeriods && ['periods', 'حضور الحصص'], mod('attendance') && ['take', 'الحضور الصباحي'], (mod('attendance') || mod('counselor')) && ['behavior', 'السلوك'], (mod('counselor') || S.me.is_owner) && ['refer', 'الإحالات'], ['reports', 'التقارير']].filter(Boolean);
     let tab = A.LS.get('atttab'); if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>الحضور والغياب والسلوك</h2><p class="sub" style="margin:2px 0 0">${AR(STU.length)} طالب في قاعدة البيانات · المزامنة لحظية بين المشرفين والموجه الطلابي.</p></div></div>
       <div class="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="atb"></div></div>`;
     $$('.tabs button', root).forEach(b => b.onclick = () => { A.LS.set('atttab', b.dataset.t); V.attendance(root); });
     const box = $('#atb', root);
-    if (!STU.length && tab !== 'students') { box.innerHTML = A.emptyBox('لا يوجد طلاب بعد', S.me.is_owner ? 'استورد بيانات الطلاب من تبويب «الطلاب».' : 'يستورد مالك النظام بيانات الطلاب أولاً.'); return; }
-    ({ record: b => A.attRecord(b), live: b => A.attLive(b), periods: b => A.attPeriods(b), take: tTake, behavior: tBehavior, refer: tRefer, reports: b => (A.attReports ? A.attReports(b, { STU, stu }) : tReports(b)), students: tStudents })[tab](box);
+    if (!STU.length) { box.innerHTML = A.emptyBox('لا يوجد طلاب بعد', S.me.is_owner ? 'استورد بيانات الطلاب من <a href="#/stumgmt">شؤون الطلاب ← إدارة الطلاب</a>.' : 'يستورد مالك النظام بيانات الطلاب أولاً.'); return; }
+    ({ record: b => A.attRecord(b), live: b => A.attLive(b), periods: b => A.attPeriods(b), take: tTake, behavior: tBehavior, refer: tRefer, reports: b => (A.attReports ? A.attReports(b, { STU, stu }) : tReports(b)) })[tab](box);
   };
 
   // من رصد الغياب/التأخر ومن عدّله (يُسجَّل تلقائياً في قاعدة البيانات — 087)
@@ -6757,9 +6757,21 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     A.printDoc(`التقرير الشامل للطالب: ${s.full_name}`, `${(A.cls(s.class_id) || {}).name || ''} · ${from} إلى ${to}`, body, false);
   }
 
+  // إدارة الطلاب: صفحة مستقلة ضمن «شؤون الطلاب» (للمالك، كما كانت في تبويب «الطلاب» سابقاً)
+  A.I.stumgmt = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>';
+  if (A.NAV && !A.NAV.some(n => n[0] === 'stumgmt')) { const i = A.NAV.findIndex(n => n[0] === 'attendance'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['stumgmt', 'إدارة الطلاب', () => !!(S.me && S.me.is_owner)]); }
+  V.stumgmt = async function (root) {
+    if (!(S.me && S.me.is_owner)) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    root.innerHTML = '<div class="spinner"></div>';
+    await loadStudents(true);
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>إدارة الطلاب</h2><p class="sub" style="margin:2px 0 0"><span id="stN">${AR(STU.length)}</span> طالب في قاعدة البيانات · الإضافة إلى فصول القسم المختار أعلى الصفحة.</p></div></div><div id="atb"></div></div>`;
+    tStudents($('#atb', root));
+  };
+
   async function tStudents(box) {
     const draw = () => {
       const by = {}; STU.forEach(s => by[s.class_id] = (by[s.class_id] || 0) + 1);
+      const cnt = $('#stN'); if (cnt) cnt.textContent = AR(STU.length);
       box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0">استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
         <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد ملف</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}</div>
         <div id="stBr"></div>`;
@@ -9735,7 +9747,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <label class="small">أوراق احتياطية بلا اسم <input class="in" type="number" min="0" max="80" id="shX" value="${R.length ? 0 : 30}" style="width:80px"></label>
         <button class="btn" id="shGo">${I.print} طباعة الأوراق</button><button class="btn ghost" id="shPv">معاينة الورقة</button><button class="btn ghost" id="shOne">ورقة نموذجية فارغة</button><button class="btn ghost" id="shFill">ورقة نموذجية مظلّلة للتدريب</button></div>
       ${empty.length ? `<div class="notice warn" style="margin-top:8px;display:block">فصول بلا طلاب في قاعدة البيانات: <b>${esc(empty.map(clsName).join('، '))}</b>. ${realMe().is_owner ? 'أضف أسماءهم الآن لتُطبع الأوراق بأسمائهم:' : 'اطلب من الإدارة إضافة الطلاب، أو اطبع أوراقاً احتياطية بلا اسم واربطها بالطالب عند التصحيح.'} ${realMe().is_owner ? `<button class="btn sm" id="shAdd">إضافة طلاب</button>` : ''}</div>` : ''}
-      <p class="small muted" style="margin-top:8px">${R.filter(x => nidOf(x)).length < R.length ? `<b style="color:var(--warn)">${AR(R.length - R.filter(x => nidOf(x)).length)} طالباً بلا رقم هوية في قاعدة البيانات</b> — تُطبع أوراقهم بلا باركود وتُربط بترتيب الورقة. أضف أرقام الهوية من «الحضور والسلوك ← الطلاب». ` : 'كل الطلاب لهم رقم هوية: يُطبع باركود الهوية تحت الاسم ويُقرأ آلياً للربط. '}الورقة الاحتياطية بلا اسم تُصحَّح آلياً أيضاً، ويُختار اسم الطالب لها من قائمة الفصل في شاشة المراجعة قبل الحفظ.</p></div>`;
+      <p class="small muted" style="margin-top:8px">${R.filter(x => nidOf(x)).length < R.length ? `<b style="color:var(--warn)">${AR(R.length - R.filter(x => nidOf(x)).length)} طالباً بلا رقم هوية في قاعدة البيانات</b> — تُطبع أوراقهم بلا باركود وتُربط بترتيب الورقة. أضف أرقام الهوية من «شؤون الطلاب ← إدارة الطلاب». ` : 'كل الطلاب لهم رقم هوية: يُطبع باركود الهوية تحت الاسم ويُقرأ آلياً للربط. '}الورقة الاحتياطية بلا اسم تُصحَّح آلياً أيضاً، ويُختار اسم الطالب لها من قائمة الفصل في شاشة المراجعة قبل الحفظ.</p></div>`;
     const print = (pages) => { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-9999px;width:900px;height:1200px;border:0'; document.body.appendChild(f); const base = location.href.replace(/[^/]*$/, '').split('#')[0];
       f.contentDocument.write(`<!doctype html><html lang="${isEn(e) ? 'en' : 'ar'}" dir="${isEn(e) ? 'ltr' : 'rtl'}"><head><meta charset="utf-8"><base href="${base}"><style>@font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2)}@font-face{font-family:'GE SS Two';font-weight:600 900;src:url(fonts/gess-two-bold.woff2)}${DinaOMR.PAGE_CSS}</style></head><body>${pages.join('')}</body></html>`); f.contentDocument.close();
       const doc = f.contentDocument, ready = Promise.all([doc.fonts ? doc.fonts.ready : null, ...[...doc.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; }))]);
@@ -11926,7 +11938,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     ['عملي اليومي', ['my', 'prep', 'assistant', 'records', 'hwf', 'myforms', 'myreports'], '#3AB1DB', '#005499', '🗓️'],
     ['داخل الصف', ['slides', 'poll', 'wboard', 'games', 'labs', 'resources'], '#5BC48A', '#2E8B57', '🍎'],
     ['الاختبارات والتقويم', ['assess', 'qbank', 'paper', 'lijan', 'analysis', 'noor'], '#C2AEEB', '#7E62C2', '✅'],
-    ['الطلاب والرعاية', ['refer', 'attendance', 'compass', 'gifted', 'counsel', 'bhadmin', 'clarify', 'deputy', 'stucodes'], '#F2C66D', '#C98A12', '🧑‍🎓'],
+    ['الطلاب والرعاية', ['stumgmt', 'refer', 'attendance', 'compass', 'gifted', 'counsel', 'bhadmin', 'clarify', 'deputy', 'stucodes'], '#F2C66D', '#C98A12', '🧑‍🎓'],
     ['التواصل', ['notify', 'x_notif', 'x_app', 'posts', 'pitems', 'enc', 'xsch', 'pview', 'board'], '#84B7E3', '#082B5A', '💬'],
     ['المتابعة والتخطيط', ['dash', 'classes', 'export', 'weeks', 'reports'], '#5E9BD3', '#082B5A', '📈'],
     ['الجداول والأنصبة', ['studio', 'timetable', 'ttviews', 'standby', 'nisab', 'plan', 'builder'], '#3AB1DB', '#0B3F8A', '🧩'],
@@ -11940,7 +11952,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     standby: 'حصص الانتظار وتأمين الحصص والنموذج المعتمد بالتوقيعات.', staffwork: 'ما أنجزه كل موظف يوماً بيوم أو أسبوعياً، مع أبرز الأعمال وتقرير مفصّل.',
     studio: 'استوديو الجداول: النصاب والتوزيع والتوليد والاعتماد في مكان واحد.', timetable: 'الجدول المعتمد لكل قسم وإسناد المعلمين.', nisab: 'احتساب النصاب واحتياج المعلمين.', plan: 'توزيع الحصص بقيود مرنة وتوليد آلي.', builder: 'بناء الجدول آلياً.',
     prep: 'تحضير الدروس بالمولّد الآلي، ومكتبة المدرسة، والإدراج في الخطة.', assess: 'الاختبارات الورقية والإلكترونية: أوراق تظليل وتصحيح آلي، بنك أسئلة، تحليل ولجان وخطط علاجية.', paper: 'اختبارات ورقية بأوراق تظليل وتصحيح آلي وتحليل ومشاركة.', analysis: 'تحليل نتائج الاختبارات.', records: 'سجل متابعة الطلاب بغلاف دينا وحفظ سحابي.', resources: 'مكتبة المصادر وأوراق العمل وروابط Drive.',
-    board: 'شاشة المدرسة اليومية والمتابعة اللحظية.', labs: 'محاكيات علمية ورياضية تفاعلية مصنفة بالمادة والمرحلة.', wboard: 'سبورة رسم وكتابة وصفحات للعرض على السبورة الذكية.', games: 'مسابقة مباشرة برمز يجيب فيها الطلاب من جوالاتهم، وألعاب ذاتية (بطاقات، مطابقة، تحدٍّ، صح أم خطأ، عجلة) من بنك الأسئلة.', stucodes: 'رموز دخول الطلاب إلى «حسابي»: خطة الفصل والاختبارات والنتائج، مع بطاقات QR وإرسال واتساب.', duty: 'جداول الإشراف والمناوبة المرتبطة بالجدول الزمني، والتوزيع العادل، والمتابعة اللحظية للتواجد.', attendance: 'الحضور والسلوك والإحالات.', supervision: 'نماذج الإشراف التربوي والزيارات والتقارير.', myreports: 'تقارير الإشراف الموجهة إليك.', posts: 'إعلانات أولياء الأمور.',
+    board: 'شاشة المدرسة اليومية والمتابعة اللحظية.', labs: 'محاكيات علمية ورياضية تفاعلية مصنفة بالمادة والمرحلة.', wboard: 'سبورة رسم وكتابة وصفحات للعرض على السبورة الذكية.', games: 'مسابقة مباشرة برمز يجيب فيها الطلاب من جوالاتهم، وألعاب ذاتية (بطاقات، مطابقة، تحدٍّ، صح أم خطأ، عجلة) من بنك الأسئلة.', stumgmt: 'إضافة الطلاب واستيرادهم من Excel وتعديل بياناتهم ونقلهم وإيقافهم.', stucodes: 'رموز دخول الطلاب إلى «حسابي»: خطة الفصل والاختبارات والنتائج، مع بطاقات QR وإرسال واتساب.', duty: 'جداول الإشراف والمناوبة المرتبطة بالجدول الزمني، والتوزيع العادل، والمتابعة اللحظية للتواجد.', attendance: 'الحضور والسلوك والإحالات.', supervision: 'نماذج الإشراف التربوي والزيارات والتقارير.', myreports: 'تقارير الإشراف الموجهة إليك.', posts: 'إعلانات أولياء الأمور.',
     assistant: 'جهّز درسك تلقائياً: أهداف، سير الحصة، أنشطة، أسئلة، واجب وتمايز.', myforms: 'نماذج عملك الخاصة بهوية المدرسة: إنشاء وتعبئة وترتيب.', qbank: 'كل أسئلة المدرسة في بنك واحد مع التصدير والإتاحة.', noor: 'تحليل درجات نور ومقارنة الفصول والمواد.',
     slides: 'حوّل الدرس أو البنك أو الملف إلى عرض احترافي بهوية دينا.', poll: 'سؤال يجيب عنه الطلاب من جوالاتهم برمز، ونتائج لحظية.', compass: 'مقاييس تربوية للطلاب وتقارير وتوصيات لكل طالب وفصل.', gifted: 'الكشف عن الموهوبين وترشيحهم ورعايتهم.',
     refer: 'أحِل طالباً للإرشاد أو الوكيل بخطوات بسيطة.', counsel: 'ملفات الإرشاد الطلابي والإحالات والمتابعة.', deputy: 'إحالات الوكيل والإجراءات.', hr: 'حضور الموظفين بالموقع ورمز QR والمساءلات.', forms: 'النماذج والاستمارات بالتوقيع الإلكتروني.',
@@ -15475,7 +15487,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     let stu = [], pa = [], daily = [];
     try { [stu, pa] = await Promise.all([api.list('students', { class_id: cid, active: true }, { order: 'full_name' }), api.list('period_attendance', { class_id: cid, day })]); } catch (er) { B.innerHTML = A.emptyBox('تعذّر التحميل', esc(er.message)); return; }
     try { daily = await api.list('attendance', { class_id: cid, day }); } catch (_) { daily = []; }
-    if (!stu.length) { B.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'يستورد مالك النظام بيانات الطلاب من «الحضور والسلوك ← الطلاب».'); return; }
+    if (!stu.length) { B.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'يستورد مالك النظام بيانات الطلاب من «شؤون الطلاب ← إدارة الطلاب».'); return; }
     const mine = pa.filter(x => x.period === p), prev = pa.filter(x => x.period < p).sort((a, b) => b.period - a.period);
     const st = Object.fromEntries(stu.map(s => { const r = mine.find(x => x.student_id === s.id); if (r) return [s.id, { st: r.status, m: r.minutes, n: r.note || '', src: '' }];
       const d = daily.find(x => x.student_id === s.id); if (d && ['absent', 'excused'].includes(d.status)) return [s.id, { st: d.status, m: null, n: '', src: 'من الحضور الصباحي' }];
@@ -21223,7 +21235,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           bh.filter(b => Object.values(REF_CAT).includes(b.category) && (b.note || '').startsWith(`الحصة ${AR(p + 1)}`)).forEach(b => refd.add(b.student_id));
         }
       } catch (er) { L.innerHTML = A.emptyBox('تعذّر التحميل', esc(er.message)); return; }
-      if (!stu.length) { L.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'تُستورد بيانات الطلاب من «الحضور والسلوك ← الطلاب».'); return; }
+      if (!stu.length) { L.innerHTML = A.emptyBox('لا يوجد طلاب في هذا الفصل', 'تُستورد بيانات الطلاب من «شؤون الطلاب ← إدارة الطلاب».'); return; }
       const state = Object.fromEntries(stu.map(s => {
         const r = cur.find(x => x.student_id === s.id);
         if (r) return [s.id, { st: r.status, m: r.minutes, t: (r.time_at || '').slice(0, 5), n: r.note || '', ref: modeV === 'day' ? !!r.referred : refd.has(s.id), lock: modeV === 'period' && refd.has(s.id), src: '' }];
@@ -24271,7 +24283,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 
 /* ==== src/attendance/students-browser.js ==== */
 ;try{
-/* منصة دينا — تبويب «الطلاب» في الحضور والسلوك:
+/* منصة دينا — قائمة الطلاب في «إدارة الطلاب»:
    - تصفية متدرجة: القسم ← المرحلة ← الصف ← الفصل (بعدد الطلاب على كل اختيار) + بحث.
    - إحصاءات تفاعلية: البطاقات تفتح التفاصيل أو تطبّق التصفية، ورسم التوزيع قابل للضغط للنزول مستوى.
    - عرض جدول أو قوائم حسب الفصل، مع طباعة القوائم بهوية دينا وExcel (ورقة لكل فصل).
@@ -30707,7 +30719,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'attendance', 'standby', 'duty', 'pcall'] },
     { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'perfsub', 'classes', 'weeks', 'export', 'resources', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
     { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
-    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['s360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
+    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['stumgmt', 's360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
     { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'xsch', 'pview'] },
     { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
     { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },

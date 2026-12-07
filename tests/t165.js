@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 (async () => { const b = await chromium.launch(); const errs = [];
   const p = await (await b.newContext({ viewport: { width: 1366, height: 900 } })).newPage(); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
-  await p.evaluate(() => { APP.LS.set('atttab', 'students'); APP.LS.set('stbr', '{}'); location.hash = '#/attendance'; }); await p.waitForTimeout(2500);
+  await p.evaluate(() => { APP.LS.set('stbr', '{}'); location.hash = '#/stumgmt'; }); await p.waitForTimeout(2500);
   const info = async l => console.log(l, '|', (await p.$$eval('.sb-row', a => a.map(x => x.textContent.replace(/\s+/g, ' ').trim()).join(' / '))).slice(0, 260), '| rows', await p.$$eval('#sbL tbody tr', a => a.length), '| crumb', (await p.textContent('.sb-crumb')).replace(/\s+/g, ' ').trim().slice(0, 70));
   await info('initial');
   console.log('kpis', (await p.$$eval('.kpi[data-k]', a => a.map(x => x.querySelector('.k').textContent + '=' + x.querySelector('.v').textContent).join(' | '))));

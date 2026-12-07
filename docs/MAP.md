@@ -31,7 +31,7 @@
 | 23 | `src/core/ingest.js` | — | 14 | قارئ الملفات A.ingest: PDF/صور/Excel → بيانات منظّمة (هندسة جدول + OCR عربي محلي + قارئ أرقام هندية مدرَّب) مع سجل محلّلات A.ingest.register للاستيراد الآلي بمراجعة | — | ingest |
 | 24 | `src/plan/exam-tables.js` | — | 43 | جداول اختبارات الفترة الثانية V.xsch: جدول مميّز لكل صف يُخزَّن بنداً في parent_items (cat=xs، البيانات في opts.xs) ويظهر لأولياء الأمور — مفتاح/منحة pitems | xsch | xsAddSet xsData xsSets |
 | 25 | `src/core/resources-analysis-roles.js` | app10.js | 30 | المصادر (قديم)، تحليل النتائج، المسميات والصلاحيات V.roles وإظهار البنود features | analysis resources roles | fetchResources hasModule pickResource |
-| 26 | `src/attendance/attendance-behavior-supervision.js` | app11.js | 63 | الحضور والغياب والسلوك V.attendance + الإشراف التربوي V.supervision | attendance myreports supervision | _attRefresh attWho |
+| 26 | `src/attendance/attendance-behavior-supervision.js` | app11.js | 64 | الحضور والغياب والسلوك V.attendance + الإشراف التربوي V.supervision | attendance myreports stumgmt supervision | _attRefresh attWho |
 | 27 | `src/assess/assess.js` | app12.js | 106 | الاختبارات V.assess: المنهج، بنك الأسئلة، المواصفات، التكليفات الإلكترونية، النتائج — يصدّر A._assess | assess | _assess _liveRes assessMode canAssess |
 | 28 | `src/core/drive-folders.js` | app13.js | 5 | مجلدات Google Drive لكل معلم | roles | driveDialog |
 | 29 | `src/assess/records.js` | app14.js | 10 | سجل المتابعة (سجلات برو) داخل المنصة | records | — |
@@ -98,7 +98,7 @@
 | 90 | `src/core/report-studio.js` | app59.js | 33 | استوديو التقارير A.printDoc بهوية المدرسة | — | printDoc printDocDirect printStyle |
 | 91 | `src/attendance/counseling.js` | app60.js | 94 | الإرشاد الطلابي: الإحالات والحالات والوكيل V.refer/V.counsel/V.deputy | counsel deputy refer | _counsel refData refDrill refLive refStats |
 | 92 | `src/attendance/behavior-admin.js` | — | 62 | متابعة السلوك للمالك V.bhadmin: غير المُحالة وإحالتها (فردي/جماعي)، تعديل السلوك المرصود بالخطأ بسجل تعديلات وصلاحيات يحددها المالك (behaviors_guard + settings.bhedit)، فتح أي حالة، وطلبات التوضيح لأي موظف V.clarify بمفتاح clarify (sql/107) | bhadmin clarify | _bhadmin |
-| 93 | `src/attendance/students-browser.js` | app61.js | 17 | تبويب الطلاب: قوائم وإحصاءات تفاعلية A.stuBrowser | — | stuBrowser |
+| 93 | `src/attendance/students-browser.js` | app61.js | 17 | إدارة الطلاب: قوائم وإحصاءات تفاعلية A.stuBrowser | — | stuBrowser |
 | 94 | `src/assess/school-bank.js` | app62.js | 32 | بنك أسئلة المدرسة V.qbank + إتاحة الواجب الإلكتروني + واجهات الطالب + تصدير Excel | qbank | QTHEMES canAssess canAssessFull canEhw canHw ehwCfg ehwOnly qExport themePick |
 | 95 | `src/assess/bank-booklet.js` | — | 27 | كراسة التدريب PDF من بنك الأسئلة A.bankBooklet: غلاف بهوية المدرسة، ثلاثة أنماط (تدريب/اختبار تجريبي/مراجعة بالحل)، تقسيم آلي لصفحات A4، مفتاح الإجابة وورقة إجابة، QR، طباعة/حفظ PDF وتنزيل مباشر | — | bankBooklet |
 | 96 | `src/plan/terms.js` | — | 24 | الفصول الدراسية: مؤشر الفصل في الشريط وقائمة المستخدم، تبويب الإدارة لإضافة الفصل الثاني وتجهيزه وتفعيله (sql/094) | admin | termCur termFilter termOf termPickHtml termSwitch |

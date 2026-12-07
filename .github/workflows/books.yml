@@ -46,7 +46,9 @@ jobs:
           curl -sfo /dev/null "https://${{ matrix.host }}/_lib/covers/science1.jpg"
           # صفحات .html تُقدَّم مباشرة بلا تحويل (شرط عمل المعمل والتجارب)
           for u in science5/lab/ science5/lab/index.html science5/grade1/index.html science5/lab/grade4/onion-cells.html; do
-            test "$(curl -s -o /dev/null -w '%{http_code}' "https://${{ matrix.host }}/$u")" = 200 || { echo "FAIL $u"; exit 1; }
+            # انتشار النسخة الجديدة على الشبكة قد يستغرق دقائق
+            for i in $(seq 1 30); do c=$(curl -s -o /dev/null -w '%{http_code}' "https://${{ matrix.host }}/$u"); [ "$c" = 200 ] && break; sleep 10; done
+            [ "$c" = 200 ] || { echo "FAIL $c $u"; exit 1; }
           done
           echo "OK ${{ matrix.host }}"
       # فحص روابط المصادر الإثرائية والكتب الإنجليزية (تقرير فقط)

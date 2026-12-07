@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#082B5A">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/app-gate-192.png"><meta name="apple-mobile-web-app-title" content="البوابة">
 <link rel="manifest" href="gate.webmanifest">
 <style>
 @font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2) format('woff2');font-display:swap}
@@ -25,16 +25,16 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
 .pin button{margin-top:14px;width:100%;font:inherit;font-weight:900;font-size:19px;border:0;border-radius:16px;min-height:58px;color:#fff;background:linear-gradient(180deg,#0a66b5,#005499);box-shadow:0 6px 0 -1px #003c6e;cursor:pointer}
 .err{color:#9b1c15;font-weight:800;min-height:24px;margin-top:10px}
 </style>
-<script src="digits.js?v=1796620232"></script>
+<script src="digits.js?v=1796621025"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="inst" hidden>⬇ تثبيت</button><button id="out" hidden>قفل</button></header>
 <main id="m"></main>
-<script src="config.js?v=1796620232"></script>
-<script src="brand.js?v=1796620232"></script>
-<script src="vendor/jsQR.js?v=1796620232"></script>
-<script src="vendor/xlsx.full.min.js?v=1796620232"></script>
-<script src="gatekit.js?v=1796620232"></script>
+<script src="config.js?v=1796621025"></script>
+<script src="brand.js?v=1796621025"></script>
+<script src="vendor/jsQR.js?v=1796621025"></script>
+<script src="vendor/xlsx.full.min.js?v=1796621025"></script>
+<script src="gatekit.js?v=1796621025"></script>
 <script>
 (function () {
   'use strict';
@@ -72,7 +72,10 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
   out.onclick = () => lock();
   let dp = null; const inst = document.getElementById('inst');
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; inst.hidden = false; });
-  inst.onclick = () => { if (dp) { dp.prompt(); dp = null; inst.hidden = true; } };
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  if (iOS && !standalone && token) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); if (!pick(location.search)) history.replaceState(null, '', location.pathname + '?t=' + encodeURIComponent(token)); inst.hidden = false; }
+  inst.onclick = () => { if (dp) { dp.prompt(); dp = null; inst.hidden = true; } else alert('في Safari: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».'); };
+  addEventListener('appinstalled', () => { inst.hidden = true; alert('تم التثبيت. ابحث عن «البوابة» بالأيقونة الزرقاء في قائمة التطبيقات وافتحها منها.'); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
   const saved = ss.get('dina_gate_pin');
   if (token && saved) { pin = saved; enter(); } else lock();

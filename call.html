@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#082B5A">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="manifest" href="call.webmanifest">
-<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/app-call-192.png"><meta name="apple-mobile-web-app-title" content="شاشة الفصل">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 @font-face{font-family:'GE SS Two';font-weight:400 500;src:url(fonts/gess-two-medium.woff2) format('woff2');font-display:swap}
@@ -106,15 +106,15 @@ main{padding:22px}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796620232"></script>
+<script src="digits.js?v=1796621025"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796620232"></script>
-<script src="brand.js?v=1796620232"></script>
-<script src="bellcore.js?v=1796620232"></script>
+<script src="config.js?v=1796621025"></script>
+<script src="brand.js?v=1796621025"></script>
+<script src="bellcore.js?v=1796621025"></script>
 <script>
 (function () {
   'use strict';
@@ -158,9 +158,26 @@ main{padding:22px}
   /* ── التثبيت كتطبيق ── */
   let dp = null;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  // آيفون/آيباد: تخزين التطبيق منفصل عن المتصفح، فيُحفظ الرابط الخاص داخل أيقونة الشاشة الرئيسية
+  if (iOS && !standalone && token) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); if (!QS.get('t')) history.replaceState(null, '', location.pathname + '?t=' + encodeURIComponent(token)); }
+  const perm = () => ('Notification' in window ? Notification.permission : 'none');
+  function setupSheet(justInstalled) {
+    const win = /Windows/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
+    const row = (ok, t, h) => `<label style="display:block"><b>${ok ? '✅' : '⚠️'} ${t}</b>${h ? `<br><small>${h}</small>` : ''}</label>`;
+    const d = sheet(`<h2>${justInstalled ? '✅ تم التثبيت' : '📲 تجهيز هذه الشاشة'}</h2>
+      ${justInstalled ? `<p>ابحث عن <b>«شاشة الفصل»</b> بأيقونة الجرس الأخضر في ${android ? 'قائمة كل التطبيقات (اسحب للأعلى)، وقد تتأخر دقيقة' : win ? 'قائمة ابدأ أو سطح المكتب' : 'قائمة التطبيقات'}، ثم افتحها منها.</p>` : ''}
+      ${row(standalone || justInstalled, 'التطبيق مثبّت', standalone || justInstalled ? '' : iOS ? 'في Safari: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')}
+      ${row(perm() === 'granted', 'الإشعارات', perm() === 'granted' ? '' : perm() === 'denied' ? 'مرفوضة: افتح إعدادات الموقع في المتصفح واسمح بالإشعارات.' : 'اضغط «السماح بالإشعارات» بالأسفل.')}
+      ${row(!!audio, 'الصوت', audio ? '' : 'اضغط «تشغيل الشاشة» أولاً.')}
+      <label style="display:block"><b>🔋 البقاء تعمل في الخلفية</b><br><small>${android ? 'اضغط مطولاً على أيقونة «شاشة الفصل» ← معلومات التطبيق ← البطارية ← «غير مقيّد».' : win ? 'من chrome://apps اضغط بالزر الأيمن على «شاشة الفصل» ← «التشغيل عند تسجيل الدخول»، وألغِ سكون الجهاز.' : 'أبقِ التطبيق مفتوحاً وألغِ القفل التلقائي من الإعدادات ← الشاشة والسطوع.'}<br><b>صغّر التطبيق ولا تغلقه</b>: إذا أُغلق لا يصل النداء.</small></label>
+      <div class="acts"><button class="p" data-x>تم</button>${perm() === 'default' ? '<button id="su">السماح بالإشعارات</button>' : ''}</div>`);
+    const b = d.querySelector('#su'); if (b) b.onclick = async () => { try { await Notification.requestPermission(); } catch (_) { } d.remove(); setupSheet(justInstalled); };
+  }
+  window.addEventListener('appinstalled', () => { $('inst').hidden = true; try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) { } setupSheet(true); });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; $('inst').hidden = false; });
-  if (!standalone && /iPad|iPhone|iPod/.test(navigator.userAgent)) $('inst').hidden = false;
-  $('inst').onclick = async () => { if (dp) { dp.prompt(); await dp.userChoice; dp = null; $('inst').hidden = true; } else sheet('<h2>التثبيت على الآيباد/الآيفون</h2><p>في Safari: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».</p><div class="acts"><button class="p" data-x>حسناً</button></div>'); };
+  if (!standalone) $('inst').hidden = false;
+  $('inst').onclick = async () => { if (dp) { dp.prompt(); await dp.userChoice; dp = null; } else setupSheet(); };
   function sheet(html) { const d = document.createElement('div'); d.className = 'sheet'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.innerHTML = `<div class="bx">${html}</div>`; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) d.remove(); }); d.addEventListener('keydown', e => { if (e.key === 'Escape') d.remove(); }); const f = d.querySelector('button,select,input'); if (f) f.focus(); return d; }
   $('set').onclick = () => {
     const ck = (k, t) => `<label>${t}<input type="checkbox" data-o="${k}" ${opt[k] ? 'checked' : ''}></label>`;
@@ -168,9 +185,10 @@ main{padding:22px}
       <label>تنبيه قبل نهاية الحصة<select data-o="warn">${[0, 2, 3, 5, 10].map(n => `<option value="${n}" ${+opt.warn === n ? 'selected' : ''}>${n ? AR(n) + ' دقائق' : 'بلا تنبيه'}</option>`).join('')}</select></label>
       ${ck('endBell', 'جرس نهاية الحصة')}${ck('startBell', 'جرس بداية الحصة')}${ck('speakAlarm', 'نطق التنبيه بالصوت')}${ck('notify', 'إشعار منبثق حين تكون الشاشة مصغّرة')}
       <label>علو الصوت<select data-o="vol"><option value="high" ${opt.vol !== 'low' ? 'selected' : ''}>مرتفع</option><option value="low" ${opt.vol === 'low' ? 'selected' : ''}>هادئ</option></select></label>
-      <div class="acts"><button class="p" data-x>تم</button><button id="tst">🔔 تجربة صوت النداء</button><button id="prm">السماح بالإشعارات</button><button id="chg">تغيير رابط الشاشة</button></div>`);
+      <div class="acts"><button class="p" data-x>تم</button><button id="rdy">📲 تجهيز الشاشة</button><button id="tst">🔔 تجربة صوت النداء</button><button id="prm">السماح بالإشعارات</button><button id="chg">تغيير رابط الشاشة</button></div>`);
     d.querySelectorAll('[data-o]').forEach(e => e.onchange = () => { opt[e.dataset.o] = e.type === 'checkbox' ? e.checked : e.dataset.o === 'warn' ? +e.value : e.value; saveOpt(); drawLesson(true); });
     d.querySelector('#tst').onclick = () => chime();
+    d.querySelector('#rdy').onclick = () => { d.remove(); setupSheet(); };
     d.querySelector('#prm').onclick = () => { askPerm(); };
     d.querySelector('#chg').onclick = () => { d.remove(); LS.set('dina_call_t', ''); LS.set('dina_call_c', ''); location.href = 'call.html'; };
   };

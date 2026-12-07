@@ -43,6 +43,9 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
     await p.screenshot({ path: `/tmp/t351_full_${w}.png`, fullPage: true });
     // الرابط محفوظ: فتح التطبيق بلا رمز
     await p.goto(BASE + '/call.html'); ok(!!(await p.$('#go')), w + ': التطبيق المثبّت يتذكر الرابط');
+    await p.click('#go'); await p.waitForTimeout(300); await p.click('#inst'); const st = await p.textContent('.sheet .bx'); ok(/تجهيز هذه الشاشة/.test(st) && /الخلفية/.test(st), w + ': لوحة تجهيز الشاشة');
+    if (w === 375) await p.screenshot({ path: '/tmp/t351_setup_375.png' });
+    await p.click('.sheet [data-x]'); await p.evaluate(() => dispatchEvent(new Event('appinstalled'))); ok(/تم التثبيت/.test(await p.textContent('.sheet .bx')), w + ': رسالة أين تجد التطبيق'); await p.click('.sheet [data-x]');
     ok(!errs.length, w + ': بلا أخطاء', errs);
     await p.close();
   }

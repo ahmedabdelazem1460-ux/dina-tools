@@ -16,7 +16,7 @@ const TXT = `دورة الماء في الطبيعة هي حركة الماء ا
     const kp = await p.$$eval('.cp-k b', x => x.map(y => y.textContent));
     // مساعد المعلم
     await p.evaluate(() => { location.hash = '#/assistant'; }); await p.waitForTimeout(600);
-    await p.fill('#asT', 'دورة الماء في الطبيعة'); await p.fill('#asX', TXT); await p.click('#asGo'); await p.waitForTimeout(800);
+    await p.fill('#asT', 'دورة الماء في الطبيعة'); await p.fill('#asX', TXT); await p.selectOption('#asG', 'p:5'); await p.click('#asGo'); await p.waitForTimeout(800);
     const secs = await p.$$eval('.as-sec', x => x.length), qs = await p.$$eval('.as-sec:nth-of-type(5) li, .as-sec li', x => x.length);
     await p.screenshot({ path: `p0/as-${w}.png`, fullPage: false }); await p.click('#aoS'); await p.waitForTimeout(800);
     const decks = await p.evaluate(async () => (await APP.api.list('decks', {})).length);

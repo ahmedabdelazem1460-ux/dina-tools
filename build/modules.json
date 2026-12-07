@@ -111,6 +111,8 @@
     {"src": "scales.js", "about": "تعريف مقاييس البوصلة DinaScales (مشترك مع scale.html)"},
     {"src": "src/attendance/compass.js", "about": "البوصلة ٢ V.compass: ٩ مقاييس بثلاث لغات وأربعة مستويات (scales.js) برابط scale.html، تقارير احترافية للفصل والطالب (رادار، مقارنة، توصيات)، PDF/صورة/Excel وواتساب لولي الأمر، ومؤشرات الأداء للمالك (sql/099–100). يصدّر A.elToPdf/elToPng/waOpen"},
     {"src": "src/attendance/gifted.js", "about": "رعاية الموهوبين V.gifted: الدليل المرجعي، البوابات الخمس، ١٤ نموذجاً وخطة، قرار اللجنة بالأوزان والتصنيف، المؤشرات — gifted_files (sql/100)، A.giftedNominate"},
+    {"src": "src/plan/lesson-read.js", "about": "قارئ نص الدرس: كشف لغة الصفحة وتنظيف الصور وOCR (A.readLesson)"},
+    {"src": "src/plan/lesson-engine.js", "about": "محرك تجهيز الدرس عربي/إنجليزي حسب الصف (A.lessonAssist)"},
     {"src": "src/plan/assistant.js", "about": "مساعد المعلم V.assistant (مجاني داخل المتصفح): أهداف بلوم، ملخص، سير الحصة، استراتيجيات، أسئلة (A.genFromText)، واجب، تمايز، طباعة، تحويل لعرض/سؤال لحظي"},
     {"src": "src/assess/models3d.js", "about": "المجسمات التفاعلية A.models3d داخل المعامل: مجسمات هندسية بمحرك Canvas، نموذج الذرة، المجموعة الشمسية"},
     {"src": "src/schedule/tt-views.js", "about": "عرض الجداول والإسنادات V.ttviews: الحصص الجارية الآن، جدول الفصل/المعلم/اليوم/الأسبوع، إسنادات الفصول، الكشاف العام (بالمعلم/بالمادة/مصفوفة)، التحكم في الظهور، الطباعة الاحترافية بأربعة أنماط مع التوقيعات وختم الاعتماد، Excel — مفتاح ttviews لغير المالك"},

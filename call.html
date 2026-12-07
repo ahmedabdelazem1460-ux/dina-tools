@@ -93,6 +93,9 @@ main{padding:22px}
 @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .ib{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;min-height:44px;min-width:44px;cursor:pointer;padding:6px 12px;font-weight:800}
 .apk{display:block;margin:6px 0;padding:12px 16px;border-radius:14px;background:#2E8B57;color:#fff;font-weight:800;text-decoration:none;text-align:center;min-height:44px}.apk+.apk{background:#005499}
+.flv{position:fixed;bottom:0;left:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.flv.full{inset:0;width:100%;height:100%;opacity:1;pointer-events:auto;z-index:70;background:#082B5A;object-fit:contain}
+.ov details{margin-top:18px}.ov summary{color:#BFD7EE;cursor:pointer;min-height:44px;line-height:44px}
 .sheet{position:fixed;inset:0;z-index:60;background:rgba(4,20,44,.8);display:grid;place-items:center;padding:16px}
 .sheet .bx{background:#fff;color:var(--navy);border-radius:24px;padding:20px;width:min(480px,100%);max-height:92vh;overflow:auto}
 .sheet h2{margin:0 0 10px;font-size:22px}.sheet label{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e2eaf4;min-height:48px}
@@ -107,15 +110,15 @@ main{padding:22px}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796623366"></script>
+<script src="digits.js?v=1796626294"></script>
 </head>
 <body>
-<header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
+<header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796623366"></script>
-<script src="brand.js?v=1796623366"></script>
-<script src="bellcore.js?v=1796623366"></script>
+<script src="config.js?v=1796626294"></script>
+<script src="brand.js?v=1796626294"></script>
+<script src="bellcore.js?v=1796626294"></script>
 <script>
 (function () {
   'use strict';
@@ -207,7 +210,7 @@ main{padding:22px}
     const cid = classId(); if (!cid) { day = null; plan = null; drawLesson(true); return; }
     try {
       const t0 = Date.now(), r = await rpc('screen_day', { p_token: token, p_class: cid });
-      if (r.error) { day = null; plan = null; } else { day = r; skew = new Date(r.now).getTime() - (t0 + Date.now()) / 2; if (Math.abs(skew) < 3000) skew = 0; LS.set('dina_call_day_' + cid, JSON.stringify(r)); }
+      if (r.error) { day = null; plan = null; } else { day = r; skew = new Date(r.now).getTime() - (t0 + Date.now()) / 2; if (!(Math.abs(skew) >= 3000)) skew = 0; LS.set('dina_call_day_' + cid, JSON.stringify(r)); }
     } catch (_) { try { const c = JSON.parse(LS.get('dina_call_day_' + cid) || 'null'); if (c && c.day === riyadh().toISOString().slice(0, 10)) day = c; } catch (e) { } }
     dayFor = cid; dayAt = Date.now(); buildPlan(); drawLesson(true);
   }
@@ -314,7 +317,7 @@ main{padding:22px}
       : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;
     m.dataset.sig = sig;
     m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: b.dataset.r }); } catch (_) { m.dataset.sig = ''; } load(); });
-    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop();
+    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop(); drawFloat();
     if (NATIVE) { try { if (fresh.length) NATIVE.alert(); else if (!cur.length) NATIVE.calm(); } catch (_) { } }
     if (fresh.length) {
       fresh.forEach(x => { rpc('pickup_screen_ack', { p_token: token, p_id: x.id }).catch(() => { }); sysNote('🔔 ' + x.name, [x.class, x.gate ? 'الخروج من ' + x.gate : '', x.person ? 'المستلم: ' + x.person : ''].filter(Boolean).join(' · '), 'call-' + x.id); });
@@ -325,13 +328,64 @@ main{padding:22px}
     $('ft').textContent = 'آخر تحديث ' + hm(new Date()) + ' · يتحدّث تلقائياً';
   }
 
+  /* ── النافذة العائمة: صورة حيّة للشاشة تبقى فوق الدرس بلا أي تثبيت ── */
+  let fv = null, fc = null, hintTill = 0;
+  const canFloat = !NATIVE && !!HTMLCanvasElement.prototype.captureStream;
+  function fit(g, text, y, size, max, color) {
+    do { g.font = `800 ${size}px "GE SS Two", Tahoma, sans-serif`; size -= 2; } while (size > 16 && g.measureText(text).width > max);
+    g.fillStyle = color; g.fillText(text, 320, y);
+  }
+  function drawFloat() {
+    if (!fc) return; const g = fc.getContext('2d'), x = cur[0];
+    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (x) {
+      g.fillStyle = Math.floor(Date.now() / 1000) % 2 ? '#B3261E' : '#8C1D17'; g.fillRect(0, 0, 640, 360);
+      fit(g, x.kind === 'leave' ? '🟢 استئذان — يخرج الآن' : '🔔 نداء' + (x.recalls ? ' (أُعيد)' : ''), 46, 40, 600, '#FFE08A');
+      fit(g, x.name, 150, 78, 610, '#fff');
+      fit(g, [x.class, x.gate ? '🚪 ' + x.gate : ''].filter(Boolean).join('  ·  '), 242, 36, 600, '#fff');
+      fit(g, cur.length > 1 ? 'و ' + AR(cur.length - 1) + ' نداء آخر' : x.person ? 'المستلم: ' + x.person : 'ولي الأمر بانتظاره', 312, 30, 600, '#FFD7D4');
+    } else {
+      g.fillStyle = '#082B5A'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#3AB1DB'; g.fillRect(0, 0, 640, 10);
+      const L = (plan && plan.items) || [], now = plan ? nowSec() : 0, l = L.find(i => now >= i.from * 60 && now < i.to * 60);
+      fit(g, $('ht').textContent, 58, 44, 600, '#fff');
+      fit(g, l ? nameOf(l) : 'شاشة الفصل', 138, 40, 600, '#8FD8F2');
+      fit(g, l ? mmss(Math.max(0, l.to * 60 - now)) : $('ck').textContent, 224, 76, 600, '#fff');
+      fit(g, D ? 'لا نداءات الآن' : '… جارٍ الاتصال', 316, 30, 600, '#BADF93');
+    }
+    if (Date.now() < hintTill) { g.fillStyle = '#fff'; g.fillRect(0, 284, 640, 76); fit(g, 'اضغط زر الرئيسية ⌂ لتبقى فوق الدرس', 322, 30, 610, '#082B5A'); }
+  }
+  function floatInit() {
+    if (!canFloat || fv) return;
+    fc = document.createElement('canvas'); fc.width = 640; fc.height = 360;
+    fv = document.createElement('video'); fv.className = 'flv'; fv.muted = true; fv.playsInline = true; fv.autoplay = true; fv.setAttribute('autopictureinpicture', ''); fv.setAttribute('aria-label', 'النافذة العائمة للنداء');
+    drawFloat(); fv.srcObject = fc.captureStream(); document.body.appendChild(fv); drawFloat(); fv.play().catch(() => { });
+    fv.addEventListener('pause', () => fv.play().catch(() => { }));
+    fv.addEventListener('click', floatFull0);
+    try { navigator.mediaSession.setActionHandler('enterpictureinpicture', () => fv.requestPictureInPicture().catch(() => { })); } catch (_) { }
+  }
+  function floatFull0() { fv.classList.remove('full'); hintTill = 0; if (document.fullscreenElement === fv) document.exitFullscreen().catch(() => { }); }
+  // حين لا يدعم المتصفح النافذة العائمة مباشرة: عرض الصورة بملء الشاشة ثم زر الرئيسية يصغّرها
+  function floatFull() {
+    fv.classList.add('full'); hintTill = Date.now() + 15000; drawFloat();
+    if (fv.requestFullscreen) fv.requestFullscreen().catch(() => { });
+  }
+  async function floatOpen() {
+    floatInit(); if (!fv) return; drawFloat();
+    try {
+      fv.play().catch(() => { });
+      if (!fv.readyState) await new Promise((ok, no) => { fv.addEventListener('loadedmetadata', ok, { once: true }); setTimeout(no, 1500); });
+      await fv.requestPictureInPicture();
+    } catch (_) { floatFull(); }
+  }
+  $('flt').onclick = floatOpen;
+
   /* ── نبض الشاشة: عامل خلفي حتى يستمر التحديث والتنبيه والشاشة مصغّرة ── */
   let n = 0;
   function tick() {
     n++;
     $('ck').textContent = new Date(Date.now() + skew).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     if (plan && plan.iso !== riyadh().toISOString().slice(0, 10)) loadDay(); else if (dayFor && Date.now() - dayAt > 300000) { dayAt = Date.now(); loadDay(); }
-    drawLesson(false); alarms(); tickSince();
+    drawLesson(false); alarms(); tickSince(); drawFloat();
     if (n % 5 === 0) load();
     const rp = D && D.cls && +D.cls.repeat;
     if (rp && voice) cur.forEach(x => { if (Date.now() - (spoke[x.id] || 0) >= rp * 1000 && seen.has(key(x))) { spoke[x.id] = Date.now(); chime(); say(`تذكير. الطالب ${x.name}${x.class ? '، ' + x.class : ''}. ولي أمرك بانتظارك${gateMsg(x)}.`); } });
@@ -344,9 +398,12 @@ main{padding:22px}
   try { if (navigator.wakeLock) { const wl = () => navigator.wakeLock.request('screen').catch(() => { }); wl(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wl(); }); } } catch (_) { }
 
   function start() {
-    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="bx"><h1>شاشة الفصل</h1><p>اضغط لتشغيل الشاشة مع الصوت والتنبيهات. اسمح بالإشعارات عند السؤال ليظهر النداء حتى والشاشة مصغّرة.</p><button id="go">▶ تشغيل الشاشة</button>${canApk ? `<p style="margin:18px 0 6px">📺 للشاشة الذكية:</p>${apkLinks()}` : ''}</div>`;
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="bx"><h1>شاشة الفصل</h1><p>اضغط لتشغيل الشاشة مع الصوت والتنبيهات. اسمح بالإشعارات عند السؤال ليظهر النداء حتى والشاشة مصغّرة.</p><button id="go">▶ تشغيل الشاشة</button>${canFloat ? '<br><button id="gof">🪟 تشغيل مع نافذة عائمة فوق الدرس</button>' : ''}${canApk ? `<details><summary>تطبيق أندرويد (إن سمح الجهاز بالتثبيت)</summary>${apkLinks()}</details>` : ''}</div>`;
     document.body.appendChild(ov); const b = ov.querySelector('#go'); b.focus();
-    b.onclick = () => { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { } ov.remove(); $('set').hidden = false; askPerm(); if (!standalone && !NATIVE && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); load(); heartbeat(); window.dinaPoll = load; };
+    floatInit();
+    const go = float => { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { } ov.remove(); $('set').hidden = false; if (canFloat) $('flt').hidden = false; if (float) floatOpen(); else if (!standalone && !NATIVE && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); askPerm(); load(); heartbeat(); window.dinaPoll = load; };
+    b.onclick = () => go(false);
+    const gf = ov.querySelector('#gof'); if (gf) gf.onclick = () => go(true);
     if (NATIVE) b.click(); // التطبيق يشغّل الشاشة مباشرة بلا ضغط
   }
   const pasteHtml = '<form class="paste" id="pf"><input id="pl" aria-label="رابط الشاشة" placeholder="ألصق رابط الشاشة هنا"><button class="ib">فتح</button></form>';

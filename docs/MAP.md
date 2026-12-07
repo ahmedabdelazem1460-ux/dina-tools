@@ -21,7 +21,7 @@
 | 13 | `src/core/reports-archive-staff.js` | app6.js | 55 | التقارير، الأرشيف، استيراد الموظفين، هوية كل قسم | archive reports | printDoc |
 | 14 | `src/plan/sheets-sync.js` | app7.js | 20 | مزامنة Google Sheets | classes dash dev weeks | _dashReq pullFromSheet syncLabel |
 | 15 | `src/core/sidebar-appearance.js` | app8.js | 23 | القائمة الجانبية، المظهر، من يعمل الآن | — | canPresence uiSettings |
-| 16 | `src/core/notifications.js` | — | 45 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog ding notice noticeMsgBox notifIssue notifMarkRead notifPanel soundReady tfeat |
+| 16 | `src/core/notifications.js` | — | 47 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog ding notice noticeMsgBox notifIssue notifMarkRead notifPanel pushSync soundReady tfeat |
 | 17 | `src/plan/parent-posts.js` | app9.js | 16 | إعلانات أولياء الأمور | posts | POST_KINDS shrinkPosts |
 | 18 | `pitems.js` | — | 40 | عرض بنود أولياء الأمور DinaItems (مشترك مع parents.html و family.html): فئات، أسئلة تفاعلية بإظهار الإجابة، ملفات وصور وفيديو وروابط واختبارات، طباعة/PDF | — | — |
 | 19 | `src/plan/parent-items.js` | — | 49 | بنود أولياء الأمور V.pitems (مراجعات، أسئلة من البنك، ملفات، صور، روابط، فيديو، اختبارات، مصادر، نصوص) بمحرر ومعاينة حية واعتماد وطباعة وExcel، الإعدادات والفئات ونافذة الأسابيع لأولياء الأمور (للمالك)، ومعاينة صفحة «خطط أبنائي» V.pview — مفتاح pitems ومنحة pitems (sql/110) | pitems pview | — |

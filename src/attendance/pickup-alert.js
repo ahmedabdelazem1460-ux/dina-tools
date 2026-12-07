@@ -39,7 +39,7 @@
     const d = document.createElement('div'); d.id = 'pcPerm'; d.className = 'pa'; d.style.cssText = 'position:fixed;inset-inline-start:14px;bottom:14px;z-index:9989;width:min(94vw,400px)';
     d.innerHTML = '<div class="t"><i aria-hidden="true">🔔</i>تنبيهات نداء طلابك</div><div class="c" style="font-size:14px;margin-top:6px">اسمح بالإشعارات ليظهر لك النداء بصوت حتى لو كانت المنصة مصغّرة.</div><div class="b"><button class="go" id="pcPermY">السماح بالإشعارات</button><button class="lt" id="pcPermN">ليس الآن</button></div>';
     document.body.appendChild(d);
-    d.querySelector('#pcPermY').onclick = async () => { chime(); try { await Notification.requestPermission(); } catch (_) { } d.remove(); };
+    d.querySelector('#pcPermY').onclick = async () => { chime(); try { await Notification.requestPermission(); if (A.pushSync) A.pushSync(); } catch (_) { } d.remove(); };
     d.querySelector('#pcPermN').onclick = () => { A.LS.set('pc_perm_no', 1); d.remove(); };
   }
   setTimeout(askPerm, 9000);

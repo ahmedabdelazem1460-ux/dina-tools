@@ -134,6 +134,21 @@
   const shownSet = () => { let a = []; try { a = JSON.parse(A.LS.get(LSK) || '[]'); } catch (_) { } return new Set(a.slice(-400)); };
   function remember(id) { const s = shownSet(); s.add(id); A.LS.set(LSK, JSON.stringify([...s])); }
   const permOK = () => 'Notification' in window && Notification.permission === 'granted';
+  // اشتراك هذا الجهاز لتصله الإشعارات والمنصة مغلقة (Web Push — sql/143)
+  const u8 = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - k.length % 4) % 4)), c => c.charCodeAt(0));
+  async function pushSync() {
+    if (api.demo || S.realMe || !myId() || !A.tfeat('notif') || !permOK() || !navigator.serviceWorker || !('PushManager' in window)) return;
+    try {
+      const key = await api.rpc('push_key', {}); if (!key) return;
+      const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+      const old = sub && sub.options && sub.options.applicationServerKey; if (old && String(new Uint8Array(old)) !== String(u8(key))) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+      const j = sub.toJSON(); await api.rpc('push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 200) });
+    } catch (e) { console.warn('push', e && e.message); }
+  }
+  A.pushSync = pushSync;
+  // عند تسجيل الخروج: لا تصل إشعارات هذا الحساب إلى الجهاز بعده
+  document.addEventListener('click', e => { if (!e.target.closest('.menu [data-a="out"]') || !navigator.serviceWorker) return; navigator.serviceWorker.getRegistration().then(r => r && r.pushManager && r.pushManager.getSubscription()).then(sub => sub && sub.unsubscribe()).catch(() => { }); }, true);
   async function osNotify(n) {
     if (!permOK() || S.realMe) return false;
     const DB = window.DinaBrand, ic = DB && DB.icon ? DB.icon() : 'assets/icon-192.png', ttl = n.title || (DB && DB.appName ? DB.appName() : 'منصة دينا');
@@ -177,7 +192,7 @@
   async function askPerm() {
     if (!('Notification' in window)) { A.toast(isIOS() ? 'على الآيفون: ثبّت المنصة على الشاشة الرئيسية أولاً ثم فعّل الإشعارات من داخلها' : 'هذا المتصفح لا يدعم الإشعارات', 'err'); return false; }
     const r = await Notification.requestPermission();
-    if (r === 'granted') { A.toast('تم تفعيل الإشعارات على هذا الجهاز', 'ok'); osNotify({ id: 'test', title: 'منصة دينا', body: 'ستصلك التنبيهات هنا.', link: '' }); return true; }
+    if (r === 'granted') { pushSync(); A.toast('تم تفعيل الإشعارات على هذا الجهاز', 'ok'); osNotify({ id: 'test', title: 'منصة دينا', body: 'ستصلك التنبيهات هنا.', link: '' }); return true; }
     A.toast(r === 'denied' ? 'الإشعارات محظورة — فعّلها من إعدادات المتصفح (رمز القفل بجانب العنوان)' : 'لم يُمنح الإذن', 'err'); return false;
   }
   function permBox() {
@@ -398,7 +413,7 @@
     if (prevAfter) prevAfter.apply(this, arguments);
     addBtn(); badge(); appBar();
     if (!A.tfeat('notif')) { if (unsub) { try { unsub(); } catch (_) { } unsub = null; } lastMe = null; LIST = []; return; }
-    if (lastMe !== myId()) { lastMe = myId(); LIST = []; load(); realtime(); }
+    if (lastMe !== myId()) { lastMe = myId(); LIST = []; load(); realtime(); pushSync(); }
     // تحديث دوري احتياطاً: اتصال التحديث الفوري ينقطع كثيراً على الجوال
     clearInterval(tick); tick = setInterval(() => { if (!api.demo && (!document.hidden || permOK())) load(); else deliverDue(false); }, 20000);
     setTimeout(softPrompt, 4000);

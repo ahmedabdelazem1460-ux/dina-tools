@@ -22,8 +22,8 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow('./index.html' + (d.id ? '?nf=' + encodeURIComponent(d.id) : '') + (d.link && d.link.startsWith('#/') ? d.link : ''));
   }));
 });
-// جاهز لاستقبال Web Push لاحقاً (عند تفعيله من الخادم)
+// Web Push: يصل الإشعار والمنصة مغلقة (supabase/functions/push · sql/143)
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: APPN, body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || APPN, { body: d.body || '', icon: ICON, badge: ICON, dir: 'rtl', lang: 'ar', tag: 'dina-' + (d.id || Date.now()), data: { id: d.id, link: d.link || '' } }));
+  e.waitUntil(self.registration.showNotification(d.title || APPN, { body: d.body || '', icon: ICON, badge: ICON, dir: 'rtl', lang: 'ar', tag: 'dina-' + (d.id || Date.now()), vibrate: [300, 120, 300, 120, 500], requireInteraction: d.kind === 'pickup', data: { id: d.id, link: d.link || '' } }));
 });

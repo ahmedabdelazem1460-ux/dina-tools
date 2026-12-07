@@ -43,6 +43,15 @@ let bad = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + (
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), w + ': صفحة الطلاب بلا تمرير أفقي');
     await p.screenshot({ path: `/tmp/s365/pub_${w}.png` });
     await p.screenshot({ path: `/tmp/s365/pubfull_${w}.png`, fullPage: true });
+    // القارئ: الكتاب يُفتح داخل المنصة باسمها
+    const href = await p.locator('.lk-act a.main').first().getAttribute('href');
+    ok(/^reader\.html\?b=[^&]+&t=/.test(href), w + ': فتح الكتاب عبر القارئ', href);
+    await p.goto('http://localhost:8766/' + href); await p.waitForTimeout(600);
+    ok(/مكتبة مدارس دينا/.test(await p.locator('header').innerText()) && /^https:\/\/falkalil\.github\.io\//.test(await p.getAttribute('iframe', 'src')), w + ': ترويسة المنصة والكتاب داخلها');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), w + ': القارئ بلا تمرير أفقي');
+    await p.screenshot({ path: `/tmp/s365/reader_${w}.png` });
+    await p.goto('http://localhost:8766/reader.html?b=' + encodeURIComponent('//evil.example/')); await p.waitForTimeout(300);
+    ok(await p.locator('iframe').count() === 0, w + ': القارئ يرفض الروابط الغريبة');
     ok(!errs.length, w + ': لا أخطاء', errs);
     await p.close();
   }

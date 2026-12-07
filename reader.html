@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#082B5A">
+<title>الكتاب التفاعلي</title>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'GE SS Two';font-weight:400 500;font-display:swap;src:url(fonts/gess-two-medium.woff2) format('woff2')}
+@font-face{font-family:'GE SS Two';font-weight:600 900;font-display:swap;src:url(fonts/gess-two-bold.woff2) format('woff2')}
+:root{--n:#082B5A;--sk:#3AB1DB}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:#F4F8FC;font-family:'GE SS Two',Tahoma,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:6px 12px;padding-top:max(6px,env(safe-area-inset-top));background:#fff;border-bottom:3px solid var(--sk)}
+header img{height:38px;max-width:120px;object-fit:contain}
+.rd-t{flex:1;min-width:0;line-height:1.35}
+.rd-t b,.rd-t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-t b{color:var(--n);font-size:14px}.rd-t small{color:#47607E;font-size:12px}
+.rd-btn{min-height:40px;min-width:40px;padding:6px 12px;border-radius:12px;border:0;background:var(--n);color:#fff;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.rd-btn:focus-visible{outline:3px solid var(--sk);outline-offset:2px}
+iframe{flex:1;width:100%;border:0;background:#fff}
+.rd-msg{margin:auto;padding:24px;text-align:center;color:var(--n)}
+@media(max-width:480px){header img{height:30px;max-width:76px}.rd-lbl{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <img id="rdLogo" alt="">
+  <div class="rd-t"><b id="rdName"></b><small id="rdBook"></small></div>
+  <button class="rd-btn" id="rdFull" type="button" aria-label="ملء الشاشة">⛶ <span class="rd-lbl">ملء الشاشة</span></button>
+  <a class="rd-btn" id="rdBack" href="library.html" aria-label="العودة للمكتبة">📚 <span class="rd-lbl">المكتبة</span></a>
+</header>
+<script src="config.js?v=1796672975"></script>
+<script src="brand.js?v=1796672975"></script>
+<script>
+(function () {
+  const C = window.APP_CONFIG || {}, BR = window.DinaBrand, $ = s => document.querySelector(s);
+  const q = new URLSearchParams(location.search), path = q.get('b') || '', title = (q.get('t') || '').slice(0, 90);
+  const core = C.db === 'core', b = BR ? BR.get() : {}, dina = !core && (!BR || BR.isDina());
+  const name = dina ? 'مدارس دينا' : core ? 'مدارسيرا' : b.name;
+  $('#rdName').textContent = 'مكتبة ' + name;
+  $('#rdBook').textContent = title;
+  $('#rdLogo').src = dina ? 'assets/logo.svg' : (core ? 'assets/madarisera/logo.svg' : b.logo);
+  $('#rdLogo').alt = name;
+  document.title = (title ? title + ' — ' : '') + 'مكتبة ' + name;
+  // لا يُفتح داخل القارئ إلا كتاب من فهرس المكتبة (مسار نسبي فقط)
+  if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*\/$/i.test(path)) {
+    document.body.insertAdjacentHTML('beforeend', '<p class="rd-msg">تعذّر فتح الكتاب. ارجع إلى المكتبة واختره من جديد.</p>');
+    $('#rdFull').hidden = true; return;
+  }
+  const f = document.createElement('iframe');
+  f.src = 'https://falkalil.github.io/' + path;
+  f.title = title || 'الكتاب التفاعلي';
+  f.allow = 'fullscreen; autoplay; accelerometer; gyroscope; clipboard-write';
+  f.allowFullscreen = true;
+  document.body.appendChild(f);
+  const full = $('#rdFull');
+  const req = f.requestFullscreen || f.webkitRequestFullscreen;
+  if (!req) full.hidden = true; else full.onclick = () => req.call(f);
+  $('#rdBack').onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } };
+})();
+</script>
+</body>
+</html>

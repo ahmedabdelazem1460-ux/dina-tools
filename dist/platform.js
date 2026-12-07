@@ -18209,6 +18209,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const SEM = { 1: 'الفصل الدراسي الأول', 2: 'الفصل الدراسي الثاني' };
 
   // ---------- فهرس الكتب (مطابق لروابط المصدر) ----------
+  // الفتح يمر بقارئ المنصة (reader.html) فيظهر الكتاب باسمها؛ التثبيت وحده يفتح رابط الكتاب مباشرة
+  const rd = (u, t) => 'reader.html?b=' + encodeURIComponent(u.slice(IO.length)) + '&t=' + encodeURIComponent(t);
   const books = [];
   const add = (s, g, sem, name, url, apk, off, lab) => books.push({ s, g, sem, name, url, apk, off, lab, k: s + g + (sem === 2 ? '-s2' : '') });
   const R = (repo, path) => GH + repo + '/raw/' + path;
@@ -18407,9 +18409,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     function card(b) {
       const sj = SUBJ.find(x => x[0] === b.s), nm = `${b.name} — ${GR[b.g - 1]}`;
       return `<article class="lk-card" style="--c:${sj[2]}"><span class="lk-badge">${esc(sj[1])}</span><button type="button" class="lk-fav" data-star="${b.k}" aria-pressed="${favs.has(b.k)}" aria-label="تفضيل ${esc(nm)}">★</button>
-        <a class="lk-cover" href="${b.url}" target="_blank" rel="noopener" aria-label="فتح ${esc(nm)}"><i>${esc(b.name)}<br>${esc(GR[b.g - 1])}</i><img loading="lazy" src="${SRC}covers/${b.k}.jpg" alt="" onerror="this.remove()"></a>
+        <a class="lk-cover" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener" aria-label="فتح ${esc(nm)}"><i>${esc(b.name)}<br>${esc(GR[b.g - 1])}</i><img loading="lazy" src="${SRC}covers/${b.k}.jpg" alt="" onerror="this.remove()"></a>
         <h4>${esc(b.name)}<small>${esc(GR[b.g - 1])} · ${SEM[b.sem]}</small></h4>
-        <div class="lk-act"><a class="main" href="${b.url}" target="_blank" rel="noopener">📖 فتح الكتاب</a><a href="${b.apk}" target="_blank" rel="noopener">🤖 APK</a><button type="button" data-ios="${b.k}">🍎 آيفون</button><a href="${b.off}" data-off target="_blank" rel="noopener">⬇️ دون إنترنت</a><button type="button" data-copy="${b.url}">🔗 نسخ</button>${b.lab ? `<a class="lab" href="${b.lab}" target="_blank" rel="noopener">🧪 المعمل الافتراضي</a>` : ''}</div></article>`;
+        <div class="lk-act"><a class="main" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener">📖 فتح الكتاب</a><a href="${b.apk}" target="_blank" rel="noopener">🤖 APK</a><button type="button" data-ios="${b.k}">🍎 آيفون</button><a href="${b.off}" data-off target="_blank" rel="noopener">⬇️ دون إنترنت</a><button type="button" data-copy="${esc(new URL(rd(b.url, nm), location.href).href)}">🔗 نسخ</button>${b.lab ? `<a class="lab" href="${esc(rd(b.lab, 'المعمل الافتراضي — ' + GR[b.g - 1]))}" target="_blank" rel="noopener">🧪 المعمل الافتراضي</a>` : ''}</div></article>`;
     }
     function drawBooks() {
       const box = $('[data-books]'); if (!showBooks) { box.innerHTML = ''; return; }
@@ -18425,7 +18427,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     }
     function drawLab() {
       const L = LAB[st.sem];
-      $('[data-lab]').innerHTML = cfg.show.lab ? `<div class="lk-labbox"><div class="g"><h3>🧪 المعمل الافتراضي للعلوم</h3><p>${AR(L.n)} تجربة بمحاكاة ثلاثية الأبعاد من الصف الأول إلى السادس · ${SEM[st.sem]}</p></div><a class="lk-btn" href="${L.u}" target="_blank" rel="noopener">ادخل المعمل ←</a><a class="lk-btn alt" href="${L.apk}" target="_blank" rel="noopener">📲 تطبيق المعمل (APK)</a></div>` : '';
+      $('[data-lab]').innerHTML = cfg.show.lab ? `<div class="lk-labbox"><div class="g"><h3>🧪 المعمل الافتراضي للعلوم</h3><p>${AR(L.n)} تجربة بمحاكاة ثلاثية الأبعاد من الصف الأول إلى السادس · ${SEM[st.sem]}</p></div><a class="lk-btn" href="${esc(rd(L.u, 'المعمل الافتراضي للعلوم'))}" target="_blank" rel="noopener">ادخل المعمل ←</a><a class="lk-btn alt" href="${L.apk}" target="_blank" rel="noopener">📲 تطبيق المعمل (APK)</a></div>` : '';
     }
     function drawEnr() {
       const box = $('[data-enr]'); if (!cfg.show.enrich) { box.innerHTML = ''; return; }

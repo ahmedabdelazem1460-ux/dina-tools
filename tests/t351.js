@@ -22,6 +22,10 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
       if (fn === 'pickup_screen_release') { released.push(body.p_id); calls = calls.map(c => c.id === body.p_id ? Object.assign({}, c, { status: 'released' }) : c); }
       await r.fulfill({ contentType: 'application/json', body: JSON.stringify(out) });
     });
+    // داخل تطبيق الشاشة الذكية: تشغيل تلقائي وإظهار ونطق عند النداء
+    { const q = await p.context().browser().newPage(); await q.addInitScript(() => { window.NC = []; window.DinaApp = { alert: () => NC.push('alert'), calm: () => NC.push('calm'), speak: t => NC.push('speak'), permissions: () => NC.push('perm') }; });
+      await q.route('**/rest/v1/rpc/**', r => r.fulfill({ json: r.request().url().includes('pickup_screen') && !r.request().url().includes('ack') ? { locked: true, school: 'x', classes: [{ id: 'c', name: 'ف' }], calls: [{ id: '1', status: 'called', name: 'سعد', at: new Date().toISOString(), trail: [] }] } : {} }));
+      await q.goto(BASE + '/call.html?t=abc'); await q.waitForTimeout(1500); const nc = await q.evaluate(() => [NC.join(), !!document.getElementById('go'), typeof window.dinaPoll]); ok(/alert/.test(nc[0]) && /speak/.test(nc[0]) && !nc[1] && nc[2] === 'function', w + ': التطبيق يبدأ وحده وينبّه ' + nc.join('|')); await q.close(); }
     await p.goto(BASE + '/call.html?t=abc'); await p.click('#go'); await p.waitForTimeout(2500);
     ok(await p.isVisible('#lsn'), w + ': نافذة الحصة ظاهرة');
     const t = await p.innerText('#lsn');

@@ -18203,41 +18203,44 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
      {show:{books,lab,enrich,install}, hidden:[مفاتيح], custom:[{id,t,u,d,ic,cat,stages:[]}], cats:[{k,n,ic}], note} */
 (function () {
   if (window.LibKit) return;
-  const GH = 'https://github.com/Falkalil/', IO = 'https://falkalil.github.io/', SRC = IO + 'Book/';
+  const IO = 'https://falkalil.github.io/', SRC = IO + 'Book/';
+  // نسخة المنصة من الكتب (books/build.py). كتب الإنجليزي لا تُنسخ وتُفتح من مصدرها.
+  const HOST = (window.APP_CONFIG || {}).db === 'core' ? 'https://books.madarisera.com/' : 'https://dina-books.madarisera.com/';
   const GR = ['الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي', 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي', 'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'];
   const SUBJ = [['science', 'العلوم', '#2E8B57'], ['math', 'الرياضيات', '#005499'], ['arabic', 'لغتي', '#8A63C9'], ['social', 'الدراسات الاجتماعية', '#B7791F'], ['english', 'اللغة الإنجليزية', '#C2486A']];
   const SEM = { 1: 'الفصل الدراسي الأول', 2: 'الفصل الدراسي الثاني' };
 
   // ---------- فهرس الكتب (مطابق لروابط المصدر) ----------
   // الفتح يمر بقارئ المنصة (reader.html) فيظهر الكتاب باسمها؛ التثبيت وحده يفتح رابط الكتاب مباشرة
-  const rd = (u, t) => 'reader.html?b=' + encodeURIComponent(u.slice(IO.length)) + '&t=' + encodeURIComponent(t);
+  const rd = (u, t) => 'reader.html?b=' + encodeURIComponent(u.slice(u.startsWith(HOST) ? HOST.length : IO.length)) + '&t=' + encodeURIComponent(t);
   const books = [];
-  const add = (s, g, sem, name, url, apk, off, lab) => books.push({ s, g, sem, name, url, apk, off, lab, k: s + g + (sem === 2 ? '-s2' : '') });
-  const R = (repo, path) => GH + repo + '/raw/' + path;
+  const add = (s, g, sem, name, url, lab) => books.push({ s, g, sem, name, url, lab, k: s + g + (sem === 2 ? '-s2' : '') });
   for (let g = 1; g <= 6; g++) {
-    add('science', g, 1, 'العلوم', IO + 'science5/' + (g === 5 ? '' : 'grade' + g + '/'), R('science5', `downloads/science${g}.apk`), R('science5', `downloads/science${g}-offline.html`), IO + `science5/lab/grade${g}/`);
-    add('math', g, 1, 'الرياضيات', IO + 'math/' + (g === 6 ? '' : 'grade' + g + '/'), R('math', `main/download/math${g}.apk`), R('math', `main/download/math${g}-offline.html`));
-    add('arabic', g, 1, g >= 4 ? 'لغتي الجميلة' : 'لغتي', IO + `arabic/grade${g}/`, R('arabic', `main/download/arabic${g}.apk`), R('arabic', `main/download/arabic${g}-offline.html`));
+    add('science', g, 1, 'العلوم', IO + 'science5/' + (g === 5 ? '' : 'grade' + g + '/'), IO + `science5/lab/grade${g}/`);
+    add('math', g, 1, 'الرياضيات', IO + 'math/' + (g === 6 ? '' : 'grade' + g + '/'));
+    add('arabic', g, 1, g >= 4 ? 'لغتي الجميلة' : 'لغتي', IO + `arabic/grade${g}/`);
     const ek = g <= 3 ? 'english' + g : 'topgoal' + (g - 3), ed = g <= 3 ? 'grade' + g : 'topgoal' + (g - 3);
-    add('english', g, 1, g <= 3 ? 'We Can! ' + g : 'Top Goal ' + (g - 3), IO + `english/${ed}/`, R('english', `downloads/${ek}.apk`), R('english', `downloads/${ek}-offline.html`));
-    add('science', g, 2, 'العلوم', IO + `science-s2/grade${g}-s2/`, R('science-s2', `downloads/science${g}-s2.apk`), R('science-s2', `downloads/science${g}-s2-offline.html`), IO + `science-s2/lab/grade${g}/`);
-    add('math', g, 2, 'الرياضيات', IO + `math-s2/grade${g}-s2/`, R('math-s2', `main/download/math${g}-s2.apk`), R('math-s2', `main/download/math${g}-s2-offline.html`));
-    add('arabic', g, 2, g >= 4 ? 'لغتي الجميلة' : 'لغتي', IO + `arabic-s2/grade${g}-s2/`, R('arabic-s2', `downloads/arabic${g}-s2.apk`), R('arabic-s2', `downloads/arabic${g}-s2-offline.html`));
-    add('english', g, 2, g <= 3 ? 'We Can! ' + g : 'Top Goal ' + (g - 3), IO + `english-s2/grade${g}-s2/`, R('english-s2', `downloads/english${g}s2.apk`), R('english-s2', `downloads/english${g}s2-offline.html`));
+    add('english', g, 1, g <= 3 ? 'We Can! ' + g : 'Top Goal ' + (g - 3), IO + `english/${ed}/`);
+    add('science', g, 2, 'العلوم', IO + `science-s2/grade${g}-s2/`, IO + `science-s2/lab/grade${g}/`);
+    add('math', g, 2, 'الرياضيات', IO + `math-s2/grade${g}-s2/`);
+    add('arabic', g, 2, g >= 4 ? 'لغتي الجميلة' : 'لغتي', IO + `arabic-s2/grade${g}-s2/`);
+    add('english', g, 2, g <= 3 ? 'We Can! ' + g : 'Top Goal ' + (g - 3), IO + `english-s2/grade${g}-s2/`);
     if (g >= 4) {
-      add('social', g, 1, 'الدراسات الاجتماعية', IO + `social/grade${g}/`, R('social', `main/download/social${g}.apk`), R('social', `main/download/social${g}-offline.html`));
-      add('social', g, 2, 'الدراسات الاجتماعية', IO + `social/grade${g}-s2/`, R('social', `downloads/download/social${g}-s2.apk`), R('social', `downloads/download/social${g}-s2-offline.html`));
+      add('social', g, 1, 'الدراسات الاجتماعية', IO + `social/grade${g}/`);
+      add('social', g, 2, 'الدراسات الاجتماعية', IO + `social/grade${g}-s2/`);
     }
   }
   for (let g = 7; g <= 9; g++) {
-    add('science', g, 1, 'العلوم', IO + `science-mid/grade${g}/`, R('science-mid', `main/grade${g}/download/science${g}.apk`), R('science-mid', `main/grade${g}/download/science${g}-offline.html`));
-    add('math', g, 1, 'الرياضيات', IO + `math-mid/grade${g}/`, R('math-mid', `main/download/math${g}.apk`), R('math-mid', `main/download/math${g}-offline.html`));
-    add('arabic', g, 1, 'لغتي الخالدة', IO + `arabic-mid/grade${g}/`, R('arabic-mid', `main/download/arabicm${g}.apk`), R('arabic-mid', `main/download/lughati-${g}m-offline.html`));
-    add('english', g, 1, 'Super Goal ' + (g - 6), IO + `english-mid/supergoal${g - 6}/`, R('english-mid', `downloads/supergoal${g - 6}.apk`), R('english-mid', `downloads/supergoal${g - 6}-offline.html`));
+    add('science', g, 1, 'العلوم', IO + `science-mid/grade${g}/`);
+    add('math', g, 1, 'الرياضيات', IO + `math-mid/grade${g}/`);
+    add('arabic', g, 1, 'لغتي الخالدة', IO + `arabic-mid/grade${g}/`);
+    add('english', g, 1, 'Super Goal ' + (g - 6), IO + `english-mid/supergoal${g - 6}/`);
   }
   const SO = SUBJ.map(x => x[0]);
   books.sort((a, b) => a.sem - b.sem || a.g - b.g || SO.indexOf(a.s) - SO.indexOf(b.s));
-  const LAB = { 1: { u: IO + 'science5/lab/', apk: R('science5', 'downloads/sciencelab.apk'), n: 71 }, 2: { u: IO + 'science-s2/lab/', apk: R('science-s2', 'downloads/sciencelab-s2.apk'), n: 72 } };
+  const LAB = { 1: { u: HOST + 'science5/lab/', n: 71 }, 2: { u: HOST + 'science-s2/lab/', n: 72 } };
+  const local = u => u && u.startsWith(IO) ? HOST + u.slice(IO.length) : u;
+  books.forEach(b => { if (b.s !== 'english') { b.url = local(b.url); b.lab = local(b.lab); } });
 
   // ---------- المواد الإثرائية والمصادر ----------
   const CATS = [['official', 'المنصات الرسمية', '🏛️'], ['quran', 'القرآن والدراسات الإسلامية', '📖'], ['arabic', 'اللغة العربية والقراءة', '✍️'], ['english', 'اللغة الإنجليزية', '🔤'], ['math', 'الرياضيات', '📐'],
@@ -18284,10 +18287,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     ['🧊', 'مجسمات ثلاثية الأبعاد', 'في كتب العلوم، تُدار وتُكشف طبقاتها باللمس.'], ['🎮', 'ألعاب ومعمل الرياضيات', 'سباق الزمن والبالونات وقطع دينز والكسور والمسطرة.'],
     ['🏆', 'تمرّن كل يوم', 'تحدي اليوم وبطاقات المصطلحات.'], ['🖊️', 'تظليل وكتابة وتكبير', 'ويعمل الكتاب دون إنترنت بعد أول فتح.']];
   const GUIDE = [
-    ['and', 'أندرويد', ['اضغط «APK» تحت الكتاب المطلوب.', 'افتح الملف من الإشعارات أو مجلد التنزيلات.', 'إن ظهر تنبيه فاسمح بالتثبيت من هذا المصدر.', 'اضغط «تثبيت»، وستجد أيقونة الكتاب بين تطبيقاتك.'], 'تحديث كتب العلوم (نوفمبر ٢٠٢٦): إن كان عندك تطبيق العلوم القديم فاحذفه أولاً ثم ثبّت الجديد.'],
+    ['and', 'أندرويد', ['افتح الكتاب في متصفح Chrome.', 'اضغط قائمة المتصفح ⋮.', 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', 'افتحه من أيقونته مرة مع الإنترنت، وبعدها يعمل دونه.'], 'التثبيت يكون من صفحة الكتاب نفسها: افتحها بزر «تثبيت» تحت الكتاب.'],
     ['ios', 'آيفون وآيباد', ['افتح الكتاب في متصفح Safari.', 'اضغط زر المشاركة.', 'اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».', 'افتحه من أيقونته مرة مع الإنترنت، وبعدها يعمل دونه.'], 'إن فتحت الرابط من واتساب أو تليجرام فاختر «فتح في Safari» أولاً.'],
-    ['pc', 'الحاسب والسبورة', ['افتح الكتاب في Chrome أو Edge.', 'اضغط «تثبيت» في شريط الكتاب أو شريط العنوان.', 'يظهر في قائمة «ابدأ» ويعمل دون إنترنت.', 'على السبورة استخدم «مسطّح» و«تكبير» و«وضع العرض».'], ''],
-    ['off', 'ملف دون إنترنت', ['اضغط «دون إنترنت» تحت الكتاب.', 'انتظر اكتمال التنزيل.', 'انقل الملف لأي جهاز بالفلاش أو البريد.', 'افتحه بالمتصفح دون تثبيت.'], '']];
+    ['pc', 'الحاسب والسبورة', ['افتح الكتاب في Chrome أو Edge.', 'اضغط «تثبيت» في شريط الكتاب أو شريط العنوان.', 'يظهر في قائمة «ابدأ» ويعمل دون إنترنت.', 'على السبورة استخدم «مسطّح» و«تكبير» و«وضع العرض».'], '']];
 
   // ---------- أدوات ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18367,16 +18369,6 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   function injectCss() { if (document.getElementById('lk-css')) return; const s = document.createElement('style'); s.id = 'lk-css'; s.textContent = CSS; document.head.appendChild(s); }
 
   // تنزيل ملف «دون إنترنت» كملف حقيقي (GitHub raw يرسل HTML كنص)
-  function download(a) {
-    const u = a.href.replace(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/raw\/(.+)$/, 'https://raw.githubusercontent.com/$1/$2/$3');
-    if (a.dataset.busy) return; a.dataset.busy = '1'; const orig = a.textContent, name = a.href.split('/').pop();
-    a.textContent = 'جارٍ التنزيل…';
-    fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => {
-      const url = URL.createObjectURL(new Blob([b], { type: 'text/html' })), t = document.createElement('a'); t.href = url; t.download = name; document.body.appendChild(t); t.click(); t.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000); a.textContent = orig;
-    }).catch(() => { a.textContent = orig; window.open(a.href, '_blank', 'noopener'); }).then(() => { delete a.dataset.busy; });
-  }
-
   /* mount(el, {cfg, title, subtitle, colors}) */
   function mount(el, opt) {
     injectCss(); opt = opt || {};
@@ -18409,9 +18401,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     function card(b) {
       const sj = SUBJ.find(x => x[0] === b.s), nm = `${b.name} — ${GR[b.g - 1]}`;
       return `<article class="lk-card" style="--c:${sj[2]}"><span class="lk-badge">${esc(sj[1])}</span><button type="button" class="lk-fav" data-star="${b.k}" aria-pressed="${favs.has(b.k)}" aria-label="تفضيل ${esc(nm)}">★</button>
-        <a class="lk-cover" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener" aria-label="فتح ${esc(nm)}"><i>${esc(b.name)}<br>${esc(GR[b.g - 1])}</i><img loading="lazy" src="${SRC}covers/${b.k}.jpg" alt="" onerror="this.remove()"></a>
+        <a class="lk-cover" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener" aria-label="فتح ${esc(nm)}"><i>${esc(b.name)}<br>${esc(GR[b.g - 1])}</i><img loading="lazy" src="${b.s === 'english' ? SRC : HOST + '_lib/'}covers/${b.k}.jpg" alt="" onerror="this.remove()"></a>
         <h4>${esc(b.name)}<small>${esc(GR[b.g - 1])} · ${SEM[b.sem]}</small></h4>
-        <div class="lk-act"><a class="main" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener">📖 فتح الكتاب</a><a href="${b.apk}" target="_blank" rel="noopener">🤖 APK</a><button type="button" data-ios="${b.k}">🍎 آيفون</button><a href="${b.off}" data-off target="_blank" rel="noopener">⬇️ دون إنترنت</a><button type="button" data-copy="${esc(new URL(rd(b.url, nm), location.href).href)}">🔗 نسخ</button>${b.lab ? `<a class="lab" href="${esc(rd(b.lab, 'المعمل الافتراضي — ' + GR[b.g - 1]))}" target="_blank" rel="noopener">🧪 المعمل الافتراضي</a>` : ''}</div></article>`;
+        <div class="lk-act"><a class="main" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener">📖 فتح الكتاب</a><button type="button" data-ios="${b.k}">📲 تثبيت</button><button type="button" data-copy="${esc(new URL(rd(b.url, nm), location.href).href)}">🔗 نسخ</button>${b.lab ? `<a class="lab" href="${esc(rd(b.lab, 'المعمل الافتراضي — ' + GR[b.g - 1]))}" target="_blank" rel="noopener">🧪 المعمل الافتراضي</a>` : ''}</div></article>`;
     }
     function drawBooks() {
       const box = $('[data-books]'); if (!showBooks) { box.innerHTML = ''; return; }
@@ -18427,7 +18419,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     }
     function drawLab() {
       const L = LAB[st.sem];
-      $('[data-lab]').innerHTML = cfg.show.lab ? `<div class="lk-labbox"><div class="g"><h3>🧪 المعمل الافتراضي للعلوم</h3><p>${AR(L.n)} تجربة بمحاكاة ثلاثية الأبعاد من الصف الأول إلى السادس · ${SEM[st.sem]}</p></div><a class="lk-btn" href="${esc(rd(L.u, 'المعمل الافتراضي للعلوم'))}" target="_blank" rel="noopener">ادخل المعمل ←</a><a class="lk-btn alt" href="${L.apk}" target="_blank" rel="noopener">📲 تطبيق المعمل (APK)</a></div>` : '';
+      $('[data-lab]').innerHTML = cfg.show.lab ? `<div class="lk-labbox"><div class="g"><h3>🧪 المعمل الافتراضي للعلوم</h3><p>${AR(L.n)} تجربة بمحاكاة ثلاثية الأبعاد من الصف الأول إلى السادس · ${SEM[st.sem]}</p></div><a class="lk-btn" href="${esc(rd(L.u, 'المعمل الافتراضي للعلوم'))}" target="_blank" rel="noopener">ادخل المعمل ←</a></div>` : '';
     }
     function drawEnr() {
       const box = $('[data-enr]'); if (!cfg.show.enrich) { box.innerHTML = ''; return; }
@@ -18441,7 +18433,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const box = $('[data-ins]'); if (!cfg.show.install || !showBooks) { box.innerHTML = ''; return; }
       const G = GUIDE.find(x => x[0] === st.guide);
       if (!box.firstChild) box.innerHTML = `<h3 class="lk-h">🌟 مزايا الكتاب التفاعلي</h3><div class="lk-feat">${FEATURES.map(f => `<div><span aria-hidden="true">${f[0]}</span><b>${f[1]}</b><small>${f[2]}</small></div>`).join('')}</div>
-        <div class="lk-vids"><figure><video controls preload="none" playsinline poster="${SRC}poster.jpg" src="${SRC}features.mp4?v=2" aria-label="فيديو مزايا الكتاب التفاعلي"></video><figcaption>جولة في مزايا الكتاب</figcaption></figure><figure><video controls preload="none" playsinline poster="${SRC}install-poster.jpg" src="${SRC}install.mp4" aria-label="فيديو شرح التثبيت"></video><figcaption>طريقة التثبيت في دقيقة</figcaption></figure></div>
+        <div class="lk-vids"><figure><video controls preload="none" playsinline poster="${HOST}_lib/poster.jpg" src="${HOST}_lib/features.mp4" aria-label="فيديو مزايا الكتاب التفاعلي"></video><figcaption>جولة في مزايا الكتاب</figcaption></figure></div>
         <h3 class="lk-h">📲 طريقة التثبيت</h3><div data-gd></div>`;
       box.querySelector('[data-gd]').innerHTML = `<div class="lk-tabs">${GUIDE.map(x => press('guide', x[0], st.guide, x[1])).join('')}</div><div class="lk-guide"><b>${G[1]}</b><ol>${G[2].map(s => `<li>${s}</li>`).join('')}</ol>${G[3] ? `<p class="lk-warn">${G[3]}</p>` : ''}</div>`;
     }
@@ -18452,12 +18444,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const star = k => { favs.has(k) ? favs.delete(k) : favs.add(k); store.set('fav', [...favs]); drawBooks(); drawEnr(); const n = root.querySelector(`[data-star="${CSS_ESC(k)}"]`); if (n) n.focus(); };
     const CSS_ESC = s => String(s).replace(/["\\]/g, '\\$&');
     root.addEventListener('click', e => {
-      const t = e.target.closest('[data-star],[data-off],[data-ios],[data-copy],[data-fav],[data-sem],[data-g],[data-s],[data-cat],[data-stage],[data-guide],[data-all]'); if (!t) return;
+      const t = e.target.closest('[data-star],[data-ios],[data-copy],[data-fav],[data-sem],[data-g],[data-s],[data-cat],[data-stage],[data-guide],[data-all]'); if (!t) return;
       const d = t.dataset;
       if (d.star !== undefined) { e.preventDefault(); star(d.star); return; }
-      if (d.off !== undefined) { if (window.fetch && window.Blob) { e.preventDefault(); download(t); } return; }
       if (d.copy) { const done = () => { t.textContent = '✓ نُسخ'; setTimeout(() => { t.textContent = '🔗 نسخ'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(d.copy).then(done, () => window.prompt('انسخ الرابط', d.copy)); else window.prompt('انسخ الرابط', d.copy); return; }
-      if (d.ios) { const b = B.find(x => x.k === d.ios); st.guide = 'ios'; if (cfg.show.install) { drawIns(); $('[data-gd]').scrollIntoView({ behavior: 'smooth', block: 'center' }); const w = $('[data-gd] .lk-guide'); w.insertAdjacentHTML('beforeend', `<p><a class="lk-btn" href="${b.url}" target="_blank" rel="noopener">📖 افتح ${esc(b.name)} — ${esc(GR[b.g - 1])}</a></p>`); } else window.open(b.url, '_blank', 'noopener'); return; }
+      if (d.ios) { const b = B.find(x => x.k === d.ios); st.guide = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios' : 'and'; if (cfg.show.install) { drawIns(); $('[data-gd]').scrollIntoView({ behavior: 'smooth', block: 'center' }); const w = $('[data-gd] .lk-guide'); w.insertAdjacentHTML('beforeend', `<p><a class="lk-btn" href="${b.url}" target="_blank" rel="noopener">📖 افتح ${esc(b.name)} — ${esc(GR[b.g - 1])}</a></p>`); } else window.open(b.url, '_blank', 'noopener'); return; }
       if (d.fav !== undefined) { st.fav = !st.fav; t.setAttribute('aria-pressed', st.fav); drawBooks(); drawEnr(); return; }
       const re = (sel, fn) => { fn(); keep(); const f = root.querySelector(sel); if (f) f.focus({ preventScroll: true }); };
       if (d.sem) return re(`[data-sem="${d.sem}"]`, () => { st.sem = +d.sem; st.all = false; drawBooks(); drawLab(); });

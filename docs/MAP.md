@@ -70,7 +70,7 @@
 | 62 | `src/plan/prep-from-timetable.js` | app38.js | 26 | التحضير من الجدول | prep | myPrepBoard quickPrep |
 | 63 | `src/plan/perf-submissions.js` | — | 9 | تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html) | perfsub | — |
 | 64 | `src/plan/resources-store.js` | app39.js | 39 | المصادر: مخزن المدرسة V.resources | resources | lessonResources pickResource resVisible syncPrepRes |
-| 65 | `libkit.js` | — | 34 | المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html) | — | — |
+| 65 | `libkit.js` | — | 31 | المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html) | — | — |
 | 66 | `src/plan/library.js` | — | 10 | صفحة المكتبة التفاعلية V.library: رابط الطلاب وإدارة المكتبة (مفتاح library، sql/147) | library | — |
 | 67 | `src/schedule/sketch-editor.js` | app40.js | 9 | محرر الكروكي لمواقع المدرسة | — | sketchEditor |
 | 68 | `src/attendance/student-codes.js` | app41.js | 10 | حسابات الطلاب برمز دخول (me.html) | stucodes | — |

@@ -6,7 +6,7 @@ let bad = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + (
   const b = await chromium.launch();
   for (const w of [1440, 768, 375]) {
     const p = await b.newPage({ viewport: { width: w, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.route(/falkalil\.github\.io/, r => r.abort());
+    await p.route(/falkalil\.github\.io|books\.madarisera\.com/, r => r.abort());
     await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(1500);
     await p.evaluate(() => { location.hash = '#/library'; }); await p.waitForTimeout(900);
     const t = await p.locator('#libView').innerText();
@@ -47,7 +47,7 @@ let bad = 0; const ok = (c, t, x) => { console.log((c ? '✓ ' : '✗ ') + t + (
     const href = await p.locator('.lk-act a.main').first().getAttribute('href');
     ok(/^reader\.html\?b=[^&]+&t=/.test(href), w + ': فتح الكتاب عبر القارئ', href);
     await p.goto('http://localhost:8766/' + href); await p.waitForTimeout(600);
-    ok(/مكتبة مدارس دينا/.test(await p.locator('header').innerText()) && /^https:\/\/falkalil\.github\.io\//.test(await p.getAttribute('iframe', 'src')), w + ': ترويسة المنصة والكتاب داخلها');
+    ok(/مكتبة مدارس دينا/.test(await p.locator('header').innerText()) && /^https:\/\/dina-books\.madarisera\.com\//.test(await p.getAttribute('iframe', 'src')), w + ': ترويسة المنصة والكتاب داخلها');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), w + ': القارئ بلا تمرير أفقي');
     await p.screenshot({ path: `/tmp/s365/reader_${w}.png` });
     await p.goto('http://localhost:8766/reader.html?b=' + encodeURIComponent('//evil.example/')); await p.waitForTimeout(300);

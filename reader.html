@@ -32,8 +32,8 @@ iframe{flex:1;width:100%;border:0;background:#fff}
   <button class="rd-btn" id="rdFull" type="button" aria-label="ملء الشاشة">⛶ <span class="rd-lbl">ملء الشاشة</span></button>
   <a class="rd-btn" id="rdBack" href="library.html" aria-label="العودة للمكتبة">📚 <span class="rd-lbl">المكتبة</span></a>
 </header>
-<script src="config.js?v=1796673116"></script>
-<script src="brand.js?v=1796673116"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="brand.js?v=0000000000"></script>
 <script>
 (function () {
   const C = window.APP_CONFIG || {}, BR = window.DinaBrand, $ = s => document.querySelector(s);
@@ -51,7 +51,9 @@ iframe{flex:1;width:100%;border:0;background:#fff}
     $('#rdFull').hidden = true; return;
   }
   const f = document.createElement('iframe');
-  f.src = 'https://falkalil.github.io/' + path;
+  // نسخة المنصة من الكتب؛ الإنجليزي من مصدره
+  const host = /^english/.test(path) ? 'https://falkalil.github.io/' : core ? 'https://books.madarisera.com/' : 'https://dina-books.madarisera.com/';
+  f.src = host + path;
   f.title = title || 'الكتاب التفاعلي';
   f.allow = 'fullscreen; autoplay; accelerometer; gyroscope; clipboard-write';
   f.allowFullscreen = true;

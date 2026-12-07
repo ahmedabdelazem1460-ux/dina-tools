@@ -15,6 +15,7 @@
     form_approved: ['اعتماد نموذج', 'اعتماد نموذجك'],
     form_done: ['اكتمال عمل', 'اكتمال تعبئة وتوقيع الجميع على نموذج'],
     standby: ['حصص الانتظار', 'تكليفك بحصة انتظار'],
+    pickup: ['النداء والاستئذان', 'طلبات النداء والاستئذان وتسليم الطلاب'],
     system: ['تنبيهات العمل', 'التقارير والتكليفات والتذكيرات وإحالات الطلاب'],
   };
   A.NOTIF_KINDS = KINDS;
@@ -94,7 +95,7 @@
   // ---------------- البيانات ----------------
   async function load() {
     if (!myId()) return;
-    try { LIST = (await api.list('notifications', { staff_id: myId() }, { order: 'show_at', desc: true })) || []; } catch (_) { LIST = []; }
+    try { LIST = (await api.list('notifications', { staff_id: myId() }, { order: 'show_at', desc: true })) || []; } catch (_) { return; }
     if (api.demo && !LIST.length && !load._seeded) { // أمثلة لوضع التجربة فقط
       load._seeded = 1; const t = m => new Date(Date.now() - m * 6e4).toISOString();
       await api.ins('notifications', [
@@ -119,6 +120,14 @@
     try { if (api.demo) ids.forEach(id => api.upd('notifications', id, { read_at: t })); else for (const id of ids) await api.upd('notifications', id, { read_at: t }); } catch (_) { }
   }
   A.notifMarkRead = markRead;
+
+  // ---------------- الصوت ----------------
+  // الجوال لا يشغّل أي صوت قبل لمسة من المستخدم: نفتح قناة صوت واحدة مع أول لمسة ونعيد استخدامها لكل التنبيهات
+  let AC = null;
+  const audio = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume().catch(() => { }); } catch (_) { } return AC; };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => { if (AC && AC.state === 'running') return; const a = audio(); if (!a) return; try { const b = a.createBufferSource(); b.buffer = a.createBuffer(1, 1, 22050); b.connect(a.destination); b.start(0); } catch (_) { } }, { capture: true, passive: true }));
+  A.soundReady = () => !!AC && AC.state === 'running';
+  A.ding = notes => { const a = audio(); if (!a) return false; try { const t = a.currentTime; (notes || [784, 1047, 1319, 784, 1047, 1319]).forEach((f, i) => { const at = t + i * .25, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.35, at + .03); g.gain.exponentialRampToValueAtTime(.001, at + .6); o.start(at); o.stop(at + .65); }); } catch (_) { } return a.state === 'running'; };
 
   // ---------------- الإشعار على الجهاز ----------------
   const LSK = 'nf_shown';
@@ -145,7 +154,9 @@
     if (initial) { // عند الدخول: لا نُغرق المستخدم بالقديم — نعرض ما وصل في آخر ساعتين فقط
       due.filter(n => Date.now() - new Date(n.show_at) > 2 * 36e5).forEach(n => remember(n.id));
     }
-    due.filter(n => !shownSet().has(n.id)).slice(0, 3).forEach(n => { remember(n.id); if (document.hidden) osNotify(n); else { inPage(n); if (permOK() && n.kind !== 'message') osNotify(n); } });
+    const show = due.filter(n => !shownSet().has(n.id)).slice(0, 3);
+    if (show.some(n => n.kind === 'pickup')) { A.ding(); if (navigator.vibrate) navigator.vibrate([300, 120, 300]); }
+    show.forEach(n => { remember(n.id); if (document.hidden) osNotify(n); else { inPage(n); if (permOK() && n.kind !== 'message') osNotify(n); } });
     badge();
   }
 
@@ -185,12 +196,12 @@
   }
   // شريط لطيف مرة واحدة بعد الدخول
   function softPrompt() {
-    if (S.realMe || !A.tfeat('notif') || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get('nf_soft') || $('#nfSoft')) return;
+    if (S.realMe || !A.tfeat('notif') || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get(isStandalone() ? 'nf_soft_app' : 'nf_soft') || $('#nfSoft')) return;
     const d = document.createElement('div'); d.id = 'nfSoft'; d.className = 'nf-toastpush'; d.style.cursor = 'default'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'تفعيل الإشعارات');
     d.innerHTML = `${ICO.bell}<div class="grow"><b>هل تريد تفعيل إشعارات المنصة؟</b><span>تصلك النماذج المطلوبة وحصص الانتظار والتنبيهات فور صدورها.</span><div class="row" style="gap:6px;margin-top:8px"><button class="btn sky sm" id="nfSY">تفعيل</button><button class="btn ghost sm" id="nfSN" style="color:#fff;border-color:rgba(255,255,255,.4)">لاحقاً</button></div></div>`;
     document.body.appendChild(d);
-    d.querySelector('#nfSY').onclick = async () => { d.remove(); A.LS.set('nf_soft', 1); await askPerm(); };
-    d.querySelector('#nfSN').onclick = () => { d.remove(); A.LS.set('nf_soft', 1); };
+    d.querySelector('#nfSY').onclick = async () => { d.remove(); A.LS.set(isStandalone() ? 'nf_soft_app' : 'nf_soft', 1); A.ding(); await askPerm(); };
+    d.querySelector('#nfSN').onclick = () => { d.remove(); A.LS.set(isStandalone() ? 'nf_soft_app' : 'nf_soft', 1); };
   }
 
   // ---------------- تطبيق الجوال (أندرويد وآيفون) ----------------
@@ -203,11 +214,29 @@
         <div class="card" style="margin:0"><h3 style="margin-top:0">أندرويد</h3><ol style="line-height:1.9;margin:0;padding-inline-start:18px"><li>افتح المنصة في <b>Chrome</b>.</li><li>اضغط <b>«تثبيت»</b> بالأسفل، أو القائمة ⋮ ← <b>«تثبيت التطبيق»</b>.</li><li>افتح «منصة دينا» من الشاشة الرئيسية وفعّل الإشعارات.</li></ol>${installEv ? `<button class="btn sm" id="apInst" style="margin-top:10px">${ICO.phone} تثبيت الآن</button>` : ''}</div>
         <div class="card" style="margin:0"><h3 style="margin-top:0">آيفون وآيباد</h3><ol style="line-height:1.9;margin:0;padding-inline-start:18px"><li>افتح المنصة في <b>Safari</b>.</li><li>اضغط زر <b>المشاركة</b> (المربع والسهم).</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</li><li>افتح التطبيق من الأيقونة وفعّل الإشعارات من الجرس.</li></ol></div>
         <div class="card" style="margin:0;text-align:center"><h3 style="margin-top:0">من جهاز آخر</h3><div style="width:170px;margin:0 auto">${qr}</div><p class="small muted" style="margin:6px 0 0">امسح الرمز بكاميرا الجوال لفتح المنصة ثم ثبّتها.</p><button class="btn ghost sm" id="apCopy">نسخ الرابط</button></div>
-      </div>${isStandalone() ? '<div class="notice ok" style="margin-top:12px">أنت تستخدم المنصة كتطبيق مثبّت على هذا الجهاز.</div>' : (and || ios ? '' : '')}`, { cls: 'wide' });
+      </div>${and || ios ? '<p class="small muted" style="margin:10px 0 0">إن فتحت الرابط من داخل واتساب فافتحه أولاً في Chrome (أندرويد) أو Safari (آيفون).</p>' : ''}${isStandalone() ? '<div class="notice ok" style="margin-top:12px">أنت تستخدم المنصة كتطبيق مثبّت على هذا الجهاز.</div>' : (and || ios ? '' : '')}`, { cls: 'wide' });
     const bi = m.el.querySelector('#apInst'); if (bi) bi.onclick = async () => { installEv.prompt(); await installEv.userChoice.catch(() => { }); installEv = null; m.close(); };
     m.el.querySelector('#apCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); A.toast('نُسخ الرابط', 'ok'); } catch (_) { A.toast(url); } };
   }
   A.appDialog = appDialog;
+
+  // شريط تثبيت ظاهر على الجوال + بند في «المزيد» (كان الزر مختبئاً داخل قائمة المستخدم)
+  const appOK = () => !!(S.me && !S.realMe && A.tfeat('app'));
+  function appBar() {
+    const old = $('#appBar'); if (old) old.remove();
+    const main = $('#main');
+    if (!main || !appOK() || isStandalone() || !matchMedia('(max-width: 900px)').matches || Date.now() - (+A.LS.get('app_bar_x') || 0) < 3 * 864e5) return;
+    if (!$('#appbarcss')) { const s = document.createElement('style'); s.id = 'appbarcss'; s.textContent = '#appBar{display:flex;gap:8px;align-items:center;margin:8px 10px 0;padding:8px 10px;border-radius:14px;background:#082B5A;color:#fff}#appBar b{flex:1;min-width:0;font-size:13.5px}#appBar button{font:inherit;border:0;border-radius:12px;min-height:44px;cursor:pointer;font-weight:800}#appBar .go{background:#BADF93;color:#082B5A;padding:0 14px}#appBar .x{background:rgba(255,255,255,.16);color:#fff;min-width:44px}@media print{#appBar{display:none}}'; document.head.appendChild(s); }
+    const d = document.createElement('div'); d.id = 'appBar';
+    d.innerHTML = '<span aria-hidden="true">📱</span><b>ثبّت المنصة كتطبيق على جوالك</b><button type="button" class="go">تطبيق الجوال</button><button type="button" class="x" aria-label="إخفاء">✕</button>';
+    main.before(d);
+    d.querySelector('.go').onclick = async () => { if (installEv) { installEv.prompt(); await installEv.userChoice.catch(() => { }); installEv = null; d.remove(); } else appDialog(); };
+    d.querySelector('.x').onclick = () => { A.LS.set('app_bar_x', Date.now()); d.remove(); };
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#moreBtn')) return;
+    setTimeout(() => { const sh = $('.ovl .sheet'); if (!sh || !appOK() || sh.querySelector('[data-a="app"]')) return; const a = document.createElement('a'); a.href = '#'; a.dataset.a = 'app'; a.innerHTML = `${ICO.phone}<span>تطبيق الجوال</span>`; a.onclick = ev => { ev.preventDefault(); appDialog(); }; sh.appendChild(a); }, 0);
+  });
   A.notifPanel = () => panel();
   document.addEventListener('click', e => {
     if (!e.target.closest('#ub')) return;
@@ -219,7 +248,7 @@
     let only = false;
     const m = A.modal(`<div class="nf-wrap"><div class="nf-head"><h3 style="margin:0" class="grow">الإشعارات</h3>
       ${canIssue() ? `<button class="btn sm" id="nfIssue">${ICO.send} إصدار تنبيه</button>` : ''}
-      <button class="btn ghost sm" id="nfPrefs">${ICO.gear} الإعدادات</button></div>
+      <button class="btn ghost sm" id="nfTest">🔊 تجربة التنبيه</button><button class="btn ghost sm" id="nfPrefs">${ICO.gear} الإعدادات</button></div>
       <div id="nfPB">${permBox()}</div>
       <div class="chip-filter" style="margin:0"><button type="button" data-f="all" class="on">الكل</button><button type="button" data-f="un">غير المقروء</button><button type="button" id="nfAll">تحديد الكل كمقروء</button></div>
       <div class="nf-list" id="nfL" role="list"></div></div>`, { cls: 'wide' });
@@ -233,6 +262,10 @@
     $$('[data-f]', m.el).forEach(b => b.onclick = () => { only = b.dataset.f === 'un'; $$('[data-f]', m.el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
     m.el.querySelector('#nfAll').onclick = async () => { await markRead(visible().filter(n => !n.read_at).map(n => n.id)); draw(); };
     m.el.querySelector('#nfPrefs').onclick = () => { m.close(); prefsDialog(myId(), false); };
+    m.el.querySelector('#nfTest').onclick = async () => { A.ding(); if (navigator.vibrate) navigator.vibrate([300, 120, 300]);
+      if ('Notification' in window && Notification.permission === 'default') await askPerm();
+      else if (!(await osNotify({ id: 'test' + Date.now(), title: 'تجربة التنبيه', body: 'هكذا ستصلك تنبيهات المنصة.', link: '' }))) A.toast(isIOS() && !isStandalone() ? 'على الآيفون: ثبّت المنصة على الشاشة الرئيسية ثم فعّل الإشعارات من داخلها' : 'إشعارات الجهاز غير مفعّلة — اسمح بها من إعدادات المتصفح أو التطبيق', 'err');
+      else A.toast('أُرسل تنبيه تجريبي — إن لم تسمع صوتاً فارفع صوت الجهاز وأوقف الوضع الصامت', 'ok'); };
     const iss = m.el.querySelector('#nfIssue'); if (iss) iss.onclick = () => { m.close(); issueDialog(); };
     bindPerm(m.el, () => { m.el.querySelector('#nfPB').innerHTML = permBox(); bindPerm(m.el); });
     draw();
@@ -363,10 +396,11 @@
   const prevAfter = window.APP_AFTER_SHELL;
   window.APP_AFTER_SHELL = function () {
     if (prevAfter) prevAfter.apply(this, arguments);
-    addBtn(); badge();
+    addBtn(); badge(); appBar();
     if (!A.tfeat('notif')) { if (unsub) { try { unsub(); } catch (_) { } unsub = null; } lastMe = null; LIST = []; return; }
     if (lastMe !== myId()) { lastMe = myId(); LIST = []; load(); realtime(); }
-    clearInterval(tick); tick = setInterval(() => { deliverDue(false); }, 60000);
+    // تحديث دوري احتياطاً: اتصال التحديث الفوري ينقطع كثيراً على الجوال
+    clearInterval(tick); tick = setInterval(() => { if (!api.demo && (!document.hidden || permOK())) load(); else deliverDue(false); }, 20000);
     setTimeout(softPrompt, 4000);
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && myId() && A.tfeat('notif')) load(); });

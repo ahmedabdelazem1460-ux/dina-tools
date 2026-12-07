@@ -27,7 +27,7 @@
   let box = null, dismissed = {}, known = new Set(), busy = false;
   const dow = () => new Date(Date.now() + 3 * 36e5).getUTCDay();
   const mineNow = x => { if (x.mine !== 'teach' || !S.tt || !A.curPeriod) return true; const cs = S.tt.slots.filter(s => s.class_id === x.class_id); if (!cs.length) return true; const p = A.curPeriod(x.class_id); return cs.some(s => s.teacher_id === S.me.id && s.day === dow() && s.period === p); };
-  const chime = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), t = a.currentTime; [784, 1047, 1319].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, t + i * .25); g.gain.linearRampToValueAtTime(.22, t + i * .25 + .03); g.gain.exponentialRampToValueAtTime(.001, t + i * .25 + .8); o.start(t + i * .25); o.stop(t + i * .25 + .9); }); } catch (_) { } };
+  const chime = () => { if (A.ding) A.ding(); }; // قناة صوت واحدة تُفتح مع أول لمسة (notifications.js)
   /** إشعار الجهاز (يظهر فوق أي تطبيق ما دامت المنصة مفتوحة أو مصغّرة) */
   async function sysNote(L) {
     if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
@@ -58,7 +58,8 @@
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
       <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
       <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}${t.st === 'released' && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
-      <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
+      <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button>${A.soundReady && !A.soundReady() ? '<button class="lt" data-snd="1">🔊 تشغيل الصوت</button>' : ''}</div></div>`).join('');
+    box.querySelectorAll('[data-snd]').forEach(b => b.onclick = () => { chime(); b.remove(); });
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
     box.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…';
       try { if (api.demo) { const c = (A.__pickDemo.calls || []).find(y => y.id === b.dataset.rl); if (c) { c.status = 'released'; c.trail.push({ st: 'released', at: new Date().toISOString(), name: S.me.full_name, note: 'من تنبيه المنصة' }); } } else { const r = await api.rpc('pickup_cls_release', { p_id: b.dataset.rl }); if (r && r.error) throw new Error('لا يمكن تنفيذ ذلك في هذه المرحلة'); }
@@ -68,7 +69,7 @@
   A.pickupAlertPoll = poll;
   /* تأخر وملاحظات البوابة: تنبيه فوري للمتابعين (sql/136) */
   let seenRep = null, noRep = false;
-  const follows = () => { const c = cfg(), me = S.me; if (!me || !c.gate_on || (c.rep || {}).on === false) return false; if (me.is_owner) return true; return !!(A.tfeat && A.tfeat('pcall')) && (c.roles || []).some(r => (r.staff || []).includes(me.id) && ((r.perms || []).includes('reports') || (r.perms || []).includes('approve'))); };
+  const follows = () => { const c = cfg(), me = S.me; if (!me || !c.gate_on || (c.rep || {}).on === false) return false; const sc = (c.scope || {})[me.id]; if (sc && sc.events && !sc.events.includes('report')) return false; if (me.is_owner) return true; return !!(A.tfeat && A.tfeat('pcall')) && (c.roles || []).some(r => (r.staff || []).includes(me.id) && ((r.perms || []).includes('reports') || (r.perms || []).includes('approve'))); };
   async function pollRep() {
     if (noRep || !A.gateCall || !follows() || location.hash.startsWith('#/pcall')) return;
     let L; try { const d = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), r = await A.gateCall('rep_list', { from: d, to: d }); if (!r || r.error) return; L = (r.rows || []).filter(x => x.status === 'new' && !x.mine); } catch (e) { if (/gate_report/.test(e.message || '')) noRep = true; return; }

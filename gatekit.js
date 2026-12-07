@@ -78,7 +78,7 @@
 .gk-p small{display:block;color:#52627d}
 .gk-step{font-weight:900;margin:12px 0 4px;color:#082B5A}
 .gk-form{border:1px solid #DCE7F3;border-radius:20px;background:linear-gradient(180deg,#fff,#f5f9fd);padding:14px 16px;max-width:760px}
-.gk-who{list-style:none;margin:0;padding:6px 10px;border-radius:12px;background:#F4F8FD;font-size:13px;color:#3d4c68;line-height:1.9}.gk-who b{color:#082B5A}
+.gk-who{list-style:none;margin:0;padding:6px 10px;border-radius:12px;background:#F4F8FD;font-size:13px;color:#3d4c68;line-height:1.9}.gk-who b{color:#082B5A}.gk-ls{padding:6px 10px;border-radius:12px;background:#EAF4FF;border:1px solid #CFE2F7;color:#082B5A;font-size:13.5px}.gk-tm{padding:6px 10px;border-radius:12px;background:#E5F3EA;color:#1d5c3a;font-size:13.5px;font-weight:800}.gk-tm small{display:block;font-weight:600;color:#3d4c68;font-size:12px}.gk-rank{width:100%;border-collapse:collapse;font-size:13.5px}.gk-rank th,.gk-rank td{border-bottom:1px solid #E3ECF6;padding:7px 5px;text-align:start}.gk-rank th{background:#f2f7fd}.gk-rank tr:first-child td{background:#F1FAE9;font-weight:900}
 .gk-trail{list-style:none;margin:8px 0;padding:0}.gk-trail li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #DCE7F3}.gk-trail li b{min-width:76px;font-variant-numeric:tabular-nums}
 .gk-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}
 .gk-box{border:1px solid #DCE7F3;border-radius:18px;padding:12px 14px;background:#fff}
@@ -107,6 +107,8 @@
 
   let AC = null;
   const unlock = () => { try { AC = AC || new (W.AudioContext || W.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (_) { } };
+  // الجوال لا يشغّل الصوت قبل لمسة: أي لمسة في الصفحة تفتح قناة الصوت
+  if (W.document) ['pointerup', 'touchend', 'keydown'].forEach(ev => W.document.addEventListener(ev, () => { if (!AC || AC.state !== 'running') unlock(); }, { capture: true, passive: true }));
   const tone = notes => { unlock(); if (!AC) return; try { const t = AC.currentTime; notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0, t + i * .18); g.gain.linearRampToValueAtTime(.2, t + i * .18 + .02); g.gain.exponentialRampToValueAtTime(.001, t + i * .18 + .5); o.start(t + i * .18); o.stop(t + i * .18 + .55); }); } catch (_) { } };
 
   function toastEl(msg, kind) { const t = document.createElement('div'); t.className = 'gk-toast ' + (kind || ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3600); }
@@ -190,6 +192,7 @@
       await flush();
       try {
         const r = await raw('list'); online = true; skew = new Date(r.now) - Date.now(); server = r.rows; LS.set(K + '_rows', server);
+        needLessons([...server.map(x => x.day), ksa(now()).toISOString().slice(0, 10)]).then(g => { if (g && tab === 'live' && !dead) drawLive(); });
       } catch (e) { if (isNet(e)) online = false; else if (e.code === 'PIN' || e.code === 'BAD_TOKEN') { destroy(); o.onError && o.onError(e); return; } }
       rows = overlay(server);
       if (known) {
@@ -343,7 +346,7 @@
         const C = B.classes.filter(c => cnt[c.id] && (!sec || c.section === sec));
         m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)} (${AR(cnt[c.id])})</option>`).join('')}</select>`;
         const picked = roster.filter(s => sel.has(s.id)), sibs = single ? [] : roster.filter(s => s.f && !sel.has(s.id) && picked.some(p => p.f === s.f));
-        m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
+        m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length && (B.flow || {}).sib !== 'off' ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
         const L = match();
         const box = m.el.querySelector('#pkL'), none = `<div class="gk-empty">${q ? 'لا نتائج' : sec || cl ? 'لا طلاب مسجلين هنا' : 'لا طلاب مسجلين'}</div>`;
         const G = [...B.classes.map(c => [c, L.filter(s => s.c === c.id)]), [{ id: '-', name: 'بلا فصل', section: '' }, L.filter(s => !B.classes.some(c => c.id === s.c))]].filter(x => x[1].length);
@@ -359,7 +362,7 @@
         m.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = b.dataset.g, o = isOpen(id); if (o) { opened.delete(id); closed.add(id); } else { opened.add(id); closed.delete(id); } draw(); });
         m.el.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const S2 = (G.find(x => x[0].id === b.dataset.ga) || [0, []])[1], full = S2.every(s => sel.has(s.id)); S2.forEach(s => full ? sel.delete(s.id) : sel.add(s.id)); draw(); });
         const bt = m.el.querySelector('#pkOk'); bt.disabled = !sel.size; bt.textContent = ok(sel.size);
-        m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); } draw(); });
+        m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); const f = (stu(id) || {}).f; if (!single && f && (B.flow || {}).sib === 'auto') roster.filter(s => s.f === f && (can('call', s.c) || can('leave', s.c))).forEach(s => sel.add(s.id)); } draw(); });
         m.el.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { sel.delete(b.dataset.un); draw(); });
         m.el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { sel.add(b.dataset.ad); draw(); });
         m.el.querySelectorAll('[data-se]').forEach(b => b.onclick = () => { sec = b.dataset.se; cl = ''; draw(); });
@@ -399,6 +402,38 @@
         .catch(() => { v.remove(); toast('تعذّر فتح الكاميرا — استخدم «تصوير الرمز»', 'err'); });
     }
 
+    /* ---------- معلم الحصة المستأذن منها (التوقيت بـ DinaBell.dayPlan، sql/142) ---------- */
+    const LES = {}, ORDP = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة', 'الحادية عشرة', 'الثانية عشرة'];
+    const ksa = d => new Date(new Date(d).getTime() + 3 * 36e5);
+    async function needLessons(days) {
+      const miss = [...new Set(days)].filter(d => d && (!LES[d] || Date.now() - LES[d].got > 6e5)).slice(0, 31); let got = false;
+      await Promise.all(miss.map(async d => { const old = LES[d]; LES[d] = Object.assign({}, old, { got: Date.now() }); try { const r = await raw('lessons', { day: d }); LES[d] = { got: Date.now(), data: r, plans: {} }; got = true; } catch (_) { } }));
+      return got;
+    }
+    function lessonOf(x) {
+      try {
+        const at = x.called_at || x.at, day = x.day || ksa(at).toISOString().slice(0, 10), L = LES[day]; if (!L || !L.data || !W.DinaBell) return null;
+        const c = (L.data.classes || {})[x.class_id]; if (!c) return null;
+        const se = (L.data.sections || []).find(s => s.id === c.section); if (!se) return null;
+        const plan = L.plans[x.class_id] || (L.plans[x.class_id] = W.DinaBell.dayPlan({ bell: se.bell, periods: se.periods, days: se.days }, day, se.disp || [], x.class_id));
+        const k = ksa(at), min = k.getUTCHours() * 60 + k.getUTCMinutes(), P = (plan.items || []).filter(i => i.k === 'p');
+        let it = P.find(i => min >= i.from && min < i.to), next = false;
+        if (!it) { it = P.find(i => i.from > min && i.from - min <= 40 && P.length && min >= P[0].from - 10); next = !!it; }
+        const q = it && (c.slots || {})[it.i]; if (!q || !(q.t || q.s)) return null;
+        return { period: (next ? 'قبيل الحصة ' : 'الحصة ') + (ORDP[it.i] || AR(it.i + 1)), subject: q.s || '', teacher: q.t || '', cover: !!q.cover };
+      } catch (_) { return null; }
+    }
+    const lessonLine = x => { const l = lessonOf(x); return l ? `<div class="gk-ls">📚 ${l.period}${l.subject ? ' · ' + esc(l.subject) : ''}${l.teacher ? ` — ${l.cover ? 'معلم الاحتياط' : 'المعلم'}: <b>${esc(l.teacher)}</b>` : ''}</div>` : ''; };
+
+    /* ---------- الأزمنة: من الطلب حتى الاستلام ومراحله ---------- */
+    const step = (x, ...st) => (x.trail || []).find(q => st.includes(q.st));
+    const gap = (a, b) => a && b && new Date(b) >= new Date(a) ? new Date(b) - new Date(a) : null;
+    const doneAt = x => ['done', 'handed'].includes(x.status) ? x.done_at || (step(x, 'done', 'handed') || {}).at : null;
+    const outAt = x => x.released_at || (step(x, 'released') || {}).at;
+    const total = x => gap(x.at, doneAt(x));
+    const tx = ms => { if (ms == null) return '—'; const t = Math.round(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), q = t % 60; return AR(h ? `${h} س ${m} د` : m ? `${m} د${q ? ` ${q} ث` : ''}` : `${q} ث`); };
+    const times = x => { const T = total(x); if (T == null) return ''; const P = [['النداء بعد', gap(x.at, x.called_at)], ['الخروج من الفصل بعد', gap(x.called_at, outAt(x))], ['الاستلام بعد', gap(outAt(x) || x.called_at, doneAt(x))]].filter(p => p[1] >= 1000); return `<div class="gk-tm">⏱ من الطلب حتى الاستلام: <b>${tx(T)}</b>${P.length ? `<small>${P.map(p => p[0] + ' ' + tx(p[1])).join(' · ')}</small>` : ''}</div>`; };
+
     /* ---------- اللوحة المباشرة ---------- */
     const since = x => x.status === 'requested' || x.status === 'approved' || x.status === 'coming' ? x.at : x.called_at || x.at;
     const waited = x => (x.done_at ? new Date(x.done_at) : now()) - new Date(x.called_at || x.at);
@@ -412,7 +447,7 @@
       const box = $('#gkB'); if (!box) return;
       const counts = Object.fromEntries(Object.entries(FIL).map(([k, [, f]]) => [k, rows.filter(f).length]));
       const L = rows.filter(FIL[filt][1]).sort((a, b) => filt === 'done' || filt === 'closed' ? new Date(b.done_at || b.at) - new Date(a.done_at || a.at) : new Date(since(a)) - new Date(since(b)));
-      const sig = JSON.stringify([filt, counts, L.map(x => [x.id || x.cid, x.status, x.recalls, x.local, isLate(x), flashing[x.id || x.cid] > now()])]);
+      const sig = JSON.stringify([filt, counts, L.map(x => [x.id || x.cid, x.status, x.recalls, x.local, isLate(x), flashing[x.id || x.cid] > now(), lessonLine(x)])]);
       if (box.dataset.v === 'live' && sig === lastSig) return; lastSig = sig; box.dataset.v = 'live';
       box.innerHTML = `<div class="gk-kpis">${Object.entries(FIL).map(([k, [n, , c]]) => `<button class="gk-k ${c} ${k === 'late' && counts.late ? 'hot' : ''}" data-f="${k}" aria-pressed="${filt === k}"><b>${AR(counts[k])}</b>${n}</button>`).join('')}</div>
         <div class="gk-list">${L.map(card).join('') || `<div class="gk-empty"><i>🕊️</i>لا شيء في «${FIL[filt][0]}»</div>`}</div>`;
@@ -452,10 +487,12 @@
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
-          ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
+          ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t" aria-label="من الطلب حتى الاستلام">${AR(dur(total(x) ?? waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
+        ${lessonLine(x)}
         ${actors(x)}
+        ${times(x)}
         ${waitOut ? '<div class="m">⏳ التسليم بعد تأكيد خروجه من الفصل</div>' : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
     }
@@ -551,7 +588,7 @@
     }
     function info(x) {
       const T = (x.trail || []).map(t => `<li><b>${esc(hm(t.at))}</b><span>${(ST[t.st] || ['', ''])[1]} ${(ST[t.st] || [t.st])[0]}${t.name ? ' — ' + esc(t.name) : ''}${t.note ? ` <small style="color:#52627d">(${esc(t.note)})</small>` : ''}</span></li>`).join('');
-      const m = sheet(x.student, `<p style="margin:0">${esc(x.class || '')} · ${x.kind === 'leave' ? 'استئذان' : 'انصراف'}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}${x.person ? ' · المستلم: ' + esc(x.person) : ''}</p><ul class="gk-trail">${T}</ul><div id="inD"><div class="gk-empty">جارٍ تحميل المفوضين…</div></div>`);
+      const m = sheet(x.student, `<p style="margin:0">${esc(x.class || '')} · ${x.kind === 'leave' ? 'استئذان' : 'انصراف'}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}${x.person ? ' · المستلم: ' + esc(x.person) : ''}</p>${lessonLine(x)}<ul class="gk-trail">${T}</ul><div id="inD"><div class="gk-empty">جارٍ تحميل المفوضين…</div></div>`);
       delegates(m.el.querySelector('#inD'), x.student_id);
     }
     async function delegates(el, sid) {
@@ -605,6 +642,7 @@
       const t = iso(now()); if (range === 'today') from = to = t; else if (range !== 'custom') { to = t; from = iso(now() - (range === 'week' ? 6 : 29) * 864e5); }
       box.innerHTML = '<div class="gk-empty"><i>⏳</i>جارٍ التحميل…</div>';
       try { data = (await raw('range', { from, to })).rows; } catch (e) { box.innerHTML = `<div class="gk-empty">${esc(isNet(e) ? 'الإحصاءات تحتاج اتصالاً' : e.message)}</div>`; return; }
+      await needLessons(data.map(x => x.day));
       pick = pick || { k: 'all' }; drawStats();
     }
     const lateRow = x => x.called_at && !['rejected', 'cancelled'].includes(x.status) && ((x.done_at ? new Date(x.done_at) : x.day === iso(now()) ? now() : new Date(x.called_at)) - new Date(x.called_at)) >= B.late * 60000;
@@ -613,7 +651,19 @@
     const DIM = { class: ['حسب الفصل', x => x.class || '—'], section: ['حسب القسم', x => secName(x.section_id) || '—'], gate: ['حسب البوابة', x => x.gate || 'بلا تحديد'], hour: ['حسب ساعة النداء', x => x.called_at ? new Date(x.called_at).toLocaleTimeString('ar-SA', { hour: 'numeric' }) : null], caller: ['من أرسل النداء', x => who(x, 'called') || null], taker: ['من وثّق التسليم', x => who(x, 'done') || who(x, 'handed') || null], reason: ['أسباب الاستئذان', x => x.kind === 'leave' ? String(x.reason || '—').split(' — ')[0] : null] };
     const KF = { all: ['كل الطلبات', () => true, ''], dismiss: ['انصراف', x => x.kind === 'dismiss', 'call'], leave: ['استئذان', x => x.kind === 'leave', 'wait'], done: ['اكتمل', isDone, 'done'], open: ['لم يُغلق', x => OPEN.includes(x.status), 'call'], late: ['تأخر', lateRow, 'late'], rejected: ['مرفوض', x => x.status === 'rejected', 'late'] };
     const picked = () => pick.k ? data.filter(KF[pick.k][1]) : data.filter(x => DIM[pick.dim][1](x) === pick.val);
-    const sheetRows = L => L.map(x => ({ 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'القسم': secName(x.section_id), 'النوع': x.kind === 'leave' ? 'استئذان' : 'انصراف', 'البوابة': x.gate || '', 'السبب': x.kind === 'leave' ? x.reason || '' : '', 'المستلم': x.person || '', 'الحالة': (ST[x.status] || [x.status])[0], 'وقت الطلب': hm(x.at), 'من أرسل النداء': who(x, 'called'), 'وقت النداء': x.called_at ? hm(x.called_at) : '', 'وقت الخروج من الفصل': x.released_at ? hm(x.released_at) : '', 'وقت التسليم': x.done_at ? hm(x.done_at) : '', 'من وثّق التسليم': who(x, 'done') || who(x, 'handed'), 'دقائق الانتظار': x.done_at && x.called_at ? Math.round((new Date(x.done_at) - new Date(x.called_at)) / 6e4) : '', 'تأخر': lateRow(x) ? 'نعم' : '', 'إعادات النداء': x.recalls || 0 }));
+    const mins = ms => ms == null ? '' : Math.round(ms / 6000) / 10;
+    /* تقرير الأسرع تجاوباً: متوسط زمن كل شخص أو فصل في مرحلته */
+    const SPEED = {
+      out: ['إرسال الطالب من الفصل', 'المعلم / المرسل', 'من النداء حتى خروج الطالب', x => [(step(x, 'released') || {}).name, gap(x.called_at, outAt(x))]],
+      hand: ['التسليم عند البوابة', 'من سلّم', 'من خروج الطالب (أو النداء) حتى الاستلام', x => [(step(x, 'done', 'handed') || {}).name, gap(outAt(x) || x.called_at, doneAt(x))]],
+      call: ['الموافقة والنداء', 'من وافق / نادى', 'من الطلب حتى النداء (دون النداء المباشر)', x => { const t = gap(x.at, x.called_at); return [(step(x, 'approved') || step(x, 'called') || {}).name, t >= 3000 ? t : null]; }],
+      cls: ['الفصول الأسرع', 'الفصل', 'من النداء حتى خروج الطالب', x => [x.class, gap(x.called_at, outAt(x))]],
+      gate: ['البوابات', 'البوابة', 'من الطلب حتى الاستلام', x => [x.gate || 'بلا تحديد', total(x)]],
+    };
+    let speed = 'out';
+    const speedRows = () => { const G = new Map(), f = SPEED[speed][3]; data.forEach(x => { const [n, t] = f(x); if (!n || t == null) return; const g = G.get(n) || { n, c: 0, sum: 0, min: t, max: t }; g.c++; g.sum += t; g.min = Math.min(g.min, t); g.max = Math.max(g.max, t); G.set(n, g); }); return [...G.values()].map(g => ({ ...g, avg: g.sum / g.c })).sort((a, b) => a.avg - b.avg || b.c - a.c); };
+    const speedTable = R => `<table class="gk-rank"><thead><tr><th>#</th><th>${SPEED[speed][1]}</th><th>العدد</th><th>المتوسط</th><th>الأسرع</th><th>الأطول</th></tr></thead><tbody>${R.slice(0, 50).map((g, i) => `<tr><td>${['🥇', '🥈', '🥉'][i] || AR(i + 1)}</td><td>${esc(g.n)}</td><td>${AR(g.c)}</td><td>${tx(g.avg)}</td><td>${tx(g.min)}</td><td>${tx(g.max)}</td></tr>`).join('') || '<tr><td colspan="6">لا بيانات كافية في هذه الفترة</td></tr>'}</tbody></table>`;
+    const sheetRows = L => L.map(x => ({ 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'الحصة': (lessonOf(x) || {}).period || '', 'معلم الحصة': (lessonOf(x) || {}).teacher || '', 'القسم': secName(x.section_id), 'النوع': x.kind === 'leave' ? 'استئذان' : 'انصراف', 'البوابة': x.gate || '', 'السبب': x.kind === 'leave' ? x.reason || '' : '', 'المستلم': x.person || '', 'الحالة': (ST[x.status] || [x.status])[0], 'وقت الطلب': hm(x.at), 'من أرسل النداء': who(x, 'called'), 'وقت النداء': x.called_at ? hm(x.called_at) : '', 'وقت الخروج من الفصل': x.released_at ? hm(x.released_at) : '', 'وقت التسليم': x.done_at ? hm(x.done_at) : '', 'من وثّق التسليم': who(x, 'done') || who(x, 'handed'), 'دقائق من الطلب حتى الاستلام': mins(total(x)), 'دقائق الطلب ← النداء': mins(gap(x.at, x.called_at)), 'دقائق النداء ← الخروج': mins(gap(x.called_at, outAt(x))), 'دقائق الخروج ← الاستلام': mins(gap(outAt(x), doneAt(x))), 'دقائق الانتظار': mins(gap(x.called_at, doneAt(x))), 'تأخر': lateRow(x) ? 'نعم' : '', 'إعادات النداء': x.recalls || 0 }));
     function exportRows(L) {
       if (!L.length) return toast('لا بيانات', 'err');
       const R = sheetRows(L), name = `النداء ${from}${to !== from ? ' - ' + to : ''}`;
@@ -621,17 +671,19 @@
       const H = Object.keys(R[0]), csv = '﻿' + [H, ...R.map(r => H.map(h => r[h]))].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name + '.csv'; a.click();
     }
-    const table = L => `<div class="gk-scroll"><table class="gk-tbl"><thead><tr><th>الطالب</th><th>الفصل</th><th>النوع</th><th>الحالة</th><th>النداء</th><th>التسليم</th><th>الانتظار</th><th>المستلم</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr class="${lateRow(x) ? 'late' : isDone(x) ? 'done' : ''}"><td><button data-in="${x.id}">${esc(x.student)}</button>${range !== 'today' ? `<div style="font-size:11px;color:#52627d">${esc(x.day)}</div>` : ''}</td><td>${esc(x.class || '')}</td><td>${x.kind === 'leave' ? 'استئذان' : 'انصراف'}</td><td>${(ST[x.status] || [x.status])[0]}</td><td>${x.called_at ? hm(x.called_at) : '—'}</td><td>${x.done_at ? hm(x.done_at) : '—'}</td><td>${x.done_at && x.called_at ? AR(dur(new Date(x.done_at) - new Date(x.called_at))) : '—'}</td><td>${esc(x.person || '—')}</td></tr>`).join('') || '<tr><td colspan="8">لا سجلات</td></tr>'}</tbody></table></div>`;
+    const table = L => `<div class="gk-scroll"><table class="gk-tbl"><thead><tr><th>الطالب</th><th>الفصل</th><th>النوع</th><th>الحالة</th><th>الطلب</th><th>النداء</th><th>التسليم</th><th>الطلب ← الاستلام</th><th>المستلم</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr class="${lateRow(x) ? 'late' : isDone(x) ? 'done' : ''}"><td><button data-in="${x.id}">${esc(x.student)}</button>${range !== 'today' ? `<div style="font-size:11px;color:#52627d">${esc(x.day)}</div>` : ''}</td><td>${esc(x.class || '')}${(l => l && l.teacher ? `<div style="font-size:11px;color:#52627d">${esc(l.teacher)}</div>` : '')(lessonOf(x))}</td><td>${x.kind === 'leave' ? 'استئذان' : 'انصراف'}</td><td>${(ST[x.status] || [x.status])[0]}</td><td>${hm(x.at)}</td><td>${x.called_at ? hm(x.called_at) : '—'}</td><td>${x.done_at ? hm(x.done_at) : '—'}</td><td>${tx(total(x))}</td><td>${esc(x.person || '—')}</td></tr>`).join('') || '<tr><td colspan="9">لا سجلات</td></tr>'}</tbody></table></div>`;
     function drawStats() {
-      const box = $('#gkB'), waits = data.filter(x => x.done_at && x.called_at).map(x => new Date(x.done_at) - new Date(x.called_at)), avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, max = waits.length ? Math.max(...waits) : null;
+      const box = $('#gkB'), waits = data.map(total).filter(v => v != null), fast = waits.length ? Math.min(...waits) : null, avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, max = waits.length ? Math.max(...waits) : null;
       const bars = ([dk, [title, f]]) => { const G = new Map(); data.forEach(x => { const v = f(x); if (v == null) return; const g = G.get(v) || { n: 0, late: 0 }; g.n++; if (lateRow(x)) g.late++; G.set(v, g); }); if (!G.size || (dk === 'section' && B.sections.length < 2)) return '';
         let E = [...G.entries()]; if (dk !== 'hour') E.sort((a, b) => b[1].n - a[1].n); const mx = Math.max(...E.map(e => e[1].n));
         return `<div class="gk-box"><h4>${title}</h4>${E.slice(0, 10).map(([v, g]) => `<button class="gk-bar" data-dim="${dk}" data-val="${esc(v)}" aria-pressed="${pick.dim === dk && pick.val === v}"><span title="${esc(v)}">${esc(v)}</span><i><s style="width:${(g.n - g.late) / mx * 100}%"></s><u style="width:${g.late / mx * 100}%"></u></i><b>${AR(g.n)}</b></button>`).join('')}</div>`; };
       const L = picked();
       box.innerHTML = `<div class="gk-chips">${[['today', 'اليوم'], ['week', 'آخر ٧ أيام'], ['month', 'آخر ٣٠ يوماً'], ['custom', 'فترة محددة']].map(([k, n]) => `<button class="gk-chip" data-rg="${k}" aria-pressed="${range === k}">${n}</button>`).join('')}${range === 'custom' ? `<input type="date" class="gk-sel" id="stF" value="${from}" aria-label="من"><input type="date" class="gk-sel" id="stT" value="${to}" aria-label="إلى">` : ''}</div>
         <div class="gk-kpis">${Object.entries(KF).map(([k, [n, f, c]]) => { const v = data.filter(f).length; return `<button class="gk-k ${c} ${k === 'late' && v ? 'hot' : ''}" data-kf="${k}" aria-pressed="${pick.k === k}"><b>${AR(v)}</b>${n}</button>`; }).join('')}
-          <div class="gk-k done" style="cursor:default"><b>${avg == null ? '—' : AR(dur(avg))}</b>متوسط الانتظار</div><div class="gk-k" style="cursor:default"><b>${max == null ? '—' : AR(dur(max))}</b>أطول انتظار</div></div>
+          <div class="gk-k done" style="cursor:default"><b>${avg == null ? '—' : AR(dur(avg))}</b>متوسط الطلب ← الاستلام</div><div class="gk-k done" style="cursor:default"><b>${fast == null ? '—' : AR(dur(fast))}</b>أسرع استلام</div><div class="gk-k" style="cursor:default"><b>${max == null ? '—' : AR(dur(max))}</b>أطول استلام</div></div>
         <div class="gk-legend"><span><i style="background:#2E8B57"></i>ضمن الوقت</span><span><i style="background:#b3261e"></i>تأخر أكثر من ${AR(B.late)} دقائق</span><span>اضغط أي رقم أو شريط لعرض تفاصيله</span></div>
+        <div class="gk-box" id="stSpeed"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><h4 style="margin:0;flex:1">🏆 تقرير الأسرع تجاوباً</h4><button class="gk-btn w sm" id="spX">⬇ Excel</button>${o.printHtml ? '<button class="gk-btn w sm" id="spP">🖨 طباعة</button>' : ''}</div>
+          <div class="gk-chips">${Object.entries(SPEED).map(([k, v]) => `<button class="gk-chip" data-sp="${k}" aria-pressed="${speed === k}">${v[0]}</button>`).join('')}</div><div style="font-size:12px;color:#52627d;margin:0 0 6px">يُقاس: ${SPEED[speed][2]} — الترتيب حسب أقل متوسط</div><div class="gk-scroll">${speedTable(speedRows())}</div></div>
         <div class="gk-bars">${Object.entries(DIM).map(bars).join('')}</div>
         <div class="gk-box"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><h4 style="margin:0;flex:1">${pick.k ? KF[pick.k][0] : DIM[pick.dim][0] + ': ' + esc(pick.val)} (${AR(L.length)})</h4><button class="gk-btn w sm" id="stX">⬇ Excel</button>${o.printHtml ? '<button class="gk-btn w sm" id="stP">🖨 طباعة</button>' : ''}</div>${table(L)}</div>`;
       box.querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { range = b.dataset.rg; if (range === 'custom') drawStats(); else stats(); });
@@ -640,6 +692,10 @@
       box.querySelectorAll('[data-dim]').forEach(b => b.onclick = () => { pick = { dim: b.dataset.dim, val: b.dataset.val }; drawStats(); });
       box.querySelectorAll('[data-in]').forEach(b => b.onclick = () => info(data.find(x => x.id === b.dataset.in)));
       box.querySelector('#stX').onclick = () => exportRows(picked());
+      box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = b.dataset.sp; drawStats(); });
+      const spHead = () => ['الترتيب', SPEED[speed][1], 'العدد', 'المتوسط (دقيقة)', 'الأسرع (دقيقة)', 'الأطول (دقيقة)'], spBody = () => speedRows().map((g, i) => [i + 1, g.n, g.c, mins(g.avg), mins(g.min), mins(g.max)]);
+      box.querySelector('#spX').onclick = () => { const R = spBody(); if (!R.length) return toast('لا بيانات', 'err'); if (!W.XLSX) return toast('تعذّر التصدير على هذا الجهاز', 'err'); const ws = XLSX.utils.aoa_to_sheet([spHead(), ...R]); ws['!views'] = [{ RTL: true }]; ws['!cols'] = spHead().map(() => ({ wch: 18 })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الأسرع تجاوباً'); XLSX.writeFile(wb, `الأسرع تجاوباً ${from}${to !== from ? ' - ' + to : ''}.xlsx`); };
+      const sp = box.querySelector('#spP'); if (sp) sp.onclick = () => o.printHtml('الأسرع تجاوباً — ' + SPEED[speed][0], (from === to ? from : from + ' — ' + to) + ' · ' + SPEED[speed][2], `<table class="tbl"><thead><tr>${spHead().map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${spBody().map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6">لا بيانات</td></tr>'}</tbody></table>`);
       const p = box.querySelector('#stP'); if (p) p.onclick = () => o.printHtml('تقرير النداء والاستئذان', from === to ? from : from + ' — ' + to, `<table class="tbl"><thead><tr>${Object.keys(sheetRows(L)[0] || { 'لا بيانات': 1 }).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${sheetRows(L).map(r => `<tr>${Object.values(r).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
     }
 

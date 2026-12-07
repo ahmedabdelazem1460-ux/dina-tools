@@ -21,7 +21,7 @@
 | 13 | `src/core/reports-archive-staff.js` | app6.js | 55 | التقارير، الأرشيف، استيراد الموظفين، هوية كل قسم | archive reports | printDoc |
 | 14 | `src/plan/sheets-sync.js` | app7.js | 20 | مزامنة Google Sheets | classes dash dev weeks | _dashReq pullFromSheet syncLabel |
 | 15 | `src/core/sidebar-appearance.js` | app8.js | 23 | القائمة الجانبية، المظهر، من يعمل الآن | — | canPresence uiSettings |
-| 16 | `src/core/notifications.js` | — | 40 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog notice noticeMsgBox notifIssue notifMarkRead notifPanel tfeat |
+| 16 | `src/core/notifications.js` | — | 45 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog ding notice noticeMsgBox notifIssue notifMarkRead notifPanel soundReady tfeat |
 | 17 | `src/plan/parent-posts.js` | app9.js | 16 | إعلانات أولياء الأمور | posts | POST_KINDS shrinkPosts |
 | 18 | `pitems.js` | — | 40 | عرض بنود أولياء الأمور DinaItems (مشترك مع parents.html و family.html): فئات، أسئلة تفاعلية بإظهار الإجابة، ملفات وصور وفيديو وروابط واختبارات، طباعة/PDF | — | — |
 | 19 | `src/plan/parent-items.js` | — | 49 | بنود أولياء الأمور V.pitems (مراجعات، أسئلة من البنك، ملفات، صور، روابط، فيديو، اختبارات، مصادر، نصوص) بمحرر ومعاينة حية واعتماد وطباعة وExcel، الإعدادات والفئات ونافذة الأسابيع لأولياء الأمور (للمالك)، ومعاينة صفحة «خطط أبنائي» V.pview — مفتاح pitems ومنحة pitems (sql/110) | pitems pview | — |
@@ -73,8 +73,8 @@
 | 65 | `src/attendance/family-accounts.js` | — | 40 | حسابات أولياء الأمور برمز عائلة + التصدير الشامل + ما يراه ولي الأمر (sql/103) | stucodes | — |
 | 66 | `src/attendance/family-staff.js` | — | 35 | أولياء الأمور لجهة المدرسة V.pmsg: رسائل خاصة، تقارير واعتمادها، تدريب من البنك، أعذار (sql/104، family.html) | pmsg | __famDemo sendToParents |
 | 67 | `src/attendance/parent-requests.js` | — | 15 | طلبات وشكاوى أولياء الأمور وتقييمهم للمعلمين وإحصاءات المراسلة V.preq (sql/121، family.html) | preq | — |
-| 68 | `gatekit.js` | — | 80 | لوحة البوابة المشتركة (المنصة وgate.html): بحث منبثق، QR، مؤقت وتأخر، استئذان، مفوضون، إحصاءات تفاعلية، دون اتصال — sql/134 | — | — |
-| 69 | `src/attendance/pickup.js` | — | 82 | النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106 | pcall | __pickDemo gateCall parseLatLng |
+| 68 | `gatekit.js` | — | 89 | لوحة البوابة المشتركة (المنصة وgate.html): بحث منبثق، QR، مؤقت وتأخر، استئذان، مفوضون، إحصاءات تفاعلية، دون اتصال — sql/134 | — | — |
+| 69 | `src/attendance/pickup.js` | — | 92 | النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106 | pcall | __pickDemo gateCall parseLatLng |
 | 70 | `src/attendance/pickup-alert.js` |  | 11 | تنبيه النداء المميز داخل المنصة للمعلم والمُسنَدين (sql/127) | — | pickupAlertPoll |
 | 71 | `src/assess/games.js` | app42.js | 21 | الألعاب التعليمية V.games (play.html) | games | — |
 | 72 | `src/assess/whiteboard-labs.js` | app43.js | 15 | السبورة التفاعلية والمعامل الافتراضية | labs wboard | — |

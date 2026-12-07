@@ -136,17 +136,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{header.top,nav,.bnav,.noprint,footer{display:none!important}body{background:#fff}.card{box-shadow:none;border:0}}
 </style>
-<script src="digits.js?v=1796636023"></script>
+<script src="digits.js?v=1796638917"></script>
 </head>
 <body>
 <header class="top"><div class="hin"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">بوابة ولي الأمر</div><div class="s" id="hs">مدارس دينا العالمية</div></div><div id="hb" class="row"></div></div></header>
 <main id="m"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></main>
 <nav class="bnav" id="bn" aria-label="الأقسام" hidden></nav>
 <footer>مدارس دينا العالمية · بياناتك ورسائلك خاصة ولا يطّلع عليها غير المختصين</footer>
-<script src="config.js?v=1796636023"></script>
-<script src="brand.js?v=1796636023"></script>
-<script src="live.js?v=1796636023"></script>
-<script src="pitems.js?v=1796636023"></script>
+<script src="config.js?v=1796638917"></script>
+<script src="brand.js?v=1796638917"></script>
+<script src="live.js?v=1796638917"></script>
+<script src="pitems.js?v=1796638917"></script>
 <script src="perfsub.js?v=1"></script>
 <script>
 (function () {
@@ -621,6 +621,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
     geo.id = navigator.geolocation.watchPosition(p => send(p, false), e => { geo.msg = e.code === 1 ? 'لم تسمح بالوصول للموقع — فعّله من إعدادات المتصفح، أو سيُنادى ابنك من المدرسة' : 'تعذّر تحديد الموقع'; rerender(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
     navigator.geolocation.getCurrentPosition(p => send(p, true), () => { }, { enableHighAccuracy: true, timeout: 20000 });
   }
+  let pkSel = null; // الأبناء المختارون (يبقى الاختيار بعد التحديث التلقائي)
   async function loadPick() { P = await rpc('fam_pickup_list', { p_token: tok }); return P; }
   async function pick(V) {
     V.innerHTML = '<div class="spin"></div>';
@@ -640,7 +641,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
         ${cf && ['called', 'released', 'handed'].includes(c.status) ? `<button class="btn ok wide pk-cf" data-cf="${c.id}" style="margin-top:10px;min-height:56px;font-size:18px">✍️ تأكيد استلام ابني ${esc(first(c.name))}</button>` : ''}
         ${['requested', 'approved', 'coming'].includes(c.status) ? `<div class="row" style="margin-top:8px"><button class="btn ghost sm" data-cx="${c.id}">إلغاء الطلب</button></div>` : ''}</div>`).join('')}
       <div class="card"><h2>طلب استئذان جديد</h2><p class="small muted">${cfg.approve ? 'يُراجَع الطلب من المدرسة، ثم ' : ''}عند اقترابك من المدرسة يُنادى ابنك على شاشة الفصل ويُبلَّغ المسؤولون، وتُوثَّق كل مرحلة.${cfg.from && cfg.to ? ` متاح من ${esc(cfg.from)} إلى ${esc(cfg.to)}.` : ''}</p>
-        <form id="pf2" novalidate><div class="grid g2" style="gap:8px"><div><label class="l" for="pk">الابن</label><select class="in" id="pk">${H.kids.map(k => `<option value="${k.id}" ${k.id === kid ? 'selected' : ''}>${esc(k.name)} — ${esc(k.class || '')}</option>`).join('')}</select></div>
+        <form id="pf2" novalidate><div class="grid g2" style="gap:8px"><fieldset id="pk" style="border:0;padding:0;margin:0;grid-column:1/-1"><legend class="l">${H.kids.length > 1 ? 'الأبناء (يمكن اختيار أكثر من واحد)' : 'الابن'}</legend>${H.kids.map(k => `<label style="display:flex;gap:10px;align-items:center;min-height:48px;border:1px solid #cfdced;border-radius:14px;padding:0 12px;margin-bottom:6px"><input type="checkbox" value="${k.id}" ${(pkSel ? pkSel.includes(k.id) : k.id === kid) ? 'checked' : ''} style="width:22px;height:22px"> <span><b>${esc(k.name)}</b> — ${esc(k.class || '')}</span></label>`).join('')}${H.kids.length > 1 ? '<button type="button" class="btn ghost sm" id="pkAllK">اختيار كل الأبناء</button>' : ''}</fieldset>
           <div><label class="l" for="pr">السبب</label><select class="in" id="pr">${(cfg.reasons && cfg.reasons.length ? cfg.reasons : ['موعد طبي', 'ظرف عائلي', 'وعكة صحية', 'سفر', 'أخرى']).map(x => `<option>${esc(x)}</option>`).join('')}</select></div>
           <div><label class="l" for="pp">من سيستلم الطالب</label><input class="in" id="pp" value="${esc(H.parent || '')}" maxlength="120"></div>
           <div><label class="l" for="pn">ملاحظة (اختياري)</label><input class="in" id="pn" maxlength="500"></div></div>
@@ -652,8 +653,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 10px 30p
       if ('Notification' in window && Notification.permission === 'default' && act.length && P.cfg.alerts !== false && !V.querySelector('#nperm')) { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = '<div class="row sp"><span>🔔 فعّل تنبيهات الجهاز لتصلك مراحل الاستئذان فوراً</span><button class="btn sm" id="nperm">تفعيل التنبيهات</button></div>'; V.prepend(d); d.querySelector('#nperm').onclick = () => Notification.requestPermission().then(() => d.remove()); }
       V.querySelectorAll('[data-cx]').forEach(b => b.onclick = () => busy(b, async () => { await rpc('fam_pickup_cancel', { p_token: tok, p_id: b.dataset.cx }); if (geo.call === b.dataset.cx) geoStop(); await loadPick(); draw(); toast('أُلغي الطلب'); }));
       const f = V.querySelector('#pf2'); f.onsubmit = e => { e.preventDefault(); const er = V.querySelector('#pe2'); er.textContent = '';
-        busy(V.querySelector('#ps2'), async () => { try { const r = await rpc('fam_pickup_req', { p_token: tok, p_student: V.querySelector('#pk').value, p_reason: V.querySelector('#pr').value, p_person: V.querySelector('#pp').value.trim(), p_due: null, p_note: V.querySelector('#pn').value.trim() || null });
-          toast(r.status === 'approved' ? 'اعتُمد الطلب — فعّل التتبع عندما تتحرك' : 'أُرسل الطلب للمدرسة'); await loadPick(); draw(); } catch (x) { er.textContent = x.message; } }); };
+        const ids = [...V.querySelectorAll('#pk input:checked')].map(x => x.value); if (!ids.length) { er.textContent = 'اختر ابناً واحداً على الأقل'; return; }
+        busy(V.querySelector('#ps2'), async () => { const arg = { p_token: tok, p_reason: V.querySelector('#pr').value, p_person: V.querySelector('#pp').value.trim(), p_due: null, p_note: V.querySelector('#pn').value.trim() || null }, ok = [], bad = [];
+          for (const id of ids) { try { ok.push(await rpc('fam_pickup_req', { ...arg, p_student: id })); } catch (x) { bad.push(`${first((H.kids.find(k => k.id === id) || {}).name || '')}: ${x.message}`); } }
+          if (ok.length) { pkSel = null; toast(ids.length > 1 ? `أُرسل الطلب لـ${AR(ok.length)} من الأبناء` : ok[0].status === 'approved' ? 'اعتُمد الطلب — فعّل التتبع عندما تتحرك' : 'أُرسل الطلب للمدرسة'); await loadPick(); draw(); }
+          const e2 = V.querySelector('#pe2'); if (e2) e2.textContent = bad.join(' · '); }); };
+      V.querySelectorAll('#pk input').forEach(c => c.onchange = () => pkSel = [...V.querySelectorAll('#pk input:checked')].map(x => x.value));
+      const ak = V.querySelector('#pkAllK'); if (ak) ak.onclick = () => { V.querySelectorAll('#pk input').forEach(c => c.checked = true); pkSel = H.kids.map(k => k.id); };
     };
     draw();
     clearInterval(poll); poll = setInterval(async () => { if (view !== 'pick' || document.visibilityState !== 'visible' || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) return; try { await loadPick(); draw(); } catch (_) { } }, 15000);

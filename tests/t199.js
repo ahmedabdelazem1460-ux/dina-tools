@@ -96,7 +96,7 @@ const now = () => new Date().toISOString(), today = () => { const d = new Date()
   console.log(JSON.stringify(res, null, 1));
   const ok = res.navPick === 1 && res.linkArgs === 'ABCD-EFGH' && res.pendingChip && res.reqArgs && res.reqArgs.kid === 'k1' && res.reqArgs.person === 'الأب علي' && res.stepsOn >= 2
     && res.statusComing === 'coming' && res.statusCalled === 'called' && res.calledNote === 1 && res.cfBtnCalled === 1 && /أكّد الاستلام/.test(res.toastHanded) && /أكّد الاستلام/.test(res.banner) && res.confirmed === 'done' && res.afterConfirm === 0 && !res.fh375 && !res.fh768
-    && res.tabs.join() === 'today,log,gset,set' && res.logRows === 1
+    && res.tabs.join() === 'today,log,gset,set,scr' && res.logRows === 1
     && res.parsed[0] === '21.54331' && res.parsed[1] === '39.17288' && res.parse2[0] && res.parse2[0].lat === 21.4858 && res.parse2[1] && res.parse2[1].lng === 39.2 && res.parse2[2] === null
     && res.saved.mode === 'all' && res.saved.lat === 21.54331 && res.saved.tok >= 16 && res.saved.gate === 1 && !res.ps375
     && res.manage === 2 && res.tNav === false && res.tNavOn === true && res.overlay === 1 && /عمار/.test(res.card) && res.released && !res.sh375 && res.noTok;

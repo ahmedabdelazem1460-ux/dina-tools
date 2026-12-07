@@ -4464,6 +4464,7 @@ ${S.me.full_name}`;
     form_approved: ['اعتماد نموذج', 'اعتماد نموذجك'],
     form_done: ['اكتمال عمل', 'اكتمال تعبئة وتوقيع الجميع على نموذج'],
     standby: ['حصص الانتظار', 'تكليفك بحصة انتظار'],
+    pickup: ['النداء والاستئذان', 'طلبات النداء والاستئذان وتسليم الطلاب'],
     system: ['تنبيهات العمل', 'التقارير والتكليفات والتذكيرات وإحالات الطلاب'],
   };
   A.NOTIF_KINDS = KINDS;
@@ -4543,7 +4544,7 @@ ${S.me.full_name}`;
   // ---------------- البيانات ----------------
   async function load() {
     if (!myId()) return;
-    try { LIST = (await api.list('notifications', { staff_id: myId() }, { order: 'show_at', desc: true })) || []; } catch (_) { LIST = []; }
+    try { LIST = (await api.list('notifications', { staff_id: myId() }, { order: 'show_at', desc: true })) || []; } catch (_) { return; }
     if (api.demo && !LIST.length && !load._seeded) { // أمثلة لوضع التجربة فقط
       load._seeded = 1; const t = m => new Date(Date.now() - m * 6e4).toISOString();
       await api.ins('notifications', [
@@ -4568,6 +4569,14 @@ ${S.me.full_name}`;
     try { if (api.demo) ids.forEach(id => api.upd('notifications', id, { read_at: t })); else for (const id of ids) await api.upd('notifications', id, { read_at: t }); } catch (_) { }
   }
   A.notifMarkRead = markRead;
+
+  // ---------------- الصوت ----------------
+  // الجوال لا يشغّل أي صوت قبل لمسة من المستخدم: نفتح قناة صوت واحدة مع أول لمسة ونعيد استخدامها لكل التنبيهات
+  let AC = null;
+  const audio = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume().catch(() => { }); } catch (_) { } return AC; };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => { if (AC && AC.state === 'running') return; const a = audio(); if (!a) return; try { const b = a.createBufferSource(); b.buffer = a.createBuffer(1, 1, 22050); b.connect(a.destination); b.start(0); } catch (_) { } }, { capture: true, passive: true }));
+  A.soundReady = () => !!AC && AC.state === 'running';
+  A.ding = notes => { const a = audio(); if (!a) return false; try { const t = a.currentTime; (notes || [784, 1047, 1319, 784, 1047, 1319]).forEach((f, i) => { const at = t + i * .25, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.35, at + .03); g.gain.exponentialRampToValueAtTime(.001, at + .6); o.start(at); o.stop(at + .65); }); } catch (_) { } return a.state === 'running'; };
 
   // ---------------- الإشعار على الجهاز ----------------
   const LSK = 'nf_shown';
@@ -4594,7 +4603,9 @@ ${S.me.full_name}`;
     if (initial) { // عند الدخول: لا نُغرق المستخدم بالقديم — نعرض ما وصل في آخر ساعتين فقط
       due.filter(n => Date.now() - new Date(n.show_at) > 2 * 36e5).forEach(n => remember(n.id));
     }
-    due.filter(n => !shownSet().has(n.id)).slice(0, 3).forEach(n => { remember(n.id); if (document.hidden) osNotify(n); else { inPage(n); if (permOK() && n.kind !== 'message') osNotify(n); } });
+    const show = due.filter(n => !shownSet().has(n.id)).slice(0, 3);
+    if (show.some(n => n.kind === 'pickup')) { A.ding(); if (navigator.vibrate) navigator.vibrate([300, 120, 300]); }
+    show.forEach(n => { remember(n.id); if (document.hidden) osNotify(n); else { inPage(n); if (permOK() && n.kind !== 'message') osNotify(n); } });
     badge();
   }
 
@@ -4634,12 +4645,12 @@ ${S.me.full_name}`;
   }
   // شريط لطيف مرة واحدة بعد الدخول
   function softPrompt() {
-    if (S.realMe || !A.tfeat('notif') || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get('nf_soft') || $('#nfSoft')) return;
+    if (S.realMe || !A.tfeat('notif') || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get(isStandalone() ? 'nf_soft_app' : 'nf_soft') || $('#nfSoft')) return;
     const d = document.createElement('div'); d.id = 'nfSoft'; d.className = 'nf-toastpush'; d.style.cursor = 'default'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'تفعيل الإشعارات');
     d.innerHTML = `${ICO.bell}<div class="grow"><b>هل تريد تفعيل إشعارات المنصة؟</b><span>تصلك النماذج المطلوبة وحصص الانتظار والتنبيهات فور صدورها.</span><div class="row" style="gap:6px;margin-top:8px"><button class="btn sky sm" id="nfSY">تفعيل</button><button class="btn ghost sm" id="nfSN" style="color:#fff;border-color:rgba(255,255,255,.4)">لاحقاً</button></div></div>`;
     document.body.appendChild(d);
-    d.querySelector('#nfSY').onclick = async () => { d.remove(); A.LS.set('nf_soft', 1); await askPerm(); };
-    d.querySelector('#nfSN').onclick = () => { d.remove(); A.LS.set('nf_soft', 1); };
+    d.querySelector('#nfSY').onclick = async () => { d.remove(); A.LS.set(isStandalone() ? 'nf_soft_app' : 'nf_soft', 1); A.ding(); await askPerm(); };
+    d.querySelector('#nfSN').onclick = () => { d.remove(); A.LS.set(isStandalone() ? 'nf_soft_app' : 'nf_soft', 1); };
   }
 
   // ---------------- تطبيق الجوال (أندرويد وآيفون) ----------------
@@ -4652,11 +4663,29 @@ ${S.me.full_name}`;
         <div class="card" style="margin:0"><h3 style="margin-top:0">أندرويد</h3><ol style="line-height:1.9;margin:0;padding-inline-start:18px"><li>افتح المنصة في <b>Chrome</b>.</li><li>اضغط <b>«تثبيت»</b> بالأسفل، أو القائمة ⋮ ← <b>«تثبيت التطبيق»</b>.</li><li>افتح «منصة دينا» من الشاشة الرئيسية وفعّل الإشعارات.</li></ol>${installEv ? `<button class="btn sm" id="apInst" style="margin-top:10px">${ICO.phone} تثبيت الآن</button>` : ''}</div>
         <div class="card" style="margin:0"><h3 style="margin-top:0">آيفون وآيباد</h3><ol style="line-height:1.9;margin:0;padding-inline-start:18px"><li>افتح المنصة في <b>Safari</b>.</li><li>اضغط زر <b>المشاركة</b> (المربع والسهم).</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</li><li>افتح التطبيق من الأيقونة وفعّل الإشعارات من الجرس.</li></ol></div>
         <div class="card" style="margin:0;text-align:center"><h3 style="margin-top:0">من جهاز آخر</h3><div style="width:170px;margin:0 auto">${qr}</div><p class="small muted" style="margin:6px 0 0">امسح الرمز بكاميرا الجوال لفتح المنصة ثم ثبّتها.</p><button class="btn ghost sm" id="apCopy">نسخ الرابط</button></div>
-      </div>${isStandalone() ? '<div class="notice ok" style="margin-top:12px">أنت تستخدم المنصة كتطبيق مثبّت على هذا الجهاز.</div>' : (and || ios ? '' : '')}`, { cls: 'wide' });
+      </div>${and || ios ? '<p class="small muted" style="margin:10px 0 0">إن فتحت الرابط من داخل واتساب فافتحه أولاً في Chrome (أندرويد) أو Safari (آيفون).</p>' : ''}${isStandalone() ? '<div class="notice ok" style="margin-top:12px">أنت تستخدم المنصة كتطبيق مثبّت على هذا الجهاز.</div>' : (and || ios ? '' : '')}`, { cls: 'wide' });
     const bi = m.el.querySelector('#apInst'); if (bi) bi.onclick = async () => { installEv.prompt(); await installEv.userChoice.catch(() => { }); installEv = null; m.close(); };
     m.el.querySelector('#apCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); A.toast('نُسخ الرابط', 'ok'); } catch (_) { A.toast(url); } };
   }
   A.appDialog = appDialog;
+
+  // شريط تثبيت ظاهر على الجوال + بند في «المزيد» (كان الزر مختبئاً داخل قائمة المستخدم)
+  const appOK = () => !!(S.me && !S.realMe && A.tfeat('app'));
+  function appBar() {
+    const old = $('#appBar'); if (old) old.remove();
+    const main = $('#main');
+    if (!main || !appOK() || isStandalone() || !matchMedia('(max-width: 900px)').matches || Date.now() - (+A.LS.get('app_bar_x') || 0) < 3 * 864e5) return;
+    if (!$('#appbarcss')) { const s = document.createElement('style'); s.id = 'appbarcss'; s.textContent = '#appBar{display:flex;gap:8px;align-items:center;margin:8px 10px 0;padding:8px 10px;border-radius:14px;background:#082B5A;color:#fff}#appBar b{flex:1;min-width:0;font-size:13.5px}#appBar button{font:inherit;border:0;border-radius:12px;min-height:44px;cursor:pointer;font-weight:800}#appBar .go{background:#BADF93;color:#082B5A;padding:0 14px}#appBar .x{background:rgba(255,255,255,.16);color:#fff;min-width:44px}@media print{#appBar{display:none}}'; document.head.appendChild(s); }
+    const d = document.createElement('div'); d.id = 'appBar';
+    d.innerHTML = '<span aria-hidden="true">📱</span><b>ثبّت المنصة كتطبيق على جوالك</b><button type="button" class="go">تطبيق الجوال</button><button type="button" class="x" aria-label="إخفاء">✕</button>';
+    main.before(d);
+    d.querySelector('.go').onclick = async () => { if (installEv) { installEv.prompt(); await installEv.userChoice.catch(() => { }); installEv = null; d.remove(); } else appDialog(); };
+    d.querySelector('.x').onclick = () => { A.LS.set('app_bar_x', Date.now()); d.remove(); };
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#moreBtn')) return;
+    setTimeout(() => { const sh = $('.ovl .sheet'); if (!sh || !appOK() || sh.querySelector('[data-a="app"]')) return; const a = document.createElement('a'); a.href = '#'; a.dataset.a = 'app'; a.innerHTML = `${ICO.phone}<span>تطبيق الجوال</span>`; a.onclick = ev => { ev.preventDefault(); appDialog(); }; sh.appendChild(a); }, 0);
+  });
   A.notifPanel = () => panel();
   document.addEventListener('click', e => {
     if (!e.target.closest('#ub')) return;
@@ -4668,7 +4697,7 @@ ${S.me.full_name}`;
     let only = false;
     const m = A.modal(`<div class="nf-wrap"><div class="nf-head"><h3 style="margin:0" class="grow">الإشعارات</h3>
       ${canIssue() ? `<button class="btn sm" id="nfIssue">${ICO.send} إصدار تنبيه</button>` : ''}
-      <button class="btn ghost sm" id="nfPrefs">${ICO.gear} الإعدادات</button></div>
+      <button class="btn ghost sm" id="nfTest">🔊 تجربة التنبيه</button><button class="btn ghost sm" id="nfPrefs">${ICO.gear} الإعدادات</button></div>
       <div id="nfPB">${permBox()}</div>
       <div class="chip-filter" style="margin:0"><button type="button" data-f="all" class="on">الكل</button><button type="button" data-f="un">غير المقروء</button><button type="button" id="nfAll">تحديد الكل كمقروء</button></div>
       <div class="nf-list" id="nfL" role="list"></div></div>`, { cls: 'wide' });
@@ -4682,6 +4711,10 @@ ${S.me.full_name}`;
     $$('[data-f]', m.el).forEach(b => b.onclick = () => { only = b.dataset.f === 'un'; $$('[data-f]', m.el).forEach(x => x.classList.toggle('on', x === b)); draw(); });
     m.el.querySelector('#nfAll').onclick = async () => { await markRead(visible().filter(n => !n.read_at).map(n => n.id)); draw(); };
     m.el.querySelector('#nfPrefs').onclick = () => { m.close(); prefsDialog(myId(), false); };
+    m.el.querySelector('#nfTest').onclick = async () => { A.ding(); if (navigator.vibrate) navigator.vibrate([300, 120, 300]);
+      if ('Notification' in window && Notification.permission === 'default') await askPerm();
+      else if (!(await osNotify({ id: 'test' + Date.now(), title: 'تجربة التنبيه', body: 'هكذا ستصلك تنبيهات المنصة.', link: '' }))) A.toast(isIOS() && !isStandalone() ? 'على الآيفون: ثبّت المنصة على الشاشة الرئيسية ثم فعّل الإشعارات من داخلها' : 'إشعارات الجهاز غير مفعّلة — اسمح بها من إعدادات المتصفح أو التطبيق', 'err');
+      else A.toast('أُرسل تنبيه تجريبي — إن لم تسمع صوتاً فارفع صوت الجهاز وأوقف الوضع الصامت', 'ok'); };
     const iss = m.el.querySelector('#nfIssue'); if (iss) iss.onclick = () => { m.close(); issueDialog(); };
     bindPerm(m.el, () => { m.el.querySelector('#nfPB').innerHTML = permBox(); bindPerm(m.el); });
     draw();
@@ -4812,10 +4845,11 @@ ${S.me.full_name}`;
   const prevAfter = window.APP_AFTER_SHELL;
   window.APP_AFTER_SHELL = function () {
     if (prevAfter) prevAfter.apply(this, arguments);
-    addBtn(); badge();
+    addBtn(); badge(); appBar();
     if (!A.tfeat('notif')) { if (unsub) { try { unsub(); } catch (_) { } unsub = null; } lastMe = null; LIST = []; return; }
     if (lastMe !== myId()) { lastMe = myId(); LIST = []; load(); realtime(); }
-    clearInterval(tick); tick = setInterval(() => { deliverDue(false); }, 60000);
+    // تحديث دوري احتياطاً: اتصال التحديث الفوري ينقطع كثيراً على الجوال
+    clearInterval(tick); tick = setInterval(() => { if (!api.demo && (!document.hidden || permOK())) load(); else deliverDue(false); }, 20000);
     setTimeout(softPrompt, 4000);
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && myId() && A.tfeat('notif')) load(); });
@@ -11722,7 +11756,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     // الأقسام نفسها في الشريط الجانبي (بأسمائها وألوانها وترتيبها الذي يحدده المالك) — وإلا المجموعات القديمة
     const src = (A.navGroups && (!A.navOn || A.navOn())) ? (() => {
       const gs = A.navGroups().map(g => [g.label, g.keys.filter(k => k[0] !== '|'), g.ca || '#3AB1DB', g.cb || '#005499', (A.NAV_GI && A.NAV_GI[g.k]) || '✨']);
-      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app'];
+      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app']; else gs.push(['التواصل', ['x_notif', 'x_app'], '#84B7E3', '#082B5A', '📱']);
       if (A.NAV_HUB) gs.push(['إدارة النظام', A.NAV_HUB, '#9AA9BC', '#40526A', (A.NAV_GI && A.NAV_GI.sys) || '⚙️']);
       return gs;
     })() : GROUPS;
@@ -18468,7 +18502,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 .gk-p small{display:block;color:#52627d}
 .gk-step{font-weight:900;margin:12px 0 4px;color:#082B5A}
 .gk-form{border:1px solid #DCE7F3;border-radius:20px;background:linear-gradient(180deg,#fff,#f5f9fd);padding:14px 16px;max-width:760px}
-.gk-who{list-style:none;margin:0;padding:6px 10px;border-radius:12px;background:#F4F8FD;font-size:13px;color:#3d4c68;line-height:1.9}.gk-who b{color:#082B5A}
+.gk-who{list-style:none;margin:0;padding:6px 10px;border-radius:12px;background:#F4F8FD;font-size:13px;color:#3d4c68;line-height:1.9}.gk-who b{color:#082B5A}.gk-ls{padding:6px 10px;border-radius:12px;background:#EAF4FF;border:1px solid #CFE2F7;color:#082B5A;font-size:13.5px}.gk-tm{padding:6px 10px;border-radius:12px;background:#E5F3EA;color:#1d5c3a;font-size:13.5px;font-weight:800}.gk-tm small{display:block;font-weight:600;color:#3d4c68;font-size:12px}.gk-rank{width:100%;border-collapse:collapse;font-size:13.5px}.gk-rank th,.gk-rank td{border-bottom:1px solid #E3ECF6;padding:7px 5px;text-align:start}.gk-rank th{background:#f2f7fd}.gk-rank tr:first-child td{background:#F1FAE9;font-weight:900}
 .gk-trail{list-style:none;margin:8px 0;padding:0}.gk-trail li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #DCE7F3}.gk-trail li b{min-width:76px;font-variant-numeric:tabular-nums}
 .gk-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}
 .gk-box{border:1px solid #DCE7F3;border-radius:18px;padding:12px 14px;background:#fff}
@@ -18497,6 +18531,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 
   let AC = null;
   const unlock = () => { try { AC = AC || new (W.AudioContext || W.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (_) { } };
+  // الجوال لا يشغّل الصوت قبل لمسة: أي لمسة في الصفحة تفتح قناة الصوت
+  if (W.document) ['pointerup', 'touchend', 'keydown'].forEach(ev => W.document.addEventListener(ev, () => { if (!AC || AC.state !== 'running') unlock(); }, { capture: true, passive: true }));
   const tone = notes => { unlock(); if (!AC) return; try { const t = AC.currentTime; notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0, t + i * .18); g.gain.linearRampToValueAtTime(.2, t + i * .18 + .02); g.gain.exponentialRampToValueAtTime(.001, t + i * .18 + .5); o.start(t + i * .18); o.stop(t + i * .18 + .55); }); } catch (_) { } };
 
   function toastEl(msg, kind) { const t = document.createElement('div'); t.className = 'gk-toast ' + (kind || ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3600); }
@@ -18580,6 +18616,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       await flush();
       try {
         const r = await raw('list'); online = true; skew = new Date(r.now) - Date.now(); server = r.rows; LS.set(K + '_rows', server);
+        needLessons([...server.map(x => x.day), ksa(now()).toISOString().slice(0, 10)]).then(g => { if (g && tab === 'live' && !dead) drawLive(); });
       } catch (e) { if (isNet(e)) online = false; else if (e.code === 'PIN' || e.code === 'BAD_TOKEN') { destroy(); o.onError && o.onError(e); return; } }
       rows = overlay(server);
       if (known) {
@@ -18733,7 +18770,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         const C = B.classes.filter(c => cnt[c.id] && (!sec || c.section === sec));
         m.el.querySelector('#pkCl').innerHTML = `<select class="gk-sel" id="pkC" aria-label="الفصل"><option value="">كل الفصول</option>${C.map(c => `<option value="${c.id}" ${c.id === cl ? 'selected' : ''}>${esc(c.name)} (${AR(cnt[c.id])})</option>`).join('')}</select>`;
         const picked = roster.filter(s => sel.has(s.id)), sibs = single ? [] : roster.filter(s => s.f && !sel.has(s.id) && picked.some(p => p.f === s.f));
-        m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
+        m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length && (B.flow || {}).sib !== 'off' ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
         const L = match();
         const box = m.el.querySelector('#pkL'), none = `<div class="gk-empty">${q ? 'لا نتائج' : sec || cl ? 'لا طلاب مسجلين هنا' : 'لا طلاب مسجلين'}</div>`;
         const G = [...B.classes.map(c => [c, L.filter(s => s.c === c.id)]), [{ id: '-', name: 'بلا فصل', section: '' }, L.filter(s => !B.classes.some(c => c.id === s.c))]].filter(x => x[1].length);
@@ -18749,7 +18786,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         m.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = b.dataset.g, o = isOpen(id); if (o) { opened.delete(id); closed.add(id); } else { opened.add(id); closed.delete(id); } draw(); });
         m.el.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const S2 = (G.find(x => x[0].id === b.dataset.ga) || [0, []])[1], full = S2.every(s => sel.has(s.id)); S2.forEach(s => full ? sel.delete(s.id) : sel.add(s.id)); draw(); });
         const bt = m.el.querySelector('#pkOk'); bt.disabled = !sel.size; bt.textContent = ok(sel.size);
-        m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); } draw(); });
+        m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); const f = (stu(id) || {}).f; if (!single && f && (B.flow || {}).sib === 'auto') roster.filter(s => s.f === f && (can('call', s.c) || can('leave', s.c))).forEach(s => sel.add(s.id)); } draw(); });
         m.el.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { sel.delete(b.dataset.un); draw(); });
         m.el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { sel.add(b.dataset.ad); draw(); });
         m.el.querySelectorAll('[data-se]').forEach(b => b.onclick = () => { sec = b.dataset.se; cl = ''; draw(); });
@@ -18789,6 +18826,38 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         .catch(() => { v.remove(); toast('تعذّر فتح الكاميرا — استخدم «تصوير الرمز»', 'err'); });
     }
 
+    /* ---------- معلم الحصة المستأذن منها (التوقيت بـ DinaBell.dayPlan، sql/142) ---------- */
+    const LES = {}, ORDP = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة', 'الحادية عشرة', 'الثانية عشرة'];
+    const ksa = d => new Date(new Date(d).getTime() + 3 * 36e5);
+    async function needLessons(days) {
+      const miss = [...new Set(days)].filter(d => d && (!LES[d] || Date.now() - LES[d].got > 6e5)).slice(0, 31); let got = false;
+      await Promise.all(miss.map(async d => { const old = LES[d]; LES[d] = Object.assign({}, old, { got: Date.now() }); try { const r = await raw('lessons', { day: d }); LES[d] = { got: Date.now(), data: r, plans: {} }; got = true; } catch (_) { } }));
+      return got;
+    }
+    function lessonOf(x) {
+      try {
+        const at = x.called_at || x.at, day = x.day || ksa(at).toISOString().slice(0, 10), L = LES[day]; if (!L || !L.data || !W.DinaBell) return null;
+        const c = (L.data.classes || {})[x.class_id]; if (!c) return null;
+        const se = (L.data.sections || []).find(s => s.id === c.section); if (!se) return null;
+        const plan = L.plans[x.class_id] || (L.plans[x.class_id] = W.DinaBell.dayPlan({ bell: se.bell, periods: se.periods, days: se.days }, day, se.disp || [], x.class_id));
+        const k = ksa(at), min = k.getUTCHours() * 60 + k.getUTCMinutes(), P = (plan.items || []).filter(i => i.k === 'p');
+        let it = P.find(i => min >= i.from && min < i.to), next = false;
+        if (!it) { it = P.find(i => i.from > min && i.from - min <= 40 && P.length && min >= P[0].from - 10); next = !!it; }
+        const q = it && (c.slots || {})[it.i]; if (!q || !(q.t || q.s)) return null;
+        return { period: (next ? 'قبيل الحصة ' : 'الحصة ') + (ORDP[it.i] || AR(it.i + 1)), subject: q.s || '', teacher: q.t || '', cover: !!q.cover };
+      } catch (_) { return null; }
+    }
+    const lessonLine = x => { const l = lessonOf(x); return l ? `<div class="gk-ls">📚 ${l.period}${l.subject ? ' · ' + esc(l.subject) : ''}${l.teacher ? ` — ${l.cover ? 'معلم الاحتياط' : 'المعلم'}: <b>${esc(l.teacher)}</b>` : ''}</div>` : ''; };
+
+    /* ---------- الأزمنة: من الطلب حتى الاستلام ومراحله ---------- */
+    const step = (x, ...st) => (x.trail || []).find(q => st.includes(q.st));
+    const gap = (a, b) => a && b && new Date(b) >= new Date(a) ? new Date(b) - new Date(a) : null;
+    const doneAt = x => ['done', 'handed'].includes(x.status) ? x.done_at || (step(x, 'done', 'handed') || {}).at : null;
+    const outAt = x => x.released_at || (step(x, 'released') || {}).at;
+    const total = x => gap(x.at, doneAt(x));
+    const tx = ms => { if (ms == null) return '—'; const t = Math.round(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), q = t % 60; return AR(h ? `${h} س ${m} د` : m ? `${m} د${q ? ` ${q} ث` : ''}` : `${q} ث`); };
+    const times = x => { const T = total(x); if (T == null) return ''; const P = [['النداء بعد', gap(x.at, x.called_at)], ['الخروج من الفصل بعد', gap(x.called_at, outAt(x))], ['الاستلام بعد', gap(outAt(x) || x.called_at, doneAt(x))]].filter(p => p[1] >= 1000); return `<div class="gk-tm">⏱ من الطلب حتى الاستلام: <b>${tx(T)}</b>${P.length ? `<small>${P.map(p => p[0] + ' ' + tx(p[1])).join(' · ')}</small>` : ''}</div>`; };
+
     /* ---------- اللوحة المباشرة ---------- */
     const since = x => x.status === 'requested' || x.status === 'approved' || x.status === 'coming' ? x.at : x.called_at || x.at;
     const waited = x => (x.done_at ? new Date(x.done_at) : now()) - new Date(x.called_at || x.at);
@@ -18802,7 +18871,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const box = $('#gkB'); if (!box) return;
       const counts = Object.fromEntries(Object.entries(FIL).map(([k, [, f]]) => [k, rows.filter(f).length]));
       const L = rows.filter(FIL[filt][1]).sort((a, b) => filt === 'done' || filt === 'closed' ? new Date(b.done_at || b.at) - new Date(a.done_at || a.at) : new Date(since(a)) - new Date(since(b)));
-      const sig = JSON.stringify([filt, counts, L.map(x => [x.id || x.cid, x.status, x.recalls, x.local, isLate(x), flashing[x.id || x.cid] > now()])]);
+      const sig = JSON.stringify([filt, counts, L.map(x => [x.id || x.cid, x.status, x.recalls, x.local, isLate(x), flashing[x.id || x.cid] > now(), lessonLine(x)])]);
       if (box.dataset.v === 'live' && sig === lastSig) return; lastSig = sig; box.dataset.v = 'live';
       box.innerHTML = `<div class="gk-kpis">${Object.entries(FIL).map(([k, [n, , c]]) => `<button class="gk-k ${c} ${k === 'late' && counts.late ? 'hot' : ''}" data-f="${k}" aria-pressed="${filt === k}"><b>${AR(counts[k])}</b>${n}</button>`).join('')}</div>
         <div class="gk-list">${L.map(card).join('') || `<div class="gk-empty"><i>🕊️</i>لا شيء في «${FIL[filt][0]}»</div>`}</div>`;
@@ -18842,10 +18911,12 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
-          ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
+          ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t" aria-label="من الطلب حتى الاستلام">${AR(dur(total(x) ?? waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
+        ${lessonLine(x)}
         ${actors(x)}
+        ${times(x)}
         ${waitOut ? '<div class="m">⏳ التسليم بعد تأكيد خروجه من الفصل</div>' : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
     }
@@ -18941,7 +19012,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     }
     function info(x) {
       const T = (x.trail || []).map(t => `<li><b>${esc(hm(t.at))}</b><span>${(ST[t.st] || ['', ''])[1]} ${(ST[t.st] || [t.st])[0]}${t.name ? ' — ' + esc(t.name) : ''}${t.note ? ` <small style="color:#52627d">(${esc(t.note)})</small>` : ''}</span></li>`).join('');
-      const m = sheet(x.student, `<p style="margin:0">${esc(x.class || '')} · ${x.kind === 'leave' ? 'استئذان' : 'انصراف'}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}${x.person ? ' · المستلم: ' + esc(x.person) : ''}</p><ul class="gk-trail">${T}</ul><div id="inD"><div class="gk-empty">جارٍ تحميل المفوضين…</div></div>`);
+      const m = sheet(x.student, `<p style="margin:0">${esc(x.class || '')} · ${x.kind === 'leave' ? 'استئذان' : 'انصراف'}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}${x.person ? ' · المستلم: ' + esc(x.person) : ''}</p>${lessonLine(x)}<ul class="gk-trail">${T}</ul><div id="inD"><div class="gk-empty">جارٍ تحميل المفوضين…</div></div>`);
       delegates(m.el.querySelector('#inD'), x.student_id);
     }
     async function delegates(el, sid) {
@@ -18995,6 +19066,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const t = iso(now()); if (range === 'today') from = to = t; else if (range !== 'custom') { to = t; from = iso(now() - (range === 'week' ? 6 : 29) * 864e5); }
       box.innerHTML = '<div class="gk-empty"><i>⏳</i>جارٍ التحميل…</div>';
       try { data = (await raw('range', { from, to })).rows; } catch (e) { box.innerHTML = `<div class="gk-empty">${esc(isNet(e) ? 'الإحصاءات تحتاج اتصالاً' : e.message)}</div>`; return; }
+      await needLessons(data.map(x => x.day));
       pick = pick || { k: 'all' }; drawStats();
     }
     const lateRow = x => x.called_at && !['rejected', 'cancelled'].includes(x.status) && ((x.done_at ? new Date(x.done_at) : x.day === iso(now()) ? now() : new Date(x.called_at)) - new Date(x.called_at)) >= B.late * 60000;
@@ -19003,7 +19075,19 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const DIM = { class: ['حسب الفصل', x => x.class || '—'], section: ['حسب القسم', x => secName(x.section_id) || '—'], gate: ['حسب البوابة', x => x.gate || 'بلا تحديد'], hour: ['حسب ساعة النداء', x => x.called_at ? new Date(x.called_at).toLocaleTimeString('ar-SA', { hour: 'numeric' }) : null], caller: ['من أرسل النداء', x => who(x, 'called') || null], taker: ['من وثّق التسليم', x => who(x, 'done') || who(x, 'handed') || null], reason: ['أسباب الاستئذان', x => x.kind === 'leave' ? String(x.reason || '—').split(' — ')[0] : null] };
     const KF = { all: ['كل الطلبات', () => true, ''], dismiss: ['انصراف', x => x.kind === 'dismiss', 'call'], leave: ['استئذان', x => x.kind === 'leave', 'wait'], done: ['اكتمل', isDone, 'done'], open: ['لم يُغلق', x => OPEN.includes(x.status), 'call'], late: ['تأخر', lateRow, 'late'], rejected: ['مرفوض', x => x.status === 'rejected', 'late'] };
     const picked = () => pick.k ? data.filter(KF[pick.k][1]) : data.filter(x => DIM[pick.dim][1](x) === pick.val);
-    const sheetRows = L => L.map(x => ({ 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'القسم': secName(x.section_id), 'النوع': x.kind === 'leave' ? 'استئذان' : 'انصراف', 'البوابة': x.gate || '', 'السبب': x.kind === 'leave' ? x.reason || '' : '', 'المستلم': x.person || '', 'الحالة': (ST[x.status] || [x.status])[0], 'وقت الطلب': hm(x.at), 'من أرسل النداء': who(x, 'called'), 'وقت النداء': x.called_at ? hm(x.called_at) : '', 'وقت الخروج من الفصل': x.released_at ? hm(x.released_at) : '', 'وقت التسليم': x.done_at ? hm(x.done_at) : '', 'من وثّق التسليم': who(x, 'done') || who(x, 'handed'), 'دقائق الانتظار': x.done_at && x.called_at ? Math.round((new Date(x.done_at) - new Date(x.called_at)) / 6e4) : '', 'تأخر': lateRow(x) ? 'نعم' : '', 'إعادات النداء': x.recalls || 0 }));
+    const mins = ms => ms == null ? '' : Math.round(ms / 6000) / 10;
+    /* تقرير الأسرع تجاوباً: متوسط زمن كل شخص أو فصل في مرحلته */
+    const SPEED = {
+      out: ['إرسال الطالب من الفصل', 'المعلم / المرسل', 'من النداء حتى خروج الطالب', x => [(step(x, 'released') || {}).name, gap(x.called_at, outAt(x))]],
+      hand: ['التسليم عند البوابة', 'من سلّم', 'من خروج الطالب (أو النداء) حتى الاستلام', x => [(step(x, 'done', 'handed') || {}).name, gap(outAt(x) || x.called_at, doneAt(x))]],
+      call: ['الموافقة والنداء', 'من وافق / نادى', 'من الطلب حتى النداء (دون النداء المباشر)', x => { const t = gap(x.at, x.called_at); return [(step(x, 'approved') || step(x, 'called') || {}).name, t >= 3000 ? t : null]; }],
+      cls: ['الفصول الأسرع', 'الفصل', 'من النداء حتى خروج الطالب', x => [x.class, gap(x.called_at, outAt(x))]],
+      gate: ['البوابات', 'البوابة', 'من الطلب حتى الاستلام', x => [x.gate || 'بلا تحديد', total(x)]],
+    };
+    let speed = 'out';
+    const speedRows = () => { const G = new Map(), f = SPEED[speed][3]; data.forEach(x => { const [n, t] = f(x); if (!n || t == null) return; const g = G.get(n) || { n, c: 0, sum: 0, min: t, max: t }; g.c++; g.sum += t; g.min = Math.min(g.min, t); g.max = Math.max(g.max, t); G.set(n, g); }); return [...G.values()].map(g => ({ ...g, avg: g.sum / g.c })).sort((a, b) => a.avg - b.avg || b.c - a.c); };
+    const speedTable = R => `<table class="gk-rank"><thead><tr><th>#</th><th>${SPEED[speed][1]}</th><th>العدد</th><th>المتوسط</th><th>الأسرع</th><th>الأطول</th></tr></thead><tbody>${R.slice(0, 50).map((g, i) => `<tr><td>${['🥇', '🥈', '🥉'][i] || AR(i + 1)}</td><td>${esc(g.n)}</td><td>${AR(g.c)}</td><td>${tx(g.avg)}</td><td>${tx(g.min)}</td><td>${tx(g.max)}</td></tr>`).join('') || '<tr><td colspan="6">لا بيانات كافية في هذه الفترة</td></tr>'}</tbody></table>`;
+    const sheetRows = L => L.map(x => ({ 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'الحصة': (lessonOf(x) || {}).period || '', 'معلم الحصة': (lessonOf(x) || {}).teacher || '', 'القسم': secName(x.section_id), 'النوع': x.kind === 'leave' ? 'استئذان' : 'انصراف', 'البوابة': x.gate || '', 'السبب': x.kind === 'leave' ? x.reason || '' : '', 'المستلم': x.person || '', 'الحالة': (ST[x.status] || [x.status])[0], 'وقت الطلب': hm(x.at), 'من أرسل النداء': who(x, 'called'), 'وقت النداء': x.called_at ? hm(x.called_at) : '', 'وقت الخروج من الفصل': x.released_at ? hm(x.released_at) : '', 'وقت التسليم': x.done_at ? hm(x.done_at) : '', 'من وثّق التسليم': who(x, 'done') || who(x, 'handed'), 'دقائق من الطلب حتى الاستلام': mins(total(x)), 'دقائق الطلب ← النداء': mins(gap(x.at, x.called_at)), 'دقائق النداء ← الخروج': mins(gap(x.called_at, outAt(x))), 'دقائق الخروج ← الاستلام': mins(gap(outAt(x), doneAt(x))), 'دقائق الانتظار': mins(gap(x.called_at, doneAt(x))), 'تأخر': lateRow(x) ? 'نعم' : '', 'إعادات النداء': x.recalls || 0 }));
     function exportRows(L) {
       if (!L.length) return toast('لا بيانات', 'err');
       const R = sheetRows(L), name = `النداء ${from}${to !== from ? ' - ' + to : ''}`;
@@ -19011,17 +19095,19 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const H = Object.keys(R[0]), csv = '﻿' + [H, ...R.map(r => H.map(h => r[h]))].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name + '.csv'; a.click();
     }
-    const table = L => `<div class="gk-scroll"><table class="gk-tbl"><thead><tr><th>الطالب</th><th>الفصل</th><th>النوع</th><th>الحالة</th><th>النداء</th><th>التسليم</th><th>الانتظار</th><th>المستلم</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr class="${lateRow(x) ? 'late' : isDone(x) ? 'done' : ''}"><td><button data-in="${x.id}">${esc(x.student)}</button>${range !== 'today' ? `<div style="font-size:11px;color:#52627d">${esc(x.day)}</div>` : ''}</td><td>${esc(x.class || '')}</td><td>${x.kind === 'leave' ? 'استئذان' : 'انصراف'}</td><td>${(ST[x.status] || [x.status])[0]}</td><td>${x.called_at ? hm(x.called_at) : '—'}</td><td>${x.done_at ? hm(x.done_at) : '—'}</td><td>${x.done_at && x.called_at ? AR(dur(new Date(x.done_at) - new Date(x.called_at))) : '—'}</td><td>${esc(x.person || '—')}</td></tr>`).join('') || '<tr><td colspan="8">لا سجلات</td></tr>'}</tbody></table></div>`;
+    const table = L => `<div class="gk-scroll"><table class="gk-tbl"><thead><tr><th>الطالب</th><th>الفصل</th><th>النوع</th><th>الحالة</th><th>الطلب</th><th>النداء</th><th>التسليم</th><th>الطلب ← الاستلام</th><th>المستلم</th></tr></thead><tbody>${L.slice(0, 300).map(x => `<tr class="${lateRow(x) ? 'late' : isDone(x) ? 'done' : ''}"><td><button data-in="${x.id}">${esc(x.student)}</button>${range !== 'today' ? `<div style="font-size:11px;color:#52627d">${esc(x.day)}</div>` : ''}</td><td>${esc(x.class || '')}${(l => l && l.teacher ? `<div style="font-size:11px;color:#52627d">${esc(l.teacher)}</div>` : '')(lessonOf(x))}</td><td>${x.kind === 'leave' ? 'استئذان' : 'انصراف'}</td><td>${(ST[x.status] || [x.status])[0]}</td><td>${hm(x.at)}</td><td>${x.called_at ? hm(x.called_at) : '—'}</td><td>${x.done_at ? hm(x.done_at) : '—'}</td><td>${tx(total(x))}</td><td>${esc(x.person || '—')}</td></tr>`).join('') || '<tr><td colspan="9">لا سجلات</td></tr>'}</tbody></table></div>`;
     function drawStats() {
-      const box = $('#gkB'), waits = data.filter(x => x.done_at && x.called_at).map(x => new Date(x.done_at) - new Date(x.called_at)), avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, max = waits.length ? Math.max(...waits) : null;
+      const box = $('#gkB'), waits = data.map(total).filter(v => v != null), fast = waits.length ? Math.min(...waits) : null, avg = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null, max = waits.length ? Math.max(...waits) : null;
       const bars = ([dk, [title, f]]) => { const G = new Map(); data.forEach(x => { const v = f(x); if (v == null) return; const g = G.get(v) || { n: 0, late: 0 }; g.n++; if (lateRow(x)) g.late++; G.set(v, g); }); if (!G.size || (dk === 'section' && B.sections.length < 2)) return '';
         let E = [...G.entries()]; if (dk !== 'hour') E.sort((a, b) => b[1].n - a[1].n); const mx = Math.max(...E.map(e => e[1].n));
         return `<div class="gk-box"><h4>${title}</h4>${E.slice(0, 10).map(([v, g]) => `<button class="gk-bar" data-dim="${dk}" data-val="${esc(v)}" aria-pressed="${pick.dim === dk && pick.val === v}"><span title="${esc(v)}">${esc(v)}</span><i><s style="width:${(g.n - g.late) / mx * 100}%"></s><u style="width:${g.late / mx * 100}%"></u></i><b>${AR(g.n)}</b></button>`).join('')}</div>`; };
       const L = picked();
       box.innerHTML = `<div class="gk-chips">${[['today', 'اليوم'], ['week', 'آخر ٧ أيام'], ['month', 'آخر ٣٠ يوماً'], ['custom', 'فترة محددة']].map(([k, n]) => `<button class="gk-chip" data-rg="${k}" aria-pressed="${range === k}">${n}</button>`).join('')}${range === 'custom' ? `<input type="date" class="gk-sel" id="stF" value="${from}" aria-label="من"><input type="date" class="gk-sel" id="stT" value="${to}" aria-label="إلى">` : ''}</div>
         <div class="gk-kpis">${Object.entries(KF).map(([k, [n, f, c]]) => { const v = data.filter(f).length; return `<button class="gk-k ${c} ${k === 'late' && v ? 'hot' : ''}" data-kf="${k}" aria-pressed="${pick.k === k}"><b>${AR(v)}</b>${n}</button>`; }).join('')}
-          <div class="gk-k done" style="cursor:default"><b>${avg == null ? '—' : AR(dur(avg))}</b>متوسط الانتظار</div><div class="gk-k" style="cursor:default"><b>${max == null ? '—' : AR(dur(max))}</b>أطول انتظار</div></div>
+          <div class="gk-k done" style="cursor:default"><b>${avg == null ? '—' : AR(dur(avg))}</b>متوسط الطلب ← الاستلام</div><div class="gk-k done" style="cursor:default"><b>${fast == null ? '—' : AR(dur(fast))}</b>أسرع استلام</div><div class="gk-k" style="cursor:default"><b>${max == null ? '—' : AR(dur(max))}</b>أطول استلام</div></div>
         <div class="gk-legend"><span><i style="background:#2E8B57"></i>ضمن الوقت</span><span><i style="background:#b3261e"></i>تأخر أكثر من ${AR(B.late)} دقائق</span><span>اضغط أي رقم أو شريط لعرض تفاصيله</span></div>
+        <div class="gk-box" id="stSpeed"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><h4 style="margin:0;flex:1">🏆 تقرير الأسرع تجاوباً</h4><button class="gk-btn w sm" id="spX">⬇ Excel</button>${o.printHtml ? '<button class="gk-btn w sm" id="spP">🖨 طباعة</button>' : ''}</div>
+          <div class="gk-chips">${Object.entries(SPEED).map(([k, v]) => `<button class="gk-chip" data-sp="${k}" aria-pressed="${speed === k}">${v[0]}</button>`).join('')}</div><div style="font-size:12px;color:#52627d;margin:0 0 6px">يُقاس: ${SPEED[speed][2]} — الترتيب حسب أقل متوسط</div><div class="gk-scroll">${speedTable(speedRows())}</div></div>
         <div class="gk-bars">${Object.entries(DIM).map(bars).join('')}</div>
         <div class="gk-box"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><h4 style="margin:0;flex:1">${pick.k ? KF[pick.k][0] : DIM[pick.dim][0] + ': ' + esc(pick.val)} (${AR(L.length)})</h4><button class="gk-btn w sm" id="stX">⬇ Excel</button>${o.printHtml ? '<button class="gk-btn w sm" id="stP">🖨 طباعة</button>' : ''}</div>${table(L)}</div>`;
       box.querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { range = b.dataset.rg; if (range === 'custom') drawStats(); else stats(); });
@@ -19030,6 +19116,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       box.querySelectorAll('[data-dim]').forEach(b => b.onclick = () => { pick = { dim: b.dataset.dim, val: b.dataset.val }; drawStats(); });
       box.querySelectorAll('[data-in]').forEach(b => b.onclick = () => info(data.find(x => x.id === b.dataset.in)));
       box.querySelector('#stX').onclick = () => exportRows(picked());
+      box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = b.dataset.sp; drawStats(); });
+      const spHead = () => ['الترتيب', SPEED[speed][1], 'العدد', 'المتوسط (دقيقة)', 'الأسرع (دقيقة)', 'الأطول (دقيقة)'], spBody = () => speedRows().map((g, i) => [i + 1, g.n, g.c, mins(g.avg), mins(g.min), mins(g.max)]);
+      box.querySelector('#spX').onclick = () => { const R = spBody(); if (!R.length) return toast('لا بيانات', 'err'); if (!W.XLSX) return toast('تعذّر التصدير على هذا الجهاز', 'err'); const ws = XLSX.utils.aoa_to_sheet([spHead(), ...R]); ws['!views'] = [{ RTL: true }]; ws['!cols'] = spHead().map(() => ({ wch: 18 })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الأسرع تجاوباً'); XLSX.writeFile(wb, `الأسرع تجاوباً ${from}${to !== from ? ' - ' + to : ''}.xlsx`); };
+      const sp = box.querySelector('#spP'); if (sp) sp.onclick = () => o.printHtml('الأسرع تجاوباً — ' + SPEED[speed][0], (from === to ? from : from + ' — ' + to) + ' · ' + SPEED[speed][2], `<table class="tbl"><thead><tr>${spHead().map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${spBody().map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6">لا بيانات</td></tr>'}</tbody></table>`);
       const p = box.querySelector('#stP'); if (p) p.onclick = () => o.printHtml('تقرير النداء والاستئذان', from === to ? from : from + ' — ' + to, `<table class="tbl"><thead><tr>${Object.keys(sheetRows(L)[0] || { 'لا بيانات': 1 }).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${sheetRows(L).map(r => `<tr>${Object.values(r).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
     }
 
@@ -19140,7 +19230,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 
   /* ---------- لوحة البوابة (gatekit.js المشترك مع gate.html) ---------- */
   const PERM = [['view', 'عرض قائمة الانتظار'], ['call', 'إرسال النداء'], ['leave', 'طلب استئذان'], ['approve', 'الموافقة على الاستئذان'], ['release', 'تأكيد خروج الطالب من الفصل'], ['handover', 'تأكيد التسليم'], ['delegates', 'إدارة المفوضين'], ['stats', 'الإحصاءات والتقارير'], ['reports', 'متابعة التأخر والملاحظات']];
-  const myPerms = () => { if (fullStaff()) return Object.fromEntries(PERM.map(([k]) => [k, null])); const P = {}, id = S.me.id;
+  const myPerms = () => { const P = basePerms(), sc = !isOwner() && ((cfgRaw().scope || {})[S.me.id] || {}).classes;
+    if (sc && sc.length) Object.keys(P).forEach(k => { P[k] = P[k] ? P[k].filter(x => sc.includes(x)) : sc.slice(); }); return P; };
+  const basePerms = () => { if (fullStaff()) return Object.fromEntries(PERM.map(([k]) => [k, null])); const P = {}, id = S.me.id;
     (cfgRaw().roles || []).filter(r => (r.staff || []).includes(id)).forEach(r => (r.perms || []).forEach(p => { const sc = (r.classes || []).length ? r.classes : null; P[p] = !(p in P) ? sc : P[p] && sc ? P[p].concat(sc) : null; })); return P; };
   const DG = { delegates: [], guards: [] };
   /** محاكاة gate_api في وضع التجربة (مطابقة لسلوك sql/134 الأساسي) */
@@ -19150,6 +19242,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const t = () => new Date().toISOString(), step = (r, st, note) => { r.status = st; r.trail.push({ st, at: t(), name: me.full_name, note }); if (st === 'called') r.called_at = r.called_at || t(); if (st === 'released') r.released_at = t(); if (st === 'done') r.done_at = t(); };
     const open = r => !['done', 'rejected', 'cancelled'].includes(r.status);
     if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, direct: !!c.direct, flow: c.flow || {}, rel: (c.stages || {}).release !== false, people: c.people || {}, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
+    if (op === 'lessons') { const tt = (S.tt && S.tt.slots) || [], out = {}; cl.forEach(k => { const sl = {}; tt.filter(q => q.class_id === k.id && q.day === new Date(a.day + 'T00:00:00Z').getUTCDay()).forEach(q => sl[q.period] = { t: A.personName(q.teacher_id) || '', s: A.subjName ? A.subjName(q.subject_id) : '' }); out[k.id] = { section: k.section_id, slots: sl }; }); return { day: a.day, sections: S.sections.map(s => ({ id: s.id, bell: s.bell, periods: s.periods, days: s.days, disp: [] })), classes: out }; }
     if (op === 'roster') return stu.map(x => ({ id: x.id, n: x.full_name, c: x.class_id, f: String(x.guardian_phone || '').slice(-9) || null, i: x.national_id || null, no: x.student_no || null }));
     if (op === 'student') { const x = stu.find(q => q.id === a.id) || {}; return { id: x.id, name: x.full_name, guardian: x.guardian_name, phone: x.guardian_phone, delegates: DG.delegates.filter(d => d.student === a.id && (!d.until || d.until >= new Date().toLocaleDateString('en-CA'))), recent: [...new Set(DM.calls.filter(k => k.student_id === a.id && k.person).map(k => k.person))].slice(0, 3) }; }
     if (op === 'list' || op === 'range') return { now: t(), rows: DM.calls.map(r => { const x = stu.find(q => q.id === r.student_id) || {}, k = cl.find(q => q.id === x.class_id) || {}; return Object.assign({ kind: 'leave', recalls: 0 }, r, { student: x.full_name, class_id: x.class_id, class: k.name, section_id: k.section_id }); }).filter(r => (op === 'list' ? r.day === today() : r.day >= a.from && r.day <= a.to) && can('view', r.class_id)).reverse() };
@@ -19195,6 +19288,18 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   }
 
   /* ---------- البوابة والأدوار (المالك) ---------- */
+  const EVS = [['requested', 'طلب استئذان ينتظر الموافقة', 'طلب استئذان'], ['called', 'نداء جديد أو استعجال', 'النداء'], ['released', 'خرج من الفصل', 'الخروج'], ['done', 'تم التسليم', 'التسليم'], ['cancelled', 'إلغاء أو رفض', 'الإلغاء'], ['late', 'تأخر الإرسال أو التسليم', 'التأخر'], ['report', 'ملاحظات وتأخر من البوابة', 'ملاحظات البوابة']];
+  /** شجرة فصول: القسم ← المرحلة (باختيار المجموعة كاملة) ← الفصول */
+  function classTree(k, sel, CL) {
+    const G = new Map();
+    CL.forEach(c => { const key = [secShort(c.section_id), c.stage || ''].filter(Boolean).join(' · ') || 'الفصول'; if (!G.has(key)) G.set(key, []); G.get(key).push(c); });
+    return `<div class="pp-tree">${[...G].map(([n, L]) => { const got = L.filter(c => sel.includes(c.id)).length;
+      return `<div class="pp-g"><label class="pp-all"><input type="checkbox" data-tg ${got === L.length ? 'checked' : ''}> <b>${esc(n)}</b> <span class="small muted">(كل المجموعة)</span></label><div class="fw-chips">${L.map(c => `<label><input type="checkbox" data-tc="${k}" value="${c.id}" ${sel.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div></div>`; }).join('')}</div>`;
+  }
+  function bindTree(el) {
+    $$('.pp-g', el).forEach(g => { const all = $('[data-tg]', g), L = $$('[data-tc]', g), sync = () => { const n = L.filter(x => x.checked).length; all.checked = n === L.length; all.indeterminate = n > 0 && n < L.length; };
+      all.onchange = () => L.forEach(x => x.checked = all.checked); L.forEach(x => x.onchange = sync); sync(); });
+  }
   const PRESETS = [['حارس البوابة', ['view', 'call', 'leave', 'handover']], ['وكيل / موجه طلابي', ['view', 'call', 'leave', 'approve', 'release', 'handover', 'delegates', 'stats', 'reports']], ['مراقب دور', ['view', 'release', 'reports']], ['مدير المدرسة', ['view', 'stats', 'reports']], ['معلم محدد', ['view', 'release']], ['متابع الإحصاءات', ['view', 'stats']]];
   const classList = () => ALL;
   const staffList = () => (S.staff || []).filter(x => x.active !== false).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
@@ -19323,6 +19428,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <div id="fwExc"><div class="small muted">ويبقى بحاجة لموافقة مع ذلك:</div>
             <button type="button" class="btn ghost sm" id="fwCls"></button>
             <div class="fw-chips" role="group" aria-label="أسباب تحتاج موافقة">${(c.reasons || DEF.reasons).map(r => `<label><input type="checkbox" data-nr="${esc(r)}" ${(fw.need_reasons || []).includes(r) ? 'checked' : ''}> ${esc(r)}</label>`).join('')}</div></div>
+          <label class="small" style="display:block">الإخوة عند اختيار طالب<select class="in" id="fwSib">${[['suggest', 'يُقترحون (بضغطة «ضمّ الكل»)'], ['auto', 'يُختارون معه تلقائياً'], ['off', 'لا يظهرون']].map(([v, n]) => `<option value="${v}" ${(fw.sib || 'suggest') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <div class="small fw-h"><b>٢ · خروج الطالب من الفصل</b></div>
           <label class="pc-opt"><input type="checkbox" id="fwRel" ${c.stages.release !== false ? 'checked' : ''}><span><b>مرحلة «خرج من الفصل»</b><div class="small muted">يؤكدها المعلم من شاشة الفصل أو صاحب الصلاحية.</div></span></label>
           <label class="pc-opt"><input type="checkbox" id="fwNeed" ${fw.need_release ? 'checked' : ''}><span><b>لا يُسلَّم قبل تأكيد خروجه</b></span></label>
@@ -19337,10 +19443,12 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <button class="btn ok" id="gsSave2">حفظ خط السير</button></div>
         <div class="pc-box" style="grid-column:span 1"><h3>الأدوار والصلاحيات</h3><p class="small muted" style="margin:0 0 8px">يمكن إسناد أكثر من دور للشخص الواحد، وحصر الدور في فصول محددة (مراقب دور).</p>
           <button class="btn sm" id="gsStats" style="min-height:44px;margin-bottom:8px">📊 من يرى الإحصاءات</button><div id="gsRoles"></div><div class="row" style="gap:6px;flex-wrap:wrap">${PRESETS.map(([n], i) => `<button class="btn ghost sm" data-pre="${i}">+ ${n}</button>`).join('')}<button class="btn ghost sm" data-pre="-1">+ دور مخصص</button></div></div>
+        <div class="pc-box" id="gsPeople" style="grid-column:1/-1"><h3>لكل شخص: ما يظهر له وما يصله</h3><p class="small muted" style="margin:0 0 8px">حدّد لكل موظف فصوله (ابتدائي، متوسط، فصول بعينها) والإشعارات التي تصله. من لا تضبطه يبقى على ما تحدده أدواره.</p>
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><select class="in" id="ppAdd" aria-label="اختيار موظف" style="max-width:320px"><option value="">+ ضبط موظف…</option>${staff.map(x => `<option value="${x.id}">${esc(x.full_name)}</option>`).join('')}</select></div><div id="ppList" class="pc-grid"></div></div>
         <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
       </div>`;
     let needCls = [...(fw.need_classes || [])];
-    if (!document.getElementById('fwcss')) document.head.insertAdjacentHTML('beforeend', '<style id="fwcss">.fw-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.fw-path span{background:#e5f1fb;color:#082B5A;border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px}.fw-path i{font-style:normal;color:#005499}.fw-h{margin:12px 0 4px;color:#005499}.fw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fw-chips label{display:flex;gap:6px;align-items:center;min-height:44px;border:1px solid #b9cbe0;border-radius:12px;padding:0 10px;font-size:13px}#fwCls{min-height:44px;margin-top:6px}</style>');
+    if (!document.getElementById('fwcss')) document.head.insertAdjacentHTML('beforeend', '<style id="fwcss">.fw-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.fw-path span{background:#e5f1fb;color:#082B5A;border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px}.fw-path i{font-style:normal;color:#005499}.fw-h{margin:12px 0 4px;color:#005499}.fw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fw-chips label{display:flex;gap:6px;align-items:center;min-height:44px;border:1px solid #b9cbe0;border-radius:12px;padding:0 10px;font-size:13px}#fwCls{min-height:44px;margin-top:6px}.pp-sec{border-top:1px solid #DCE7F3;padding-top:10px;margin-top:10px}.pp-sec>b{color:#082B5A}.pp-tree{display:grid;gap:8px;margin-top:8px;max-height:300px;overflow:auto}.pp-g{border:1px solid #DCE7F3;border-radius:12px;padding:8px;background:#F6F9FD}.pp-all{display:flex;gap:8px;align-items:center;min-height:36px}[hidden].pp-tree,#ppC[hidden],#ppNC[hidden]{display:none}</style>');
     const path = () => {
       const on = id => $(id, B).checked;
       $('#fwPath', B).innerHTML = ['📝 طلب', on('#gsDirect') ? null : '✅ موافقة', '📣 نداء', on('#fwRel') ? '🚶 خرج' : null, '🤝 تسليم'].filter(Boolean).map(x => `<span>${x}</span>`).join('<i aria-hidden="true">←</i>');
@@ -19349,7 +19457,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     };
     ['#gsDirect', '#fwRel', '#fwUrge'].forEach(id => $(id, B).onchange = path); path();
     $('#fwCls', B).onclick = () => chooser('فصول تبقى بحاجة لموافقة', classItems(CL), needCls, v => { needCls = v; path(); });
-    const flow = () => ({ need_classes: needCls, need_reasons: $$('[data-nr]', B).filter(x => x.checked).map(x => x.dataset.nr), need_release: $('#fwNeed', B).checked, need_person: $('#fwPer', B).checked, urge: $('#fwUrge', B).checked, urge_gap: +$('#fwGap', B).value, done_min: +$('#fwDone', B).value, who: $('#fwWho', B).checked });
+    const flow = () => ({ need_classes: needCls, need_reasons: $$('[data-nr]', B).filter(x => x.checked).map(x => x.dataset.nr), need_release: $('#fwNeed', B).checked, need_person: $('#fwPer', B).checked, urge: $('#fwUrge', B).checked, urge_gap: +$('#fwGap', B).value, done_min: +$('#fwDone', B).value, who: $('#fwWho', B).checked, sib: $('#fwSib', B).value });
     const syncShow = () => { const ids = [...new Set([...roles.flatMap(r => r.staff || []), ...(c.staff.approve || []), ...(c.staff.gate || [])])]; const st = S.school.settings || {}; return $('#gsShow', B).checked ? { tfeat: { ...(st.tfeat || {}), pcall: 'some' }, tfeatTo: { ...(st.tfeatTo || {}), pcall: ids } } : { tfeat: { ...(st.tfeat || {}), pcall: false } }; };
     const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, direct: $('#gsDirect', B).checked, flow: flow(), stages: { ...(cfgRaw().stages || {}), release: $('#fwRel', B).checked }, roles, people: { quick: $('#gsQk', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), rels: $('#gsRels', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), save: $('#gsSaveP', B).checked, phone_req: $('#gsPhReq', B).checked }, rep: { on: $('#gsRep', B).checked, cats: $('#gsCats', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12) } }, syncShow()); };
     $('#gsSave', B).onclick = $('#gsSave2', B).onclick = e => A.run(e.currentTarget, async () => { await persist(); A.toast('حُفظت', 'ok'); });
@@ -19368,6 +19476,48 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       $$('[data-rd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الدور؟', 'حذف', true))) return; roles.splice(+b.dataset.rd, 1); after(); });
     };
     draw();
+    const people = () => {
+      const sc = cfgRaw().scope || {}, st = cfgRaw().staff || {};
+      const ids = [...new Set([...Object.keys(sc), ...roles.flatMap(r => r.staff || []), ...(st.approve || []), ...(st.gate || [])])].filter(id => staff.some(x => x.id === id));
+      $('#ppList', B).innerHTML = ids.map(id => { const e = sc[id], who = staff.find(x => x.id === id);
+        return `<div class="pc-card" style="--c:${e ? '#2E8B57' : '#9bb0c9'}"><b>${esc(who.full_name)}</b>
+          <div class="m">الأدوار: ${esc(roles.filter(r => (r.staff || []).includes(id)).map(r => r.name).join('، ') || '—')}</div>
+          <div class="m">يظهر له: ${e && (e.classes || []).length ? esc(scopeText(e.classes, CL)) : 'حسب أدواره'}</div>
+          <div class="m">يصله: ${!e ? 'حسب أدواره' : esc(EVS.filter(([k]) => (e.events || []).includes(k)).map(x => x[2]).join('، ') || 'لا شيء') + (e.nclasses ? ' — ' + esc(scopeText(e.nclasses, CL)) : '')}</div>
+          <div class="acts"><button class="btn sm" data-pp="${id}">تعديل</button></div></div>`; }).join('') || '<div class="small muted">لم تُسند أدوار بعد.</div>';
+      $$('[data-pp]', B).forEach(b => b.onclick = () => personEdit(b.dataset.pp));
+    };
+    const personEdit = id => {
+      const who = staff.find(x => x.id === id); if (!who) return;
+      const e = (cfgRaw().scope || {})[id], st = cfgRaw().staff || {}, mine = roles.filter(r => (r.staff || []).includes(id)), has = p => mine.some(r => (r.perms || []).includes(p));
+      const gateS = (st.gate || []).includes(id), apprS = (st.approve || []).includes(id);
+      const dflt = { requested: apprS || has('approve'), called: gateS || apprS || has('release'), released: gateS || has('handover'), late: gateS || apprS, report: has('reports') || has('approve') };
+      const ev = e ? e.events || [] : EVS.map(x => x[0]).filter(k => dflt[k]);
+      const m = A.modal(`<h3>${esc(who.full_name)}</h3>
+        <div class="pp-sec"><b>أدواره</b><div class="fw-chips">${roles.map((r, i) => `<label><input type="checkbox" data-pr="${i}" ${(r.staff || []).includes(id) ? 'checked' : ''}> ${esc(r.name)}</label>`).join('') || '<span class="small muted">لا أدوار — أضفها من «الأدوار والصلاحيات».</span>'}</div></div>
+        <div class="pp-sec"><b>الفصول التي تظهر له</b><div class="fw-chips"><label><input type="radio" name="ppS" value="all" ${e && (e.classes || []).length ? '' : 'checked'}> حسب أدواره</label><label><input type="radio" name="ppS" value="some" ${e && (e.classes || []).length ? 'checked' : ''}> فصول أحددها</label></div><div id="ppC">${classTree('c', (e && e.classes) || [], CL)}</div></div>
+        <div class="pp-sec"><b>الإشعارات التي تصله</b><div class="fw-chips">${EVS.map(([k, n]) => `<label><input type="checkbox" data-ev="${k}" ${ev.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+          <label class="pc-opt" style="margin-top:8px"><input type="checkbox" id="ppPop" ${!e || e.popup !== false ? 'checked' : ''}><span><b>التنبيه المنبثق بصوت داخل المنصة عند النداء</b></span></label>
+          <div class="fw-chips"><label><input type="radio" name="ppN" value="same" ${e && e.nclasses ? '' : 'checked'}> لنفس الفصول</label><label><input type="radio" name="ppN" value="some" ${e && e.nclasses ? 'checked' : ''}> إشعارات لفصول أخرى أحددها</label></div><div id="ppNC">${classTree('n', (e && e.nclasses) || [], CL)}</div></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ok" id="ppOk">حفظ</button>${e ? '<button class="btn ghost" id="ppReset">إعادته لما تحدده أدواره</button>' : ''}</div>`, { cls: 'wide' });
+      const q = x => $(x, m.el), val = n => m.el.querySelector(`input[name=${n}]:checked`).value;
+      const show = () => { q('#ppC').hidden = val('ppS') !== 'some'; q('#ppNC').hidden = val('ppN') !== 'some'; };
+      $$('input[type=radio]', m.el).forEach(r => r.onchange = show); show(); bindTree(m.el);
+      const save = async (entry, btn) => A.run(btn, async () => {
+        $$('[data-pr]', m.el).forEach(c => { const r = roles[+c.dataset.pr], L = new Set(r.staff || []); c.checked ? L.add(id) : L.delete(id); r.staff = [...L]; });
+        const sc = { ...(cfgRaw().scope || {}) }; if (entry) sc[id] = entry; else delete sc[id];
+        await savePickup({ scope: sc }); await persist(); m.close(); draw(); people(); A.toast('حُفظت صلاحيات ' + who.full_name, 'ok'); });
+      q('#ppOk').onclick = ev2 => {
+        const pick = k => $$(`[data-tc="${k}"]:checked`, m.el).map(x => x.value);
+        const classes = val('ppS') === 'some' ? pick('c') : [], nclasses = val('ppN') === 'some' ? pick('n') : null;
+        if (val('ppS') === 'some' && !classes.length) return A.toast('حدّد فصلاً واحداً على الأقل', 'err');
+        if (nclasses && !nclasses.length) return A.toast('حدّد فصول الإشعارات، أو اختر «لنفس الفصول»', 'err');
+        save({ classes, nclasses, events: $$('[data-ev]', m.el).filter(x => x.checked).map(x => x.dataset.ev), popup: q('#ppPop').checked }, ev2.currentTarget);
+      };
+      if (q('#ppReset')) q('#ppReset').onclick = ev2 => save(null, ev2.currentTarget);
+    };
+    $('#ppAdd', B).onchange = e => { const id = e.target.value; e.target.value = ''; if (id) personEdit(id); };
+    people();
     $('#gsStats', B).onclick = () => { const NM = 'متابعة الإحصاءات', cur = roles.find(r => r.name === NM);
       chooser('حسابات ترى إحصاءات النداء', staffItems(staff), (cur && cur.staff) || [], async v => { const i = roles.findIndex(r => r.name === NM); if (!v.length) { if (i >= 0) roles.splice(i, 1); } else if (i >= 0) roles[i].staff = v; else roles.push({ name: NM, perms: ['view', 'stats'], staff: v, classes: [] });
         draw(); try { await persist(); A.toast('حُفظ', 'ok'); } catch (e) { A.toast(e.message, 'err'); } }); };
@@ -19435,13 +19585,15 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     B.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:flex-end"><label class="small">من <input class="in" type="date" id="lgF" value="${d1}" style="width:auto"></label><label class="small">إلى <input class="in" type="date" id="lgT" value="${today()}" style="width:auto"></label><button class="btn" id="lgGo">عرض</button><button class="btn ghost" id="lgX">Excel</button></div><div id="lgL"></div>`;
     let L = [];
     const dur = (a, b) => a && b ? Math.round((new Date(b) - new Date(a)) / 60000) : null;
+    const sinceReq = x => ['done', 'handed'].includes(x.status) ? dur((((x.trail || []).find(t => t.st === 'requested') || (x.trail || [])[0]) || {}).at || x.at, x.done_at) : null;
     const go = async () => { $('#lgL', B).innerHTML = '<div class="spinner"></div>'; try { L = await rpc('pickup_list', { p_from: $('#lgF', B).value, p_to: $('#lgT', B).value }) || []; } catch (e) { $('#lgL', B).innerHTML = A.emptyBox('تعذّر التحميل', esc(e.message)); return; }
       const sg = (a, b) => { const v = L.map(x => { const t = {}; (x.trail || []).forEach(q => { t[q.st] = t[q.st] || q; }); return t[a] && t[b] ? (new Date(t[b].at) - new Date(t[a].at)) / 6e4 : null; }).filter(q => q != null && q >= 0); return v.length ? Math.round(10 * v.reduce((p, q) => p + q, 0) / v.length) / 10 : null; };
+      const tv = L.map(sinceReq).filter(x => x != null), tot = tv.length ? Math.round(tv.reduce((a, b) => a + b, 0) / tv.length) : null;
       const done = L.filter(x => x.status === 'done'), w = done.map(x => dur(x.called_at, x.done_at)).filter(x => x != null), avg = w.length ? Math.round(w.reduce((a, b) => a + b, 0) / w.length) : null;
-      $('#lgL', B).innerHTML = `<div class="pal-k" style="margin-bottom:10px"><div class="k"><b>${AR(L.length)}</b>طلب</div><div class="k ok"><b>${AR(done.length)}</b>سُلّم</div><div class="k bad"><b>${AR(L.filter(x => x.status === 'rejected').length)}</b>مرفوض</div><div class="k info"><b>${avg == null ? '—' : AR(avg) + ' د'}</b>متوسط النداء ← التسليم</div><div class="k info"><b>${sg('called', 'released') == null ? '—' : AR(sg('called', 'released')) + ' د'}</b>متوسط النداء ← خروج الطالب</div><div class="k info"><b>${sg('released', 'handed') == null ? (sg('released', 'done') == null ? '—' : AR(sg('released', 'done')) + ' د') : AR(sg('released', 'handed')) + ' د'}</b>متوسط الخروج ← التسليم</div><div class="k ${L.filter(x => (x.trail || []).some(t => t.st === 'late')).length ? 'bad' : 'ok'}"><b>${AR(L.filter(x => (x.trail || []).some(t => t.st === 'late')).length)}</b>طلبات تأخّرت (تصعيد)</div></div>
-        <div class="scroll"><table class="tbl"><thead><tr><th>اليوم</th><th>الطالب</th><th>السبب</th><th>المستلم</th><th>الحالة</th><th>المراحل</th></tr></thead><tbody>${L.map(x => `<tr><td class="small">${esc(x.day)}</td><td style="text-align:start"><b>${esc(x.student)}</b><div class="small muted">${esc(x.class || '')}</div></td><td>${esc(x.reason || '')}</td><td>${esc(x.person || '')}</td><td><span class="pill" style="background:${(ST[x.status] || ST.requested)[2]};color:${(ST[x.status] || ST.requested)[1]}">${(ST[x.status] || [x.status])[0]}</span>${(h => h && h.name ? `<div class="small muted">سلّمه: ${esc(h.name)}</div>` : '')((x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed'))}${(x.trail || []).filter(t => ['requested', 'rejected', 'cancelled'].includes(t.st) && t.name).map(t => `<div class="small muted">${{ requested: 'طلبه', rejected: 'رفضه', cancelled: 'ألغاه' }[t.st]}: ${esc(t.name)}${t.st !== 'requested' && t.note ? ' — ' + esc(t.note) : ''}</div>`).join('')}</td><td class="small" style="text-align:start"><div class="pc-trail">${tlChips(x.trail)}</div></td></tr>`).join('') || `<tr><td colspan="6">${A.emptyBox('لا طلبات في الفترة')}</td></tr>`}</tbody></table></div>`; };
+      $('#lgL', B).innerHTML = `<div class="pal-k" style="margin-bottom:10px"><div class="k"><b>${AR(L.length)}</b>طلب</div><div class="k ok"><b>${AR(done.length)}</b>سُلّم</div><div class="k bad"><b>${AR(L.filter(x => x.status === 'rejected').length)}</b>مرفوض</div><div class="k info"><b>${tot == null ? '—' : AR(tot) + ' د'}</b>متوسط الطلب ← الاستلام</div><div class="k info"><b>${avg == null ? '—' : AR(avg) + ' د'}</b>متوسط النداء ← التسليم</div><div class="k info"><b>${sg('called', 'released') == null ? '—' : AR(sg('called', 'released')) + ' د'}</b>متوسط النداء ← خروج الطالب</div><div class="k info"><b>${sg('released', 'handed') == null ? (sg('released', 'done') == null ? '—' : AR(sg('released', 'done')) + ' د') : AR(sg('released', 'handed')) + ' د'}</b>متوسط الخروج ← التسليم</div><div class="k ${L.filter(x => (x.trail || []).some(t => t.st === 'late')).length ? 'bad' : 'ok'}"><b>${AR(L.filter(x => (x.trail || []).some(t => t.st === 'late')).length)}</b>طلبات تأخّرت (تصعيد)</div></div>
+        <div class="scroll"><table class="tbl"><thead><tr><th>اليوم</th><th>الطالب</th><th>السبب</th><th>المستلم</th><th>الحالة</th><th>المراحل</th></tr></thead><tbody>${L.map(x => `<tr><td class="small">${esc(x.day)}</td><td style="text-align:start"><b>${esc(x.student)}</b><div class="small muted">${esc(x.class || '')}</div></td><td>${esc(x.reason || '')}</td><td>${esc(x.person || '')}</td><td><span class="pill" style="background:${(ST[x.status] || ST.requested)[2]};color:${(ST[x.status] || ST.requested)[1]}">${(ST[x.status] || [x.status])[0]}</span>${(h => h && h.name ? `<div class="small muted">سلّمه: ${esc(h.name)}</div>` : '')((x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed'))}${sinceReq(x) != null ? `<div class="small">⏱ الطلب ← الاستلام: ${AR(sinceReq(x))} د</div>` : ''}${(x.trail || []).filter(t => ['requested', 'rejected', 'cancelled'].includes(t.st) && t.name).map(t => `<div class="small muted">${{ requested: 'طلبه', rejected: 'رفضه', cancelled: 'ألغاه' }[t.st]}: ${esc(t.name)}${t.st !== 'requested' && t.note ? ' — ' + esc(t.note) : ''}</div>`).join('')}</td><td class="small" style="text-align:start"><div class="pc-trail">${tlChips(x.trail)}</div></td></tr>`).join('') || `<tr><td colspan="6">${A.emptyBox('لا طلبات في الفترة')}</td></tr>`}</tbody></table></div>`; };
     $('#lgGo', B).onclick = go; await go();
-    $('#lgX', B).onclick = () => { if (!window.XLSX || !L.length) return A.toast('لا بيانات', 'err'); const ws = XLSX.utils.json_to_sheet(L.map(x => { const t = {}; (x.trail || []).forEach(s => t[s.st] = s); return { 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'السبب': x.reason, 'المستلم': x.person, 'جوال ولي الأمر': x.phone || '', 'الحالة': (ST[x.status] || [x.status])[0], 'الطلب': hm((t.requested || {}).at), 'طلبه': (t.requested || {}).name || '', 'رفضه': (t.rejected || {}).name || '', 'ألغاه': (t.cancelled || {}).name || '', 'سبب الرفض / الإلغاء': (t.cancelled || t.rejected || {}).note || '', 'الاعتماد': hm((t.approved || {}).at), 'المعتمِد': (t.approved || {}).name || '', 'النداء': hm(x.called_at), 'خرج من الفصل': hm(x.released_at), 'التسليم': hm(x.done_at), 'سلّمه': (t.done || {}).name || '', 'ظهر على شاشة الفصل': hm((t.seen || {}).at), 'أرسل الطالب': (t.released || {}).name || '', 'تصعيد تأخر': (x.trail || []).some(q => q.st === 'late') ? 'نعم' : '', 'المسافة عند آخر موقع (م)': x.dist ?? '' }; })); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الاستئذان'); XLSX.writeFile(wb, `سجل الاستئذان ${$('#lgF', B).value} - ${$('#lgT', B).value}.xlsx`); };
+    $('#lgX', B).onclick = () => { if (!window.XLSX || !L.length) return A.toast('لا بيانات', 'err'); const ws = XLSX.utils.json_to_sheet(L.map(x => { const t = {}; (x.trail || []).forEach(s => t[s.st] = s); return { 'اليوم': x.day, 'الطالب': x.student, 'الفصل': x.class, 'السبب': x.reason, 'المستلم': x.person, 'جوال ولي الأمر': x.phone || '', 'الحالة': (ST[x.status] || [x.status])[0], 'الطلب': hm((t.requested || {}).at), 'طلبه': (t.requested || {}).name || '', 'رفضه': (t.rejected || {}).name || '', 'ألغاه': (t.cancelled || {}).name || '', 'سبب الرفض / الإلغاء': (t.cancelled || t.rejected || {}).note || '', 'الاعتماد': hm((t.approved || {}).at), 'المعتمِد': (t.approved || {}).name || '', 'النداء': hm(x.called_at), 'دقائق من الطلب حتى الاستلام': sinceReq(x) ?? '', 'خرج من الفصل': hm(x.released_at), 'التسليم': hm(x.done_at), 'سلّمه': (t.done || {}).name || '', 'ظهر على شاشة الفصل': hm((t.seen || {}).at), 'أرسل الطالب': (t.released || {}).name || '', 'تصعيد تأخر': (x.trail || []).some(q => q.st === 'late') ? 'نعم' : '', 'المسافة عند آخر موقع (م)': x.dist ?? '' }; })); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الاستئذان'); XLSX.writeFile(wb, `سجل الاستئذان ${$('#lgF', B).value} - ${$('#lgT', B).value}.xlsx`); };
   }
 
   /* ---------- الإعدادات (المالك) ---------- */
@@ -19572,7 +19724,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   let box = null, dismissed = {}, known = new Set(), busy = false;
   const dow = () => new Date(Date.now() + 3 * 36e5).getUTCDay();
   const mineNow = x => { if (x.mine !== 'teach' || !S.tt || !A.curPeriod) return true; const cs = S.tt.slots.filter(s => s.class_id === x.class_id); if (!cs.length) return true; const p = A.curPeriod(x.class_id); return cs.some(s => s.teacher_id === S.me.id && s.day === dow() && s.period === p); };
-  const chime = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), t = a.currentTime; [784, 1047, 1319].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, t + i * .25); g.gain.linearRampToValueAtTime(.22, t + i * .25 + .03); g.gain.exponentialRampToValueAtTime(.001, t + i * .25 + .8); o.start(t + i * .25); o.stop(t + i * .25 + .9); }); } catch (_) { } };
+  const chime = () => { if (A.ding) A.ding(); }; // قناة صوت واحدة تُفتح مع أول لمسة (notifications.js)
   /** إشعار الجهاز (يظهر فوق أي تطبيق ما دامت المنصة مفتوحة أو مصغّرة) */
   async function sysNote(L) {
     if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
@@ -19603,7 +19755,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
       <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
       <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}${t.st === 'released' && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
-      <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
+      <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button>${A.soundReady && !A.soundReady() ? '<button class="lt" data-snd="1">🔊 تشغيل الصوت</button>' : ''}</div></div>`).join('');
+    box.querySelectorAll('[data-snd]').forEach(b => b.onclick = () => { chime(); b.remove(); });
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
     box.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…';
       try { if (api.demo) { const c = (A.__pickDemo.calls || []).find(y => y.id === b.dataset.rl); if (c) { c.status = 'released'; c.trail.push({ st: 'released', at: new Date().toISOString(), name: S.me.full_name, note: 'من تنبيه المنصة' }); } } else { const r = await api.rpc('pickup_cls_release', { p_id: b.dataset.rl }); if (r && r.error) throw new Error('لا يمكن تنفيذ ذلك في هذه المرحلة'); }
@@ -19613,7 +19766,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   A.pickupAlertPoll = poll;
   /* تأخر وملاحظات البوابة: تنبيه فوري للمتابعين (sql/136) */
   let seenRep = null, noRep = false;
-  const follows = () => { const c = cfg(), me = S.me; if (!me || !c.gate_on || (c.rep || {}).on === false) return false; if (me.is_owner) return true; return !!(A.tfeat && A.tfeat('pcall')) && (c.roles || []).some(r => (r.staff || []).includes(me.id) && ((r.perms || []).includes('reports') || (r.perms || []).includes('approve'))); };
+  const follows = () => { const c = cfg(), me = S.me; if (!me || !c.gate_on || (c.rep || {}).on === false) return false; const sc = (c.scope || {})[me.id]; if (sc && sc.events && !sc.events.includes('report')) return false; if (me.is_owner) return true; return !!(A.tfeat && A.tfeat('pcall')) && (c.roles || []).some(r => (r.staff || []).includes(me.id) && ((r.perms || []).includes('reports') || (r.perms || []).includes('approve'))); };
   async function pollRep() {
     if (noRep || !A.gateCall || !follows() || location.hash.startsWith('#/pcall')) return;
     let L; try { const d = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), r = await A.gateCall('rep_list', { from: d, to: d }); if (!r || r.error) return; L = (r.rows || []).filter(x => x.status === 'new' && !x.mine); } catch (e) { if (/gate_report/.test(e.message || '')) noRep = true; return; }

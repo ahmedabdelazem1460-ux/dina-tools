@@ -72,7 +72,7 @@
     // الأقسام نفسها في الشريط الجانبي (بأسمائها وألوانها وترتيبها الذي يحدده المالك) — وإلا المجموعات القديمة
     const src = (A.navGroups && (!A.navOn || A.navOn())) ? (() => {
       const gs = A.navGroups().map(g => [g.label, g.keys.filter(k => k[0] !== '|'), g.ca || '#3AB1DB', g.cb || '#005499', (A.NAV_GI && A.NAV_GI[g.k]) || '✨']);
-      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app'];
+      const cm = gs.find((g, i) => A.navGroups()[i].k === 'comm'); if (cm) cm[1] = [...cm[1], 'x_notif', 'x_app']; else gs.push(['التواصل', ['x_notif', 'x_app'], '#84B7E3', '#082B5A', '📱']);
       if (A.NAV_HUB) gs.push(['إدارة النظام', A.NAV_HUB, '#9AA9BC', '#40526A', (A.NAV_GI && A.NAV_GI.sys) || '⚙️']);
       return gs;
     })() : GROUPS;

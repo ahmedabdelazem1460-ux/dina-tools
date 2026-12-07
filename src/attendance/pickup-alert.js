@@ -57,7 +57,7 @@
     const fresh = vis.filter(x => x.status === 'called' && !known.has(key(x))); if (fresh.length) { fresh.forEach(x => delete dismissed[x.id]); chime(); if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); sysNote(fresh); } vis.forEach(x => known.add(key(x)));
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
       <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
-      <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
+      <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}${t.st === 'released' && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
       <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
     box.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…';

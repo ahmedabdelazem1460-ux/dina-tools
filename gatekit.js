@@ -432,12 +432,14 @@
       }
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
+      const rb = (x.trail || []).slice().reverse().find(t => t.st === 'released');
       const hb = (x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed');
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
           ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
+        ${rb && rb.name ? `<div class="m">🚶 أرسله: <b>${esc(rb.name)}</b> · ${esc(hm(rb.at))}</div>` : ''}
         ${hb && hb.name ? `<div class="m">🤝 سلّمه: <b>${esc(hb.name)}</b> · ${esc(hm(hb.at))}</div>` : ''}
         ${waitOut ? '<div class="m">⏳ التسليم بعد تأكيد خروجه من الفصل</div>' : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;

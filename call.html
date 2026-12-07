@@ -93,6 +93,12 @@ main{padding:22px}
 @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .ib{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;min-height:44px;min-width:44px;cursor:pointer;padding:6px 12px;font-weight:800}
 .apk{display:block;margin:6px 0;padding:12px 16px;border-radius:14px;background:#2E8B57;color:#fff;font-weight:800;text-decoration:none;text-align:center;min-height:44px}.apk+.apk{background:#005499}
+#annB{background:#FFE08A;color:#082B5A;font-weight:800;font-size:22px;text-align:center;padding:10px 16px}
+#showO{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#6b2fb3,#2a0f4d);text-align:center;padding:16px;overflow:hidden}
+#showO h2{margin:0 0 16px;font-size:clamp(28px,5vw,56px);color:#FFE08A}#showO .sw{display:flex;flex-direction:column;gap:12px;align-items:center;min-height:120px;justify-content:center}
+#showO .sw b{font-size:clamp(30px,7vw,86px);color:#fff;line-height:1.25}#showO .sw.won b{background:#fff;color:#2a0f4d;border-radius:24px;padding:8px 28px;box-shadow:0 10px 0 -2px #FFB300}
+#showO .sb{position:relative;z-index:1;max-width:100%}#showO button{margin-top:22px;border:0;border-radius:14px;padding:12px 26px;font:inherit;font-weight:800;min-height:48px;cursor:pointer}
+#showO .cf i{position:absolute;top:-40px;font-style:normal;font-size:28px;animation:fall 3.6s linear infinite}@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
 .flv{position:fixed;bottom:0;left:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 .flv.full{inset:0;width:100%;height:100%;opacity:1;pointer-events:auto;z-index:70;background:#082B5A;object-fit:contain}
 .ov details{margin-top:18px}.ov summary{color:#BFD7EE;cursor:pointer;min-height:44px;line-height:44px}
@@ -110,15 +116,15 @@ main{padding:22px}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796629582"></script>
+<script src="digits.js?v=1796631020"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796629582"></script>
-<script src="brand.js?v=1796629582"></script>
-<script src="bellcore.js?v=1796629582"></script>
+<script src="config.js?v=1796631020"></script>
+<script src="brand.js?v=1796631020"></script>
+<script src="bellcore.js?v=1796631020"></script>
 <script>
 (function () {
   'use strict';
@@ -257,6 +263,7 @@ main{padding:22px}
     const o = document.querySelector('.alarm'); if (o) o.remove();
     const d = document.createElement('div'); d.className = 'alarm'; d.setAttribute('role', 'alert'); d.innerHTML = `<span aria-hidden="true" style="font-size:36px">⏰</span><div><b>${esc(title)}</b><span>${esc(text)}</span></div><button>حسناً</button>`;
     d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 20000);
+    note = { t: title, s: text, till: Date.now() + 15000 }; drawFloat();
     play(tune); if (opt.speakAlarm) say(title + '. ' + text); sysNote('⏰ ' + title, text, 'lesson');
   }
   // يُطلق التنبيه عند عبور اللحظة فعلاً (لا عند فتح الشاشة متأخرة)
@@ -289,9 +296,35 @@ main{padding:22px}
     if (p.dataset.sig !== sig) {
       p.dataset.sig = sig;
       p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">${headTxt(x)}</span>${x.recalls ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}<div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">${D.rel !== false ? '✓ أُرسل الطالب إلى البوابة' : '✓ تم الاطلاع'}</button></div>`;
-      const b = p.querySelector('[data-pr]'); b.onclick = async () => { if (D.rel === false) { hid.add(key(x)); return showPop(); } b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: x.id }); } catch (_) { p.dataset.sig = ''; } load(); };
+      const b = p.querySelector('[data-pr]'); b.onclick = async () => { if (D.rel === false) { hid.add(key(x)); return showPop(); } b.disabled = true; b.textContent = 'جارٍ…'; try { await release(x.id); } catch (_) { p.dataset.sig = ''; } load(); };
       tickSince();
     }
+  }
+  // «أُرسل الطالب»: يُوثَّق باسم معلم الحصة الحالية (أو الاحتياطي)
+  async function release(id) {
+    const L = (plan && plan.items) || [], now = plan ? nowSec() : 0, l = L.find(i => now >= i.from * 60 && now < i.to * 60), who = l && l.k === 'p' ? slotOf(l.i).t : null;
+    if (who) { try { const r = await rpc('pickup_screen_release_by', { p_token: token, p_id: id, p_name: who }); if (!r || !r.error) return r; } catch (_) { } }
+    return rpc('pickup_screen_release', { p_token: token, p_id: id });
+  }
+  /* ── الإعلان ومفاجأة اليوم ── */
+  let showSeen = LS.get('dina_call_show') || '';
+  function extras() {
+    let a = $('annB'); const an = D && D.ann;
+    if (!an) { if (a) a.remove(); }
+    else { if (!a) { a = document.createElement('div'); a.id = 'annB'; a.setAttribute('role', 'status'); document.querySelector('header').after(a); } if (a.textContent !== '📢 ' + an.text) a.textContent = '📢 ' + an.text; }
+    const sh = D && D.show, box = $('showO');
+    if (!sh) { showTill = 0; if (box) box.remove(); return; }
+    if (sh.id === showSeen) return;
+    showSeen = sh.id; LS.set('dina_call_show', sh.id); if (box) box.remove();
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, W = sh.winners || [], pool = sh.pool || [];
+    spinTill = Date.now() + (calm ? 0 : 5000); showTill = Date.now() + 60000;
+    const o = document.createElement('div'); o.id = 'showO'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-label', sh.title);
+    o.innerHTML = `<div class="cf" aria-hidden="true">${calm ? '' : Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 9) * .35}s">${['🎉', '⭐', '🎈', '✨'][i % 4]}</i>`).join('')}</div><div class="sb"><h2>${esc(sh.title)}</h2><div class="sw" aria-live="polite"></div><button>إغلاق</button></div>`;
+    document.body.appendChild(o); o.querySelector('button').onclick = () => { showTill = 0; o.remove(); };
+    const el = o.querySelector('.sw'); let k = 0;
+    const done = () => { el.classList.add('won'); el.innerHTML = W.map(w => `<b>${esc(w)}</b>`).join(''); play('start'); say(sh.title + '. ' + W.join('، ') + '. مبارك'); };
+    if (calm || !pool.length) done(); else { const iv = setInterval(() => { if (!o.isConnected) return clearInterval(iv); if (Date.now() >= spinTill) { clearInterval(iv); return done(); } el.innerHTML = `<b>${esc(pool[k++ % pool.length])}</b>`; if (k % 3 === 0) play('soft'); }, 140); }
+    setTimeout(() => o.remove(), 60000);
   }
   const gateMsg = x => x.gate ? '، من ' + x.gate : '';
   async function load() {
@@ -313,12 +346,12 @@ main{padding:22px}
     if (!same) m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
         <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}
         <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
-        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}${(t.st === 'handed' || t.st === 'done') && t.name && !(D.flow && D.flow.who === false) ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
+        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}${['released', 'handed', 'done'].includes(t.st) && t.name && !(D.flow && D.flow.who === false) ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
         ${x.status === 'called' && D.rel !== false ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
       : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;
     m.dataset.sig = sig;
-    m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: b.dataset.r }); } catch (_) { m.dataset.sig = ''; } load(); });
-    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop(); drawFloat();
+    m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await release(b.dataset.r); } catch (_) { m.dataset.sig = ''; } load(); });
+    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop(); extras(); drawFloat();
     if (NATIVE) { try { if (fresh.length) NATIVE.alert(); else if (!cur.length) NATIVE.calm(); } catch (_) { } }
     if (fresh.length) {
       fresh.forEach(x => { rpc('pickup_screen_ack', { p_token: token, p_id: x.id }).catch(() => { }); sysNote('🔔 ' + x.name, [x.class, x.gate ? 'الخروج من ' + x.gate : '', x.person ? 'المستلم: ' + x.person : ''].filter(Boolean).join(' · '), 'call-' + x.id); });
@@ -330,7 +363,7 @@ main{padding:22px}
   }
 
   /* ── النافذة العائمة: صورة حيّة للشاشة تبقى فوق الدرس بلا أي تثبيت ── */
-  let fv = null, fc = null, hintTill = 0;
+  let fv = null, fc = null, hintTill = 0, note = null, showTill = 0, spinTill = 0;
   const canFloat = !NATIVE && !!HTMLCanvasElement.prototype.captureStream;
   function fit(g, text, y, size, max, color) {
     do { g.font = `800 ${size}px "GE SS Two", Tahoma, sans-serif`; size -= 2; } while (size > 16 && g.measureText(text).width > max);
@@ -346,13 +379,29 @@ main{padding:22px}
       fit(g, [x.class, x.gate ? '🚪 ' + x.gate : ''].filter(Boolean).join('  ·  '), 242, 36, 600, '#fff');
       fit(g, cur.length > 1 ? 'و ' + AR(cur.length - 1) + ' نداء آخر' : x.person ? 'المستلم: ' + x.person : 'ولي الأمر بانتظاره', 312, 30, 600, '#FFD7D4');
     } else {
-      g.fillStyle = '#082B5A'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#3AB1DB'; g.fillRect(0, 0, 640, 10);
-      const L = (plan && plan.items) || [], now = plan ? nowSec() : 0, l = L.find(i => now >= i.from * 60 && now < i.to * 60);
-      fit(g, $('ht').textContent, 58, 44, 600, '#fff');
-      fit(g, l ? nameOf(l) : 'شاشة الفصل', 138, 40, 600, '#8FD8F2');
-      fit(g, l ? mmss(Math.max(0, l.to * 60 - now)) : $('ck').textContent, 224, 76, 600, '#fff');
-      fit(g, D ? 'لا نداءات الآن' : '… جارٍ الاتصال', 316, 30, 600, '#BADF93');
+      g.fillStyle = '#082B5A'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#3AB1DB'; g.fillRect(0, 0, 640, 8);
+      const L = (plan && plan.items) || [], now = plan ? nowSec() : 0, l = L.find(i => now >= i.from * 60 && now < i.to * 60), q = l && l.k === 'p' ? slotOf(l.i) : null;
+      const nx = L.find(i => i.from * 60 > now && i.k === 'p'), nq = nx ? slotOf(nx.i) : null;
+      fit(g, $('ht').textContent + '   ·   ' + (l ? nameOf(l) : $('ck').textContent), 36, 26, 610, '#BFD7EE');
+      fit(g, q && q.s ? q.s : l ? nameOf(l) : 'شاشة الفصل', 88, 46, 600, '#fff');
+      if (q && q.t) fit(g, (q.cover ? 'احتياط: ' : 'المعلم: ') + q.t, 134, 26, 600, q.cover ? '#FFE08A' : '#8FD8F2');
+      fit(g, l ? mmss(Math.max(0, l.to * 60 - now)) : plan && !L.length ? 'لا توجد حصص اليوم' : $('ck').textContent, 208, l ? 78 : 52, 600, '#fff');
+      if (l) { g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(70, 262, 500, 8); g.fillStyle = '#3AB1DB'; const pc = Math.min(1, (now - l.from * 60) / ((l.to - l.from) * 60)); g.fillRect(570 - 500 * pc, 262, 500 * pc, 8); }
+      if (nx) fit(g, 'القادمة: ' + (nq && nq.s ? nq.s : nameOf(nx)) + (nq && nq.t ? ' — ' + nq.t : ''), 296, 22, 610, '#BFD7EE');
+      const an = D && D.ann;
+      if (an) { g.fillStyle = '#FFE08A'; g.fillRect(0, 318, 640, 42); fit(g, '📢 ' + an.text, 339, 26, 610, '#082B5A'); }
+      else fit(g, D ? 'لا نداءات الآن' : '… جارٍ الاتصال', 336, 22, 600, '#BADF93');
     }
+    const sh = D && D.show;
+    if (!x && sh && Date.now() < showTill) {
+      g.fillStyle = '#4A1D7A'; g.fillRect(0, 0, 640, 360);
+      fit(g, '🎉 ' + sh.title + ' 🎉', 66, 42, 600, '#FFE08A');
+      const W = sh.winners || [], spin = Date.now() < spinTill && (sh.pool || []).length;
+      if (spin) fit(g, sh.pool[Math.floor(Date.now() / 1000) % sh.pool.length], 196, 60, 610, '#fff');
+      else W.slice(0, 5).forEach((w, i) => fit(g, w, 190 + (i - (Math.min(W.length, 5) - 1) / 2) * 52, W.length > 1 ? 40 : 66, 610, '#fff'));
+      fit(g, spin ? '… من يكون؟' : 'مبارك! 🌟', 326, 30, 600, '#FFE08A');
+    }
+    if (!x && note && Date.now() < note.till) { g.fillStyle = Math.floor(Date.now() / 1000) % 2 ? '#B26A00' : '#8A5200'; g.fillRect(0, 0, 640, 360); fit(g, '🔔 ' + note.t, 140, 56, 610, '#fff'); fit(g, note.s, 230, 30, 610, '#fff'); }
     if (Date.now() < hintTill) { g.fillStyle = '#fff'; g.fillRect(0, 284, 640, 76); fit(g, 'اضغط زر الرئيسية ⌂ لتبقى فوق الدرس', 322, 30, 610, '#082B5A'); }
   }
   function floatInit() {

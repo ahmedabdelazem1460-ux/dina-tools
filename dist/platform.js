@@ -18822,12 +18822,14 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       }
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
+      const rb = (x.trail || []).slice().reverse().find(t => t.st === 'released');
       const hb = (x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed');
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
           ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
+        ${rb && rb.name ? `<div class="m">🚶 أرسله: <b>${esc(rb.name)}</b> · ${esc(hm(rb.at))}</div>` : ''}
         ${hb && hb.name ? `<div class="m">🤝 سلّمه: <b>${esc(hb.name)}</b> · ${esc(hm(hb.at))}</div>` : ''}
         ${waitOut ? '<div class="m">⏳ التسليم بعد تأكيد خروجه من الفصل</div>' : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
@@ -19101,7 +19103,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 
   let tab = null, timer = null, seen = new Set();
   const fullStaff = () => !!(isOwner() || inStaff() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k))));
-  const TABS = () => [['today', 'لوحة البوابة'], ...(fullStaff() ? [['log', 'سجل أولياء الأمور']] : []), ...(isOwner() ? [['gset', 'البوابة والأدوار'], ['set', 'أولياء الأمور والشاشات']] : [])];
+  const TABS = () => [['today', 'لوحة البوابة'], ...(fullStaff() ? [['log', 'سجل أولياء الأمور']] : []), ...(isOwner() ? [['gset', 'البوابة والأدوار'], ['set', 'أولياء الأمور والشاشات'], ['scr', 'إعلان ومفاجأة']] : [])];
   let kit = null;
   V.pcall = async function (root) {
     if (!on()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
@@ -19116,6 +19118,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     if (tab === 'today') return board(B, root);
     if (tab === 'log') return log(B);
     if (tab === 'gset') return gateSettings(B, root);
+    if (tab === 'scr') return isOwner() ? screenExtras(B) : null;
     return settings(B, root);
   };
 
@@ -19220,6 +19223,60 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       m.close(); A.toast('البوابة تعمل الآن', 'ok'); V.pcall(root);
     });
   }
+  /* ---------- إعلان على شاشات الفصول و«مفاجأة اليوم» ---------- */
+  const pickN = (L, n) => { const a = L.slice(), out = []; while (a.length && out.length < n) { const r = new Uint32Array(1); crypto.getRandomValues(r); out.push(a.splice(r[0] % a.length, 1)[0]); } return out; };
+  const endOf = mins => { if (mins) return new Date(Date.now() + mins * 60000).toISOString(); const d = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10); return new Date(d + 'T23:59:00+03:00').toISOString(); };
+  async function screenExtras(B) {
+    B.innerHTML = '<div class="spinner"></div>';
+    const CL = await loadClasses(), stu = (await api.list('students', {})).filter(x => x.active !== false);
+    const cname = id => (CL.find(c => c.id === id) || {}).name || '';
+    const ann = cfgRaw().ann || {}, sh = cfgRaw().show || {}, live = o => o.until && new Date(o.until) > new Date();
+    let annCls = ann.classes || [], poolKind = 'all', poolIds = [], showCls = [];
+    const TITLES = ['مفاجأة اليوم', 'طالب اليوم', 'نجم الحصة', 'اختيار للنشاط'];
+    const dur = (id, def) => `<select class="in" id="${id}">${[[5, '٥ دقائق'], [15, 'ربع ساعة'], [60, 'ساعة'], [0, 'حتى نهاية اليوم']].map(([v, n]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    B.innerHTML = `<div class="pc-grid">
+      <div class="pc-box"><h3>📢 إعلان على الشاشة والنافذة العائمة</h3>
+        <label class="small" style="display:block">نص الإعلان (قصير)<textarea class="in" id="anT" rows="2" maxlength="120">${esc(ann.text || '')}</textarea></label>
+        <label class="small" style="display:block;margin-top:8px">مدة الظهور${dur('anD', 0)}</label>
+        <button class="btn ghost sm" id="anC" style="min-height:44px;margin-top:8px"></button>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="anGo">نشر الإعلان</button><button class="btn ghost" id="anStop" ${live(ann) && ann.text ? '' : 'disabled'}>إيقافه</button></div>
+        <p class="small muted" id="anS" aria-live="polite">${live(ann) && ann.text ? 'ظاهر الآن حتى ' + esc(hm(ann.until)) : 'لا إعلان ظاهر'}</p></div>
+      <div class="pc-box"><h3>🎉 مفاجأة اليوم — اختيار عشوائي</h3>
+        <label class="small" style="display:block">العنوان<input class="in" id="shT" maxlength="40" list="shTs" value="${esc(sh.title || TITLES[0])}"><datalist id="shTs">${TITLES.map(t => `<option value="${t}">`).join('')}</datalist></label>
+        <div class="small" style="margin-top:8px"><b>من يدخل السحب؟</b></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="من يدخل السحب">${[['all', 'الكل'], ['sec', 'قسم'], ['cls', 'فصول'], ['stu', 'طلاب محددون']].map(([k, n]) => `<button class="btn ghost sm" data-pk2="${k}" aria-pressed="${k === 'all'}" style="min-height:44px">${n}</button>`).join('')}</div>
+        <p class="small muted" id="shN" aria-live="polite"></p>
+        <label class="small" style="display:block">عدد الفائزين<input class="in" type="number" min="1" max="5" id="shK" value="1"></label>
+        <label class="small" style="display:block;margin-top:8px">مدة العرض${dur('shD', 5)}</label>
+        <label class="pc-opt"><input type="checkbox" id="shX" checked><span><b>استبعاد من فاز سابقاً</b></span></label>
+        <button class="btn ghost sm" id="shC" style="min-height:44px"></button>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="shGo">🎲 اسحب الآن</button><button class="btn ghost" id="shStop">إيقاف العرض</button></div>
+        <div id="shR" aria-live="polite" style="margin-top:10px">${live(sh) && (sh.winners || []).length ? `<b>ظاهر الآن: ${esc(sh.winners.join('، '))}</b>` : ''}</div></div>
+    </div>`;
+    const where = (el, v) => { $(el, B).textContent = v.length ? `يظهر في ${AR(v.length)} فصل — تغيير` : 'يظهر في كل الشاشات — تحديد فصول'; };
+    const pool = () => poolKind === 'all' ? stu : poolKind === 'stu' ? stu.filter(x => poolIds.includes(x.id)) : poolKind === 'cls' ? stu.filter(x => poolIds.includes(x.class_id)) : stu.filter(x => poolIds.includes((CL.find(c => c.id === x.class_id) || {}).section_id));
+    const count = () => { $('#shN', B).textContent = `في السحب: ${AR(pool().length)} طالباً`; };
+    where('#anC', annCls); where('#shC', showCls); count();
+    $('#anC', B).onclick = () => chooser('فصول الإعلان (بلا اختيار = الكل)', classItems(CL), annCls, v => { annCls = v; where('#anC', v); });
+    $('#shC', B).onclick = () => chooser('شاشات العرض (بلا اختيار = الكل)', classItems(CL), showCls, v => { showCls = v; where('#shC', v); });
+    $$('[data-pk2]', B).forEach(b => b.onclick = () => {
+      const k = b.dataset.pk2, set = v => { poolKind = k; poolIds = v; $$('[data-pk2]', B).forEach(q => q.setAttribute('aria-pressed', q === b)); count(); };
+      if (k === 'all') return set([]);
+      const items = k === 'sec' ? SEC().map(s => [s.id, s.name, '', [s.id]]) : k === 'cls' ? classItems(CL) : stu.map(x => { const c = CL.find(q => q.id === x.class_id) || {}; return [x.id, x.full_name, c.name || '', [c.section_id]]; });
+      chooser(k === 'sec' ? 'اختر القسم' : k === 'cls' ? 'اختر الفصول' : 'اختر الطلاب', items, poolKind === k ? poolIds : [], set);
+    });
+    $('#anGo', B).onclick = e => A.run(e.currentTarget, async () => { const text = $('#anT', B).value.trim(); if (!text) return A.toast('اكتب نص الإعلان', 'err'); const until = endOf(+$('#anD', B).value); await savePickup({ ann: { text, until, classes: annCls } }); $('#anS', B).textContent = 'ظاهر الآن حتى ' + hm(until); $('#anStop', B).disabled = false; A.toast('نُشر الإعلان', 'ok'); });
+    $('#anStop', B).onclick = e => A.run(e.currentTarget, async () => { await savePickup({ ann: { ...(cfgRaw().ann || {}), until: new Date().toISOString() } }); $('#anS', B).textContent = 'لا إعلان ظاهر'; A.toast('أُوقف الإعلان', 'ok'); });
+    $('#shGo', B).onclick = e => A.run(e.currentTarget, async () => {
+      const hist = $('#shX', B).checked ? (cfgRaw().show || {}).hist || [] : [];
+      let L = pool().filter(x => !hist.includes(x.id)); if (!L.length) L = pool(); if (!L.length) return A.toast('لا طلاب في السحب', 'err');
+      const label = x => x.full_name + (cname(x.class_id) ? ' — ' + cname(x.class_id) : ''), W = pickN(L, Math.min(5, Math.max(1, +$('#shK', B).value || 1)));
+      await savePickup({ show: { id: 's' + Date.now(), title: $('#shT', B).value.trim() || TITLES[0], winners: W.map(label), pool: pickN(pool(), 30).map(x => x.full_name), until: endOf(+$('#shD', B).value), classes: showCls, hist: [...hist, ...W.map(x => x.id)].slice(-300) } });
+      $('#shR', B).innerHTML = `<b>🎉 ${esc(W.map(label).join('، '))}</b><div class="small muted">يظهر على الشاشات خلال ثوانٍ.</div>`;
+    });
+    $('#shStop', B).onclick = e => A.run(e.currentTarget, async () => { await savePickup({ show: { ...(cfgRaw().show || {}), until: new Date().toISOString() } }); $('#shR', B).textContent = ''; A.toast('أُوقف العرض', 'ok'); });
+  }
+
   async function gateSettings(B, root) {
     const c = cfg(), roles = JSON.parse(JSON.stringify(cfgRaw().roles || [])), tf = (S.school.settings || {}).tfeat || {};
     const staff = staffList(), CL = await loadClasses();
@@ -19263,7 +19320,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <label class="pc-opt"><input type="checkbox" id="fwWho" ${fw.who !== false ? 'checked' : ''}><span><b>إظهار اسم من سلّم الطالب</b></span></label>
           <button class="btn ok" id="gsSave2">حفظ خط السير</button></div>
         <div class="pc-box" style="grid-column:span 1"><h3>الأدوار والصلاحيات</h3><p class="small muted" style="margin:0 0 8px">يمكن إسناد أكثر من دور للشخص الواحد، وحصر الدور في فصول محددة (مراقب دور).</p>
-          <div id="gsRoles"></div><div class="row" style="gap:6px;flex-wrap:wrap">${PRESETS.map(([n], i) => `<button class="btn ghost sm" data-pre="${i}">+ ${n}</button>`).join('')}<button class="btn ghost sm" data-pre="-1">+ دور مخصص</button></div></div>
+          <button class="btn sm" id="gsStats" style="min-height:44px;margin-bottom:8px">📊 من يرى الإحصاءات</button><div id="gsRoles"></div><div class="row" style="gap:6px;flex-wrap:wrap">${PRESETS.map(([n], i) => `<button class="btn ghost sm" data-pre="${i}">+ ${n}</button>`).join('')}<button class="btn ghost sm" data-pre="-1">+ دور مخصص</button></div></div>
         <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
       </div>`;
     let needCls = [...(fw.need_classes || [])];
@@ -19295,6 +19352,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       $$('[data-rd]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذا الدور؟', 'حذف', true))) return; roles.splice(+b.dataset.rd, 1); after(); });
     };
     draw();
+    $('#gsStats', B).onclick = () => { const NM = 'متابعة الإحصاءات', cur = roles.find(r => r.name === NM);
+      chooser('حسابات ترى إحصاءات النداء', staffItems(staff), (cur && cur.staff) || [], async v => { const i = roles.findIndex(r => r.name === NM); if (!v.length) { if (i >= 0) roles.splice(i, 1); } else if (i >= 0) roles[i].staff = v; else roles.push({ name: NM, perms: ['view', 'stats'], staff: v, classes: [] });
+        draw(); try { await persist(); A.toast('حُفظ', 'ok'); } catch (e) { A.toast(e.message, 'err'); } }); };
     $$('[data-pre]', B).forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre] || ['دور جديد', ['view']]; roles.push({ id: Math.random().toString(36).slice(2, 9), name: p[0], perms: p[1].slice(), staff: [], classes: [] }); draw(); const i = roles.length - 1; chooser('أشخاص دور «' + p[0] + '»', staffItems(staff), [], async v => { roles[i].staff = v; draw(); await persist(); A.toast('أُضيف الدور', 'ok'); }); });
     $('#gsQuick', B).onclick = () => quickStart(root);
     $('#gsCards', B).onclick = cards;
@@ -19526,7 +19586,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const fresh = vis.filter(x => x.status === 'called' && !known.has(key(x))); if (fresh.length) { fresh.forEach(x => delete dismissed[x.id]); chime(); if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); sysNote(fresh); } vis.forEach(x => known.add(key(x)));
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
       <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
-      <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
+      <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}${t.st === 'released' && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
       <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
     box.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…';

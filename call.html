@@ -110,15 +110,15 @@ main{padding:22px}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796628881"></script>
+<script src="digits.js?v=1796629582"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796628881"></script>
-<script src="brand.js?v=1796628881"></script>
-<script src="bellcore.js?v=1796628881"></script>
+<script src="config.js?v=1796629582"></script>
+<script src="brand.js?v=1796629582"></script>
+<script src="bellcore.js?v=1796629582"></script>
 <script>
 (function () {
   'use strict';
@@ -275,20 +275,21 @@ main{padding:22px}
 
   /* ── النداءات ── */
   let cur = [], spoke = {}, loading = false;
+  const hid = new Set(); // نداءات اطُّلع عليها حين لا تُستخدم مرحلة «خرج من الفصل»
   function tickSince() { document.querySelectorAll('[data-since]').forEach(e => { const s = Math.max(0, Math.floor((Date.now() + skew - new Date(e.dataset.since)) / 1000)); e.textContent = 'منذ ' + AR(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); const c = e.closest('.call'); if (c && D) c.classList.toggle('late', s >= (D.late || 5) * 60); }); }
   const who = x => `${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}`;
   const gateTxt = x => x.gate ? `<div><span class="gt">🚪 ${esc(x.gate)}</span></div>` : '';
   const headTxt = x => x.recalls ? '⚡ استعجال — ولي الأمر ينتظر' : x.kind === 'leave' ? 'استئذان معتمد — يخرج الآن' : 'نداء — ولي الأمر بانتظار ابنه';
   function showPop() {
-    let p = $('pop'); const x = cur[0], style = (D && D.cls && D.cls.alert) || 'full';
+    let p = $('pop'); const x = cur.find(c => !hid.has(key(c))), style = (D && D.cls && D.cls.alert) || 'full';
     if (!x || style === 'off' || (D && D.cls && D.cls.on === false)) { if (p) p.remove(); return; }
     if (!p) { p = document.createElement('div'); p.id = 'pop'; p.setAttribute('role', 'alertdialog'); p.setAttribute('aria-live', 'assertive'); document.body.appendChild(p); }
     p.className = 'pop' + (style === 'bubble' ? ' bubble' : '');
     const sig = key(x) + '|' + cur.length + '|' + style + '|' + (x.gate || '');
     if (p.dataset.sig !== sig) {
       p.dataset.sig = sig;
-      p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">${headTxt(x)}</span>${x.recalls ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}<div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">✓ أُرسل الطالب إلى البوابة</button></div>`;
-      const b = p.querySelector('[data-pr]'); b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: x.id }); } catch (_) { p.dataset.sig = ''; } load(); };
+      p.innerHTML = `<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="bx"><span class="bell" aria-hidden="true">🔔</span> <span class="k">${headTxt(x)}</span>${x.recalls ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}<div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)} · <span class="since" data-since="${esc(x.at)}"></span>${cur.length > 1 ? ' · +' + AR(cur.length - 1) + ' نداء آخر' : ''}</div><button data-pr="${x.id}">${D.rel !== false ? '✓ أُرسل الطالب إلى البوابة' : '✓ تم الاطلاع'}</button></div>`;
+      const b = p.querySelector('[data-pr]'); b.onclick = async () => { if (D.rel === false) { hid.add(key(x)); return showPop(); } b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: x.id }); } catch (_) { p.dataset.sig = ''; } load(); };
       tickSince();
     }
   }
@@ -312,8 +313,8 @@ main{padding:22px}
     if (!same) m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
         <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}
         <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
-        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}${(t.st === 'handed' || t.st === 'done') && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
-        ${x.status === 'called' ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
+        <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}${(t.st === 'handed' || t.st === 'done') && t.name && !(D.flow && D.flow.who === false) ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
+        ${x.status === 'called' && D.rel !== false ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
       : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;
     m.dataset.sig = sig;
     m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await rpc('pickup_screen_release', { p_token: token, p_id: b.dataset.r }); } catch (_) { m.dataset.sig = ''; } load(); });

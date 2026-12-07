@@ -18403,7 +18403,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     done: ['تم التسليم', '🤝', 'done'], rejected: ['مرفوض', '✖', 'no'], cancelled: ['ملغى', '↺', 'off'], recall: ['استعجال', '⚡', 'call'], seen: ['ظهر على شاشة الفصل', '👁', 'go'], late: ['تأخر', '⏱', 'no']
   };
   const OPEN = ['requested', 'approved', 'coming', 'called', 'released'];
-  const ERR = { NOPERM: 'ليست لديك صلاحية لهذا الإجراء', OFF: 'النداء غير مفعّل بعد', CLOSED: 'الطلب منتهٍ', STATE: 'تغيّرت حالة الطلب — حُدّثت القائمة', NOTE: 'اكتب سبب الرفض', NOTFOUND: 'لم يُعثر على الطلب', PIN: 'الرمز غير صحيح', LOCKED: 'أُوقفت المحاولة مؤقتاً — انتظر ١٠ دقائق', BAD_TOKEN: 'الرابط غير صالح — اطلب رابطاً جديداً', AUTH: 'سجّل الدخول أولاً', NAME: 'اكتب الاسم', PHOTO: 'الصورة كبيرة أو غير مدعومة', PINFORM: 'الرمز من ٤ إلى ٨ أرقام' };
+  const ERR = { NOPERM: 'ليست لديك صلاحية لهذا الإجراء', OFF: 'النداء غير مفعّل بعد', CLOSED: 'الطلب منتهٍ', STATE: 'تغيّرت حالة الطلب — حُدّثت القائمة', NOTE: 'اكتب سبب الرفض', NEEDREL: 'لم يُؤكَّد خروج الطالب من الفصل بعد', NOURGE: 'الاستعجال غير مفعّل', WAIT: 'أُرسل استعجال قبل قليل — انتظر', NOTFOUND: 'لم يُعثر على الطلب', PIN: 'الرمز غير صحيح', LOCKED: 'أُوقفت المحاولة مؤقتاً — انتظر ١٠ دقائق', BAD_TOKEN: 'الرابط غير صالح — اطلب رابطاً جديداً', AUTH: 'سجّل الدخول أولاً', NAME: 'اكتب الاسم', PHOTO: 'الصورة كبيرة أو غير مدعومة', PINFORM: 'الرمز من ٤ إلى ٨ أرقام' };
   const isNet = e => !navigator.onLine || (e && (e.net || /fetch|network|load failed|timeout|connection/i.test(e.message || '')));
 
   const CSS = `
@@ -18815,11 +18815,13 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       if (x.status === 'requested') { if (can('approve', c)) A.push(['approve', '✓ موافقة', 'g main'], ['reject', 'رفض', 'r']); else if (can('leave', c)) A.push(['cancel', 'إلغاء الطلب', 'w']); }
       if (['approved', 'coming'].includes(x.status) && can('call', c)) A.push(['call', '📣 نداء الآن', 'main']);
       if (['called', 'released'].includes(x.status)) {
-        if (can('handover', c)) A.push(['done', x.kind === 'leave' ? '✓ إتمام الخروج' : '✓ تأكيد التسليم', 'g main']);
-        if (x.status === 'called' && can('release', c)) A.push(['release', '🚶 خرج من الفصل', 'w']);
-        if (x.status === 'called' && can('call', c)) A.push(['recall', '⚡ استعجال', 'r']);
+        const F = B.flow || {}, rel = B.rel !== false;
+        if (can('handover', c) && !(F.need_release && rel && x.status === 'called')) A.push(['done', x.kind === 'leave' ? '✓ إتمام الخروج' : '✓ تأكيد التسليم', 'g main']);
+        if (rel && x.status === 'called' && can('release', c)) A.push(['release', '🚶 خرج من الفصل', 'w']);
+        if (F.urge !== false && x.status === 'called' && can('call', c)) A.push(['recall', '⚡ استعجال', 'r']);
       }
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
+      const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
       const hb = (x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed');
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
@@ -18827,6 +18829,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
         ${hb && hb.name ? `<div class="m">🤝 سلّمه: <b>${esc(hb.name)}</b> · ${esc(hm(hb.at))}</div>` : ''}
+        ${waitOut ? '<div class="m">⏳ التسليم بعد تأكيد خروجه من الفصل</div>' : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
     }
     function tick() {
@@ -18916,7 +18919,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const paint = () => { P.innerHTML = personCards(inf, person); bindPeople(P, set, () => otherPerson(x.student_id, v => { set(v); load(); })); };
       const load = () => people(x.student_id).then(i => { if (!P.isConnected) return; inf = i; paint(); });
       paint(); load(); o2.oninput = () => person = o2.value;
-      m.el.querySelector('#hoOk').onclick = async () => { if (!person.trim()) return toast('اختر المستلم', 'err'); m.close(); await send('act', { ...ref(x), act: 'done', person: person.trim() }, '🤝 وُثّق التسليم'); };
+      m.el.querySelector('#hoOk').onclick = async () => { if (!person.trim() && (B.flow || {}).need_person !== false) return toast('اختر المستلم', 'err'); m.close(); await send('act', { ...ref(x), act: 'done', person: person.trim() }, '🤝 وُثّق التسليم'); };
     }
     function info(x) {
       const T = (x.trail || []).map(t => `<li><b>${esc(hm(t.at))}</b><span>${(ST[t.st] || ['', ''])[1]} ${(ST[t.st] || [t.st])[0]}${t.name ? ' — ' + esc(t.name) : ''}${t.note ? ` <small style="color:#52627d">(${esc(t.note)})</small>` : ''}</span></li>`).join('');
@@ -18948,7 +18951,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <div class="gk-step">٢ · المستلم</div><div class="gk-dg" id="lvP">${personCards({}, lv.person)}</div><input class="gk-in" id="lvO" placeholder="أو اكتب اسم المستلم" value="${esc(lv.person)}" maxlength="120">
           ${picked.length && can('delegates') ? '<button class="gk-btn w sm" id="lvDg" style="margin-top:6px">المفوضون وصورهم</button>' : ''}
           <div class="gk-step">٣ · السبب</div><div class="gk-chips">${B.reasons.map(r => `<button class="gk-chip" data-rs="${esc(r)}" aria-pressed="${lv.reason === r}">${esc(r)}</button>`).join('')}</div><input class="gk-in" id="lvN" placeholder="تفاصيل (اختياري)" value="${esc(lv.other)}" maxlength="160">
-          <div style="margin-top:12px"><button class="gk-btn g" id="lvGo" style="width:100%;min-height:60px;font-size:19px">${can('approve') ? '✓ اعتماد الاستئذان وإرسال النداء' : B.direct ? '📣 تسجيل الاستئذان والنداء الآن' : '📨 إرسال طلب موافقة'}</button></div></div>`;
+          <div style="margin-top:12px"><button class="gk-btn g" id="lvGo" style="width:100%;min-height:60px;font-size:19px">${can('approve') ? '✓ اعتماد الاستئذان وإرسال النداء' : B.direct ? '📣 تسجيل الاستئذان' : '📨 إرسال طلب موافقة'}</button></div></div>`;
       const P = box.querySelector('#lvP'), O = box.querySelector('#lvO'), set = v => { lv.person = v; O.value = v; };
       const other = () => otherPerson((picked[0] || {}).id, v => { lv.person = v; leaveForm(); });
       bindPeople(P, set, other); O.oninput = () => lv.person = O.value; box.querySelector('#lvN').oninput = e => lv.other = e.target.value;
@@ -18961,7 +18964,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         if (!lv.ids.length) return toast('اختر الطالب', 'err'); if (!lv.person.trim()) return toast('اختر المستلم', 'err'); if (!lv.reason) return toast('اختر السبب', 'err');
         e.currentTarget.disabled = true;
         const r = await send('leave', { items: lv.ids.map(id => ({ student: id, cid: uid() })), gate, person: lv.person.trim(), reason: lv.reason + (lv.other.trim() ? ' — ' + lv.other.trim() : '') });
-        if (r) { const open = (r.items || []).filter(i => i.res === 'open'); if (open.length) toast('يوجد طلب مفتوح لبعض الطلاب', 'err'); else if (!r.queued) toast(can('approve') || B.direct ? 'اعتُمد وأُطلق النداء' : '📨 أُرسل طلب الموافقة', 'ok'); lv = { ids: [], person: '', reason: '', other: '' }; tab = 'live'; filt = 'open'; shell(); }
+        if (r) { const open = (r.items || []).filter(i => i.res === 'open'); if (open.length) toast('يوجد طلب مفتوح لبعض الطلاب', 'err'); else if (!r.queued) toast((r.items || []).some(i => i.res === 'requested') ? '📨 أُرسل طلب الموافقة' : 'اعتُمد وأُطلق النداء', 'ok'); lv = { ids: [], person: '', reason: '', other: '' }; tab = 'live'; filt = 'open'; shell(); }
         else leaveForm();
       };
     }
@@ -19127,7 +19130,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const cl = await loadClasses(), stu = (await api.list('students', {})).filter(x => x.active !== false);
     const t = () => new Date().toISOString(), step = (r, st, note) => { r.status = st; r.trail.push({ st, at: t(), name: me.full_name, note }); if (st === 'called') r.called_at = r.called_at || t(); if (st === 'released') r.released_at = t(); if (st === 'done') r.done_at = t(); };
     const open = r => !['done', 'rejected', 'cancelled'].includes(r.status);
-    if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, direct: !!c.direct, people: c.people || {}, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
+    if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, direct: !!c.direct, flow: c.flow || {}, rel: (c.stages || {}).release !== false, people: c.people || {}, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
     if (op === 'roster') return stu.map(x => ({ id: x.id, n: x.full_name, c: x.class_id, f: String(x.guardian_phone || '').slice(-9) || null, i: x.national_id || null, no: x.student_no || null }));
     if (op === 'student') { const x = stu.find(q => q.id === a.id) || {}; return { id: x.id, name: x.full_name, guardian: x.guardian_name, phone: x.guardian_phone, delegates: DG.delegates.filter(d => d.student === a.id && (!d.until || d.until >= new Date().toLocaleDateString('en-CA'))), recent: [...new Set(DM.calls.filter(k => k.student_id === a.id && k.person).map(k => k.person))].slice(0, 3) }; }
     if (op === 'list' || op === 'range') return { now: t(), rows: DM.calls.map(r => { const x = stu.find(q => q.id === r.student_id) || {}, k = cl.find(q => q.id === x.class_id) || {}; return Object.assign({ kind: 'leave', recalls: 0 }, r, { student: x.full_name, class_id: x.class_id, class: k.name, section_id: k.section_id }); }).filter(r => (op === 'list' ? r.day === today() : r.day >= a.from && r.day <= a.to) && can('view', r.class_id)).reverse() };
@@ -19135,9 +19138,12 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       if (!(c.gate_on || c.mode !== 'off')) return { error: 'OFF' };
       return { ok: true, items: a.items.map(it => { let r = DM.calls.find(q => q.student_id === it.student && q.day === today() && open(q)); if (r) return { student: it.student, res: 'open', id: r.id };
         r = { id: Math.random().toString(36).slice(2), cid: it.cid, student_id: it.student, kind: op === 'call' ? 'dismiss' : 'leave', gate: a.gate, reason: a.reason, person: a.person, day: today(), status: 'requested', recalls: 0, trail: [{ st: 'requested', at: t(), name: me.full_name }], at: t() }; DM.calls.push(r);
-        if (op === 'call') step(r, 'called'); else if (can('approve') || c.direct) { step(r, 'approved'); step(r, 'called'); } return { student: it.student, res: r.status, id: r.id }; }) };
+        if (op === 'call') step(r, 'called'); else if (can('approve') || (c.direct && !((c.flow || {}).need_classes || []).includes((stu.find(q => q.id === it.student) || {}).class_id) && !((c.flow || {}).need_reasons || []).includes(String(a.reason || '').split(' — ')[0]))) { step(r, 'approved'); step(r, 'called'); } return { student: it.student, res: r.status, id: r.id }; }) };
     }
     if (op === 'act') { const r = DM.calls.find(q => (a.id && q.id === a.id) || (a.cid && q.cid === a.cid)); if (!r) return { error: 'NOTFOUND' }; if (!open(r)) return { error: 'CLOSED' };
+      if (a.act === 'done' && r.status === 'called' && (c.flow || {}).need_release && (c.stages || {}).release !== false) return { error: 'NEEDREL' };
+      if (a.act === 'recall' && (c.flow || {}).urge === false) return { error: 'NOURGE' };
+      if (a.act === 'recall' && r.trail.some(q => q.st === 'recall' && Date.now() - new Date(q.at) < ((c.flow || {}).urge_gap || 0) * 1000)) return { error: 'WAIT' };
       if (a.act === 'recall') { r.recalls = (r.recalls || 0) + 1; r.trail.push({ st: 'recall', at: t(), name: me.full_name }); return { ok: true }; }
       if (a.act === 'reject' && !a.note) return { error: 'NOTE' };
       if (a.person) r.person = a.person; step(r, { approve: 'approved', reject: 'rejected', call: 'called', release: 'released', done: 'done', cancel: 'cancelled' }[a.act], a.note); if (a.act === 'approve') step(r, 'called'); return { ok: true, status: r.status }; }
@@ -19217,6 +19223,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   async function gateSettings(B, root) {
     const c = cfg(), roles = JSON.parse(JSON.stringify(cfgRaw().roles || [])), tf = (S.school.settings || {}).tfeat || {};
     const staff = staffList(), CL = await loadClasses();
+    const fw = cfgRaw().flow || {};
     let GRD = [], ROSTER = null;
     B.innerHTML = `<div class="pc-note">خطوات التشغيل: ① «تشغيل للتجربة» ② أضف رابط حارس ③ افتح رابط فصل على شاشة الفصل ④ أسند الأدوار لمن يعتمد الاستئذان.</div>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ok" id="gsQuick">🚀 تشغيل للتجربة</button><button class="btn ghost" id="gsCards">🪪 طباعة بطاقات أولياء الأمور (QR)</button></div>
@@ -19233,17 +19240,46 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <label class="small" style="display:block">صلات «شخص آخر» (سطر لكل صلة)<textarea class="in" id="gsRels" rows="4">${esc(((c.people || {}).rels || ['عم', 'خال', 'أخ', 'جد', 'سائق', 'قريب']).join('\n'))}</textarea></label>
           <label class="pc-opt"><input type="checkbox" id="gsSaveP" ${(c.people || {}).save ? 'checked' : ''}><span><b>من يسلّم يستطيع حفظ الشخص الجديد</b><div class="small muted">يشمل الحارس. بدونه يسجَّله لمرة واحدة، والحفظ لأصحاب صلاحية «المفوضين».</div></span></label>
           <label class="pc-opt"><input type="checkbox" id="gsPhReq" ${(c.people || {}).phone_req ? 'checked' : ''}><span><b>رقم الجوال إلزامي لـ«شخص آخر»</b></span></label>
-          <label class="pc-opt"><input type="checkbox" id="gsDirect" ${c.direct ? 'checked' : ''}><span><b>النداء مباشرة بلا موافقة</b><div class="small muted">استئذان البوابة يظهر على شاشة الفصل فوراً دون انتظار اعتماد.</div></span></label>
           <label class="pc-opt"><input type="checkbox" id="gsRep" ${(c.rep || {}).on !== false ? 'checked' : ''}><span><b>رصد التأخر والملاحظات من البوابة</b><div class="small muted">تصل لأصحاب صلاحية «متابعة التأخر والملاحظات» أو «الموافقة على الاستئذان».</div></span></label>
           <label class="small" style="display:block">أنواع الملاحظات (سطر لكل نوع)<textarea class="in" id="gsCats" rows="4">${esc(((c.rep || {}).cats || REPCATS).join('\n'))}</textarea></label>
           <button class="btn ok" id="gsSave">حفظ</button></div>
+        <div class="pc-box" id="gsFlow"><h3>خط سير النداء</h3>
+          <div id="fwPath" class="fw-path" aria-live="polite"></div>
+          <div class="small fw-h"><b>١ · طلب الاستئذان</b></div>
+          <label class="pc-opt"><input type="checkbox" id="gsDirect" ${c.direct ? 'checked' : ''}><span><b>النداء مباشرة بلا موافقة</b><div class="small muted">يظهر على شاشة الفصل فوراً دون انتظار اعتماد.</div></span></label>
+          <div id="fwExc"><div class="small muted">ويبقى بحاجة لموافقة مع ذلك:</div>
+            <button type="button" class="btn ghost sm" id="fwCls"></button>
+            <div class="fw-chips" role="group" aria-label="أسباب تحتاج موافقة">${(c.reasons || DEF.reasons).map(r => `<label><input type="checkbox" data-nr="${esc(r)}" ${(fw.need_reasons || []).includes(r) ? 'checked' : ''}> ${esc(r)}</label>`).join('')}</div></div>
+          <div class="small fw-h"><b>٢ · خروج الطالب من الفصل</b></div>
+          <label class="pc-opt"><input type="checkbox" id="fwRel" ${c.stages.release !== false ? 'checked' : ''}><span><b>مرحلة «خرج من الفصل»</b><div class="small muted">يؤكدها المعلم من شاشة الفصل أو صاحب الصلاحية.</div></span></label>
+          <label class="pc-opt"><input type="checkbox" id="fwNeed" ${fw.need_release ? 'checked' : ''}><span><b>لا يُسلَّم قبل تأكيد خروجه</b></span></label>
+          <div class="small fw-h"><b>٣ · التسليم</b></div>
+          <label class="pc-opt"><input type="checkbox" id="fwPer" ${fw.need_person !== false ? 'checked' : ''}><span><b>اختيار المستلم إلزامي</b></span></label>
+          <div class="small fw-h"><b>الاستعجال</b></div>
+          <label class="pc-opt"><input type="checkbox" id="fwUrge" ${fw.urge !== false ? 'checked' : ''}><span><b>زر «⚡ استعجال»</b></span></label>
+          <label class="small" style="display:block">أقل مدة بين استعجالين<select class="in" id="fwGap">${[[0, 'بلا قيد'], [30, '٣٠ ثانية'], [60, 'دقيقة'], [120, 'دقيقتان'], [300, '٥ دقائق']].map(([v, n]) => `<option value="${v}" ${+(fw.urge_gap || 0) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <div class="small fw-h"><b>شاشة الفصل</b></div>
+          <label class="small" style="display:block">يبقى النداء المكتمل ظاهراً<select class="in" id="fwDone">${[[1, 'دقيقة'], [3, '٣ دقائق'], [5, '٥ دقائق'], [10, '١٠ دقائق'], [30, 'نصف ساعة']].map(([v, n]) => `<option value="${v}" ${+(fw.done_min || 3) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label class="pc-opt"><input type="checkbox" id="fwWho" ${fw.who !== false ? 'checked' : ''}><span><b>إظهار اسم من سلّم الطالب</b></span></label>
+          <button class="btn ok" id="gsSave2">حفظ خط السير</button></div>
         <div class="pc-box" style="grid-column:span 1"><h3>الأدوار والصلاحيات</h3><p class="small muted" style="margin:0 0 8px">يمكن إسناد أكثر من دور للشخص الواحد، وحصر الدور في فصول محددة (مراقب دور).</p>
           <div id="gsRoles"></div><div class="row" style="gap:6px;flex-wrap:wrap">${PRESETS.map(([n], i) => `<button class="btn ghost sm" data-pre="${i}">+ ${n}</button>`).join('')}<button class="btn ghost sm" data-pre="-1">+ دور مخصص</button></div></div>
         <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
       </div>`;
+    let needCls = [...(fw.need_classes || [])];
+    if (!document.getElementById('fwcss')) document.head.insertAdjacentHTML('beforeend', '<style id="fwcss">.fw-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.fw-path span{background:#e5f1fb;color:#082B5A;border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px}.fw-path i{font-style:normal;color:#005499}.fw-h{margin:12px 0 4px;color:#005499}.fw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fw-chips label{display:flex;gap:6px;align-items:center;min-height:44px;border:1px solid #b9cbe0;border-radius:12px;padding:0 10px;font-size:13px}#fwCls{min-height:44px;margin-top:6px}</style>');
+    const path = () => {
+      const on = id => $(id, B).checked;
+      $('#fwPath', B).innerHTML = ['📝 طلب', on('#gsDirect') ? null : '✅ موافقة', '📣 نداء', on('#fwRel') ? '🚶 خرج' : null, '🤝 تسليم'].filter(Boolean).map(x => `<span>${x}</span>`).join('<i aria-hidden="true">←</i>');
+      $('#fwExc', B).hidden = !on('#gsDirect'); $('#fwNeed', B).disabled = !on('#fwRel'); $('#fwGap', B).disabled = !on('#fwUrge');
+      $('#fwCls', B).textContent = needCls.length ? `فصول تحتاج موافقة (${AR(needCls.length)})` : 'تحديد فصول تحتاج موافقة';
+    };
+    ['#gsDirect', '#fwRel', '#fwUrge'].forEach(id => $(id, B).onchange = path); path();
+    $('#fwCls', B).onclick = () => chooser('فصول تبقى بحاجة لموافقة', classItems(CL), needCls, v => { needCls = v; path(); });
+    const flow = () => ({ need_classes: needCls, need_reasons: $$('[data-nr]', B).filter(x => x.checked).map(x => x.dataset.nr), need_release: $('#fwNeed', B).checked, need_person: $('#fwPer', B).checked, urge: $('#fwUrge', B).checked, urge_gap: +$('#fwGap', B).value, done_min: +$('#fwDone', B).value, who: $('#fwWho', B).checked });
     const syncShow = () => { const ids = [...new Set([...roles.flatMap(r => r.staff || []), ...(c.staff.approve || []), ...(c.staff.gate || [])])]; const st = S.school.settings || {}; return $('#gsShow', B).checked ? { tfeat: { ...(st.tfeat || {}), pcall: 'some' }, tfeatTo: { ...(st.tfeatTo || {}), pcall: ids } } : { tfeat: { ...(st.tfeat || {}), pcall: false } }; };
-    const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, direct: $('#gsDirect', B).checked, roles, people: { quick: $('#gsQk', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), rels: $('#gsRels', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), save: $('#gsSaveP', B).checked, phone_req: $('#gsPhReq', B).checked }, rep: { on: $('#gsRep', B).checked, cats: $('#gsCats', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12) } }, syncShow()); };
-    $('#gsSave', B).onclick = e => A.run(e.currentTarget, async () => { await persist(); A.toast('حُفظت', 'ok'); });
+    const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, direct: $('#gsDirect', B).checked, flow: flow(), stages: { ...(cfgRaw().stages || {}), release: $('#fwRel', B).checked }, roles, people: { quick: $('#gsQk', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), rels: $('#gsRels', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), save: $('#gsSaveP', B).checked, phone_req: $('#gsPhReq', B).checked }, rep: { on: $('#gsRep', B).checked, cats: $('#gsCats', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12) } }, syncShow()); };
+    $('#gsSave', B).onclick = $('#gsSave2', B).onclick = e => A.run(e.currentTarget, async () => { await persist(); A.toast('حُفظت', 'ok'); });
     const draw = () => {
       $('#gsRoles', B).innerHTML = roles.map((r, i) => `<div class="pc-card" style="--c:#005499"><b>${esc(r.name)}</b>
         <div class="m">${(r.perms || []).map(p => (PERM.find(q => q[0] === p) || [p, p])[1]).join(' · ') || 'بلا صلاحيات'}</div>
@@ -19491,7 +19527,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
       <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
       <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}</span>`).join('')}</div>
-      <div class="b">${x.status === 'called' ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
+      <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button></div></div>`).join('');
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
     box.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…';
       try { if (api.demo) { const c = (A.__pickDemo.calls || []).find(y => y.id === b.dataset.rl); if (c) { c.status = 'released'; c.trail.push({ st: 'released', at: new Date().toISOString(), name: S.me.full_name, note: 'من تنبيه المنصة' }); } } else { const r = await api.rpc('pickup_cls_release', { p_id: b.dataset.rl }); if (r && r.error) throw new Error('لا يمكن تنفيذ ذلك في هذه المرحلة'); }

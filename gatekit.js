@@ -17,7 +17,7 @@
   const isNet = e => !navigator.onLine || (e && (e.net || /fetch|network|load failed|timeout|connection/i.test(e.message || '')));
 
   const CSS = `
-.gk{--n:#082B5A;--b:#005499;--s:#3AB1DB;--g:#2E8B57;--l:#BADF93;--r:#b3261e;color:var(--n);font-family:'GE SS Two',Tahoma,sans-serif}
+.gk,.gk-ov{--n:#082B5A;--b:#005499;--s:#3AB1DB;--g:#2E8B57;--l:#BADF93;--r:#b3261e;color:var(--n);font-family:'GE SS Two',Tahoma,sans-serif}
 .gk *,.gk-ov *{box-sizing:border-box}.gk button,.gk input,.gk select,.gk textarea,.gk-ov button,.gk-ov input,.gk-ov select,.gk-ov textarea{font:inherit}
 .gk button:focus-visible,.gk-ov button:focus-visible,.gk input:focus-visible,.gk-ov input:focus-visible,.gk select:focus-visible{outline:3px solid var(--s,#3AB1DB);outline-offset:2px}
 .gk-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
@@ -78,6 +78,7 @@
 .gk-p small{display:block;color:#52627d}
 .gk-step{font-weight:900;margin:12px 0 4px;color:#082B5A}
 .gk-form{border:1px solid #DCE7F3;border-radius:20px;background:linear-gradient(180deg,#fff,#f5f9fd);padding:14px 16px;max-width:760px}
+.gk-who{list-style:none;margin:0;padding:6px 10px;border-radius:12px;background:#F4F8FD;font-size:13px;color:#3d4c68;line-height:1.9}.gk-who b{color:#082B5A}
 .gk-trail{list-style:none;margin:8px 0;padding:0}.gk-trail li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #DCE7F3}.gk-trail li b{min-width:76px;font-variant-numeric:tabular-nums}
 .gk-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}
 .gk-box{border:1px solid #DCE7F3;border-radius:18px;padding:12px 14px;background:#fff}
@@ -419,6 +420,23 @@
       box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { unlock(); const x = rows.find(r => (r.id || r.cid) === b.dataset.k); if (x) action(x, b.dataset.a, b); });
       tick();
     }
+    // من فعل ماذا ومتى — من مسار الطلب
+    function actors(x) {
+      const T = x.trail || [], last = (...s) => T.slice().reverse().find(t => s.includes(t.st));
+      const rq = T.find(t => t.st === 'requested'), ap = last('approved'), direct = ap && /مباشر/.test(ap.note || '');
+      const L = [], add = (ic, label, t, extra) => { if (t && t.name) L.push(`<li>${ic} ${label}: <b>${esc(t.name)}</b> · ${esc(hm(t.at))}${extra ? ' — ' + esc(extra) : ''}</li>`); };
+      if (x.kind === 'leave') {
+        add('📝', 'طلب الاستئذان', rq, direct ? 'مباشر بلا موافقة' : '');
+        if (!direct) add('✅', 'اعتمده', ap);
+      } else add('📣', 'ناداه', last('called') || rq);
+      add('⚡', 'استعجله', last('recall'));
+      add('🚶', 'أرسله', last('released'));
+      add('🤝', 'سلّمه', last('done', 'handed'));
+      const no = last('rejected'), off = last('cancelled');
+      add('✖', 'رفضه', no, no && no.note);
+      add('↺', 'ألغاه', off, off && off.note);
+      return L.length ? `<ul class="gk-who">${L.join('')}</ul>` : '';
+    }
     function card(x) {
       const s = ST[x.status] || ST.requested, late = isLate(x), k = x.id || x.cid, c = x.class_id;
       const A = [];
@@ -432,15 +450,12 @@
       }
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
-      const rb = (x.trail || []).slice().reverse().find(t => t.st === 'released');
-      const hb = (x.trail || []).slice().reverse().find(t => t.st === 'done' || t.st === 'handed');
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
         <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
           ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t">${AR(dur(waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
-        ${rb && rb.name ? `<div class="m">🚶 أرسله: <b>${esc(rb.name)}</b> · ${esc(hm(rb.at))}</div>` : ''}
-        ${hb && hb.name ? `<div class="m">🤝 سلّمه: <b>${esc(hb.name)}</b> · ${esc(hm(hb.at))}</div>` : ''}
+        ${actors(x)}
         ${waitOut ? '<div class="m">⏳ التسليم بعد تأكيد خروجه من الفصل</div>' : ''}
         <div class="gk-acts">${A.map(([a, n, cl]) => `<button class="gk-btn sm ${cl}" data-a="${a}" data-k="${k}">${n}</button>`).join('')}<button class="gk-btn w sm" data-a="info" data-k="${k}">السجل</button></div></article>`;
     }
@@ -451,16 +466,17 @@
     const ref = x => x.id ? { id: x.id } : { cid: x.cid };
     async function action(x, a, btn) {
       if (a === 'info') return info(x);
-      if (a === 'reject') return askText('سبب الرفض', ['لم يتم التحقق من المستلم', 'لدى الطالب اختبار', 'يُرجى مراجعة الإدارة'], v => send('act', { ...ref(x), act: 'reject', note: v }, 'رُفض الطلب'));
+      if (a === 'reject') return askText('رفض الطلب — ' + x.student, ['لم يتم التحقق من المستلم', 'لدى الطالب اختبار', 'يُرجى مراجعة الإدارة'], v => send('act', { ...ref(x), act: 'reject', note: v }, 'رُفض الطلب'), false, '✖ تأكيد الرفض');
       if (a === 'done') return handover(x);
-      if (a === 'cancel') return askText('سبب الإلغاء (اختياري)', ['طلب ولي الأمر', 'أُرسل بالخطأ'], v => send('act', { ...ref(x), act: 'cancel', note: v }, 'أُلغي'), true);
+      if (a === 'cancel') return askText((x.kind === 'leave' ? 'إلغاء الاستئذان — ' : 'إلغاء النداء — ') + x.student, ['أُرسل بالخطأ', 'طلب ولي الأمر'], v => send('act', { ...ref(x), act: 'cancel', note: v }, 'أُلغي'), true, '✓ تأكيد الإلغاء');
       btn.disabled = true;
       await send('act', { ...ref(x), act: a }, a === 'approve' ? 'تمت الموافقة — أُطلق النداء' : a === 'recall' ? '⚡ أُرسل الاستعجال' : a === 'release' ? 'سُجّل خروج الطالب' : '📣 أُرسل النداء');
       if (btn.isConnected) btn.disabled = false;
     }
-    function askText(title, quick, done, optional) {
-      const m = sheet(title, `<div class="gk-chips">${quick.map(q => `<button class="gk-chip" data-q>${esc(q)}</button>`).join('')}</div><input class="gk-in" id="atx" maxlength="300" aria-label="${esc(title)}">`, '<button class="gk-btn" id="atok" style="flex:1">تأكيد</button>');
+    function askText(title, quick, done, optional, label) {
+      const m = sheet(title, `<div class="gk-step">السبب${optional ? ' (اختياري)' : ''}</div><div class="gk-chips">${quick.map(q => `<button class="gk-chip" data-q>${esc(q)}</button>`).join('')}</div><input class="gk-in" id="atx" maxlength="300" aria-label="السبب">`, `<button class="gk-btn r" id="atok" style="flex:2">${label || 'تأكيد'}</button><button class="gk-btn w" id="atno" style="flex:1">تراجع</button>`);
       const i = m.el.querySelector('#atx'); m.el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => i.value = b.textContent);
+      m.el.querySelector('#atno').onclick = m.close;
       m.el.querySelector('#atok').onclick = () => { const v = i.value.trim(); if (!v && !optional) return toast('اكتب السبب', 'err'); m.close(); done(v); };
     }
 

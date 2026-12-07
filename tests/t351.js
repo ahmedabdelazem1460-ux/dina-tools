@@ -64,6 +64,7 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
     const ops = [];
     await p.route('**/rest/v1/rpc/**', async r => {
       const bd = r.request().postDataJSON() || {}; ops.push(bd.p_op);
+      if (r.request().url().includes('/gate_report')) { const o = bd.p_op === 'cfg' ? { on: true, add: true, follow: false, cats: ['سلوك'] } : bd.p_op === 'list' ? { rows: [] } : { ok: true, items: [{ res: 'ok' }] }; return r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) }); }
       let out = { ok: true };
       if (bd.p_op === 'boot') out = bd.p_pin === '1234' ? { me: { name: 'حارس البوابة', gate: 'البوابة الرئيسية', perms: { view: null, call: null, handover: null } }, school: 'مدارس دينا', on: true, gates: ['البوابة الرئيسية'], late: 5, reasons: ['ظرف'], confirm: true, offline: true, now: new Date().toISOString(), sections: [{ id: 's1', name: 'البنين' }], classes: [{ id: 'c1', name: 'رابع أ', section: 's1' }] } : { error: 'PIN' };
       if (bd.p_op === 'roster') out = [{ id: 'u1', n: 'عبدالله سالم', c: 'c1', f: 'f1', i: '1111111111' }];
@@ -77,6 +78,8 @@ const riy = () => new Date(Date.now() + 3 * 3600e3);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), w + ': حارس بلا تمرير أفقي');
     await p.click('#gkFind'); ok(await p.locator('#pkL .gk-row').count() === 1, w + ': الحارس يرى الطلاب مباشرة');
     await p.screenshot({ path: `/tmp/t351_gpick_${w}.png` }); await p.click('.gk-x');
+    await p.screenshot({ path: `/tmp/t351_gate_${w}.png` });
+    ok(!!(await p.$('#gkLate')) && !!(await p.$('#gkNote')), w + ': زرا التأخر والملاحظة عند الحارس');
     await p.screenshot({ path: `/tmp/t351_gate_${w}.png` });
     ok(!errs.length, w + ': حارس بلا أخطاء', errs); console.log('ops', [...new Set(ops)].join(',')); await p.close();
   }

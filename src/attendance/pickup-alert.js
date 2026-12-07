@@ -66,5 +66,15 @@
   }
   async function poll() { if (busy || !enabled() || (document.visibilityState === 'hidden' && !(window.Notification && Notification.permission === 'granted'))) { if (box && !enabled()) { box.remove(); box = null; } return; } busy = true; try { draw(await fetchCalls()); } catch (_) { } busy = false; }
   A.pickupAlertPoll = poll;
+  /* تأخر وملاحظات البوابة: تنبيه فوري للمتابعين (sql/136) */
+  let seenRep = null, noRep = false;
+  const follows = () => { const c = cfg(), me = S.me; if (!me || !c.gate_on || (c.rep || {}).on === false) return false; if (me.is_owner) return true; return !!(A.tfeat && A.tfeat('pcall')) && (c.roles || []).some(r => (r.staff || []).includes(me.id) && ((r.perms || []).includes('reports') || (r.perms || []).includes('approve'))); };
+  async function pollRep() {
+    if (noRep || !A.gateCall || !follows() || location.hash.startsWith('#/pcall')) return;
+    let L; try { const d = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), r = await A.gateCall('rep_list', { from: d, to: d }); if (!r || r.error) return; L = (r.rows || []).filter(x => x.status === 'new' && !x.mine); } catch (e) { if (/gate_report/.test(e.message || '')) noRep = true; return; }
+    const add = seenRep ? L.filter(x => !seenRep.has(x.id)) : []; seenRep = new Set(L.map(x => x.id));
+    if (add.length) { chime(); A.toast((add[0].kind === 'late' ? '⏰ تأخر: ' : '📝 ملاحظة من البوابة: ') + (add[0].student || add[0].category || add[0].note) + (add.length > 1 ? ' (+' + AR(add.length - 1) + ')' : ''), 'ok'); }
+  }
+  setInterval(pollRep, 20000); setTimeout(pollRep, 5000);
   setInterval(poll, 8000); addEventListener('hashchange', () => setTimeout(poll, 60)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); }); setTimeout(poll, 4000);
 })();

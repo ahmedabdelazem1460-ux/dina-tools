@@ -25,16 +25,16 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
 .pin button{margin-top:14px;width:100%;font:inherit;font-weight:900;font-size:19px;border:0;border-radius:16px;min-height:58px;color:#fff;background:linear-gradient(180deg,#0a66b5,#005499);box-shadow:0 6px 0 -1px #003c6e;cursor:pointer}
 .err{color:#9b1c15;font-weight:800;min-height:24px;margin-top:10px}
 </style>
-<script src="digits.js?v=1796617494"></script>
+<script src="digits.js?v=1796619223"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="inst" hidden>⬇ تثبيت</button><button id="out" hidden>قفل</button></header>
 <main id="m"></main>
-<script src="config.js?v=1796617494"></script>
-<script src="brand.js?v=1796617494"></script>
-<script src="vendor/jsQR.js?v=1796617494"></script>
-<script src="vendor/xlsx.full.min.js?v=1796617494"></script>
-<script src="gatekit.js?v=1796617494"></script>
+<script src="config.js?v=1796619223"></script>
+<script src="brand.js?v=1796619223"></script>
+<script src="vendor/jsQR.js?v=1796619223"></script>
+<script src="vendor/xlsx.full.min.js?v=1796619223"></script>
+<script src="gatekit.js?v=1796619223"></script>
 <script>
 (function () {
   'use strict';
@@ -45,7 +45,8 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
   let token = pick(location.search) || ls.get('dina_gate_token') || '', pin = '', kit = null;
   if (token) ls.set('dina_gate_token', token);
   async function call(op, args) {
-    let r; try { r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/gate_api`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_op: op, p_args: args || {}, p_token: token, p_pin: pin }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); }
+    const fn = op.startsWith('rep_') ? 'gate_report' : 'gate_api'; if (fn === 'gate_report') op = op.slice(4);
+    let r; try { r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_op: op, p_args: args || {}, p_token: token, p_pin: pin }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); }
     catch (e) { const n = new Error('لا يوجد اتصال'); n.net = true; throw n; }
     const j = await r.json().catch(() => null);
     if (!r.ok) { const e = new Error((j && j.message) || 'تعذّر الاتصال'); if (r.status >= 500) e.net = true; throw e; }
@@ -66,7 +67,7 @@ main{max-width:1200px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-
   }
   function enter() {
     ss.set('dina_gate_pin', pin); out.hidden = false; m.innerHTML = '<div></div>';
-    kit = GateKit.mount(m.firstChild, { key: token.slice(0, 8), call: async (op, args) => { const r = await call(op, args); if (op === 'boot' && r && !r.error) { document.getElementById('ht').textContent = r.me.name + (r.me.gate ? ' · ' + r.me.gate : ''); document.getElementById('hs').textContent = r.school; } return r; }, onError: e => { if (['PIN', 'BAD_TOKEN', 'LOCKED'].includes(e.code)) lock(e.message); } });
+    kit = GateKit.mount(m.firstChild, { key: token.slice(0, 8), call: async (op, args) => { const r = await call(op, args); if (op === 'boot' && r && !r.error) { document.getElementById('ht').textContent = r.me.name + (r.me.gate ? ' · ' + r.me.gate : ''); document.getElementById('hs').textContent = r.school + ((r.sections || []).length === 1 ? ' · ' + r.sections[0].name : ''); } return r; }, onError: e => { if (['PIN', 'BAD_TOKEN', 'LOCKED'].includes(e.code)) lock(e.message); } });
   }
   out.onclick = () => lock();
   let dp = null; const inst = document.getElementById('inst');

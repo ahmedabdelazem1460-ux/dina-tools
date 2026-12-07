@@ -91,6 +91,12 @@
 .gk-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:#52627d;margin:0 0 8px}.gk-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:4px;vertical-align:-1px}
 .gk-toast{position:fixed;inset-inline:12px;bottom:16px;z-index:10080;margin:auto;max-width:460px;border-radius:16px;padding:12px 16px;font-weight:900;background:#082B5A;color:#fff;text-align:center;box-shadow:0 18px 30px -12px rgba(0,0,0,.6);font-family:'GE SS Two',Tahoma,sans-serif}
 .gk-toast.ok{background:#1f6b42}.gk-toast.err{background:#9b1c15}
+.gk-btn.am{background:linear-gradient(180deg,#f2b233,#d98a00);color:#2a1b00;box-shadow:0 5px 0 -1px #8a5800}
+.gk-g{border:1px solid #DCE7F3;border-radius:16px;margin-bottom:8px;background:#fff;overflow:hidden}
+.gk-gh{display:flex;gap:8px;align-items:center;padding:4px 8px;background:linear-gradient(180deg,#f8fbfe,#eef4fb)}
+.gk-gt{flex:1;display:flex;gap:10px;align-items:center;border:0;background:none;color:#082B5A;font-weight:900;cursor:pointer;min-height:48px;text-align:start}
+.gk-gt i{font-style:normal;color:#005499;width:14px}.gk-gt b{background:#082B5A;color:#fff;border-radius:99px;min-width:28px;padding:1px 8px;font-size:12.5px;text-align:center}
+.gk-g>.gk-gb{padding:8px 8px 2px}.gk-sec{font-weight:900;color:#005499;margin:12px 4px 6px;border-bottom:2px solid #BADF93;padding-bottom:2px}
 .gk-video{width:100%;max-height:50vh;border-radius:16px;background:#000;object-fit:cover}
 @media (max-width:600px){.gk-ov{padding:0;place-items:end center}.gk-sh{border-radius:22px 22px 0 0;max-height:96vh;height:96vh}.gk-kpis{grid-template-columns:repeat(3,1fr)}.gk-k b{font-size:24px}.gk-k{font-size:12px;padding:8px 6px}}
 @media (prefers-reduced-motion:reduce){.gk-c.flash{animation:none}}
@@ -137,6 +143,8 @@
       try {
         B = await raw('boot'); skew = new Date(B.now) - Date.now(); online = true;
         LS.set(K + '_boot', B);
+        try { rep = await raw('rep_cfg'); if (!rep || !rep.on) rep = null; } catch (_) { rep = null; }
+        LS.set(K + '_rep', rep);
         if (can('call') || can('leave') || can('delegates')) { roster = await raw('roster'); LS.set(K + '_roster', roster.map(({ i, ...s }) => s)); }
       } catch (e) { if (e.code || !B) { root.innerHTML = `<div class="gk"><div class="gk-empty"><i>⚠️</i>${esc(e.message || 'تعذّر الاتصال')}</div></div>`; o.onError && o.onError(e); return; } online = false; }
       if (!B.gates.includes(gate)) gate = (B.me.gate && B.gates.includes(B.me.gate)) ? B.me.gate : (B.me.gate || B.gates[0] || '');
@@ -164,6 +172,7 @@
     function overlay(list) {
       const L = list.map(x => ({ ...x }));
       queue.forEach(q => {
+        if (q.op.startsWith('rep_')) return;
         if (q.op === 'act') { const r = L.find(x => (q.args.id && x.id === q.args.id) || (q.args.cid && x.cid === q.args.cid)); if (!r) return; r.local = true;
           if (q.args.act === 'done') { r.status = 'done'; r.done_at = q.args.at; } else if (q.args.act === 'recall') r.recalls = (r.recalls || 0) + 1; else r.status = { approve: 'called', reject: 'rejected', call: 'called', release: 'released', cancel: 'cancelled' }[q.args.act] || r.status; return; }
         q.args.items.forEach(it => {
@@ -192,6 +201,7 @@
       }
       known = {}; rows.forEach(x => { if (x.id) known[x.id] = x.status; if (x.cid) known[x.cid] = x.status; });
       netBadge(); if (tab === 'live') drawLive();
+      await repLoad();
     }
     function netBadge() { const e = $('#gkNet'); if (!e) return; e.className = 'gk-net' + (!online ? ' off' : queue.length ? ' q' : ''); e.textContent = !online ? `دون اتصال${queue.length ? ' · ' + AR(queue.length) + ' محفوظ' : ''}` : queue.length ? 'تجري المزامنة ' + AR(queue.length) : 'متصل'; }
 
@@ -209,12 +219,13 @@
 
     /* ---------- الهيكل ---------- */
     function shell() {
-      const tabs = [['live', 'المناداة المباشرة'], ...(can('leave') ? [['leave', 'استئذان جديد']] : []), ...(can('stats') ? [['stats', 'الإحصاءات']] : [])];
+      const tabs = [['live', 'المناداة المباشرة'], ...(can('leave') ? [['leave', 'استئذان جديد']] : []), ...(rep ? [['rep', 'التأخر والملاحظات']] : []), ...(can('stats') ? [['stats', 'الإحصاءات']] : [])];
       if (!tabs.some(t => t[0] === tab)) tab = 'live';
       root.innerHTML = `<div class="gk">
         ${B.on ? '' : '<div class="gk-empty" style="margin-bottom:10px"><i>⏸</i>النداء غير مفعّل بعد — فعّله من إعدادات النداء</div>'}
         <div class="gk-top">
           ${can('call') ? '<button class="gk-find" id="gkFind">🔎 بحث ونداء — بالاسم أو الهوية</button><button class="gk-btn w" id="gkScan">▣ مسح بطاقة</button>' : ''}
+          ${rep && rep.add ? `${can('call') || can('leave') ? '<button class="gk-btn am" id="gkLate">⏰ رصد تأخر</button>' : ''}<button class="gk-btn w" id="gkNote">📝 ملاحظة</button>` : ''}
           ${B.gates.length > 1 ? `<select class="gk-sel" id="gkGate" aria-label="البوابة">${B.gates.map(g => `<option ${g === gate ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : gate ? `<span class="gk-net">🚪 ${esc(gate)}</span>` : ''}
           <span class="gk-net" id="gkNet" aria-live="polite"></span>
         </div>
@@ -222,11 +233,13 @@
         <div id="gkB"></div></div>`;
       root.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { unlock(); tab = b.dataset.gt; shell(); view(); });
       if ($('#gkFind')) $('#gkFind').onclick = () => { unlock(); picker({ title: 'نداء طالب أو إخوة', ok: n => `📣 إرسال نداء (${AR(n)})`, done: ids => doCall(ids) }); };
+      if ($('#gkLate')) $('#gkLate').onclick = () => { unlock(); lateFlow(); };
+      if ($('#gkNote')) $('#gkNote').onclick = () => { unlock(); noteFlow(); };
       if ($('#gkScan')) $('#gkScan').onclick = () => { unlock(); scan(code => picker({ title: 'نداء من البطاقة', ok: n => `📣 إرسال نداء (${AR(n)})`, done: ids => doCall(ids), code })); };
       if ($('#gkGate')) $('#gkGate').onchange = e => { gate = e.target.value; LS.set(K + '_gate', gate); };
       netBadge(); view();
     }
-    function view() { if (tab === 'live') drawLive(); else if (tab === 'leave') leaveForm(); else stats(); }
+    function view() { if (tab === 'live') drawLive(); else if (tab === 'rep') { drawRep(); repLoad(); } else if (tab === 'leave') leaveForm(); else stats(); }
 
     async function doCall(ids) {
       const r = await send('call', { items: ids.map(id => ({ student: id, cid: uid() })), gate });
@@ -236,10 +249,66 @@
       if (open.length) toast(open.map(i => (stu(i.student) || {}).n).join('، ') + ' — لديه طلب مفتوح بالفعل', 'err');
     }
 
+    /* ---------- رصد التأخر والملاحظات (sql/136) ---------- */
+    let rep = LS.get(K + '_rep'), reps = [], repKnown = null, rf = 'all', rr = 1;
+    const day = n => new Date(now() - n * 864e5 + 3 * 36e5).toISOString().slice(0, 10);
+    async function repLoad() {
+      if (!rep || !(rep.follow || tab === 'rep')) return;
+      try { const r = await raw('rep_list', { from: day(tab === 'rep' ? rr - 1 : 0), to: day(0) }); reps = r.rows || []; } catch (_) { return; }
+      const fresh = reps.filter(x => x.status === 'new' && !x.mine);
+      if (rep.follow) { const add = repKnown ? fresh.filter(x => !repKnown.has(x.id)) : []; if (add.length) { tone([740, 587, 740]); toast((add[0].kind === 'late' ? '⏰ تأخر: ' : '📝 ملاحظة: ') + (add[0].student || add[0].category || add[0].note) + (add.length > 1 ? ' +' + AR(add.length - 1) : ''), 'ok'); }
+        repKnown = new Set([...(repKnown || []), ...fresh.map(x => x.id)]); }
+      const b = root.querySelector('[data-gt="rep"]'); if (b) b.textContent = 'التأخر والملاحظات' + (rep.follow && fresh.length ? ' (' + AR(fresh.length) + ')' : '');
+      if (tab === 'rep') drawRep();
+    }
+    async function repSend(args, n) {
+      const r = await send('rep_add', { ...args, gate }); if (!r || r.queued) return !!r;
+      const ok = (r.items || []).filter(i => i.res === 'ok').length, old = (r.items || []).filter(i => i.res === 'already').length;
+      if (ok) { tone([880, 1047]); toast((args.kind === 'late' ? '⏰ رُصد التأخر' : '📝 أُرسلت الملاحظة') + (n > 1 ? ' (' + AR(ok) + ')' : '') + ' وأُبلغ المتابعون', 'ok'); }
+      if (old) toast(AR(old) + ' — رُصد تأخره اليوم من قبل', 'err');
+      repLoad(); return true;
+    }
+    const names = ids => ids.map(id => { const s = stu(id) || {}; return `<span class="gk-tag">${esc(s.n)} · ${esc(cls(s.c).name || '')}</span>`; }).join('');
+    function lateFlow() { picker({ title: '⏰ رصد تأخر — اختر الطالب', ok: n => `متابعة (${AR(n)})`, done: ids => {
+      let min = '';
+      const m = sheet('⏰ رصد التأخر', `<div>${names(ids)}</div><div class="gk-step">مدة التأخر (اختياري)</div><div class="gk-chips">${[5, 10, 15, 30, 60].map(v => `<button class="gk-chip" data-mi="${v}" aria-pressed="false">${AR(v)} د</button>`).join('')}</div><input class="gk-in" id="ltN" maxlength="300" placeholder="ملاحظة (اختياري)">`, `<button class="gk-btn am" id="ltOk" style="flex:1">⏰ رصد التأخر الآن (${AR(ids.length)})</button>`);
+      m.el.querySelectorAll('[data-mi]').forEach(b => b.onclick = () => { min = min === b.dataset.mi ? '' : b.dataset.mi; m.el.querySelectorAll('[data-mi]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mi === min)); });
+      m.el.querySelector('#ltOk').onclick = async e => { e.currentTarget.disabled = true; if (await repSend({ kind: 'late', items: ids.map(id => ({ student: id, cid: uid() })), minutes: min, note: m.el.querySelector('#ltN').value.trim() }, ids.length)) m.close(); else e.target.disabled = false; };
+    } }); }
+    function noteFlow(ids = [], cat = '', text = '') {
+      const m = sheet('📝 ملاحظة من البوابة', `<div class="gk-step">النوع</div><div class="gk-chips">${rep.cats.map(c => `<button class="gk-chip" data-ct="${esc(c)}" aria-pressed="${c === cat}">${esc(c)}</button>`).join('')}</div>
+        <div class="gk-step">الملاحظة</div><textarea class="gk-in" id="ntT" rows="4" maxlength="600" placeholder="اكتب الملاحظة">${esc(text)}</textarea>
+        <div class="gk-step">الطلاب (اختياري)</div><div>${names(ids)}</div><button class="gk-btn w sm" id="ntS">👤 ${ids.length ? 'تغيير الطلاب' : 'اختيار طلاب'}</button>`, '<button class="gk-btn g" id="ntOk" style="flex:1">📨 إرسال الملاحظة</button>');
+      const val = () => m.el.querySelector('#ntT').value.trim();
+      m.el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { cat = cat === b.dataset.ct ? '' : b.dataset.ct; m.el.querySelectorAll('[data-ct]').forEach(x => x.setAttribute('aria-pressed', x.dataset.ct === cat)); });
+      m.el.querySelector('#ntS').onclick = () => { const t = val(); m.close(); picker({ title: 'طلاب الملاحظة', ok: n => `اختيار (${AR(n)})`, done: v => noteFlow(v, cat, t) }); };
+      m.el.querySelector('#ntOk').onclick = async e => {
+        if (!val() && !(ids.length && cat)) return toast('اكتب الملاحظة', 'err');
+        const bt = e.currentTarget; bt.disabled = true;
+        if (await repSend({ kind: 'note', items: ids.length ? ids.map(id => ({ student: id, cid: uid() })) : [{ cid: uid() }], category: cat, note: val() || cat }, ids.length)) m.close(); else bt.disabled = false;
+      };
+    }
+    function drawRep() {
+      const box = $('#gkB'); if (!box) return; box.dataset.v = 'rep';
+      const F = { all: ['الكل', () => true, ''], late: ['التأخر', x => x.kind === 'late', 'wait'], note: ['الملاحظات', x => x.kind === 'note', 'call'], new: ['بانتظار المتابعة', x => x.status === 'new', 'late'], done: ['تمت متابعتها', x => x.status === 'done', 'done'] };
+      const L = reps.filter(F[rf][1]);
+      box.innerHTML = `<div class="gk-chips">${[[1, 'اليوم'], [7, '٧ أيام'], [30, '٣٠ يوماً']].map(([d, n]) => `<button class="gk-chip" data-rr="${d}" aria-pressed="${rr === d}">${n}</button>`).join('')}</div>
+        <div class="gk-kpis">${Object.entries(F).map(([k, [n, f, c]]) => `<button class="gk-k ${c}" data-rf="${k}" aria-pressed="${rf === k}"><b>${AR(reps.filter(f).length)}</b>${n}</button>`).join('')}</div>
+        <div class="gk-list">${L.map(x => `<article class="gk-c ${x.status === 'done' ? 'done' : x.kind === 'late' ? 'wait' : 'call'}"><div class="h"><div><div class="nm">${esc(x.student || x.category || 'ملاحظة عامة')}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div><span class="gk-t">${esc(hm(x.at))}</span></div>
+          <div><span class="gk-tag">${x.kind === 'late' ? '⏰ تأخر' + (x.minutes ? ' ' + AR(x.minutes) + ' د' : '') : '📝 ' + esc(x.category || 'ملاحظة')}</span>${rr > 1 ? `<span class="gk-tag">${esc(x.day)}</span>` : ''}</div>
+          ${x.note ? `<div>${esc(x.note)}</div>` : ''}<div class="m">رصدها: ${esc(x.by || '')}</div>${x.status === 'done' ? `<div class="m" style="color:#1f6b42">✓ تابعها ${esc(x.handled || '')}${x.action ? ' — ' + esc(x.action) : ''}</div>` : ''}
+          <div class="gk-acts">${rep.follow && x.status === 'new' ? `<button class="gk-btn g sm main" data-rd="${x.id}">✓ تمت المتابعة</button>` : ''}${x.mine && x.status === 'new' && x.day === day(0) ? `<button class="gk-btn w sm" data-rx="${x.id}">حذف (رُصد خطأً)</button>` : ''}</div></article>`).join('') || '<div class="gk-empty"><i>🕊️</i>لا شيء هنا</div>'}</div>`;
+      box.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { rr = +b.dataset.rr; repLoad(); });
+      box.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { rf = b.dataset.rf; drawRep(); });
+      const act = async (op, a) => { try { await raw(op, a); toast('تم', 'ok'); } catch (e) { toast(e.message, 'err'); } repLoad(); };
+      box.querySelectorAll('[data-rd]').forEach(b => b.onclick = () => { const m = sheet('تمت المتابعة', '<input class="gk-in" id="rdA" maxlength="300" placeholder="الإجراء المتخذ (اختياري)">', '<button class="gk-btn g" id="rdOk" style="flex:1">✓ حفظ</button>'); m.el.querySelector('#rdOk').onclick = () => { const v = m.el.querySelector('#rdA').value.trim(); m.close(); act('rep_done', { id: b.dataset.rd, action: v }); }; });
+      box.querySelectorAll('[data-rx]').forEach(b => b.onclick = () => { const m = sheet('حذف الرصد؟', '<p>يُحذف ما رصدته الآن.</p>', '<button class="gk-btn r" id="rxOk" style="flex:1">حذف</button>'); m.el.querySelector('#rxOk').onclick = () => { m.close(); act('rep_del', { id: b.dataset.rx }); }; });
+    }
+
     /* ---------- القائمة المنبثقة للبحث ---------- */
     function picker({ title, ok, done, single, code }) {
-      let q = '', sec = '', cl = '', sel = new Set();
-      const m = sheet(title, `<input class="gk-in" id="pkQ" type="search" autocomplete="off" placeholder="اسم الطالب أو رقم الهوية / الإقامة أو رقم الطالب" aria-label="بحث"><div class="gk-chips" id="pkSec"></div><div class="gk-chips" id="pkCl"></div><div id="pkSib"></div><div id="pkL"></div>`,
+      let q = '', sec = '', cl = '', sel = new Set(), mode = LS.get(K + '_pkview') || 'group', allOpen = !!LS.get(K + '_pkopen'), opened = new Set(), closed = new Set();
+      const m = sheet(title, `<input class="gk-in" id="pkQ" type="search" autocomplete="off" placeholder="اسم الطالب أو رقم الهوية / الإقامة أو رقم الطالب" aria-label="بحث"><div class="gk-chips" id="pkSec"></div><div class="gk-chips" id="pkCl"></div><div class="gk-chips" id="pkV"></div><div id="pkSib"></div><div id="pkL"></div>`,
         `<button class="gk-btn g" id="pkOk" style="flex:1" disabled></button><button class="gk-btn w" id="pkClr">مسح الاختيار</button>`);
       const inp = m.el.querySelector('#pkQ');
       const byCode = c => { const x = String(c || '').trim().match(/^DINA(FM|PK):([\w-]+)$/i); if (!x) return false; const L = roster.filter(s => x[1].toUpperCase() === 'FM' ? s.f === x[2] : s.id === x[2]); if (!L.length) { toast('البطاقة غير معروفة', 'err'); return false; } if (single) sel = new Set([L[0].id]); else L.forEach(s => sel.add(s.id)); tone([988, 1319]); return true; };
@@ -259,8 +328,19 @@
         const picked = roster.filter(s => sel.has(s.id)), sibs = single ? [] : roster.filter(s => s.f && !sel.has(s.id) && picked.some(p => p.f === s.f));
         m.el.querySelector('#pkSib').innerHTML = (picked.length ? `<div class="gk-chips">${picked.map(s => `<button class="gk-chip" aria-pressed="true" data-un="${s.id}">${esc(s.n)} ✕</button>`).join('')}</div>` : '') + (sibs.length ? `<div class="gk-sib">👨‍👦 <b>إخوة:</b> ${sibs.map(s => `<button class="gk-chip" data-ad="${s.id}">+ ${esc(s.n.split(' ')[0])} · ${esc(cls(s.c).name || '')}</button>`).join('')}<button class="gk-btn g sm" id="pkAll">ضمّ الكل</button></div>` : '');
         const L = match();
-        m.el.querySelector('#pkL').innerHTML = L.slice(0, 150).map(row).join('') || `<div class="gk-empty">${q ? 'لا نتائج' : sec || cl ? 'لا طلاب مسجلين هنا' : 'لا طلاب مسجلين'}</div>`;
-        if (L.length > 150) m.el.querySelector('#pkL').insertAdjacentHTML('beforeend', `<div class="gk-empty">${AR(L.length - 150)} نتيجة أخرى — دقّق البحث</div>`);
+        const box = m.el.querySelector('#pkL'), none = `<div class="gk-empty">${q ? 'لا نتائج' : sec || cl ? 'لا طلاب مسجلين هنا' : 'لا طلاب مسجلين'}</div>`;
+        const G = [...B.classes.map(c => [c, L.filter(s => s.c === c.id)]), [{ id: '-', name: 'بلا فصل', section: '' }, L.filter(s => !B.classes.some(c => c.id === s.c))]].filter(x => x[1].length);
+        G.sort((a, b) => B.sections.findIndex(s => s.id === a[0].section) - B.sections.findIndex(s => s.id === b[0].section));
+        const isOpen = id => !!q.trim() || !!cl || G.length === 1 || (allOpen ? !closed.has(id) : opened.has(id));
+        m.el.querySelector('#pkV').innerHTML = [['group', 'بالفصول'], ['flat', 'قائمة واحدة']].map(([k, n]) => `<button class="gk-chip" data-vm="${k}" aria-pressed="${mode === k}">${n}</button>`).join('') + (mode === 'group' && G.length > 1 ? '<button class="gk-chip" data-all="1">⬇ فرد الكل</button><button class="gk-chip" data-all="0">⬆ طي الكل</button>' : '');
+        if (!L.length) box.innerHTML = none;
+        else if (mode === 'flat') box.innerHTML = L.slice(0, 150).map(row).join('') + (L.length > 150 ? `<div class="gk-empty">${AR(L.length - 150)} نتيجة أخرى — دقّق البحث</div>` : '');
+        else { let last = null; box.innerHTML = G.map(([c, S2]) => { const head = B.sections.length > 1 && c.section !== last ? `<div class="gk-sec">${esc(secName(c.section))}</div>` : ''; last = c.section; const o = isOpen(c.id), n = S2.filter(s => sel.has(s.id)).length;
+          return head + `<div class="gk-g"><div class="gk-gh"><button class="gk-gt" data-g="${c.id}" aria-expanded="${o}"><i aria-hidden="true">${o ? '▾' : '◂'}</i>${esc(c.name)} <b>${AR(S2.length)}</b>${n ? `<span style="color:#2E8B57">✓ ${AR(n)}</span>` : ''}</button>${single ? '' : `<button class="gk-chip" data-ga="${c.id}">${n === S2.length ? 'إلغاء' : 'تحديد الفصل'}</button>`}</div>${o ? `<div class="gk-gb">${S2.map(row).join('')}</div>` : ''}</div>`; }).join(''); }
+        m.el.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { mode = b.dataset.vm; LS.set(K + '_pkview', mode); draw(); });
+        m.el.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { allOpen = b.dataset.all === '1'; LS.set(K + '_pkopen', allOpen); opened.clear(); closed.clear(); draw(); });
+        m.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = b.dataset.g, o = isOpen(id); if (o) { opened.delete(id); closed.add(id); } else { opened.add(id); closed.delete(id); } draw(); });
+        m.el.querySelectorAll('[data-ga]').forEach(b => b.onclick = () => { const S2 = (G.find(x => x[0].id === b.dataset.ga) || [0, []])[1], full = S2.every(s => sel.has(s.id)); S2.forEach(s => full ? sel.delete(s.id) : sel.add(s.id)); draw(); });
         const bt = m.el.querySelector('#pkOk'); bt.disabled = !sel.size; bt.textContent = ok(sel.size);
         m.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const id = b.dataset.s; if (sel.has(id)) sel.delete(id); else { if (single) sel.clear(); sel.add(id); } draw(); });
         m.el.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { sel.delete(b.dataset.un); draw(); });

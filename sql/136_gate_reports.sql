@@ -9,7 +9,7 @@ create table if not exists public.gate_reports (
   category text, note text, minutes int, gate text,
   day date not null, at timestamptz not null default now(),
   guard_id uuid, by_staff uuid, by_name text, client_id text,
-  status text not null default 'new' check (status in ('new','done')),
+  status text not null default 'new' check (status in ('new','done','void')),
   action text, handled_by uuid, handled_name text, handled_at timestamptz);
 create index if not exists gate_reports_day on public.gate_reports (school_id, day);
 create unique index if not exists gate_reports_client on public.gate_reports (school_id, client_id) where client_id is not null;
@@ -50,7 +50,7 @@ begin
       end if;
       if x->>'cid' is not null and exists (select 1 from public.gate_reports where school_id = sch and client_id = x->>'cid') then
         out_ := out_ || jsonb_build_array(jsonb_build_object('student', sid, 'res', 'dup')); continue; end if;
-      if k = 'late' and exists (select 1 from public.gate_reports where school_id = sch and student_id = sid and kind = 'late' and day = day_) then
+      if k = 'late' and exists (select 1 from public.gate_reports where school_id = sch and student_id = sid and kind = 'late' and day = day_ and status <> 'void') then
         out_ := out_ || jsonb_build_array(jsonb_build_object('student', sid, 'res', 'already')); continue; end if;
       insert into public.gate_reports(school_id, student_id, kind, category, note, minutes, gate, day, at, guard_id, by_staff, by_name, client_id)
         values (sch, sid, k, left(p_args->>'category', 60), note_, case when k = 'late' then least(greatest(nullif(p_args->>'minutes', '')::int, 0), 600) end,
@@ -80,12 +80,12 @@ begin
           'by', g.by_name, 'status', g.status, 'action', g.action, 'handled', g.handled_name, 'handled_at', g.handled_at, 'student_id', g.student_id, 'student', st.full_name, 'class', cc.name,
           'mine', (gid_ is not null and g.guard_id = gid_) or (by_id is not null and g.by_staff = by_id)) order by g.at desc)
       from public.gate_reports g left join public.students st on st.id = g.student_id left join public.classes cc on cc.id = st.class_id
-      where g.school_id = sch and g.day between d1 and d2
+      where g.school_id = sch and g.day between d1 and d2 and g.status <> 'void'
         and ((gid_ is not null and g.guard_id = gid_) or (by_id is not null and g.by_staff = by_id)
           or (follower and (public.gate_can(a, 'reports', st.class_id) or public.gate_can(a, 'approve', st.class_id))))), '[]'));
   end if;
 
-  select g.* into r from public.gate_reports g where g.school_id = sch and g.id = nullif(p_args->>'id', '')::uuid;
+  select g.* into r from public.gate_reports g where g.school_id = sch and g.id = nullif(p_args->>'id', '')::uuid and g.status <> 'void';
   if r.id is null then return jsonb_build_object('error', 'NOTFOUND'); end if;
   select st.class_id into cid from public.students st where st.id = r.student_id;
   if p_op = 'done' then
@@ -94,10 +94,10 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   if p_op = 'del' then
-    -- تصحيح خطأ: صاحب الرصد قبل متابعته وفي يومه، أو المالك
+    -- تصحيح خطأ (يُخفى ولا يُمحى): صاحب الرصد قبل متابعته وفي يومه، أو المالك
     if not (coalesce((a->>'owner')::boolean, false) or (r.status = 'new' and r.day = d0 and ((gid_ is not null and r.guard_id = gid_) or (by_id is not null and r.by_staff = by_id))))
       then return jsonb_build_object('error', 'NOPERM'); end if;
-    delete from public.gate_reports where id = r.id;
+    update public.gate_reports set status = 'void', handled_by = by_id, handled_name = who, handled_at = now() where id = r.id;
     return jsonb_build_object('ok', true);
   end if;
   return jsonb_build_object('error', 'NOTFOUND');

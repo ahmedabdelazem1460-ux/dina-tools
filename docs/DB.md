@@ -103,3 +103,4 @@
 - `screen_day(token,class)` توقيت وحصص شاشة الفصل (قراءة فقط). `settings.pickup`: gate_on, gates[], roles[], late, sound, offline.
 - (135) الحارس المحصور بفصول لا يستلم من `gate_api` إلا طلاب وأقسام وفصول نطاقه.
 - (136) `gate_reports` (تأخر/ملاحظة من البوابة): لا وصول مباشر؛ عبر `gate_report(p_op,p_args,p_token,p_pin)`: cfg, add, list, done, del. المتابِع: صلاحية reports أو approve. `settings.pickup.rep`: on, cats[].
+- (137) `student_delegates.until` تفويض مؤقت؛ `gate_api student` يعيد recent (آخر ٣ مستلمين)؛ `settings.pickup.people`: quick[], rels[], save (من يسلّم يحفظ), phone_req.

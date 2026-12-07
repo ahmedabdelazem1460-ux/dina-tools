@@ -18486,7 +18486,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 .gk-gh{display:flex;gap:8px;align-items:center;padding:4px 8px;background:linear-gradient(180deg,#f8fbfe,#eef4fb)}
 .gk-gt{flex:1;display:flex;gap:10px;align-items:center;border:0;background:none;color:#082B5A;font-weight:900;cursor:pointer;min-height:48px;text-align:start}
 .gk-gt i{font-style:normal;color:#005499;width:14px}.gk-gt b{background:#082B5A;color:#fff;border-radius:99px;min-width:28px;padding:1px 8px;font-size:12.5px;text-align:center}
-.gk-g>.gk-gb{padding:8px 8px 2px}.gk-sec{font-weight:900;color:#005499;margin:12px 4px 6px;border-bottom:2px solid #BADF93;padding-bottom:2px}
+.gk-g>.gk-gb{padding:8px 8px 2px}.gk-sr{display:flex;gap:8px;align-items:stretch}.gk-sr .gk-in{flex:1;min-width:0}.gk-mic{flex:0 0 56px;min-height:52px;border-radius:14px;border:2px solid #005499;background:#fff;font-size:22px;cursor:pointer}.gk-mic.on{background:#c0392b;border-color:#c0392b;animation:gkmic 1s infinite alternate}.gk-mic:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}@keyframes gkmic{to{box-shadow:0 0 0 6px rgba(192,57,43,.25)}}@media (prefers-reduced-motion:reduce){.gk-mic.on{animation:none}}
+.gk-sec{font-weight:900;color:#005499;margin:12px 4px 6px;border-bottom:2px solid #BADF93;padding-bottom:2px}
 .gk-video{width:100%;max-height:50vh;border-radius:16px;background:#000;object-fit:cover}
 @media (max-width:600px){.gk-ov{padding:0;place-items:end center}.gk-sh{border-radius:22px 22px 0 0;max-height:96vh;height:96vh}.gk-kpis{grid-template-columns:repeat(3,1fr)}.gk-k b{font-size:24px}.gk-k{font-size:12px;padding:8px 6px}}
 @media (prefers-reduced-motion:reduce){.gk-c.flash{animation:none}}
@@ -18614,7 +18615,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       root.innerHTML = `<div class="gk">
         ${B.on ? '' : '<div class="gk-empty" style="margin-bottom:10px"><i>⏸</i>النداء غير مفعّل بعد — فعّله من إعدادات النداء</div>'}
         <div class="gk-top">
-          ${can('call') ? '<button class="gk-find" id="gkFind">🔎 بحث ونداء — بالاسم أو الهوية</button><button class="gk-btn w" id="gkScan">▣ مسح بطاقة</button>' : ''}
+          ${can('call') ? '<button class="gk-find" id="gkFind">🔎 بحث ونداء — بالاسم أو الهوية</button>' + (SR() ? '<button class="gk-btn w" id="gkVoice">🎤 نداء بالصوت</button>' : '') + '<button class="gk-btn w" id="gkScan">▣ مسح بطاقة</button>' : ''}
           ${rep && rep.add ? `${can('call') || can('leave') ? '<button class="gk-btn am" id="gkLate">⏰ رصد تأخر</button>' : ''}<button class="gk-btn w" id="gkNote">📝 ملاحظة</button>` : ''}
           ${B.gates.length > 1 ? `<select class="gk-sel" id="gkGate" aria-label="البوابة">${B.gates.map(g => `<option ${g === gate ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : gate ? `<span class="gk-net">🚪 ${esc(gate)}</span>` : ''}
           <span class="gk-net" id="gkNet" aria-live="polite"></span>
@@ -18622,6 +18623,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <div class="gk-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" data-gt="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div>
         <div id="gkB"></div></div>`;
       root.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { unlock(); tab = b.dataset.gt; shell(); view(); });
+      if ($('#gkVoice')) $('#gkVoice').onclick = () => { unlock(); picker({ title: 'نداء بالصوت — قل اسم الطالب', ok: n => `📣 إرسال نداء (${AR(n)})`, done: ids => doCall(ids), voice: true }); };
       if ($('#gkFind')) $('#gkFind').onclick = () => { unlock(); picker({ title: 'نداء طالب أو إخوة', ok: n => `📣 إرسال نداء (${AR(n)})`, done: ids => doCall(ids) }); };
       if ($('#gkLate')) $('#gkLate').onclick = () => { unlock(); lateFlow(); };
       if ($('#gkNote')) $('#gkNote').onclick = () => { unlock(); noteFlow(); };
@@ -18696,9 +18698,23 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     }
 
     /* ---------- القائمة المنبثقة للبحث ---------- */
-    function picker({ title, ok, done, single, code }) {
+    /* ---------- البحث بالصوت (حيث يدعمه المتصفح) ---------- */
+    const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+    const loose = s => norm(s).replace(/(^| )ال/g, '$1').replace(/(^| )(عبد|ابو|ابن) /g, '$1$2');
+    const spoken = s => { const t = String(s).replace(/[.،؟!]/g, ' ').replace(/(^| )(نادي|نادى|نداء|ناد|ابحث عن|إبحث عن|بحث عن|الطالبة|الطالبه|الطالب)(?= |$)/g, ' ').replace(/\s+/g, ' ').trim(); return /^[\d٠-٩ ]+$/.test(t) ? t.replace(/ /g, '') : t; };
+    function listen(btn, heard) {
+      const R = SR(); if (!R) return;
+      if (btn._rec) { btn._rec.stop(); return; }
+      const r = btn._rec = new R(); r.lang = 'ar-SA'; r.interimResults = false; r.maxAlternatives = 5;
+      const end = () => { btn._rec = null; btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); };
+      r.onresult = e => { const alts = [...e.results[0]].map(a => spoken(a.transcript)).filter(Boolean); if (alts.length && btn.isConnected) heard(alts); };
+      r.onerror = e => { end(); if (e.error !== 'aborted') toast(/not-allowed|service/.test(e.error) ? 'اسمح للمتصفح باستخدام الميكروفون' : e.error === 'network' ? 'البحث بالصوت يحتاج اتصالاً' : 'لم أسمع الاسم — حاول مرة أخرى', 'err'); };
+      r.onend = end;
+      try { r.start(); btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); } catch (_) { end(); }
+    }
+    function picker({ title, ok, done, single, code, voice }) {
       let q = '', sec = '', cl = '', sel = new Set(), mode = LS.get(K + '_pkview') || 'group', allOpen = !!LS.get(K + '_pkopen'), opened = new Set(), closed = new Set();
-      const m = sheet(title, `<input class="gk-in" id="pkQ" type="search" autocomplete="off" placeholder="اسم الطالب أو رقم الهوية / الإقامة أو رقم الطالب" aria-label="بحث"><div class="gk-chips" id="pkSec"></div><div class="gk-chips" id="pkCl"></div><div class="gk-chips" id="pkV"></div><div id="pkSib"></div><div id="pkL"></div>`,
+      const m = sheet(title, `<div class="gk-sr"><input class="gk-in" id="pkQ" type="search" autocomplete="off" placeholder="اسم الطالب أو رقم الهوية / الإقامة أو رقم الطالب" aria-label="بحث">${SR() ? '<button class="gk-mic" id="pkMic" aria-label="بحث بالصوت" aria-pressed="false">🎤</button>' : ''}</div><div class="gk-chips" id="pkSec"></div><div class="gk-chips" id="pkCl"></div><div class="gk-chips" id="pkV"></div><div id="pkSib"></div><div id="pkL"></div>`,
         `<button class="gk-btn g" id="pkOk" style="flex:1" disabled></button><button class="gk-btn w" id="pkClr">مسح الاختيار</button>`);
       const inp = m.el.querySelector('#pkQ');
       const byCode = c => { const x = String(c || '').trim().match(/^DINA(FM|PK):([\w-]+)$/i); if (!x) return false; const L = roster.filter(s => x[1].toUpperCase() === 'FM' ? s.f === x[2] : s.id === x[2]); if (!L.length) { toast('البطاقة غير معروفة', 'err'); return false; } if (single) sel = new Set([L[0].id]); else L.forEach(s => sel.add(s.id)); tone([988, 1319]); return true; };
@@ -18707,7 +18723,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         return roster.filter(s => { const c = cls(s.c); if (can('call') || can('leave') || can('delegates')) { if (!(can('call', s.c) || can('leave', s.c) || can('delegates', s.c))) return false; }
           if (sec && c.section !== sec) return false; if (cl && s.c !== cl) return false; if (!nq) return true;
           if (digits) return String(s.i || '').includes(nq) || String(s.no || '').includes(nq);
-          const n = norm(s.n); return nq.split(' ').every(w => n.includes(w)); });
+          const n = loose(s.n); return loose(q).split(' ').every(w => n.includes(w)); });
       };
       const row = s => `<button class="gk-row" data-s="${s.id}" aria-pressed="${sel.has(s.id)}"><span class="gk-av" aria-hidden="true">${sel.has(s.id) ? '✓' : esc((s.n || '؟')[0])}</span><span><b>${esc(s.n)}</b><small>${esc(cls(s.c).name || '')}${B.sections.length > 1 ? ' · ' + esc(secName(cls(s.c).section)) : ''}${rows.some(r => r.student_id === s.id && OPEN.includes(r.status)) ? ' · <b style="color:#005499">في قائمة الانتظار</b>' : ''}</small></span></button>`;
       function draw() {
@@ -18739,6 +18755,17 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         m.el.querySelector('#pkC').onchange = e => { cl = e.target.value; draw(); };
         const all = m.el.querySelector('#pkAll'); if (all) all.onclick = () => { sibs.forEach(s => sel.add(s.id)); draw(); };
       }
+      // الصوت: يجرّب بدائل التعرّف، وإن لم يطابق الاسم كاملاً يأخذ أقرب كلماته
+      const heard = alts => {
+        const find = t => { q = t; return match().length; };
+        let best = alts.find(find);
+        if (!best) { const words = loose(alts[0]).split(' ').filter(w => w.length > 1); while (words.length > 1 && !best) { words.pop(); const t = words.join(' '); if (find(t)) best = t; } }
+        q = inp.value = best || alts[0];
+        const L = match(); if (L.length === 1 && best) { if (single) sel.clear(); sel.add(L[0].id); tone([988, 1319]); }
+        draw();
+      };
+      const mic = m.el.querySelector('#pkMic'); if (mic) mic.onclick = () => listen(mic, heard);
+      if (mic && voice) listen(mic, heard);
       inp.oninput = () => { q = inp.value; if (byCode(q)) { inp.value = ''; q = ''; } draw(); };
       inp.onkeydown = e => { if (e.key === 'Enter') { const L = match(); if (!sel.size && L.length === 1) { sel.add(L[0].id); draw(); } else if (sel.size) m.el.querySelector('#pkOk').click(); } };
       m.el.querySelector('#pkOk').onclick = () => { const ids = [...sel]; m.close(); done(ids); };
@@ -18822,16 +18849,71 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 
     /* ---------- المستلمون: الأب، الأم، المفوضون ---------- */
     async function people(sid) { try { return await raw('student', { id: sid }); } catch (_) { return { delegates: [] }; } }
-    const personCards = (info, cur) => [['الأب', info.guardian || '', '👨'], ['الأم', '', '👩'], ...(info.delegates || []).map(d => [d.name, d.relation || 'مفوض', d.photo]), ['السائق', '', '🚗']]
-      .map(([n, sub, ic]) => `<button class="gk-p" data-p="${esc(n)}" aria-pressed="${cur === n}">${String(ic || '').startsWith('data:image/') ? `<img src="${esc(ic)}" alt="صورة ${esc(n)}">` : `<span class="gk-av" aria-hidden="true">${ic || '👤'}</span>`}<b>${esc(n)}</b><small>${esc(sub)}</small></button>`).join('');
-    function bindPeople(el, set) { el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { el.querySelectorAll('[data-p]').forEach(q => q.setAttribute('aria-pressed', q === b)); set(b.dataset.p); }); }
+    const PC = () => (B && B.people) || {};
+    const QUICK = () => (PC().quick && PC().quick.length) ? PC().quick : ['الأب', 'الأم', 'السائق'];
+    const RELS = () => (PC().rels && PC().rels.length) ? PC().rels : ['عم', 'خال', 'أخ', 'جد', 'سائق', 'قريب'];
+    const dayAr = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long' }); } catch (_) { return d; } };
+    function personCards(info, cur) {
+      const ICO = { 'الأب': '👨', 'الأم': '👩', 'السائق': '🚗' };
+      const L = QUICK().map(n => [n, n === 'الأب' ? info.guardian || '' : '', ICO[n] || '👤']);
+      (info.delegates || []).forEach(d => L.push([d.name, (d.relation || 'مفوض') + (d.until ? ' · حتى ' + dayAr(d.until) : ''), d.photo]));
+      (info.recent || []).forEach(n => { if (!L.some(q => q[0] === n)) L.push([n, 'استلم سابقاً', '🕘']); });
+      if (cur && !L.some(q => q[0] === cur)) L.push([cur, 'المختار', '👤']);
+      return L.map(([n, sub, ic]) => `<button class="gk-p" data-p="${esc(n)}" aria-pressed="${cur === n}">${String(ic || '').startsWith('data:image/') ? `<img src="${esc(ic)}" alt="صورة ${esc(n)}">` : `<span class="gk-av" aria-hidden="true">${ic || '👤'}</span>`}<b>${esc(n)}</b><small>${esc(sub)}</small></button>`).join('')
+        + '<button class="gk-p" data-other><span class="gk-av" aria-hidden="true">➕</span><b>شخص آخر</b><small>اسم وصلة قرابة</small></button>';
+    }
+    function bindPeople(el, set, other) {
+      el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { el.querySelectorAll('[data-p]').forEach(q => q.setAttribute('aria-pressed', q === b)); set(b.dataset.p); });
+      const o = el.querySelector('[data-other]'); if (o) o.onclick = () => other && other();
+    }
+    // صورة مربعة صغيرة من الملف أو الكاميرا
+    function photoPick(input, view, done) {
+      input.onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = Math.min(im.naturalWidth, im.naturalHeight); c.width = c.height = 240; c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 240, 240); const p = c.toDataURL('image/jpeg', .72); URL.revokeObjectURL(im.src); view.src = p; view.style.display = ''; done(p); }; im.src = URL.createObjectURL(f); };
+    }
+    const PHOTO = (id, label) => `<label class="gk-btn w" style="display:inline-flex;align-items:center;margin-top:8px">📷 ${label}<input type="file" accept="image/*" id="${id}F" hidden></label> <img id="${id}V" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;vertical-align:middle;display:none">`;
+    // شخص آخر: لهذه المرة، أو يُحفظ مفوضاً (دائماً أو حتى تاريخ) بحسب الصلاحية
+    function otherPerson(sid, done) {
+      const s = sid ? stu(sid) || {} : {}, sibs = sid ? roster.filter(q => q.f && q.f === s.f && q.id !== sid) : [];
+      const canSave = !!sid && (can('delegates', s.c) || (!!PC().save && (can('handover', s.c) || can('leave', s.c))));
+      const dated = !!(B && B.people);   // الحفظ المؤقت يحتاج تحديث القاعدة
+      let rel = '', photo = null, keep = 'once';
+      const m = sheet('شخص آخر يستلم' + (s.n ? ' — ' + s.n : ''), `<div class="gk-form"><input class="gk-in" id="opN" placeholder="الاسم الكامل" maxlength="70">
+        <div class="gk-step">صلته بالطالب</div><div class="gk-chips">${RELS().map(r => `<button class="gk-chip" data-or aria-pressed="false">${esc(r)}</button>`).join('')}</div>
+        <input class="gk-in" id="opP" placeholder="الجوال${PC().phone_req ? '' : ' (اختياري)'}" inputmode="tel" maxlength="20">
+        ${canSave ? `<div class="gk-step">الحفظ</div><div class="gk-chips">${[['once', 'هذه المرة فقط'], ['keep', 'حفظ دائماً'], ...(dated ? [['until', 'حتى تاريخ']] : [])].map(([k, n]) => `<button class="gk-chip" data-keep="${k}" aria-pressed="${k === 'once'}">${n}</button>`).join('')}</div>
+          <div id="opX" style="display:none"><label id="opUw" style="display:none">ينتهي التفويض في <input class="gk-in" type="date" id="opU"></label>${PHOTO('op', 'صورته')}
+            ${sibs.length ? `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="opS" checked style="width:22px;height:22px"> ولإخوته أيضاً (${AR(sibs.length)})</label>` : ''}</div>` : ''}</div>`,
+        '<button class="gk-btn g" id="opOk" style="flex:1">✓ اختيار هذا الشخص</button>');
+      const q = x => m.el.querySelector(x);
+      m.el.querySelectorAll('[data-or]').forEach(b => b.onclick = () => { m.el.querySelectorAll('[data-or]').forEach(z => z.setAttribute('aria-pressed', z === b)); rel = b.textContent; });
+      m.el.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { keep = b.dataset.keep; m.el.querySelectorAll('[data-keep]').forEach(z => z.setAttribute('aria-pressed', z === b)); q('#opX').style.display = keep === 'once' ? 'none' : ''; q('#opUw').style.display = keep === 'until' ? '' : 'none'; });
+      if (canSave) photoPick(q('#opF'), q('#opV'), p => photo = p);
+      q('#opN').focus();
+      q('#opOk').onclick = async e => {
+        const name = q('#opN').value.trim(), phone = q('#opP').value.trim();
+        if (name.length < 2) return toast('اكتب اسم المستلم', 'err');
+        if (!rel) return toast('اختر صلته بالطالب', 'err');
+        if (PC().phone_req && phone.replace(/\D/g, '').length < 9) return toast('اكتب رقم الجوال', 'err');
+        const until = keep === 'until' ? q('#opU').value : '';
+        if (keep === 'until' && !until) return toast('حدّد تاريخ الانتهاء', 'err');
+        let label = `${name} (${rel}${keep === 'once' && phone ? ' · ' + phone : ''})`.slice(0, 120);
+        if (keep !== 'once') {
+          e.currentTarget.disabled = true;
+          try { await raw('delegate_save', { student: sid, name, relation: rel, phone, photo, until: until || null, also: q('#opS') && q('#opS').checked ? sibs.map(z => z.id) : [] }); label = name; toast('حُفظ للمرات القادمة', 'ok'); }
+          catch (er) { toast('تعذّر الحفظ — سيُسجَّل لهذه المرة', 'err'); }
+        }
+        m.close(); done(label);
+      };
+    }
     function handover(x) {
       let person = x.person || '';
       const label = x.kind === 'leave' ? 'إتمام الخروج' : 'تأكيد التسليم';
       const m = sheet(label + ' — ' + x.student, `<p style="margin:0 0 6px">${esc(x.class || '')}${x.kind === 'leave' && x.reason ? ' · ' + esc(x.reason) : ''}</p><div class="gk-step">من استلم الطالب؟</div><div class="gk-dg" id="hoP">${personCards({}, person)}</div><input class="gk-in" id="hoO" placeholder="أو اكتب اسم المستلم" value="${esc(person)}" maxlength="120">`, `<button class="gk-btn g" id="hoOk" style="flex:1">✓ ${label}</button>`);
       const o2 = m.el.querySelector('#hoO'), P = m.el.querySelector('#hoP'), set = v => { person = v; o2.value = v; };
-      bindPeople(P, set); o2.oninput = () => person = o2.value;
-      people(x.student_id).then(i => { if (!P.isConnected) return; P.innerHTML = personCards(i, person); bindPeople(P, set); });
+      let inf = {};
+      const paint = () => { P.innerHTML = personCards(inf, person); bindPeople(P, set, () => otherPerson(x.student_id, v => { set(v); load(); })); };
+      const load = () => people(x.student_id).then(i => { if (!P.isConnected) return; inf = i; paint(); });
+      paint(); load(); o2.oninput = () => person = o2.value;
       m.el.querySelector('#hoOk').onclick = async () => { if (!person.trim()) return toast('اختر المستلم', 'err'); m.close(); await send('act', { ...ref(x), act: 'done', person: person.trim() }, '🤝 وُثّق التسليم'); };
     }
     function info(x) {
@@ -18842,14 +18924,14 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     async function delegates(el, sid) {
       const i = await people(sid); if (!el.isConnected) return;
       const edit = can('delegates', (stu(sid) || {}).c), s = stu(sid) || {}, sibs = roster.filter(q => q.f && q.f === s.f && q.id !== sid);
-      el.innerHTML = `${i.phone ? `<p>📞 ولي الأمر: <a href="tel:${esc(i.phone)}" dir="ltr">${esc(i.phone)}</a></p>` : ''}<div class="gk-step">المفوضون بالاستلام</div><div class="gk-dg">${(i.delegates || []).map(d => `<div class="gk-p">${d.photo ? `<img src="${esc(d.photo)}" alt="صورة ${esc(d.name)}">` : '<span class="gk-av">👤</span>'}<b>${esc(d.name)}</b><small>${esc(d.relation || '')}${d.phone ? ' · ' + esc(d.phone) : ''}</small>${edit ? `<button class="gk-chip" data-dd="${d.id}">حذف</button>` : ''}</div>`).join('') || '<div class="gk-empty">لا مفوضين مسجلين</div>'}</div>
-        ${edit ? `<div class="gk-form"><div class="gk-step">إضافة مفوض</div><input class="gk-in" id="dgN" placeholder="الاسم الكامل" maxlength="120"><div class="gk-chips">${['عم', 'خال', 'أخ', 'جد', 'سائق', 'قريب'].map(r => `<button class="gk-chip" data-rel aria-pressed="false">${r}</button>`).join('')}</div><input class="gk-in" id="dgP" placeholder="الجوال (اختياري)" inputmode="tel" maxlength="20">
-          <label class="gk-btn w" style="display:inline-flex;align-items:center;margin-top:8px">📷 صورة المفوض<input type="file" accept="image/*" id="dgF" hidden></label> <img id="dgV" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;vertical-align:middle;display:none">
+      el.innerHTML = `${i.phone ? `<p>📞 ولي الأمر: <a href="tel:${esc(i.phone)}" dir="ltr">${esc(i.phone)}</a></p>` : ''}<div class="gk-step">المفوضون بالاستلام</div><div class="gk-dg">${(i.delegates || []).map(d => `<div class="gk-p">${d.photo ? `<img src="${esc(d.photo)}" alt="صورة ${esc(d.name)}">` : '<span class="gk-av">👤</span>'}<b>${esc(d.name)}</b><small>${esc(d.relation || '')}${d.phone ? ' · ' + esc(d.phone) : ''}${d.until ? ' · حتى ' + esc(dayAr(d.until)) : ''}</small>${edit ? `<button class="gk-chip" data-dd="${d.id}">حذف</button>` : ''}</div>`).join('') || '<div class="gk-empty">لا مفوضين مسجلين</div>'}</div>
+        ${edit ? `<div class="gk-form"><div class="gk-step">إضافة مفوض</div><input class="gk-in" id="dgN" placeholder="الاسم الكامل" maxlength="120"><div class="gk-chips">${RELS().map(r => `<button class="gk-chip" data-rel aria-pressed="false">${esc(r)}</button>`).join('')}</div><input class="gk-in" id="dgP" placeholder="الجوال (اختياري)" inputmode="tel" maxlength="20">
+          ${PHOTO('dg', 'صورة المفوض')}
           ${sibs.length ? `<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dgS" checked style="width:22px;height:22px"> أضِفه أيضاً لإخوته (${AR(sibs.length)})</label>` : ''}<div style="margin-top:8px"><button class="gk-btn g" id="dgOk">حفظ المفوض</button></div></div>` : ''}`;
       if (!edit) return;
       let photo = null, rel = '';
       el.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => { el.querySelectorAll('[data-rel]').forEach(q => q.setAttribute('aria-pressed', q === b)); rel = b.textContent; });
-      el.querySelector('#dgF').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = Math.min(im.naturalWidth, im.naturalHeight); c.width = c.height = 240; c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 240, 240); photo = c.toDataURL('image/jpeg', .72); URL.revokeObjectURL(im.src); const v = el.querySelector('#dgV'); v.src = photo; v.style.display = ''; }; im.src = URL.createObjectURL(f); };
+      photoPick(el.querySelector('#dgF'), el.querySelector('#dgV'), p => photo = p);
       el.querySelector('#dgOk').onclick = async ev => { ev.currentTarget.disabled = true; try { await raw('delegate_save', { student: sid, name: el.querySelector('#dgN').value.trim(), relation: rel, phone: el.querySelector('#dgP').value.trim(), photo, also: el.querySelector('#dgS') && el.querySelector('#dgS').checked ? sibs.map(q => q.id) : [] }); toast('حُفظ المفوض', 'ok'); delegates(el, sid); } catch (e) { toast(e.message, 'err'); ev.target.disabled = false; } };
       el.querySelectorAll('[data-dd]').forEach(b => b.onclick = async () => { try { await raw('delegate_del', { id: b.dataset.dd }); delegates(el, sid); } catch (e) { toast(e.message, 'err'); } });
     }
@@ -18866,8 +18948,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <div class="gk-step">٣ · السبب</div><div class="gk-chips">${B.reasons.map(r => `<button class="gk-chip" data-rs="${esc(r)}" aria-pressed="${lv.reason === r}">${esc(r)}</button>`).join('')}</div><input class="gk-in" id="lvN" placeholder="تفاصيل (اختياري)" value="${esc(lv.other)}" maxlength="160">
           <div style="margin-top:12px"><button class="gk-btn g" id="lvGo" style="width:100%;min-height:60px;font-size:19px">${can('approve') ? '✓ اعتماد الاستئذان وإرسال النداء' : '📨 إرسال طلب موافقة'}</button></div></div>`;
       const P = box.querySelector('#lvP'), O = box.querySelector('#lvO'), set = v => { lv.person = v; O.value = v; };
-      bindPeople(P, set); O.oninput = () => lv.person = O.value; box.querySelector('#lvN').oninput = e => lv.other = e.target.value;
-      if (picked.length) people(picked[0].id).then(i => { if (!P.isConnected) return; P.innerHTML = personCards(i, lv.person); bindPeople(P, set); });
+      const other = () => otherPerson((picked[0] || {}).id, v => { lv.person = v; leaveForm(); });
+      bindPeople(P, set, other); O.oninput = () => lv.person = O.value; box.querySelector('#lvN').oninput = e => lv.other = e.target.value;
+      if (picked.length) people(picked[0].id).then(i => { if (!P.isConnected) return; P.innerHTML = personCards(i, lv.person); bindPeople(P, set, other); });
       box.querySelector('#lvPick').onclick = () => { unlock(); picker({ title: 'اختيار الطالب للاستئذان', ok: n => `اختيار (${AR(n)})`, done: ids => { lv.ids = ids; leaveForm(); } }); };
       box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { lv.ids = lv.ids.filter(i => i !== b.dataset.un); leaveForm(); });
       box.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { lv.reason = b.dataset.rs; box.querySelectorAll('[data-rs]').forEach(q => q.setAttribute('aria-pressed', q === b)); });
@@ -19042,9 +19125,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const cl = await loadClasses(), stu = (await api.list('students', {})).filter(x => x.active !== false);
     const t = () => new Date().toISOString(), step = (r, st, note) => { r.status = st; r.trail.push({ st, at: t(), name: me.full_name, note }); if (st === 'called') r.called_at = r.called_at || t(); if (st === 'released') r.released_at = t(); if (st === 'done') r.done_at = t(); };
     const open = r => !['done', 'rejected', 'cancelled'].includes(r.status);
-    if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
+    if (op === 'boot') return { me: { name: me.full_name, perms: P, owner: !!me.is_owner }, school: (S.school || {}).name, now: t(), on: !!(c.gate_on || c.mode !== 'off'), gates: c.gates || [], reasons: c.reasons || DEF.reasons, late: +c.late || 5, offline: c.offline !== false, people: c.people || {}, sections: (S.sections || []).map(x => ({ id: x.id, name: x.name })), classes: cl.slice().sort(A.cmpCls || (() => 0)).map(x => ({ id: x.id, name: x.name, section: x.section_id, stage: x.stage })) };
     if (op === 'roster') return stu.map(x => ({ id: x.id, n: x.full_name, c: x.class_id, f: String(x.guardian_phone || '').slice(-9) || null, i: x.national_id || null, no: x.student_no || null }));
-    if (op === 'student') { const x = stu.find(q => q.id === a.id) || {}; return { id: x.id, name: x.full_name, guardian: x.guardian_name, phone: x.guardian_phone, delegates: DG.delegates.filter(d => d.student === a.id) }; }
+    if (op === 'student') { const x = stu.find(q => q.id === a.id) || {}; return { id: x.id, name: x.full_name, guardian: x.guardian_name, phone: x.guardian_phone, delegates: DG.delegates.filter(d => d.student === a.id && (!d.until || d.until >= new Date().toLocaleDateString('en-CA'))), recent: [...new Set(DM.calls.filter(k => k.student_id === a.id && k.person).map(k => k.person))].slice(0, 3) }; }
     if (op === 'list' || op === 'range') return { now: t(), rows: DM.calls.map(r => { const x = stu.find(q => q.id === r.student_id) || {}, k = cl.find(q => q.id === x.class_id) || {}; return Object.assign({ kind: 'leave', recalls: 0 }, r, { student: x.full_name, class_id: x.class_id, class: k.name, section_id: k.section_id }); }).filter(r => (op === 'list' ? r.day === today() : r.day >= a.from && r.day <= a.to) && can('view', r.class_id)).reverse() };
     if (op === 'call' || op === 'leave') {
       if (!(c.gate_on || c.mode !== 'off')) return { error: 'OFF' };
@@ -19056,7 +19139,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       if (a.act === 'recall') { r.recalls = (r.recalls || 0) + 1; r.trail.push({ st: 'recall', at: t(), name: me.full_name }); return { ok: true }; }
       if (a.act === 'reject' && !a.note) return { error: 'NOTE' };
       if (a.person) r.person = a.person; step(r, { approve: 'approved', reject: 'rejected', call: 'called', release: 'released', done: 'done', cancel: 'cancelled' }[a.act], a.note); if (a.act === 'approve') step(r, 'called'); return { ok: true, status: r.status }; }
-    if (op === 'delegate_save') { [a.student, ...(a.also || [])].forEach(id => DG.delegates.push({ id: Math.random().toString(36).slice(2), student: id, name: a.name, relation: a.relation, phone: a.phone, photo: a.photo })); return { ok: true }; }
+    if (op === 'delegate_save') { [a.student, ...(a.also || [])].forEach(id => DG.delegates.push({ id: Math.random().toString(36).slice(2), student: id, name: a.name, relation: a.relation, phone: a.phone, photo: a.photo, until: a.until })); return { ok: true }; }
     if (op === 'delegate_del') { DG.delegates = DG.delegates.filter(d => d.id !== a.id); return { ok: true }; }
     if (op === 'guards') return DG.guards;
     if (op === 'guard_save') { if (!a.id && !/^\d{4,8}$/.test(a.pin || '')) return { error: 'PINFORM' }; let g = DG.guards.find(x => x.id === a.id); if (!g) { g = { id: Math.random().toString(36).slice(2), token: 'demo' + Math.random().toString(36).slice(2).padEnd(14, 'x'), active: true }; DG.guards.push(g); } Object.assign(g, { name: a.name, gate: a.gate, perms: a.perms, classes: a.classes, active: a.active !== false }); return { ok: true, id: g.id }; }
@@ -19143,6 +19226,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <label class="small" style="display:block;margin-top:8px">نغمة شاشة الفصل<select class="in" id="gsSnd">${[['bells', 'أجراس (مميزة)'], ['chime', 'رنين هادئ'], ['urgent', 'تنبيه قوي'], ['soft', 'خافتة']].map(([k, n]) => `<option value="${k}" ${(c.sound || 'bells') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="pc-opt" style="margin-top:8px"><input type="checkbox" id="gsOff" ${c.offline !== false ? 'checked' : ''}><span><b>العمل دون اتصال</b><div class="small muted">تُحفظ إجراءات الحارس على جهازه وتُزامن تلقائياً.</div></span></label>
           <label class="pc-opt"><input type="checkbox" id="gsShow" ${tf.pcall ? 'checked' : ''}><span><b>إظهار صفحة «النداء» لأصحاب الأدوار</b><div class="small muted">تظهر في قائمتهم لمن أسندت لهم دوراً فقط.</div></span></label>
+          <div class="small" style="margin-top:10px"><b>المستلمون</b></div>
+          <label class="small" style="display:block">البطاقات الثابتة (سطر لكل بطاقة)<textarea class="in" id="gsQk" rows="3">${esc(((c.people || {}).quick || ['الأب', 'الأم', 'السائق']).join('\n'))}</textarea></label>
+          <label class="small" style="display:block">صلات «شخص آخر» (سطر لكل صلة)<textarea class="in" id="gsRels" rows="4">${esc(((c.people || {}).rels || ['عم', 'خال', 'أخ', 'جد', 'سائق', 'قريب']).join('\n'))}</textarea></label>
+          <label class="pc-opt"><input type="checkbox" id="gsSaveP" ${(c.people || {}).save ? 'checked' : ''}><span><b>من يسلّم يستطيع حفظ الشخص الجديد</b><div class="small muted">يشمل الحارس. بدونه يسجَّله لمرة واحدة، والحفظ لأصحاب صلاحية «المفوضين».</div></span></label>
+          <label class="pc-opt"><input type="checkbox" id="gsPhReq" ${(c.people || {}).phone_req ? 'checked' : ''}><span><b>رقم الجوال إلزامي لـ«شخص آخر»</b></span></label>
           <label class="pc-opt"><input type="checkbox" id="gsRep" ${(c.rep || {}).on !== false ? 'checked' : ''}><span><b>رصد التأخر والملاحظات من البوابة</b><div class="small muted">تصل لأصحاب صلاحية «متابعة التأخر والملاحظات» أو «الموافقة على الاستئذان».</div></span></label>
           <label class="small" style="display:block">أنواع الملاحظات (سطر لكل نوع)<textarea class="in" id="gsCats" rows="4">${esc(((c.rep || {}).cats || REPCATS).join('\n'))}</textarea></label>
           <button class="btn ok" id="gsSave">حفظ</button></div>
@@ -19151,7 +19239,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
       </div>`;
     const syncShow = () => { const ids = [...new Set([...roles.flatMap(r => r.staff || []), ...(c.staff.approve || []), ...(c.staff.gate || [])])]; const st = S.school.settings || {}; return $('#gsShow', B).checked ? { tfeat: { ...(st.tfeat || {}), pcall: 'some' }, tfeatTo: { ...(st.tfeatTo || {}), pcall: ids } } : { tfeat: { ...(st.tfeat || {}), pcall: false } }; };
-    const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, roles, rep: { on: $('#gsRep', B).checked, cats: $('#gsCats', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12) } }, syncShow()); };
+    const persist = async () => { await savePickup({ gate_on: $('#gsOn', B).checked, gates: $('#gsGates', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), late: Math.min(60, Math.max(1, +$('#gsLate', B).value || 5)), sound: $('#gsSnd', B).value, offline: $('#gsOff', B).checked, roles, people: { quick: $('#gsQk', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), rels: $('#gsRels', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12), save: $('#gsSaveP', B).checked, phone_req: $('#gsPhReq', B).checked }, rep: { on: $('#gsRep', B).checked, cats: $('#gsCats', B).value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12) } }, syncShow()); };
     $('#gsSave', B).onclick = e => A.run(e.currentTarget, async () => { await persist(); A.toast('حُفظت', 'ok'); });
     const draw = () => {
       $('#gsRoles', B).innerHTML = roles.map((r, i) => `<div class="pc-card" style="--c:#005499"><b>${esc(r.name)}</b>

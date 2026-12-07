@@ -36,6 +36,16 @@ const { chromium } = require('playwright');
     ok(true, `${w}: تلوّن المتأخر بعد ٥ دقائق`);
     await p.screenshot({ path: `/tmp/t350_live_${w}.png` });
     // رصد التأخر والملاحظة
+    // البحث بالصوت (محرك محاكى)
+    const full = await p.evaluate(() => APP.S.students ? '' : '');
+    await p.click('#gkFind'); await p.waitForSelector('#pkQ');
+    if (!await p.locator('#pkL [data-s]').count()) await p.locator('#pkL [data-g]').first().click();
+    const said = (await p.locator('#pkL [data-s] b').first().textContent()).trim(); await p.locator('.gk-sheet [data-x], .gk-x').last().click().catch(() => p.keyboard.press('Escape'));
+    await p.evaluate(n => { window.SpeechRecognition = window.webkitSpeechRecognition = function () { this.start = () => setTimeout(() => { this.onresult({ results: [[{ transcript: 'نادي ' + n }]] }); this.onend(); }, 50); this.stop = () => {}; }; }, said);
+    await p.click('#gkFind'); await p.waitForSelector('#pkMic'); await p.click('#pkMic'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#pkQ')).length > 2 && await p.locator('#pkL [data-s]').count() >= 1, w + ': البحث بالصوت يجد الطالب');
+    if (w === 375) await p.screenshot({ path: '/tmp/t350_voice_375.png' });
+    await p.locator('.gk-sheet [data-x], .gk-x').last().click().catch(() => p.keyboard.press('Escape'));
     await p.click('#gkLate'); await p.waitForSelector('#pkQ'); await p.locator('#pkL [data-ga]').first().click(); await p.click('#pkOk');
     await p.click('[data-mi="10"]'); await p.screenshot({ path: `/tmp/t350_late_${w}.png` }); await p.click('#ltOk'); await p.waitForTimeout(500);
     await p.click('#gkNote'); await p.click('[data-ct]'); await p.fill('#ntT', 'ملاحظة تجربة من البوابة'); await p.screenshot({ path: `/tmp/t350_note_${w}.png` }); await p.click('#ntOk'); await p.waitForTimeout(500);
@@ -49,6 +59,14 @@ const { chromium } = require('playwright');
     await p.click('[data-gt=leave]'); await p.click('#lvPick'); await p.waitForSelector('#pkQ');
     const cid = await p.locator('#pkC option').nth(2).getAttribute('value'); await p.selectOption('#pkC', cid); await p.waitForSelector('.gk-row');
     await p.locator('.gk-row').first().click(); await p.click('#pkOk');
+    // شخص آخر + حفظ مؤقت
+    await p.click('#lvP [data-other]'); await p.waitForSelector('#opN');
+    await p.fill('#opN', 'خالد سعد'); await p.click('[data-or]:has-text("عم")'); await p.click('[data-keep=until]'); await p.fill('#opU', '2027-06-30');
+    if (w === 375) await p.screenshot({ path: '/tmp/t350_other_375.png' });
+    await p.click('#opOk'); await p.waitForSelector('#opN', { state: 'detached' });
+    await p.waitForSelector('#lvP [data-p="خالد سعد"][aria-pressed=true]'); await p.waitForTimeout(400); const lvt = await p.textContent('#lvP'); ok(/حتى/.test(lvt), w + ': شخص آخر حُفظ مؤقتاً وظهر مختاراً ' + (/حتى/.test(lvt) ? '' : lvt));
+    await p.click('#lvP [data-other]'); await p.fill('#opN', 'سالم'); await p.click('[data-or]:has-text("خال")'); await p.click('#opOk'); await p.waitForTimeout(400);
+    ok(await p.locator('#lvP [data-p^="سالم (خال"][aria-pressed=true]').count() === 1, w + ': شخص لمرة واحدة');
     await p.click('#lvP [data-p="الأم"]'); await p.click('[data-rs]'); 
     await p.screenshot({ path: `/tmp/t350_leave_${w}.png`, fullPage: true });
     await p.click('#lvGo'); await p.waitForSelector('.gk-c');

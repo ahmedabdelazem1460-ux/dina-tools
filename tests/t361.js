@@ -1,21 +1,39 @@
-// إدارة الطلاب ضمن «شؤون الطلاب»: القائمة، الإضافة، زوال التبويب القديم، ومنع غير المالك
+// حارس الرابط: زر تفعيل الإشعارات والصوت، التسجيل، الإيقاف، وصوت النداء الجديد (RPC محاكاة)
 const { chromium } = require('playwright');
-(async () => { const b = await chromium.launch(); const errs = []; require('fs').mkdirSync('p0', { recursive: true });
-  for (const w of [1440, 768, 375]) {
-    const p = await (await b.newContext({ viewport: { width: w, height: 900 } })).newPage(); p.on('pageerror', e => errs.push(w + ':' + e.message));
-    await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForTimeout(2200);
-    await p.evaluate(() => { location.hash = '#/stumgmt'; }); await p.waitForTimeout(2200);
-    const r = await p.evaluate(() => ({ h2: (document.querySelector('#main h2') || {}).textContent, add: !!document.querySelector('#stAdd'), imp: !!document.querySelector('#stF'), grp: [...document.querySelectorAll('#nav .ng-g')].filter(g => g.querySelector('a[href="#/stumgmt"]')).map(g => g.querySelector('.ng-l').textContent), overflow: document.documentElement.scrollWidth > innerWidth + 1 }));
-    console.log(w, JSON.stringify(r)); await p.screenshot({ path: `p0/t361_${w}.png` });
-    if (w === 1440) {
-      const n0 = await p.textContent('#main .sub');
-      await p.click('#stAdd'); await p.fill('#sn', 'طالب تجريبي للاختبار'); await p.click('#sgo'); await p.waitForTimeout(1500);
-      await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForTimeout(500); await p.evaluate(() => { location.hash = '#/stumgmt'; }); await p.waitForTimeout(1500);
-      console.log('count', n0.slice(0, 20), '->', (await p.textContent('#main .sub')).slice(0, 20));
-      await p.evaluate(() => { APP.LS.set('atttab', 'students'); location.hash = '#/attendance'; }); await p.waitForTimeout(2000);
-      console.log('att tabs', await p.$$eval('#main .tabs button', a => a.map(x => x.textContent).join('|')));
-      await p.evaluate(() => { APP.S.me = Object.assign({}, APP.S.me, { is_owner: false }); location.hash = '#/stumgmt'; }); await p.waitForTimeout(1200);
-      console.log('non-owner', await p.evaluate(() => location.hash + ' add=' + !!document.querySelector('#stAdd')));
-    }
+(async () => {
+  const br = await chromium.launch(), errs = []; let fail = 0;
+  const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fail++; };
+  for (const w of [375, 768, 1440]) {
+    const ctx = await br.newContext({ viewport: { width: w, height: 860 }, serviceWorkers: 'block' }), log = []; let rows = [];
+    await ctx.addInitScript(() => {
+      localStorage.setItem('dina_gate_token', 'tok_1234567890abcdefgh'); sessionStorage.setItem('dina_gate_pin', '1234');
+      window.__tones = 0; const C = window.AudioContext; window.AudioContext = class extends C { createOscillator() { window.__tones++; return super.createOscillator(); } };
+      let sub = null; const reg = { showNotification: async t => { window.__shown = t; }, pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', options: {}, toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'p', auth: 'a' } }; }, unsubscribe: async () => { sub = null; } }) } };
+      Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve(reg), register: async () => reg } });
+      window.PushManager = function () { }; let perm = 'default'; window.Notification = { get permission() { return perm; }, requestPermission: async () => (perm = 'granted') };
+    });
+    await ctx.route('**/rest/v1/rpc/**', async r => {
+      const b = JSON.parse(r.request().postData()), fn = r.request().url().split('/rpc/')[1]; let j = {};
+      if (fn === 'gate_push') { log.push([b.p_op, b.p_args]); j = b.p_op === 'key' ? { key: 'BPtestkey_AAAA' } : { ok: true }; }
+      else if (b.p_op === 'boot') j = { me: { name: 'حارس تجريبي', guard: 'g1', perms: { view: null, handover: null } }, school: 'مدرسة', now: new Date().toISOString(), on: true, gates: [], reasons: [], late: 5, sections: [], classes: [] };
+      else if (b.p_op === 'list') j = { now: new Date().toISOString(), rows };
+      await r.fulfill({ contentType: 'application/json', body: JSON.stringify(j) });
+    });
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+    await p.goto('http://localhost:8766/gate.html'); await p.waitForSelector('#nbar button', { timeout: 10000 });
+    ok(await p.isVisible('#bell'), `${w}: أيقونة الجرس ظاهرة`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${w}: بلا تمرير أفقي`);
+    await p.screenshot({ path: `/tmp/t361_${w}.png` });
+    await p.click('#nbar button'); await p.waitForSelector('#nbar', { state: 'detached' });
+    ok(log.some(x => x[0] === 'sub' && x[1].endpoint.includes('fcm') && x[1].p256dh === 'p'), `${w}: سُجّل الجهاز`);
+    ok(await p.evaluate(() => window.__tones > 0 && !!window.__shown && document.getElementById('bell').classList.contains('on')), `${w}: صوت وإشعار تأكيد`);
+    const before = await p.evaluate(() => window.__tones);
+    rows = [{ id: 'c1', student_id: 's1', student: 'طالب تجريبي', status: 'called', at: new Date().toISOString(), called_at: new Date().toISOString(), trail: [{ st: 'called', name: 'ولي الأمر' }] }];
+    await p.waitForFunction(n => window.__tones > n, before, { timeout: 12000 }).then(() => ok(true, `${w}: صوت عند نداء جديد`)).catch(() => ok(false, `${w}: صوت عند نداء جديد`));
+    await p.click('#bell'); await p.click('#nOff'); await p.waitForSelector('#nbar');
+    ok(log.some(x => x[0] === 'unsub'), `${w}: الإيقاف يلغي التسجيل`);
+    await p.click('#out'); ok(await p.isHidden('#bell') && !(await p.$('#nbar')), `${w}: القفل يخفي الجرس`);
+    await ctx.close();
   }
-  console.log('ERRS', errs); await b.close(); })();
+  console.log(errs.length ? 'أخطاء: ' + [...new Set(errs)].join(' | ') : 'بلا أخطاء'); await br.close(); process.exit(fail || errs.length ? 1 : 0);
+})();

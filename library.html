@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#082B5A">
+<title>المكتبة التفاعلية</title>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'Tajawal';font-weight:500;src:url(fonts/tajawal-arabic-500-normal.woff2) format('woff2');unicode-range:U+0600-06FF}
+@font-face{font-family:'Tajawal';font-weight:700 800;src:url(fonts/tajawal-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF}
+@font-face{font-family:'GE SS Two';font-weight:300;font-display:swap;src:url(fonts/gess-two-light.woff2) format('woff2')}
+@font-face{font-family:'GE SS Two';font-weight:400 500;font-display:swap;src:url(fonts/gess-two-medium.woff2) format('woff2')}
+@font-face{font-family:'GE SS Two';font-weight:600 900;font-display:swap;src:url(fonts/gess-two-bold.woff2) format('woff2')}
+:root{--n:#082B5A;--sk:#3AB1DB}
+*{box-sizing:border-box}
+body{margin:0;background:#F4F8FC;font-family:'GE SS Two','Tajawal',Tahoma,sans-serif;font-size:15px}
+.lp-top{background:#fff;border-bottom:3px solid var(--sk)}
+.lp-top div{max-width:1180px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.lp-top img{height:46px;max-width:170px;object-fit:contain}
+.lp-top b{color:var(--n);font-size:17px}
+main{max-width:1180px;margin:auto;padding:16px}
+footer{background:var(--n);color:#fff;text-align:center;padding:14px;margin-top:30px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="lp-top"><div><img id="lpLogo" alt=""><b id="lpName"></b></div></header>
+<main id="app"></main>
+<footer id="lpFoot"></footer>
+<script src="config.js?v=1796672304"></script>
+<script src="brand.js?v=1796672304"></script>
+<script src="libkit.js?v=1796672304"></script>
+<script>
+(function () {
+  const C = window.APP_CONFIG || {}, $ = s => document.querySelector(s);
+  const BR = window.DinaBrand, q = new URLSearchParams(location.search), sid = q.get('s') || '';
+  const uuid = /^[0-9a-f-]{36}$/i.test(sid);
+  function paint(info) {
+    const core = C.db === 'core';
+    const b = BR ? BR.get() : {};
+    const dina = !core && (!BR || BR.isDina());
+    const own = core && info && info.name && !/دينا|مدارسيرا/.test(info.name) ? info.name : '';
+    const name = dina ? 'مدارس دينا' : own || (core ? 'مدارسيرا' : b.name);
+    document.title = 'مكتبة ' + name;
+    $('#lpName').textContent = name;
+    $('#lpLogo').src = dina ? 'assets/logo.svg' : (core ? 'assets/madarisera/logo.svg' : b.logo);
+    $('#lpLogo').alt = name;
+    $('#lpFoot').textContent = dina ? 'مدارس دينا · Dinaaedu · 920035881' : name;
+    const colors = core ? { navy: '#0B2545', blue: '#0B5CAD', sky: '#3AB1DB' } : (b.colors || {});
+    if (colors.navy) document.documentElement.style.setProperty('--n', colors.navy);
+    window.LibKit.mount($('#app'), { cfg: info && info.cfg, title: 'مكتبة ' + name, colors });
+  }
+  async function boot() {
+    let info = null;
+    if (uuid && C.supabaseUrl) {
+      try {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+        const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/library_public', { method: 'POST', signal: ctl.signal, headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_school: sid }) });
+        clearTimeout(t); if (r.ok) info = await r.json();
+      } catch (_) { /* تُعرض المكتبة الأساسية إن تعذّر الاتصال */ }
+    }
+    paint(info);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

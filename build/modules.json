@@ -65,6 +65,8 @@
     {"src": "src/plan/prep-from-timetable.js", "old": "app38.js", "about": "التحضير من الجدول"},
     {"src": "src/plan/perf-submissions.js", "about": "تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html)"},
     {"src": "src/plan/resources-store.js", "old": "app39.js", "about": "المصادر: مخزن المدرسة V.resources"},
+    {"src": "libkit.js", "about": "المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html)"},
+    {"src": "src/plan/library.js", "about": "صفحة المكتبة التفاعلية V.library: رابط الطلاب وإدارة المكتبة (مفتاح library، sql/147)"},
     {"src": "src/schedule/sketch-editor.js", "old": "app40.js", "about": "محرر الكروكي لمواقع المدرسة"},
     {"src": "src/attendance/student-codes.js", "old": "app41.js", "about": "حسابات الطلاب برمز دخول (me.html)"},
     {"src": "src/attendance/family-accounts.js", "about": "حسابات أولياء الأمور برمز عائلة + التصدير الشامل + ما يراه ولي الأمر (sql/103)"},

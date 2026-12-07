@@ -28,7 +28,7 @@
 `me()` معرّف الموظف الحالي · `my_school()` · `in_school(school_id)` · `is_owner()` · `is_member(section)` · `has_perm(…)` · `has_module(text)` · `is_counselor()` / `counselor_ids()` · `deputy_ids()` · `form_admin()` · `noor_ok()` · `duty_manager()` · `can_manage_staff()` · `att_in_class/section/student()` · `assess_ok(school)` · `ehw_ok(school)` (إتاحة الواجب الإلكتروني) · `student_codes_manager()`.
 
 ## أهم الـ RPC
-- **عامة بلا دخول (روابط):** `quiz_public`, `quiz_submit`, `remedial_public`, `paper_result_public`, `board_view(token)`, `parent_info/plan/live/quizzes/resources/posts_for`, `student_portal`, `join_info`, `join_with_code_v2`, `game_join/state/answer`.
+- **عامة بلا دخول (روابط):** `quiz_public`, `quiz_submit`, `remedial_public`, `paper_result_public`, `board_view(token)`, `parent_info/plan/live/quizzes/resources/posts_for`, `student_portal`, `library_public(school)` (اسم المدرسة وإعدادات المكتبة، 147), `join_info`, `join_with_code_v2`, `game_join/state/answer`.
 - **الخطة:** `create_week`, `edit_week_cell`, `submit_my_week`, `review_entries`, `bulk_review`, `week_summary`, `week_quizzes`, `import_week_entries`, `request_perf_task`, `decide_assignment_request`, `decide_entry_change`, `calendar_apply`.
 - **الجداول:** `approve_timetable`, `schedule_timetable_v2`, `unschedule_timetable`, `timetable_promote`, `apply_version_to_week`, `preview_schedule`, `edit_slot`, `slot_conflicts`, `relocate_entries`, `save_live_entry`, `save_duty`.
 - **الحضور والإرشاد:** `save_period_attendance`, `period_owner`, `att_to_referral`, `counsel_ack`, `class_teachers`.

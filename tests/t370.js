@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
     const p = await br.newPage({ viewport: { width: w, height: 900 } }); p.on('pageerror', e => errs.push(e.message));
     await p.goto('http://localhost:8766/index.html?demo=1'); await p.click('[data-demo="a.abdelazim@dinaschool.com"]'); await p.waitForSelector('#onlineBtn', { timeout: 15000 });
     await p.evaluate(() => location.hash = '#/pcall'); await p.waitForSelector('[data-pt=gath]'); await p.click('[data-pt=gath]'); await p.waitForSelector('[data-gs]');
+    ok(await p.locator('.ga-help').count() === 1, `${w}: شرح الإعدادات`);
     await p.locator('[data-gs]').first().click(); await p.waitForSelector('[data-g="0"]');
     ok(await p.evaluate(`(${G})()[0].classes.length > 1`), `${w}: مجموعة قسم بكل فصوله`);
     await p.click('[data-g="0"] [data-gt]'); await p.waitForSelector('.ga-card.live');
@@ -30,7 +31,8 @@ const { chromium } = require('playwright');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${w}: بلا تمرير أفقي`);
     await p.screenshot({ path: `/tmp/t370_set_${w}.png`, fullPage: true });
     await p.click('[data-pt=today]'); await p.waitForSelector('[data-gq]'); ok(/التجميع/.test(await p.innerText('.ga-bar')), `${w}: «التجميع الآن» في لوحة البوابة`);
-    ok(await p.locator('[data-gnew]').count() >= 1, `${w}: زر لكل قسم بلا مجموعة`);
+    ok(await p.evaluate(() => { const b = [...document.querySelectorAll('.ga-bar button')]; return b.length === APP.S.sections.length && APP.S.sections.every(s => b.some(x => x.textContent.includes(s.name))); }), `${w}: زر «التجميع الآن» مستقل لكل قسم`);
+    ok(!(await p.$('[data-gms]')), `${w}: لا دمج للأقسام`);
     await p.locator('[data-gnew]').first().click(); await p.waitForTimeout(700); ok(await p.evaluate(`(${G})().some(g => g.on)`), `${w}: التجميع الآن لقسم`);
     await p.close();
   }

@@ -46,6 +46,10 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
     // (٣) صفحة المركز
     await p.evaluate(() => { APP.LS.set('tk_st', JSON.stringify({ tab: 'kpi' })); location.hash = '#/track'; });
     await p.waitForSelector('.tk-ks', { timeout: 15000 }); ok(true, `${w}: مؤشر الالتزام الأسبوعي ظاهر للمالك`);
+    { await p.evaluate(async () => { const st = APP.S.school.settings || {}; APP.S.school.settings = Object.assign({}, st, { track: Object.assign({}, st.track, { w: { plan: 4, exec: 3, perf: 2, tasks: 3, appr: 0, hw: 2, act: 0 }, radar: ['plan', 'tasks', 'exec'] }) }); location.hash = '#/home'; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#/track'; }); await p.waitForSelector('#tkT table');
+      const h = await p.evaluate(() => ({ th: [...document.querySelectorAll('#tkT thead th')].map(x => x.textContent).join('|'), cell: document.querySelector('#tkT tbody').innerText, radar: document.querySelector('.tk-radar').innerText }));
+      ok(/الواجبات في الخطة/.test(h.th) && /حصة بواجب/.test(h.cell) && /مكتملة/.test(h.cell), `${w}: ما له وزن يظهر أمام المعلم بعدده (الواجبات)`);
+      ok(/بلا واجب/.test(h.radar), `${w}: الرادار يرصد الواجبات لأن لها وزناً`); }
     ok(!!(await p.$('.tk-radar')), `${w}: الرادار الذكي ظاهر`);
     const rows = await p.$$('#tkT [data-tch]'); ok(rows.length > 0, `${w}: صفوف المعلمين (${rows.length})`);
     await p.screenshot({ path: `/tmp/t376_kpi_${w}.png`, fullPage: true });

@@ -17971,35 +17971,49 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   if (!document.getElementById('acctcss')) { const st = document.createElement('style'); st.id = 'acctcss'; st.textContent = `
 .ac-card{border:1.5px solid #DCE7F3;border-radius:14px;background:#fff;padding:12px 14px;margin-bottom:10px}.ac-card.mine{border-color:#E2B24A;background:#FFFBF0}
 .ac-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.ac-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-.ac-chk{display:inline-flex;gap:6px;align-items:center;margin-inline-end:14px}.ac-it{display:flex;gap:6px;margin-bottom:6px}.ac-it input{flex:1}
+.ac-chk{display:inline-flex;gap:6px;align-items:center;margin-inline-end:14px}
+.ac-sec{border:1.5px solid #DCE7F3;border-radius:14px;padding:8px 12px 12px;margin:10px 0}.ac-sec legend{font-weight:800;color:#082B5A;padding:0 6px}.ac-sg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ac-form{line-height:1.8}.ac-mine{border:2px solid #E2B24A;background:#FFFBF0;border-radius:12px;padding:10px 12px}.ac-it{display:flex;gap:6px;margin-bottom:6px}.ac-it input{flex:1}
 `; document.head.appendChild(st); }
   const dayName = iso => iso ? DAY[A.parseDate(iso).getDay()] : '';
   const principal = () => (S.school && S.school.settings && S.school.settings.principal_name) || '';
   const staffOpts = sel => (S.staff || []).filter(x => x.active !== false).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar')).map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.full_name || A.personName(x.id))}</option>`).join('');
 
-  // ---- الطباعة بصيغة النموذج الرسمي ----
-  function printForm(a) {
-    const nm = A.personName(a.staff_id), by = a.reporter_name || A.personName(a.created_by), act = a.action || { kinds: [] };
-    const box = (on, t) => `<span style="display:inline-block;margin-inline-end:26px"><span style="display:inline-block;width:13px;height:13px;border:1.5px solid #082B5A;vertical-align:middle;margin-inline-end:6px;text-align:center;line-height:11px;font-size:12px">${on ? '✓' : ''}</span>${t}</span>`;
+  // ---- النموذج الأساسي (أسماء الموقّعين ونص التمهيد) — يُعدَّل من الصفحة ويبقى قابلاً للتعديل في كل نموذج ----
+  const DEFS = () => Object.assign({ academic_name: '', academic_role: 'المدير الأكاديمي', principal_name: principal() || (window.DinaBrand && DinaBrand.sig ? DinaBrand.sig('principal') : '') || '', principal_role: 'مدير المدرسة',
+    intro: 'نظراً لما لوحظ من تقصير في أداء المهام الوظيفية من قبل المعلم المذكور أعلاه، فقد تم تسجيل المخالفات التالية:' }, ((S.school || {}).settings || {}).acct || {});
+  const own = () => !!(S.me && S.me.is_owner && !S.realMe);
+  const fdt = d => d ? A.dmy(new Date(d)) : '……………';
+  const sigImg = (src, h) => src ? `<img src="${esc(src)}" alt="توقيع" style="height:${h || 46}px;max-width:180px;object-fit:contain">` : '<span style="color:#8BA0BC">……………………</span>';
+  async function mySig() { try { const [r] = await api.list('staff_signatures', { staff_id: S.me.id }); if (r && r.img) return r.img; } catch (_) { } if (!A.formsSigModal) return null; return await new Promise(res => A.formsSigModal(img => res(img || null))); }
+  async function principalSig() { if (own() && A.dsig) { try { await A.dsig.load(); const L = A.dsig.list() || []; const p = L.find(x => x.img && /مدير المدرسة|قائد المدرسة/.test((x.title || '') + (x.keys || ''))) || L.find(x => x.img); if (p) return { img: p.img, name: p.name || '' }; } catch (_) { } } const img = await mySig(); return img ? { img, name: '' } : null; }
+
+  // ---- النموذج الرسمي (للطباعة ولعرض المعلم) ----
+  function formHtml(a, o) {
+    o = o || {}; const nm = A.personName(a.staff_id), by = a.reporter_name || A.personName(a.created_by), act = a.action || { kinds: [] }, D = DEFS(), ac = a.academic || {}, pr = a.principal || {};
+    const box = (on, t) => `<span style="display:inline-block;margin-inline-end:22px"><span style="display:inline-block;width:13px;height:13px;border:1.5px solid #082B5A;vertical-align:middle;margin-inline-end:6px;text-align:center;line-height:11px;font-size:12px">${on ? '✓' : ''}</span>${t}</span>`;
     const cell = (k, v) => `<td style="border:1px solid #9aa9bd;padding:7px 10px;background:#EEF3FA;font-weight:700;width:14%">${k}</td><td style="border:1px solid #9aa9bd;padding:7px 10px">${v || ''}</td>`;
-    const html = `<div style="text-align:center;font-weight:800;color:#082B5A;margin-bottom:6px">المملكة العربية السعودية — وزارة التعليم<br>الإدارة العامة للتعليم بمحافظة جدة<br>${esc((S.school && S.school.name) || '')}</div>
+    const h3 = t => `<h3 style="color:#082B5A;margin:14px 0 4px;border-bottom:2px solid #3AB1DB;padding-bottom:3px">${t}</h3>`;
+    const sigRow = (role, name, sig, at) => `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:8px"><span>${esc(role)}: <b>${esc(name || '……………………')}</b></span><span>التوقيع: ${sigImg(sig)}</span><span>التاريخ: <b>${fdt(at)}</b></span></div>`;
+    return `<div style="text-align:center;font-weight:800;color:#082B5A;margin-bottom:6px">المملكة العربية السعودية — وزارة التعليم<br>الإدارة العامة للتعليم بمحافظة جدة<br>${esc((S.school && S.school.name) || '')}</div>
 <h2 style="text-align:center;margin:10px 0;color:#082B5A">مساءلة</h2>
 <table style="width:100%;border-collapse:collapse;font-size:14px"><tr>${cell('اسم المعلم', esc(nm))}${cell('رقم الهوية', esc(a.t_nid))}</tr><tr>${cell('التخصص', esc(a.t_spec))}${cell('المرحلة الدراسية', esc(a.stage))}</tr><tr>${cell('اليوم', dayName(a.incident_date))}${cell('التاريخ', a.incident_date ? A.dmy(A.parseDate(a.incident_date)) : '')}</tr><tr>${cell('مسؤول وجهة الرصد', esc(by))}${cell('صفته', esc(a.reporter_role))}</tr></table>
-<h3 style="color:#082B5A;margin:14px 0 4px">موضوع المساءلة:</h3><p style="margin:0 0 6px">نظراً لما لوحظ من تقصير في أداء المهام الوظيفية من قبل المعلم المذكور أعلاه، فقد تم تسجيل المخالفات التالية:</p>
+${h3('موضوع المساءلة')}<p style="margin:0 0 6px">${esc(D.intro)}</p>
 <ol style="line-height:2;margin:0 0 8px">${(a.items || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>—</li>'}</ol>
-<h3 style="color:#082B5A;margin:14px 0 4px">إفادة المعلم:</h3><div style="border:1px solid #9aa9bd;border-radius:6px;min-height:90px;padding:8px;white-space:pre-wrap">${esc(a.statement || '')}</div>
-<p style="margin:10px 0">توقيع المعلم / <b>${a.signed ? esc(nm) + ' (توقيع إلكتروني)' : '……………………'}</b> &nbsp;&nbsp;&nbsp; التاريخ / <b>${a.statement_at ? A.dmy(new Date(a.statement_at)) : '……………'}</b></p>
-<h3 style="color:#082B5A;margin:14px 0 6px">الإجراء الإداري المقترح:</h3><p>${KINDS.map(([k, t]) => box((act.kinds || []).includes(k), t)).join('')}${box(!!act.other, 'أخرى ' + (act.other ? esc(act.other) : '………………………………'))}</p>
-<h3 style="color:#082B5A;margin:14px 0 4px">رأي مدير المدرسة:</h3><div style="border:1px solid #9aa9bd;border-radius:6px;min-height:70px;padding:8px;white-space:pre-wrap">${esc(a.principal_opinion || '')}</div>
-<p style="text-align:left;margin-top:18px;font-weight:700">مدير المدرسة<br>${esc((act.principal) || principal())}</p>`;
-    A.printDoc('مساءلة — ' + nm, '', html, false);
+${h3('إفادة المعلم')}${o.teacherBox || `<div style="border:1px solid #9aa9bd;border-radius:6px;min-height:80px;padding:8px;white-space:pre-wrap">${esc(a.statement || '')}</div>${sigRow('المعلم', nm, a.t_sig || null, a.statement_at)}${a.signed && !a.t_sig ? '<div style="font-size:12px;color:#4D6A8F">(وُقّعت إلكترونياً بالإقرار)</div>' : ''}`}
+${h3('توصية / رد ' + (ac.role || D.academic_role))}<div style="border:1px solid #9aa9bd;border-radius:6px;min-height:60px;padding:8px;white-space:pre-wrap">${esc(ac.text || '')}</div>
+<p style="margin:8px 0 0"><b>الإجراء الإداري المقترح:</b> ${KINDS.map(([k, t]) => box((act.kinds || []).includes(k), t)).join('')}${box(!!act.other, 'أخرى ' + (act.other ? esc(act.other) : '………………'))}</p>
+${sigRow(ac.role || D.academic_role, ac.name || D.academic_name, ac.sig, ac.at)}
+${h3('القرار النهائي — ' + (pr.role || D.principal_role))}<div style="border:1px solid #9aa9bd;border-radius:6px;min-height:60px;padding:8px;white-space:pre-wrap">${esc(a.principal_opinion || '')}</div>
+${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_name, pr.sig, pr.at || a.decided_at)}`;
   }
+  function printForm(a) { A.printDoc('مساءلة — ' + A.personName(a.staff_id), '', formHtml(a), false); }
   A.acctPrint = printForm;
 
-  // ---- المحرر ----
-  A.acctNew = function (pre) { pre = pre || {}; editor(Object.assign({ id: null, staff_id: '', subject: '', items: [''], source: {}, t_nid: '', t_spec: '', stage: '', incident_date: today(), reporter_name: (S.me && S.me.full_name) || '', reporter_role: '', status: 'draft', action: { kinds: [], other: '', principal: '' }, principal_opinion: '' }, pre || {}), pre._after); };
+  // ---- المحرر (للمسؤولين: كل شيء قابل للتعديل) ----
+  A.acctNew = function (pre) { pre = pre || {}; const D = DEFS(); editor(Object.assign({ id: null, staff_id: '', subject: '', items: [''], source: {}, t_nid: '', t_spec: '', stage: '', incident_date: today(), reporter_name: (S.me && S.me.full_name) || '', reporter_role: D.academic_role, status: 'draft', action: { kinds: [], other: '', principal: D.principal_name }, principal_opinion: '', academic: { name: D.academic_name || (S.me && S.me.full_name) || '', role: D.academic_role }, principal: { name: D.principal_name, role: D.principal_role } }, pre || {}), pre._after); };
   function editor(a, after) {
-    const ro = a.status === 'decided';
+    const D = DEFS(), ac = Object.assign({ name: D.academic_name, role: D.academic_role }, a.academic || {}), pr = Object.assign({ name: (a.action || {}).principal || D.principal_name, role: D.principal_role }, a.principal || {});
     const m = A.modal(`<h3 style="margin-top:0">${a.id ? 'نموذج مساءلة' : 'مساءلة جديدة'} ${ST[a.status] ? `<span class="pill ${ST[a.status][1]}">${ST[a.status][0]}</span>` : ''}</h3>
       <div class="ac-k"><div class="field"><label>المعلم</label><select class="in" id="acT" ${a.id ? 'disabled' : ''}><option value="">— اختر —</option>${staffOpts(a.staff_id)}</select></div>
       <div class="field"><label>تاريخ الواقعة</label><input type="date" class="in" id="acD" value="${a.incident_date || ''}"></div>
@@ -18007,30 +18021,53 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       <div class="field"><label>التخصص</label><input class="in" id="acS" value="${esc(a.t_spec)}"></div>
       <div class="field"><label>المرحلة الدراسية</label><input class="in" id="acG" value="${esc(a.stage)}"></div>
       <div class="field"><label>مسؤول الرصد</label><input class="in" id="acR" value="${esc(a.reporter_name)}"></div>
-      <div class="field"><label>صفته</label><input class="in" id="acRo" value="${esc(a.reporter_role)}" placeholder="مثال: المدير الأكاديمي"></div>
-      <div class="field"><label>اسم مدير المدرسة (للتوقيع)</label><input class="in" id="acP" value="${esc((a.action || {}).principal || principal())}"></div></div>
+      <div class="field"><label>صفته</label><input class="in" id="acRo" value="${esc(a.reporter_role)}" placeholder="مثال: المدير الأكاديمي"></div></div>
       <div class="field"><label>المخالفات المسجّلة (موضوع المساءلة)</label><div id="acI">${(a.items.length ? a.items : ['']).map(x => `<div class="ac-it"><input class="in" value="${esc(x)}"><button class="btn ghost sm" data-rmi title="حذف">✕</button></div>`).join('')}</div><button class="btn ghost sm" id="acAdd">＋ مخالفة</button></div>
-      ${a.statement ? `<div class="field"><label>إفادة المعلم ${a.signed ? '(موقّعة إلكترونياً ' + A.dmy(new Date(a.statement_at)) + ')' : ''}</label><div class="sec-box" style="white-space:pre-wrap">${esc(a.statement)}</div></div>` : ''}
-      <div class="field"><label>الإجراء الإداري المقترح</label><div>${KINDS.map(([k, t]) => `<label class="ac-chk"><input type="checkbox" data-k="${k}" ${((a.action || {}).kinds || []).includes(k) ? 'checked' : ''}>${t}</label>`).join('')}<label class="ac-chk">أخرى <input class="in" id="acO" value="${esc((a.action || {}).other || '')}" style="width:220px"></label></div></div>
-      <div class="field"><label>رأي مدير المدرسة</label><textarea class="in" id="acOp" rows="3">${esc(a.principal_opinion)}</textarea></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="acSave">حفظ</button>${a.id && a.status === 'draft' ? '<button class="btn ok" id="acSend">حفظ وإرسال للمعلم</button>' : ''}${a.id && a.status !== 'decided' ? '<button class="btn warn" id="acDec">اعتماد القرار (إغلاق)</button>' : ''}${a.id ? '<button class="btn ghost" id="acPr">طباعة النموذج</button>' : ''}${a.id ? '<button class="btn ghost" id="acDel" style="color:var(--bad)">حذف</button>' : ''}</div>`, { cls: 'wide' });
+      <fieldset class="ac-sec"><legend>١) إفادة المعلم <span class="small muted">(يكتبها المعلم وحده من صفحته ويوقّع)</span></legend>${a.statement ? `<div class="sec-box" style="white-space:pre-wrap">${esc(a.statement)}</div><div class="small muted" style="margin-top:4px">${a.statement_at ? 'بتاريخ ' + A.dmy(new Date(a.statement_at)) : ''} ${a.t_sig ? sigImg(a.t_sig, 36) : a.signed ? '— موقّعة بالإقرار' : ''}</div>` : '<p class="small muted" style="margin:0">لم يُفد المعلم بعد.</p>'}</fieldset>
+      <fieldset class="ac-sec"><legend>٢) توصية / رد المدير الأكاديمي</legend>
+        <div class="ac-k"><div class="field"><label for="acAn">الاسم</label><input class="in" id="acAn" value="${esc(ac.name || '')}"></div><div class="field"><label for="acAr">الصفة</label><input class="in" id="acAr" value="${esc(ac.role || '')}"></div></div>
+        <div class="field"><label for="acAc">التوصية / الرد</label><textarea class="in" id="acAc" rows="3">${esc(ac.text || '')}</textarea></div>
+        <div class="field"><label>الإجراء الإداري المقترح</label><div>${KINDS.map(([k, t]) => `<label class="ac-chk"><input type="checkbox" data-k="${k}" ${((a.action || {}).kinds || []).includes(k) ? 'checked' : ''}>${t}</label>`).join('')}<label class="ac-chk">أخرى <input class="in" id="acO" value="${esc((a.action || {}).other || '')}" style="width:200px"></label></div></div>
+        <div class="ac-sg"><button class="btn ghost sm" id="acAS">✍️ ${ac.sig ? 'تغيير التوقيع' : 'توقيع المدير الأكاديمي'}</button><span id="acASv">${ac.sig ? sigImg(ac.sig, 40) : ''}</span>${ac.sig ? '<button class="btn ghost sm" id="acASx">إزالة</button>' : ''}</div></fieldset>
+      <fieldset class="ac-sec"><legend>٣) القرار النهائي — مدير المدرسة</legend>
+        <div class="ac-k"><div class="field"><label for="acP">اسم مدير المدرسة</label><input class="in" id="acP" value="${esc(pr.name || '')}"></div><div class="field"><label for="acPr2">الصفة</label><input class="in" id="acPr2" value="${esc(pr.role || '')}"></div></div>
+        <div class="field"><label for="acOp">القرار</label><textarea class="in" id="acOp" rows="3">${esc(a.principal_opinion)}</textarea></div>
+        <div class="ac-sg"><button class="btn ghost sm" id="acPS">✍️ ${pr.sig ? 'تغيير التوقيع' : 'توقيع مدير المدرسة'}</button><span id="acPSv">${pr.sig ? sigImg(pr.sig, 40) : ''}</span>${pr.sig ? '<button class="btn ghost sm" id="acPSx">إزالة</button>' : ''}</div></fieldset>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="acSave">حفظ</button>${a.id && a.status === 'draft' ? '<button class="btn ok" id="acSend">حفظ وإرسال للمعلم</button>' : ''}${a.id && a.status !== 'decided' ? '<button class="btn warn" id="acDec">اعتماد القرار النهائي (إغلاق)</button>' : ''}${a.id && a.status === 'decided' ? '<button class="btn ghost" id="acReo">إعادة فتح للتعديل</button>' : ''}<button class="btn ghost" id="acPr">طباعة / معاينة النموذج</button>${a.id ? '<button class="btn ghost" id="acDel" style="color:var(--bad)">حذف</button>' : ''}</div>`, { cls: 'wide' });
     const root = m.el;
     const get = () => {
       const row = { staff_id: $('#acT', root).value, incident_date: $('#acD', root).value || null, t_nid: $('#acN', root).value.trim(), t_spec: $('#acS', root).value.trim(), stage: $('#acG', root).value.trim(), reporter_name: $('#acR', root).value.trim(), reporter_role: $('#acRo', root).value.trim(),
-        items: $$('#acI input', root).map(i => i.value.trim()).filter(Boolean), action: { kinds: $$('[data-k]', root).filter(c => c.checked).map(c => c.dataset.k), other: $('#acO', root).value.trim(), principal: $('#acP', root).value.trim() }, principal_opinion: $('#acOp', root).value.trim() };
+        items: $$('#acI input', root).map(i => i.value.trim()).filter(Boolean), action: { kinds: $$('[data-k]', root).filter(c => c.checked).map(c => c.dataset.k), other: $('#acO', root).value.trim(), principal: $('#acP', root).value.trim() }, principal_opinion: $('#acOp', root).value.trim(),
+        academic: Object.assign({}, ac, { name: $('#acAn', root).value.trim(), role: $('#acAr', root).value.trim(), text: $('#acAc', root).value.trim() }), principal: Object.assign({}, pr, { name: $('#acP', root).value.trim(), role: $('#acPr2', root).value.trim() }) };
       row.subject = row.items[0] || 'مساءلة'; return row;
     };
     const save = async () => { const row = get(); if (!row.staff_id) throw new Error('اختر المعلم'); if (!row.items.length) throw new Error('أضف مخالفة واحدة على الأقل');
-      if (a.id) { await api.upd('accountability', a.id, row); return a.id; }
-      const r = await api.ins('accountability', [Object.assign({ school_id: S.school.id, section_id: S.sectionId, source: a.source || {} }, row)]); return (r && (r[0] || r).id) || null; };
+      if (a.id) { await api.upd('accountability', a.id, row); Object.assign(a, row); return a.id; }
+      const r = await api.ins('accountability', [Object.assign({ school_id: S.school.id, section_id: S.sectionId, source: a.source || {}, status: 'draft', ...(api.demo ? { created_by: S.me.id, created_at: new Date().toISOString(), statement: '', signed: false } : {}) }, row)]); const id = (r && (r[0] || r).id) || null; a.id = id; return id; };
     const done = () => { m.close(); if (after) after(); };
+    const nowI = () => new Date().toISOString();
+    $('#acAS', root).onclick = async () => { const img = await mySig(); if (!img) return; ac.sig = img; ac.at = nowI(); ac.by = S.me.id; $('#acASv', root).innerHTML = sigImg(img, 40); A.toast('أُضيف التوقيع — احفظ النموذج', 'ok'); };
+    $('#acPS', root).onclick = async () => { const p = await principalSig(); if (!p) return; pr.sig = p.img; pr.at = nowI(); pr.by = S.me.id; if (p.name && !$('#acP', root).value.trim()) $('#acP', root).value = p.name; $('#acPSv', root).innerHTML = sigImg(p.img, 40); A.toast('أُضيف توقيع مدير المدرسة — احفظ النموذج', 'ok'); };
+    const ax = $('#acASx', root); if (ax) ax.onclick = () => { delete ac.sig; delete ac.at; $('#acASv', root).innerHTML = ''; ax.remove(); };
+    const px = $('#acPSx', root); if (px) px.onclick = () => { delete pr.sig; delete pr.at; $('#acPSv', root).innerHTML = ''; px.remove(); };
     $('#acAdd', root).onclick = () => { const d = document.createElement('div'); d.className = 'ac-it'; d.innerHTML = '<input class="in"><button class="btn ghost sm" data-rmi>✕</button>'; $('#acI', root).appendChild(d); d.querySelector('input').focus(); };
     root.addEventListener('click', e => { const b = e.target.closest('[data-rmi]'); if (b && $$('#acI .ac-it', root).length > 1) b.parentNode.remove(); });
     $('#acSave', root).onclick = e => A.run(e.currentTarget, async () => { await save(); A.toast('حُفظ', 'ok'); done(); });
-    const sd = $('#acSend', root); if (sd) sd.onclick = e => A.run(e.currentTarget, async () => { const id = await save(); await api.rpc('acct_send', { p_id: id }); A.toast('أُرسل للمعلم وصله إشعار', 'ok'); done(); });
-    const dc = $('#acDec', root); if (dc) dc.onclick = e => A.run(e.currentTarget, async () => { await save(); await api.upd('accountability', a.id, { status: 'decided', decided_at: new Date().toISOString(), decided_by: S.me.id }); A.toast('اعتُمد القرار', 'ok'); done(); });
-    const pr = $('#acPr', root); if (pr) pr.onclick = () => printForm(Object.assign({}, a, get()));
+    const sd = $('#acSend', root); if (sd) sd.onclick = e => A.run(e.currentTarget, async () => { const id = await save(); if (api.demo) await api.upd('accountability', id, { status: 'sent' }); else await api.rpc('acct_send', { p_id: id }); A.toast('أُرسل للمعلم ووصله إشعار', 'ok'); done(); });
+    const dc = $('#acDec', root); if (dc) dc.onclick = e => A.run(e.currentTarget, async () => { const row = get(); if (!row.principal_opinion) throw new Error('اكتب القرار النهائي لمدير المدرسة'); await save(); await api.upd('accountability', a.id, { status: 'decided', decided_at: nowI(), decided_by: S.me.id }); A.toast('اعتُمد القرار النهائي', 'ok'); done(); });
+    const ro2 = $('#acReo', root); if (ro2) ro2.onclick = e => A.run(e.currentTarget, async () => { await api.upd('accountability', a.id, { status: a.statement ? 'answered' : 'sent' }); A.toast('أُعيد فتح النموذج', 'ok'); done(); });
+    $('#acPr', root).onclick = () => printForm(Object.assign({}, a, get()));
     const dl = $('#acDel', root); if (dl) dl.onclick = async () => { if (await A.confirmBox('حذف نموذج المساءلة نهائياً؟', 'حذف', true)) { await api.del('accountability', a.id); done(); } };
+  }
+
+  // إعداد النموذج الأساسي (للمالك): أسماء الموقّعين وصفاتهم ونص التمهيد
+  function baseDialog(after) {
+    const D = DEFS(), m = A.modal(`<h3 style="margin-top:0">⚙️ النموذج الأساسي للمساءلة</h3><p class="small muted">تُعبّأ هذه القيم تلقائياً في كل نموذج جديد، ويمكن تعديلها داخل أي نموذج.</p>
+      <div class="ac-k"><div class="field"><label for="bdAn">اسم المدير الأكاديمي</label><input class="in" id="bdAn" value="${esc(D.academic_name)}"></div><div class="field"><label for="bdAr">صفته</label><input class="in" id="bdAr" value="${esc(D.academic_role)}"></div>
+      <div class="field"><label for="bdPn">اسم مدير المدرسة</label><input class="in" id="bdPn" value="${esc(D.principal_name)}"></div><div class="field"><label for="bdPr">صفته</label><input class="in" id="bdPr" value="${esc(D.principal_role)}"></div></div>
+      <div class="field"><label for="bdI">نص التمهيد لموضوع المساءلة</label><textarea class="in" id="bdI" rows="3">${esc(D.intro)}</textarea></div><button class="btn" id="bdGo">حفظ النموذج الأساسي</button>`);
+    $('#bdGo', m.el).onclick = e => A.run(e.currentTarget, async () => { const acct = { academic_name: $('#bdAn', m.el).value.trim(), academic_role: $('#bdAr', m.el).value.trim() || 'المدير الأكاديمي', principal_name: $('#bdPn', m.el).value.trim(), principal_role: $('#bdPr', m.el).value.trim() || 'مدير المدرسة', intro: $('#bdI', m.el).value.trim() || DEFS().intro };
+      const settings = { ...(S.school.settings || {}), acct }; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; A.toast('حُفظ النموذج الأساسي', 'ok'); m.close(); after && after(); });
   }
 
   // ---- الصفحة ----
@@ -18039,11 +18076,12 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const f = A.LS.get('ac_f') || '';
     const all = await api.list('accountability', { school_id: S.school.id }, { order: 'created_at', desc: true }).catch(() => []);
     const L = all.filter(x => !f || x.status === f);
-    root.innerHTML = `<div class="card"><div class="ac-row"><h2 style="margin:0">نماذج المساءلة</h2><button class="btn" id="acN2">＋ مساءلة جديدة</button></div>
+    root.innerHTML = `<div class="card"><div class="ac-row"><h2 style="margin:0">نماذج المساءلة</h2><span class="row" style="gap:6px">${own() ? '<button class="btn ghost sm" id="acBase">⚙️ النموذج الأساسي</button>' : ''}<button class="btn" id="acN2">＋ مساءلة جديدة</button></span></div>
       <p class="small muted" style="margin:6px 0 10px">تُعدّ المساءلة عن التأخر أو عدم تسجيل الالتزام بالإشراف والمناوبة أو أي تقصير آخر، وتُرسل للمعلم ليفيد ويوقّع، ثم يُسجَّل الإجراء ورأي المدير.</p>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${[['', 'الكل'], ...Object.entries(ST).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<button class="btn ${f === k ? '' : 'ghost'} sm" data-f="${k}">${t} (${AR(k ? all.filter(x => x.status === k).length : all.length)})</button>`).join('')}</div>
       ${L.map(x => `<div class="ac-card"><div class="ac-row"><span><b>${esc(A.personName(x.staff_id))}</b> · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${esc(x.subject)}</span></span><span><span class="pill ${ST[x.status][1]}">${ST[x.status][0]}</span> <button class="btn ghost sm" data-o="${x.id}">فتح</button></span></div></div>`).join('') || A.emptyBox('لا توجد نماذج', 'ابدأ بـ «مساءلة جديدة» أو من تقرير «العدالة والالتزام» في الإشراف والمناوبة.')}</div>`;
     $('#acN2', root).onclick = () => A.acctNew({ _after: () => V.accountability(root) });
+    const bb = $('#acBase', root); if (bb) bb.onclick = () => baseDialog(() => V.accountability(root));
     $$('[data-f]', root).forEach(b => b.onclick = () => { A.LS.set('ac_f', b.dataset.f); V.accountability(root); });
     $$('[data-o]', root).forEach(b => b.onclick = () => editor(all.find(x => x.id === b.dataset.o), () => V.accountability(root)));
   };
@@ -18055,8 +18093,18 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     if (!L.length) { el.innerHTML = ''; return; }
     el.innerHTML = L.map(x => `<div class="ac-card mine"><div class="ac-row"><span><b>نموذج مساءلة</b> · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${(x.items || []).map(esc).join(' — ')}</span></span><span><span class="pill ${ST[x.status][1]}">${ST[x.status][0]}</span> <button class="btn ${x.status === 'sent' ? 'warn' : 'ghost'} sm" data-a="${x.id}">${x.status === 'sent' ? 'كتابة الإفادة والتوقيع' : 'عرض'}</button></span></div></div>`).join('');
     $$('[data-a]', el).forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.a), open = x.status === 'sent' || x.status === 'answered';
-      const m = A.modal(`<h3 style="margin-top:0">مساءلة</h3><p><b>المخالفات:</b></p><ol>${(x.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ol>${open ? `<div class="field"><label>إفادتك</label><textarea class="in" id="acSt" rows="5">${esc(x.statement)}</textarea></div><label class="ac-chk"><input type="checkbox" id="acOk"> أقرّ بصحة إفادتي وأوقّع إلكترونياً</label><div class="row" style="margin-top:10px"><button class="btn ok" id="acGo">إرسال الإفادة</button></div>` : `<div class="sec-box" style="white-space:pre-wrap">${esc(x.statement || '—')}</div>${x.principal_opinion ? `<p><b>رأي المدير:</b> ${esc(x.principal_opinion)}</p>` : ''}`}`, {});
-      const r = m.el, go = $('#acGo', r); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!$('#acOk', r).checked) throw new Error('أكّد الإقرار والتوقيع'); const t = $('#acSt', r).value.trim(); if (!t) throw new Error('اكتب إفادتك'); await api.rpc('acct_answer', { p_id: x.id, p_statement: t }); A.toast('أُرسلت إفادتك', 'ok'); m.close(); A.myAcct(el); }); });
+      // المعلم يرى النموذج كاملاً للقراءة فقط، ولا يُفتح له إلا خانة إفادته وتوقيعه
+      let sig = x.t_sig || null;
+      const tBox = open ? `<div class="ac-mine"><label for="acSt" style="font-weight:800">إفادتك</label><textarea class="in" id="acSt" rows="5" style="width:100%">${esc(x.statement)}</textarea>
+        <div class="ac-sg" style="margin-top:6px"><button class="btn ghost sm" id="acSg" type="button">✍️ ${sig ? 'تغيير توقيعي' : 'إضافة توقيعي'}</button><span id="acSgv">${sig ? sigImg(sig, 40) : ''}</span></div>
+        <label class="ac-chk" style="margin-top:6px"><input type="checkbox" id="acOk"> أقرّ بصحة إفادتي وأوقّع إلكترونياً</label><div class="row" style="margin-top:8px"><button class="btn ok" id="acGo">إرسال الإفادة</button></div></div>` : null;
+      const m = A.modal(`<div class="ac-form">${formHtml(x, tBox ? { teacherBox: tBox } : {})}</div>`, { cls: 'wide' });
+      const r = m.el, sgb = $('#acSg', r); if (sgb) sgb.onclick = async () => { const img = await mySig(); if (img) { sig = img; $('#acSgv', r).innerHTML = sigImg(img, 40); } };
+      const go = $('#acGo', r); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!$('#acOk', r).checked) throw new Error('أكّد الإقرار والتوقيع'); const t = $('#acSt', r).value.trim(); if (!t) throw new Error('اكتب إفادتك');
+        if (!sig) { sig = await mySig(); if (!sig) throw new Error('أضف توقيعك'); }
+        if (api.demo) await api.upd('accountability', x.id, { statement: t, statement_at: new Date().toISOString(), signed: true, t_sig: sig, status: 'answered' });
+        else { try { await api.rpc('acct_answer', { p_id: x.id, p_statement: t, p_sig: sig }); } catch (er) { if (/function|schema cache|acct_answer/i.test(er.message || '')) await api.rpc('acct_answer', { p_id: x.id, p_statement: t }); else throw er; } }
+        A.toast('أُرسلت إفادتك', 'ok'); m.close(); A.myAcct(el); }); });
   };
 })();
 }catch(e){console.error('[dina] src/schedule/accountability.js',e)}
@@ -31128,6 +31176,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const own = () => !!(S.me && S.me.is_owner && !S.realMe);
   const DEF = { w: { plan: 4, exec: 3, perf: 2, tasks: 3, appr: 0, hw: 0, act: 0 }, earlyH: 24, graceH: 0, bonus: 5, perfPer: 'none', perfN: 1, actN: 20, bands: [90, 80, 70], mgr: [], selfView: false, letterTitle: 'خطاب تكليف', letterSig: true };
   const cfg = () => { const t = (((S.school || {}).settings) || {}).track || {}; return Object.assign({}, DEF, t, { w: Object.assign({}, DEF.w, t.w || {}), bands: (t.bands && t.bands.length === 3) ? t.bands : DEF.bands }); };
+  // ما يظهر في جدول المؤشر وما يرصده الرادار: من الإعدادات، والافتراضي كل ما له وزن في المؤشر
+  const RADAR = [['plan', 'خطة لم تكتمل قبل موعدها'], ['exec', 'تأكيد تنفيذ متأخر'], ['perf', 'مهام أدائية ناقصة'], ['hw', 'حصص بلا واجب'], ['appr', 'حصص مُعادة للتعديل'], ['tasks', 'تكاليف تجاوزت موعدها']];
+  const weighted = c => COMP.map(x => x[0]).filter(k => (+c.w[k] || 0) > 0);
+  const showCols = c => { const on = new Set([...weighted(c), ...(Array.isArray(c.show) ? c.show : [])]); return COMP.map(x => x[0]).filter(k => on.has(k)); };
+  const radarOn = c => [...new Set([...weighted(c).filter(k => RADAR.some(r => r[0] === k)), ...(Array.isArray(c.radar) ? c.radar : ['plan', 'tasks'])])];
   const mgr = () => !!(S.me && !S.realMe && (S.me.is_owner || (A.hasModule && A.hasModule('track')) || (cfg().mgr || []).includes(S.me.id)));
   const canPage = () => mgr() && (own() || !A.tfeat || A.tfeat('track'));
   const canClar = () => !!(own() || (A.hasModule && A.hasModule('clarify')));
@@ -31311,7 +31364,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     // تجميع المعلم عبر الأسابيع المختارة
     const agg = {}; R.forEach(o => { const a = agg[o.t] = agg[o.t] || { t: o.t, rows: [], sum: {}, n: {}, early: 0, req: 0, sent: 0, late: 0, missing: 0, pending: 0, lateConf: 0, perf: 0, cs: 0, csPerf: 0, tOver: 0, tOpen: 0, tDue: 0, tOn: 0, act: 0 }; a.rows.push(o);
       COMP.forEach(([k]) => { if (o.s[k] != null) { a.sum[k] = (a.sum[k] || 0) + o.s[k]; a.n[k] = (a.n[k] || 0) + 1; } });
-      ['early', 'req', 'sent', 'late', 'missing', 'pending', 'lateConf', 'tOver', 'tOpen', 'tDue', 'tOn', 'act'].forEach(f => a[f] += o[f]); a.perf += o.perf.size; a.cs += o.cs.size; a.csPerf += o.csPerf.size; });
+      ['early', 'req', 'sent', 'dlv', 'late', 'missing', 'pending', 'lateConf', 'past', 'conf', 'hw', 'appr', 'ret', 'tOver', 'tOpen', 'tDue', 'tOn', 'tLate', 'act'].forEach(f => a[f] = (a[f] || 0) + (o[f] || 0)); a.perf += o.perf.size; a.cs += o.cs.size; a.csPerf += o.csPerf.size; });
     const rows = Object.values(agg).map(a => { const s = {}; COMP.forEach(([k]) => s[k] = a.n[k] ? Math.round(a.sum[k] / a.n[k]) : null);
       const sc = a.rows.map(r => r.score).filter(x => x != null); return { ...a, s, score: sc.length ? Math.round(sc.reduce((x, y) => x + y, 0) / sc.length) : null, early100: a.req > 0 && a.early === a.req, name: nm(a.t) }; })
       .filter(r => (!st.q || A.normKey(r.name).includes(A.normKey(st.q))) && (!st.band || band(r.score, c)[0] === st.band))
@@ -31341,7 +31394,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       ${radar}
       ${rep ? `<details class="sec-box" style="margin:0 0 10px"><summary><b>الأعمدة الظاهرة في التقرير</b></summary><div class="tk-cols">${COMP.map(([k, l]) => `<label class="chk"><input type="checkbox" data-col="${k}" ${st.cols.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></details>` : ''}
       <div id="tkT"></div></div>`;
-    const body = () => rep ? repBody(st, rows, R, c, weeks) : teacherTable(rows, c, st.cols);
+    const body = () => rep ? repBody(st, rows, R, c, weeks) : teacherTable(rows, c, showCols(c));
     const T = $('#tkT', B); T.innerHTML = body();
     const bindRows = () => $$('[data-tch]', T).forEach(r => { const go = () => teacherDrill(r.dataset.tch, R.filter(o => o.t === r.dataset.tch), c, () => kpiTab(B, st, save, rep)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     bindRows();
@@ -31363,12 +31416,15 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     $('#tkX', B).onclick = () => xlsx(title, rows, R, c, weeks);
   }
 
+  // العدد بجانب كل مؤشر أمام المعلم
+  const cnt = (k, r) => ({ plan: `${AR(r.dlv || 0)}/${AR(r.req || 0)} حصة مكتملة`, exec: `${AR(r.conf || 0)}/${AR(r.past || 0)} مؤكَّدة`, perf: `${AR(r.perf || 0)} مهمة · ${AR(r.csPerf || 0)}/${AR(r.cs || 0)} فصل/مادة`,
+    tasks: `${AR(r.tOn || 0)} في الموعد · ${AR(r.tLate || 0)} متأخرة · ${AR(r.tOver || 0)} تجاوزت`, appr: `${AR(r.appr || 0)}/${AR(r.sent || 0)} معتمدة${r.ret ? ' · ' + AR(r.ret) + ' مُعادة' : ''}`, hw: `${AR(r.hw || 0)}/${AR(r.req || 0)} حصة بواجب`, act: `${AR(r.act || 0)} نقطة` })[k] || '';
   function teacherTable(rows, c, cols) {
     const C = COMP.filter(([k]) => cols.includes(k));
     if (!rows.length) return `<p class="muted">لا معلمين بحصص في هذه الفترة (أو لا يطابقون التصفية).</p>`;
     return `<div class="scroll"><table class="tbl tk-tbl"><thead><tr><th>المعلم</th><th>المؤشر</th><th>المستوى</th>${C.map(([, l]) => `<th>${l}</th>`).join('')}<th>تفاصيل التسليم</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="tk-row" data-tch="${r.t}" tabindex="0" role="button" style="cursor:pointer"><th>${esc(r.name)}${r.early100 ? ' <span class="tk-chip" style="background:#E6F4EC;color:#1F6B43" title="أسلم كامل الخطة قبل موعدها">⏩ سبّاق</span>' : ''}</th><td>${gauge(r.score, c)}</td><td>${bandHtml(r.score, c)}</td>
-        ${C.map(([k]) => `<td>${k === 'perf' && c.perfPer === 'none' ? '' : barHtml(r.s[k])}${k === 'perf' ? `<div class="small muted">${AR(r.perf)} مهمة · ${AR(r.csPerf)}/${AR(r.cs)} فصل/مادة</div>` : k === 'act' && r.act ? `<div class="small muted">${AR(r.act)} نقطة</div>` : ''}</td>`).join('')}
+        ${C.map(([k]) => `<td>${k === 'perf' && c.perfPer === 'none' ? '' : barHtml(r.s[k])}<div class="small muted">${cnt(k, r)}</div></td>`).join('')}
         <td class="small n">${AR(r.req)} حصة · <span style="color:#1F6B43">${AR(r.early)} مبكرة</span> · ${AR(r.late)} متأخرة · <span style="color:#B42318">${AR(r.missing)} ناقصة</span>${r.pending ? ` · ${AR(r.pending)} لم يحن موعدها` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -31492,9 +31548,13 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const lc = R.filter(o => o.lateConf >= 2);
     if (lc.length) I.push({ k: 'exec', ic: '✅', t: `${AR(lc.length)} معلم لديهم حصتان أو أكثر مضى يومها دون تأكيد التنفيذ`, ids: [...new Set(lc.map(o => o.t))], body: o => `لديك ${o.lateConf} حصة مضى يومها دون تأكيد التنفيذ.`, byT: Object.fromEntries(lc.map(o => [o.t, o])) });
     if (c.perfPer !== 'none') { const np = R.filter(o => o.w.id === cw.id && o.req && (c.perfPer === 'teacher' ? o.perf.size < (+c.perfN || 1) : o.csPerf.size < o.cs.size)); if (np.length) I.push({ k: 'perf', ic: '⭐', t: `${AR(np.length)} معلم لم يكملوا المهام الأدائية المطلوبة للأسبوع ${cw.word || ''}`, ids: np.map(o => o.t), body: () => `يرجى إضافة المهمة الأدائية للأسبوع ${cw.word || ''} (تكفي مرة واحدة لكل فصل ومادة).`, byT: {} }); }
+    const nh = R.filter(o => o.w.id === cw.id && o.noHw.length);
+    if (nh.length) I.push({ k: 'hw', ic: '📝', t: `${AR(nh.length)} معلم لديهم حصص بلا واجب في الأسبوع ${cw.word || ''}`, ids: nh.map(o => o.t), body: o => `لديك ${o.noHw ? o.noHw.length : ''} حصة بلا واجب في خطة الأسبوع ${cw.word || ''}.`, byT: Object.fromEntries(nh.map(o => [o.t, o])) });
+    const rt = R.filter(o => o.w.id === cw.id && o.ret);
+    if (rt.length) I.push({ k: 'appr', ic: '🏅', t: `${AR(rt.length)} معلم لديهم حصص مُعادة للتعديل لم تُستكمل`, ids: rt.map(o => o.t), body: o => `لديك ${o.ret || ''} حصة مُعادة للتعديل، يرجى استكمالها وإعادة إرسالها.`, byT: Object.fromEntries(rt.map(o => [o.t, o])) });
     const over = (D.P || []).filter(p => p._t && p._t.status === 'open' && p._t.due_at && !p.done_at && now > new Date(p._t.due_at).getTime());
     if (over.length) I.push({ k: 'tasks', ic: '🎯', t: `${AR(over.length)} تكليف تجاوز موعده دون إنجاز`, ids: [...new Set(over.map(p => p.staff_id))], body: () => 'لديك تكليف تجاوز موعده، يرجى إنجازه أو توضيح سبب التأخر.', byT: {}, urgent: true });
-    return I;
+    const on = radarOn(c); return I.filter(x => on.includes(x.k));
   }
   function radarHtml(R, D, c, weeks) {
     const I = radarItems(R, D, c, weeks);
@@ -31506,7 +31566,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const I = radarItems(R, D, c, weeks), cw = weeks[weeks.length - 1];
     $$('[data-rd]', B).forEach(b => b.onclick = () => { const x = I[+b.dataset.ri]; if (!x) return;
       if (b.dataset.rd === 'remind') remindDialog(x.ids, x.t, x.body(x.byT[x.ids[0]] || {}));
-      else taskEditor({ people: x.ids, week_id: cw.id, priority: x.urgent ? 'urgent' : 'high', title: x.k === 'plan' ? `إكمال خطة الأسبوع ${cw.word || ''}` : x.k === 'exec' ? 'تأكيد تنفيذ الحصص اليومية' : x.k === 'perf' ? `إضافة المهام الأدائية للأسبوع ${cw.word || ''}` : 'إنجاز التكاليف المتأخرة', body: x.body(x.byT[x.ids[0]] || {}), due_at: x.k === 'plan' && Date.now() < weekDue(cw, c) ? new Date(weekDue(cw, c)).toISOString() : null }, after); });
+      else taskEditor({ people: x.ids, week_id: cw.id, priority: x.urgent ? 'urgent' : 'high', title: x.k === 'plan' ? `إكمال خطة الأسبوع ${cw.word || ''}` : x.k === 'exec' ? 'تأكيد تنفيذ الحصص اليومية' : x.k === 'hw' ? `إضافة الواجبات لحصص الأسبوع ${cw.word || ''}` : x.k === 'appr' ? 'استكمال الحصص المُعادة للتعديل' : x.k === 'perf' ? `إضافة المهام الأدائية للأسبوع ${cw.word || ''}` : 'إنجاز التكاليف المتأخرة', body: x.body(x.byT[x.ids[0]] || {}), due_at: x.k === 'plan' && Date.now() < weekDue(cw, c) ? new Date(weekDue(cw, c)).toISOString() : null }, after); });
   }
 
   // ================= Excel =================
@@ -31749,6 +31809,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <label class="chk"><input type="checkbox" id="tkLs2" ${c.letterSig ? 'checked' : ''}> إظهار توقيع مدير المدرسة (من التواقيع المفوّضة)</label></fieldset>
       <fieldset class="sec-box"><legend><b>من يدير المهام والتكاليف</b> <span class="small muted">(يرى ما أنشأه فقط، ويظهر له المركز بعد تفعيل «مركز المتابعة» له من تخصيص صفحة المعلم)</span></legend>
         <div class="tk-pick">${staff.map(s => `<label><input type="checkbox" data-mgr value="${s.id}" ${(c.mgr || []).includes(s.id) ? 'checked' : ''}> ${esc(s.full_name || '')}</label>`).join('')}</div></fieldset>
+      <fieldset class="sec-box"><legend><b>ما يظهر أمام كل معلم في جدول المؤشر</b> <span class="small muted">(الافتراضي: كل ما له وزن)</span></legend><div class="tk-cols">${COMP.map(([k, l, ic]) => `<label class="chk"><input type="checkbox" data-show="${k}" ${showCols(c).includes(k) ? 'checked' : ''} ${(+c.w[k] || 0) > 0 ? 'disabled' : ''}> ${ic} ${l}${(+c.w[k] || 0) > 0 ? ' <span class="small muted">(له وزن — يظهر دائماً)</span>' : ''}</label>`).join('')}</div></fieldset>
+      <fieldset class="sec-box"><legend><b>ما يرصده الرادار الذكي</b></legend><div class="tk-cols">${RADAR.map(([k, l]) => `<label class="chk"><input type="checkbox" data-radar="${k}" ${radarOn(c).includes(k) ? 'checked' : ''} ${(+c.w[k] || 0) > 0 ? 'disabled' : ''}> ${l}${(+c.w[k] || 0) > 0 ? ' <span class="small muted">(له وزن)</span>' : ''}</label>`).join('')}</div></fieldset>
       <label class="chk"><input type="checkbox" id="tkSv" ${c.selfView ? 'checked' : ''}> يرى المعلم مؤشر التزامه الأسبوعي في «مهامي وتكاليفي»</label>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="tkSs">حفظ الإعدادات</button><button class="btn ghost" id="tkSr">استعادة الافتراضي</button></div></div>`;
     const n = (id, d) => { const v = +$(id, B).value; return isFinite(v) ? v : d; };
@@ -31756,7 +31818,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     $('#tkSs', B).onclick = ev => A.run(ev.currentTarget, async () => {
       const b = [n('#tkB0', 90), n('#tkB1', 80), n('#tkB2', 70)]; if (!(b[0] > b[1] && b[1] > b[2])) throw new Error('نطاقات المستوى يجب أن تكون تنازلية');
       await persist({ w: Object.fromEntries(COMP.map(([k]) => [k, Math.max(0, Math.min(10, n('#tkw_' + k, 0)))])), earlyH: n('#tkEh', 24), graceH: n('#tkGh', 0), bonus: n('#tkBn', 5), perfPer: $('#tkPp', B).value, perfN: Math.max(1, n('#tkPn2', 1)), actN: Math.max(1, n('#tkAn', 20)), bands: b,
-        letterTitle: $('#tkLt', B).value.trim() || 'خطاب تكليف', letterSig: $('#tkLs2', B).checked, mgr: $$('[data-mgr]', B).filter(x => x.checked).map(x => x.value), selfView: $('#tkSv', B).checked });
+        letterTitle: $('#tkLt', B).value.trim() || 'خطاب تكليف', letterSig: $('#tkLs2', B).checked, mgr: $$('[data-mgr]', B).filter(x => x.checked).map(x => x.value), selfView: $('#tkSv', B).checked, show: $$('[data-show]', B).filter(x => x.checked && !x.disabled).map(x => x.dataset.show), radar: $$('[data-radar]', B).filter(x => x.checked && !x.disabled).map(x => x.dataset.radar) });
       A.toast('حُفظت الإعدادات', 'ok'); });
     $('#tkSr', B).onclick = async () => { if (!await A.confirmBox('استعادة الإعدادات الافتراضية؟', 'استعادة')) return; try { await persist({}); A.toast('استُعيد الافتراضي', 'ok'); rerun(); } catch (e) { A.toast(e.message, 'err'); } };
   }

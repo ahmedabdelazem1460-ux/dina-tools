@@ -14,6 +14,11 @@
   const own = () => !!(S.me && S.me.is_owner && !S.realMe);
   const DEF = { w: { plan: 4, exec: 3, perf: 2, tasks: 3, appr: 0, hw: 0, act: 0 }, earlyH: 24, graceH: 0, bonus: 5, perfPer: 'none', perfN: 1, actN: 20, bands: [90, 80, 70], mgr: [], selfView: false, letterTitle: 'خطاب تكليف', letterSig: true };
   const cfg = () => { const t = (((S.school || {}).settings) || {}).track || {}; return Object.assign({}, DEF, t, { w: Object.assign({}, DEF.w, t.w || {}), bands: (t.bands && t.bands.length === 3) ? t.bands : DEF.bands }); };
+  // ما يظهر في جدول المؤشر وما يرصده الرادار: من الإعدادات، والافتراضي كل ما له وزن في المؤشر
+  const RADAR = [['plan', 'خطة لم تكتمل قبل موعدها'], ['exec', 'تأكيد تنفيذ متأخر'], ['perf', 'مهام أدائية ناقصة'], ['hw', 'حصص بلا واجب'], ['appr', 'حصص مُعادة للتعديل'], ['tasks', 'تكاليف تجاوزت موعدها']];
+  const weighted = c => COMP.map(x => x[0]).filter(k => (+c.w[k] || 0) > 0);
+  const showCols = c => { const on = new Set([...weighted(c), ...(Array.isArray(c.show) ? c.show : [])]); return COMP.map(x => x[0]).filter(k => on.has(k)); };
+  const radarOn = c => [...new Set([...weighted(c).filter(k => RADAR.some(r => r[0] === k)), ...(Array.isArray(c.radar) ? c.radar : ['plan', 'tasks'])])];
   const mgr = () => !!(S.me && !S.realMe && (S.me.is_owner || (A.hasModule && A.hasModule('track')) || (cfg().mgr || []).includes(S.me.id)));
   const canPage = () => mgr() && (own() || !A.tfeat || A.tfeat('track'));
   const canClar = () => !!(own() || (A.hasModule && A.hasModule('clarify')));
@@ -197,7 +202,7 @@
     // تجميع المعلم عبر الأسابيع المختارة
     const agg = {}; R.forEach(o => { const a = agg[o.t] = agg[o.t] || { t: o.t, rows: [], sum: {}, n: {}, early: 0, req: 0, sent: 0, late: 0, missing: 0, pending: 0, lateConf: 0, perf: 0, cs: 0, csPerf: 0, tOver: 0, tOpen: 0, tDue: 0, tOn: 0, act: 0 }; a.rows.push(o);
       COMP.forEach(([k]) => { if (o.s[k] != null) { a.sum[k] = (a.sum[k] || 0) + o.s[k]; a.n[k] = (a.n[k] || 0) + 1; } });
-      ['early', 'req', 'sent', 'late', 'missing', 'pending', 'lateConf', 'tOver', 'tOpen', 'tDue', 'tOn', 'act'].forEach(f => a[f] += o[f]); a.perf += o.perf.size; a.cs += o.cs.size; a.csPerf += o.csPerf.size; });
+      ['early', 'req', 'sent', 'dlv', 'late', 'missing', 'pending', 'lateConf', 'past', 'conf', 'hw', 'appr', 'ret', 'tOver', 'tOpen', 'tDue', 'tOn', 'tLate', 'act'].forEach(f => a[f] = (a[f] || 0) + (o[f] || 0)); a.perf += o.perf.size; a.cs += o.cs.size; a.csPerf += o.csPerf.size; });
     const rows = Object.values(agg).map(a => { const s = {}; COMP.forEach(([k]) => s[k] = a.n[k] ? Math.round(a.sum[k] / a.n[k]) : null);
       const sc = a.rows.map(r => r.score).filter(x => x != null); return { ...a, s, score: sc.length ? Math.round(sc.reduce((x, y) => x + y, 0) / sc.length) : null, early100: a.req > 0 && a.early === a.req, name: nm(a.t) }; })
       .filter(r => (!st.q || A.normKey(r.name).includes(A.normKey(st.q))) && (!st.band || band(r.score, c)[0] === st.band))
@@ -227,7 +232,7 @@
       ${radar}
       ${rep ? `<details class="sec-box" style="margin:0 0 10px"><summary><b>الأعمدة الظاهرة في التقرير</b></summary><div class="tk-cols">${COMP.map(([k, l]) => `<label class="chk"><input type="checkbox" data-col="${k}" ${st.cols.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></details>` : ''}
       <div id="tkT"></div></div>`;
-    const body = () => rep ? repBody(st, rows, R, c, weeks) : teacherTable(rows, c, st.cols);
+    const body = () => rep ? repBody(st, rows, R, c, weeks) : teacherTable(rows, c, showCols(c));
     const T = $('#tkT', B); T.innerHTML = body();
     const bindRows = () => $$('[data-tch]', T).forEach(r => { const go = () => teacherDrill(r.dataset.tch, R.filter(o => o.t === r.dataset.tch), c, () => kpiTab(B, st, save, rep)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     bindRows();
@@ -249,12 +254,15 @@
     $('#tkX', B).onclick = () => xlsx(title, rows, R, c, weeks);
   }
 
+  // العدد بجانب كل مؤشر أمام المعلم
+  const cnt = (k, r) => ({ plan: `${AR(r.dlv || 0)}/${AR(r.req || 0)} حصة مكتملة`, exec: `${AR(r.conf || 0)}/${AR(r.past || 0)} مؤكَّدة`, perf: `${AR(r.perf || 0)} مهمة · ${AR(r.csPerf || 0)}/${AR(r.cs || 0)} فصل/مادة`,
+    tasks: `${AR(r.tOn || 0)} في الموعد · ${AR(r.tLate || 0)} متأخرة · ${AR(r.tOver || 0)} تجاوزت`, appr: `${AR(r.appr || 0)}/${AR(r.sent || 0)} معتمدة${r.ret ? ' · ' + AR(r.ret) + ' مُعادة' : ''}`, hw: `${AR(r.hw || 0)}/${AR(r.req || 0)} حصة بواجب`, act: `${AR(r.act || 0)} نقطة` })[k] || '';
   function teacherTable(rows, c, cols) {
     const C = COMP.filter(([k]) => cols.includes(k));
     if (!rows.length) return `<p class="muted">لا معلمين بحصص في هذه الفترة (أو لا يطابقون التصفية).</p>`;
     return `<div class="scroll"><table class="tbl tk-tbl"><thead><tr><th>المعلم</th><th>المؤشر</th><th>المستوى</th>${C.map(([, l]) => `<th>${l}</th>`).join('')}<th>تفاصيل التسليم</th></tr></thead><tbody>
       ${rows.map(r => `<tr class="tk-row" data-tch="${r.t}" tabindex="0" role="button" style="cursor:pointer"><th>${esc(r.name)}${r.early100 ? ' <span class="tk-chip" style="background:#E6F4EC;color:#1F6B43" title="أسلم كامل الخطة قبل موعدها">⏩ سبّاق</span>' : ''}</th><td>${gauge(r.score, c)}</td><td>${bandHtml(r.score, c)}</td>
-        ${C.map(([k]) => `<td>${k === 'perf' && c.perfPer === 'none' ? '' : barHtml(r.s[k])}${k === 'perf' ? `<div class="small muted">${AR(r.perf)} مهمة · ${AR(r.csPerf)}/${AR(r.cs)} فصل/مادة</div>` : k === 'act' && r.act ? `<div class="small muted">${AR(r.act)} نقطة</div>` : ''}</td>`).join('')}
+        ${C.map(([k]) => `<td>${k === 'perf' && c.perfPer === 'none' ? '' : barHtml(r.s[k])}<div class="small muted">${cnt(k, r)}</div></td>`).join('')}
         <td class="small n">${AR(r.req)} حصة · <span style="color:#1F6B43">${AR(r.early)} مبكرة</span> · ${AR(r.late)} متأخرة · <span style="color:#B42318">${AR(r.missing)} ناقصة</span>${r.pending ? ` · ${AR(r.pending)} لم يحن موعدها` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -378,9 +386,13 @@
     const lc = R.filter(o => o.lateConf >= 2);
     if (lc.length) I.push({ k: 'exec', ic: '✅', t: `${AR(lc.length)} معلم لديهم حصتان أو أكثر مضى يومها دون تأكيد التنفيذ`, ids: [...new Set(lc.map(o => o.t))], body: o => `لديك ${o.lateConf} حصة مضى يومها دون تأكيد التنفيذ.`, byT: Object.fromEntries(lc.map(o => [o.t, o])) });
     if (c.perfPer !== 'none') { const np = R.filter(o => o.w.id === cw.id && o.req && (c.perfPer === 'teacher' ? o.perf.size < (+c.perfN || 1) : o.csPerf.size < o.cs.size)); if (np.length) I.push({ k: 'perf', ic: '⭐', t: `${AR(np.length)} معلم لم يكملوا المهام الأدائية المطلوبة للأسبوع ${cw.word || ''}`, ids: np.map(o => o.t), body: () => `يرجى إضافة المهمة الأدائية للأسبوع ${cw.word || ''} (تكفي مرة واحدة لكل فصل ومادة).`, byT: {} }); }
+    const nh = R.filter(o => o.w.id === cw.id && o.noHw.length);
+    if (nh.length) I.push({ k: 'hw', ic: '📝', t: `${AR(nh.length)} معلم لديهم حصص بلا واجب في الأسبوع ${cw.word || ''}`, ids: nh.map(o => o.t), body: o => `لديك ${o.noHw ? o.noHw.length : ''} حصة بلا واجب في خطة الأسبوع ${cw.word || ''}.`, byT: Object.fromEntries(nh.map(o => [o.t, o])) });
+    const rt = R.filter(o => o.w.id === cw.id && o.ret);
+    if (rt.length) I.push({ k: 'appr', ic: '🏅', t: `${AR(rt.length)} معلم لديهم حصص مُعادة للتعديل لم تُستكمل`, ids: rt.map(o => o.t), body: o => `لديك ${o.ret || ''} حصة مُعادة للتعديل، يرجى استكمالها وإعادة إرسالها.`, byT: Object.fromEntries(rt.map(o => [o.t, o])) });
     const over = (D.P || []).filter(p => p._t && p._t.status === 'open' && p._t.due_at && !p.done_at && now > new Date(p._t.due_at).getTime());
     if (over.length) I.push({ k: 'tasks', ic: '🎯', t: `${AR(over.length)} تكليف تجاوز موعده دون إنجاز`, ids: [...new Set(over.map(p => p.staff_id))], body: () => 'لديك تكليف تجاوز موعده، يرجى إنجازه أو توضيح سبب التأخر.', byT: {}, urgent: true });
-    return I;
+    const on = radarOn(c); return I.filter(x => on.includes(x.k));
   }
   function radarHtml(R, D, c, weeks) {
     const I = radarItems(R, D, c, weeks);
@@ -392,7 +404,7 @@
     const I = radarItems(R, D, c, weeks), cw = weeks[weeks.length - 1];
     $$('[data-rd]', B).forEach(b => b.onclick = () => { const x = I[+b.dataset.ri]; if (!x) return;
       if (b.dataset.rd === 'remind') remindDialog(x.ids, x.t, x.body(x.byT[x.ids[0]] || {}));
-      else taskEditor({ people: x.ids, week_id: cw.id, priority: x.urgent ? 'urgent' : 'high', title: x.k === 'plan' ? `إكمال خطة الأسبوع ${cw.word || ''}` : x.k === 'exec' ? 'تأكيد تنفيذ الحصص اليومية' : x.k === 'perf' ? `إضافة المهام الأدائية للأسبوع ${cw.word || ''}` : 'إنجاز التكاليف المتأخرة', body: x.body(x.byT[x.ids[0]] || {}), due_at: x.k === 'plan' && Date.now() < weekDue(cw, c) ? new Date(weekDue(cw, c)).toISOString() : null }, after); });
+      else taskEditor({ people: x.ids, week_id: cw.id, priority: x.urgent ? 'urgent' : 'high', title: x.k === 'plan' ? `إكمال خطة الأسبوع ${cw.word || ''}` : x.k === 'exec' ? 'تأكيد تنفيذ الحصص اليومية' : x.k === 'hw' ? `إضافة الواجبات لحصص الأسبوع ${cw.word || ''}` : x.k === 'appr' ? 'استكمال الحصص المُعادة للتعديل' : x.k === 'perf' ? `إضافة المهام الأدائية للأسبوع ${cw.word || ''}` : 'إنجاز التكاليف المتأخرة', body: x.body(x.byT[x.ids[0]] || {}), due_at: x.k === 'plan' && Date.now() < weekDue(cw, c) ? new Date(weekDue(cw, c)).toISOString() : null }, after); });
   }
 
   // ================= Excel =================
@@ -635,6 +647,8 @@
         <label class="chk"><input type="checkbox" id="tkLs2" ${c.letterSig ? 'checked' : ''}> إظهار توقيع مدير المدرسة (من التواقيع المفوّضة)</label></fieldset>
       <fieldset class="sec-box"><legend><b>من يدير المهام والتكاليف</b> <span class="small muted">(يرى ما أنشأه فقط، ويظهر له المركز بعد تفعيل «مركز المتابعة» له من تخصيص صفحة المعلم)</span></legend>
         <div class="tk-pick">${staff.map(s => `<label><input type="checkbox" data-mgr value="${s.id}" ${(c.mgr || []).includes(s.id) ? 'checked' : ''}> ${esc(s.full_name || '')}</label>`).join('')}</div></fieldset>
+      <fieldset class="sec-box"><legend><b>ما يظهر أمام كل معلم في جدول المؤشر</b> <span class="small muted">(الافتراضي: كل ما له وزن)</span></legend><div class="tk-cols">${COMP.map(([k, l, ic]) => `<label class="chk"><input type="checkbox" data-show="${k}" ${showCols(c).includes(k) ? 'checked' : ''} ${(+c.w[k] || 0) > 0 ? 'disabled' : ''}> ${ic} ${l}${(+c.w[k] || 0) > 0 ? ' <span class="small muted">(له وزن — يظهر دائماً)</span>' : ''}</label>`).join('')}</div></fieldset>
+      <fieldset class="sec-box"><legend><b>ما يرصده الرادار الذكي</b></legend><div class="tk-cols">${RADAR.map(([k, l]) => `<label class="chk"><input type="checkbox" data-radar="${k}" ${radarOn(c).includes(k) ? 'checked' : ''} ${(+c.w[k] || 0) > 0 ? 'disabled' : ''}> ${l}${(+c.w[k] || 0) > 0 ? ' <span class="small muted">(له وزن)</span>' : ''}</label>`).join('')}</div></fieldset>
       <label class="chk"><input type="checkbox" id="tkSv" ${c.selfView ? 'checked' : ''}> يرى المعلم مؤشر التزامه الأسبوعي في «مهامي وتكاليفي»</label>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="tkSs">حفظ الإعدادات</button><button class="btn ghost" id="tkSr">استعادة الافتراضي</button></div></div>`;
     const n = (id, d) => { const v = +$(id, B).value; return isFinite(v) ? v : d; };
@@ -642,7 +656,7 @@
     $('#tkSs', B).onclick = ev => A.run(ev.currentTarget, async () => {
       const b = [n('#tkB0', 90), n('#tkB1', 80), n('#tkB2', 70)]; if (!(b[0] > b[1] && b[1] > b[2])) throw new Error('نطاقات المستوى يجب أن تكون تنازلية');
       await persist({ w: Object.fromEntries(COMP.map(([k]) => [k, Math.max(0, Math.min(10, n('#tkw_' + k, 0)))])), earlyH: n('#tkEh', 24), graceH: n('#tkGh', 0), bonus: n('#tkBn', 5), perfPer: $('#tkPp', B).value, perfN: Math.max(1, n('#tkPn2', 1)), actN: Math.max(1, n('#tkAn', 20)), bands: b,
-        letterTitle: $('#tkLt', B).value.trim() || 'خطاب تكليف', letterSig: $('#tkLs2', B).checked, mgr: $$('[data-mgr]', B).filter(x => x.checked).map(x => x.value), selfView: $('#tkSv', B).checked });
+        letterTitle: $('#tkLt', B).value.trim() || 'خطاب تكليف', letterSig: $('#tkLs2', B).checked, mgr: $$('[data-mgr]', B).filter(x => x.checked).map(x => x.value), selfView: $('#tkSv', B).checked, show: $$('[data-show]', B).filter(x => x.checked && !x.disabled).map(x => x.dataset.show), radar: $$('[data-radar]', B).filter(x => x.checked && !x.disabled).map(x => x.dataset.radar) });
       A.toast('حُفظت الإعدادات', 'ok'); });
     $('#tkSr', B).onclick = async () => { if (!await A.confirmBox('استعادة الإعدادات الافتراضية؟', 'استعادة')) return; try { await persist({}); A.toast('استُعيد الافتراضي', 'ok'); rerun(); } catch (e) { A.toast(e.message, 'err'); } };
   }

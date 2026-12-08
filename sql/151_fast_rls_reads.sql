@@ -12,3 +12,7 @@ as $f$ select v.id from public.timetable_versions v where public.is_member(v.sec
 
 alter policy pe_read on public.plan_entries using (week_id in (select public.pe_read_weeks()));
 alter policy tts_read on public.timetable_slots using (version_id in (select public.tts_read_versions()));
+
+-- ومثلها سياسة التعديل (تُفحص أيضاً عند القراءة لأنها ALL): النسخ المسودة المسموح تعديلها تُحسب مرة واحدة.
+-- الشرط نفسه (الاستعلام الفرعي يمر بصلاحيات timetable_versions كما كان EXISTS) — تحقّق لكل الحسابات.
+alter policy tts_write on public.timetable_slots using (version_id in (select v.id from public.timetable_versions v where v.status = 'draft' and public.has_perm(v.section_id, 'timetable_edit')));

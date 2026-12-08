@@ -9,6 +9,8 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     await p.click('#ppNew'); await p.waitForTimeout(600); await p.fill('#peT', 'اختبار المالك'); const c0 = await p.$('#peC input'); if (c0) await c0.check(); await p.click('#peGo'); await p.waitForTimeout(1500);
     await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForTimeout(600); await p.evaluate(() => { location.hash = '#/assess'; }); await p.waitForTimeout(1200);
     const back = await p.$('#peBack'); if (back) { await back.click(); await p.waitForTimeout(1000); }
+    await p.evaluate(() => { APP.LS.set('pp_v', 'tbl'); location.hash = '#/home'; }); await p.waitForTimeout(400); await p.evaluate(() => { location.hash = '#/assess'; }); await p.waitForTimeout(1300);
+    ok(!!(await p.$('[data-d]')), w + ': المالك يرى زر الحذف');
     ok(!!(await p.$('#ppGr')), w + ': زر «صلاحيات التصحيح» للمالك');
     await p.click('#ppGr'); await p.waitForTimeout(800);
     const tid = await p.evaluate(() => { const t = APP.S.staff.find(x => x.active && !x.is_owner); return t.id; });
@@ -23,6 +25,8 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     const tabs = await p.$$eval('.tabs button', l => l.map(x => x.dataset.t)); ok(tabs.length === 1 && tabs[0] === 'paper', w + ': الممنوح يرى تبويب التصحيح فقط: ' + tabs.join(','));
     ok(/اختبار المالك/.test(await p.$eval('#asb', e => e.innerText)), w + ': الممنوح يرى اختبارات غيره في المدرسة');
     ok(!!(await p.$('#ppNew')) && !(await p.$('#ppGr')), w + ': ينشئ اختبارات ولا يرى نافذة المنح');
+    await p.evaluate(() => APP.LS.set('pp_v', 'tbl')); await asT(); await p.waitForTimeout(1500);
+    ok(/اختبار المالك/.test(await p.$eval('#asb', e => e.innerText)) && !(await p.$('[data-d]')), w + ': الممنوح لا يرى زر حذف الاختبار');
     await p.screenshot({ path: OUT + `/granted-${w}.png`, fullPage: true });
     // سحب الصلاحية
     await p.evaluate(async id => { await APP.api.revokeModule(id, 'paper'); }, tid); await asT(); await p.waitForTimeout(1500);

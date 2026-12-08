@@ -14,7 +14,7 @@
   const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
   const clsName = id => (A.cls(id) || {}).name || '';
   const realMe = () => S.realMe || S.me;
-  const lead = () => realMe().is_owner || (A.hasModule && A.hasModule('supervision'));
+  const lead = () => realMe().is_owner || (A.hasModule && (A.hasModule('supervision') || A.hasModule('paper')));
   const mine = e => e.teacher_id === S.me.id || (e.teachers || []).includes(S.me.id);
   const canSee = e => lead() || mine(e);
   const canEdit = e => lead() || mine(e);
@@ -115,6 +115,29 @@
   const ansText = (e, ans) => QS(e).map((Q, q) => ans[q] >= 0 ? Q.lab[ans[q]] : '-').join(' ');
 
   // ===================== القائمة =====================
+  // ---------- صلاحية «التصحيح الآلي» لكل اختبارات المدرسة (المالك فقط يمنحها ويسحبها) ----------
+  async function grantsDlg() {
+    if (!S.me.is_owner || S.realMe) return;
+    const reload = async () => { try { S.grants = await api.moduleGrants(); } catch (_) {} };
+    await reload();
+    const people = S.staff.filter(p => p.active && !p.is_owner).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
+    const has = id => (S.grants || []).some(g => g.staff_id === id && g.module === 'paper');
+    const m = A.modal(`<h3>صلاحيات التصحيح الآلي</h3>
+      <p class="sub">من تمنحه يرى <b>كل اختبارات المدرسة الورقية</b> وينشئ الاختبارات ونماذج الإجابة ويطبع الأوراق ويصحّح ويعتمد الدرجات ويعدّلها ويحذف الاختبارات، من حسابه. يمكنك سحبها في أي وقت ويختفي ذلك من حسابه فوراً بعد تحديث صفحته. أما المعلم غير الممنوح فيبقى كما هو: يرى اختباراته هو فقط إن كان بند الاختبارات متاحاً له.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><input class="in" id="pgQ" placeholder="بحث بالاسم أو المسمى أو التخصص" style="max-width:260px" aria-label="بحث"><label class="chk small"><input type="checkbox" id="pgOn"> الممنوحون فقط</label><span class="grow"></span><span class="small muted" id="pgN"></span><button class="btn ghost sm danger" id="pgOff">سحب من الجميع</button></div>
+      <div id="pgL" style="max-height:52vh;overflow:auto;border:1px solid var(--line,#dde6f2);border-radius:10px"></div>`, { cls: 'wide' });
+    const draw = () => {
+      const q = A.normKey(m.el.querySelector('#pgQ').value || ''), on = m.el.querySelector('#pgOn').checked;
+      const l = people.filter(p => (!on || has(p.id)) && (!q || A.normKey(p.full_name + ' ' + (p.title || '') + ' ' + (p.specialty || '')).includes(q)));
+      m.el.querySelector('#pgL').innerHTML = l.map(p => `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line,#eef2f8)"><input type="checkbox" data-pg="${p.id}" ${has(p.id) ? 'checked' : ''}><span class="grow"><b>${esc(p.full_name)}</b><span class="small muted"> ${esc([p.title, p.specialty].filter(Boolean).join(' · '))}</span></span>${has(p.id) ? '<span class="pill st-approved">ممنوح</span>' : ''}</label>`).join('') || `<div style="padding:12px">${A.emptyBox(on ? 'لم تمنح الصلاحية لأحد بعد' : 'لا يوجد موظفون')}</div>`;
+      const n = people.filter(p => has(p.id)).length; m.el.querySelector('#pgN').textContent = `الممنوحون: ${AR(n)}`; m.el.querySelector('#pgOff').disabled = !n;
+      m.el.querySelectorAll('[data-pg]').forEach(i => i.onchange = () => A.run(null, async () => { i.disabled = true; try { if (i.checked) await api.grantModule(i.dataset.pg, 'paper'); else await api.revokeModule(i.dataset.pg, 'paper'); await reload(); A.toast(i.checked ? 'مُنحت صلاحية التصحيح الآلي' : 'سُحبت صلاحية التصحيح الآلي', 'ok'); } finally { draw(); } }));
+    };
+    m.el.querySelector('#pgQ').oninput = draw; m.el.querySelector('#pgOn').onchange = draw;
+    m.el.querySelector('#pgOff').onclick = ev => A.run(ev.currentTarget, async () => { const ids = people.filter(p => has(p.id)).map(p => p.id); if (!ids.length) return; if (!(await A.confirmBox(`سحب صلاحية التصحيح الآلي من ${AR(ids.length)}؟<br><span class="small muted">الاختبارات والنتائج المحفوظة لا تتأثر.</span>`, 'سحب', true))) return; for (const id of ids) await api.revokeModule(id, 'paper'); await reload(); draw(); A.toast('سُحبت الصلاحية من الجميع', 'ok'); });
+    draw();
+  }
+
   V.paper = async function (root) {
     if (!(A.canAssess && A.canAssess())) { root.innerHTML = `<div class="card">${A.emptyBox('هذا البند غير مفعّل لحسابك', 'يفعّله مالك النظام.')}</div>`; return; }
     if (st.view === 'exam' && st.exam) return examView(root);
@@ -126,7 +149,7 @@
     const box = $('#ppB', root);
     const vw = A.LS.get('pp_v') || 'subj';
     box.innerHTML = `<div class="row" style="gap:8px;margin:6px 0 10px;flex-wrap:wrap"><input class="in" id="ppQ" placeholder="بحث باسم الاختبار أو المادة أو الفصل" style="max-width:260px"><div class="chip-filter" id="ppV" style="margin:0" role="group" aria-label="طريقة العرض"><button data-v="subj" class="${vw === 'subj' ? 'on' : ''}">حسب المادة</button><button data-v="cls" class="${vw === 'cls' ? 'on' : ''}">حسب الفصل</button><button data-v="tbl" class="${vw === 'tbl' ? 'on' : ''}">جدول</button></div><div class="grow"></div>
-        <button class="btn ghost sm" id="ppSt">📊 الإحصاءات العامة</button><button class="btn ghost sm" id="ppQz">تحليل اختبار إلكتروني</button><button class="btn ghost sm" id="ppRd">تحليل اختبار جاهز (Excel)</button><button class="btn" id="ppNew">${I.plus} اختبار ورقي جديد</button></div>
+        <button class="btn ghost sm" id="ppSt">📊 الإحصاءات العامة</button><button class="btn ghost sm" id="ppQz">تحليل اختبار إلكتروني</button><button class="btn ghost sm" id="ppRd">تحليل اختبار جاهز (Excel)</button>${realMe().is_owner && !S.realMe ? '<button class="btn ghost sm" id="ppGr">🔑 صلاحيات التصحيح</button>' : ''}<button class="btn" id="ppNew">${I.plus} اختبار ورقي جديد</button></div>
       <div id="ppKp"></div><div id="ppG"></div>`;
     hubCss();
     const RS = await hubResults(all), open = (e, tab, c) => { ctxF.c = c || ''; ctxF.m = ''; st = { view: 'exam', exam: e, tab: tab || 'key' }; V.paper(root); };
@@ -161,6 +184,7 @@
     $('#ppQ', box).oninput = draw; draw();
     if (A.LS.get('pp_open') === 'stats') { A.LS.set('pp_open', ''); hubStats(all, RS, open); }
     $('#ppNew', box).onclick = () => editExam(null, root);
+    const gr = $('#ppGr', box); if (gr) gr.onclick = () => grantsDlg();
     $('#ppRd', box).onclick = () => editExam(null, root, { import: true });
     $('#ppQz', box).onclick = () => fromQuiz(root);
   };

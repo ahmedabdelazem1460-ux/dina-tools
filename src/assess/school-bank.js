@@ -29,7 +29,7 @@
   A.canHw = () => { if (!S.me) return false; if (S.me.is_owner) return true; const e = ehw(); return e.mode === 'all' ? teacherish() : e.mode === 'granted' ? e.staff.includes(S.me.id) : e.mode === 'off' ? false : A.canAssessFull(); };
   A.canEhw = () => { if (!S.me || S.me.is_owner) return false; const m = ehw().mode; return (m === 'all' || m === 'granted') && A.canHw(); };
   A.ehwOnly = () => !A.canAssessFull() && A.canEhw();
-  A.canAssess = () => A.canAssessFull() || A.canEhw();
+  A.canAssess = () => A.canAssessFull() || A.canEhw() || !!(A.canPaperAll && A.canPaperAll());
 
   // ---------- تصدير Excel بصيغة القالب ----------
   const TN = { mcq: 'اختيار من متعدد', multi: 'اختيار متعدد الإجابات', tf: 'صواب وخطأ', short: 'إجابة قصيرة', blank: 'أكمل الفراغ', match: 'مزاوجة', order: 'ترتيب', essay: 'مقالي' };

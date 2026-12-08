@@ -30,6 +30,8 @@
   window.APP_AFTER_WEEK = async function () { if (prevAfter) await prevAfter.apply(this, arguments); try { S.weekQuizzes = S.weekId ? await api.rpc('week_quizzes', { p_week: S.weekId }) : []; } catch (_) { S.weekQuizzes = []; } };
   // ظهور البند للمعلمين يتحكم فيه المالك (للجميع / لمن يُمنح / مخفي) — البيانات تبقى كما هي
   A.assessMode = () => A.featMode ? A.featMode('assess') : 'all';
+    // صلاحية «التصحيح الآلي» الممنوحة: كل اختبارات المدرسة الورقية ولو كان بند الاختبارات مخفياً عنه
+  A.canPaperAll = () => !!(S.me && !S.me.is_owner && A.hasModule && A.hasModule('paper'));
   A.canAssess = () => { if (!S.me) return false; if (S.me.is_owner || (A.hasModule && A.hasModule('supervision'))) return true; if (A.coordOnly && A.coordOnly()) return false; const md = A.assessMode(); if (md === 'off') return false; if (md === 'granted') return !!(A.hasModule && A.hasModule('assess')); return A.anyPerm('review') || (A.myMem() || {}).role === 'teacher' || S.entries.some(e => e.teacher_id === S.me.id); };
   V.assess = async function (root) {
     if (!A.canAssess()) { root.innerHTML = `<div class="card">${A.emptyBox('هذا البند غير مفعّل لحسابك', 'يفعّله مالك النظام.')}</div>`; return; }
@@ -40,7 +42,10 @@
     let tab = A.LS.get('as_t') || 'quizzes';
     // من أُتيح له «الواجب الإلكتروني برابط» فقط (دون بند الاختبارات كاملاً): تبويبات الواجب والبنك والدروس والنتائج
     const hwOnly = !!(A.ehwOnly && A.ehwOnly());
-    if (hwOnly) { const keep = ['quizzes', 'bank', 'curriculum', 'results']; for (let i = tabs.length - 1; i >= 0; i--) if (!keep.includes(tabs[i][0])) tabs.splice(i, 1); tabs[0][1] = 'الواجبات الإلكترونية'; if (!keep.includes(tab)) tab = 'quizzes'; }
+    // من دخل بصلاحية «التصحيح الآلي» دون بند الاختبارات كاملاً: تبويب الاختبارات الورقية (مع تبويبات الواجب إن أُتيح له)
+    const paperOnly = !!(A.canPaperAll && A.canPaperAll()) && !(A.canAssessFull ? A.canAssessFull() : false);
+    if (paperOnly && !hwOnly) { tabs.splice(0, tabs.length, ['paper', 'الاختبارات الورقية والتصحيح الآلي']); tab = 'paper'; }
+    if (hwOnly) { const keep = ['quizzes', 'bank', 'curriculum', 'results'].concat(paperOnly ? ['paper'] : []); for (let i = tabs.length - 1; i >= 0; i--) if (!keep.includes(tabs[i][0])) tabs.splice(i, 1); (tabs.find(t => t[0] === 'quizzes') || [])[1] = 'الواجبات الإلكترونية'; if (!keep.includes(tab)) tab = 'quizzes'; }
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>${hwOnly ? 'الواجبات الإلكترونية' : 'الاختبارات'}</h2><p class="sub" style="margin:2px 0 0">${hwOnly ? 'أنشئ واجباً تفاعلياً برابط ورمز QR من بنك الأسئلة أو باستيراد ملف Excel أو Word، وتابع نتائجه لحظياً.' : 'اختبارات ورقية بأوراق تظليل وتصحيح آلي، واختبارات إلكترونية برابط للطالب، بنك أسئلة وجدول مواصفات، تحليل شامل ولجان وخطط علاجية — في مكان واحد.'}</p></div></div>
       <div class="row" style="margin-bottom:10px;gap:8px"><label class="small">المادة <select class="in" id="asS" style="max-width:220px">${subs.map(s => `<option value="${s.id}" ${s.id === ctx.subj ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
         <label class="small">الصف <select class="in" id="asG" style="max-width:220px">${grades.map(g => `<option value="${esc(g)}" ${g === ctx.grade ? 'selected' : ''}>${esc(gLabel(g))}</option>`).join('')}</select></label></div>

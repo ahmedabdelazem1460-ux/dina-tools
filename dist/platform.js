@@ -1542,7 +1542,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
   // ظهور البنود للمعلمين بقرار المالك — الإخفاء لا يمس البيانات
   const FEAT_DEF = { assess: 'all', records: 'all', resources: 'all', analysis: 'granted', attendance: 'granted', supervision: 'granted' };
   const featMode = k => ((((S.school || {}).settings || {}).features || {})[k]) || FEAT_DEF[k];
-  const featGate = k => { if (!(k in FEAT_DEF) || !S.me || S.me.is_owner) return true; if (k === 'assess' && window.APP && window.APP.canEhw && window.APP.canEhw()) return true; const m = featMode(k); if (m === 'off') return false; if (m === 'granted' && FEAT_DEF[k] === 'all') return !!(APP.hasModule && APP.hasModule(k)); return true; };
+  const featGate = k => { if (!(k in FEAT_DEF) || !S.me || S.me.is_owner) return true; if (k === 'assess' && window.APP && ((window.APP.canEhw && window.APP.canEhw()) || (window.APP.canPaperAll && window.APP.canPaperAll()))) return true; const m = featMode(k); if (m === 'off') return false; if (m === 'granted' && FEAT_DEF[k] === 'all') return !!(APP.hasModule && APP.hasModule(k)); return true; };
   const navOK = n => n[2]() && featGate(n[0]) && (n[0] !== 'myreports' || featGate('supervision'));
   function renderNav() {
     const myCount = S.entries.filter(e => e.teacher_id === S.me.id && required(e) && !filled(e)).length;
@@ -6412,7 +6412,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- صلاحيات الأنظمة الخاصة (تحليل النتائج، سجلاتي…) ----------
   const FOPT = { all: 'لكل المعلمين', granted: 'لمن أمنحه فقط', off: 'مخفي (للمالك فقط)' };
   const FEATS = [['assess', 'التقويم والاختبارات', ['all', 'granted', 'off']], ['records', 'سجل المتابعة', ['all', 'granted', 'off']], ['resources', 'المصادر', ['all', 'granted', 'off']], ['analysis', 'تحليل النتائج', ['granted', 'off']], ['attendance', 'الحضور والسلوك والإرشاد', ['granted', 'off']], ['supervision', 'الإشراف التربوي وتقاريري', ['granted', 'off']]];
-  const MODULES = [['assess', 'التقويم والاختبارات (عند تفعيله «لمن أمنحه»)', 'التقويم'], ['analysis', 'تحليل النتائج والاختبارات التشخيصية', 'التحليل'], ['supervision', 'الإشراف التربوي', 'الإشراف'], ['attendance', 'الحضور والسلوك — مشرف دور', 'الحضور'], ['counselor', 'الإرشاد الطلابي — الإحالات', 'الموجه'], ['deputy', 'الوكيل — استقبال إحالات الطلاب', 'الوكيل'], ['records', 'سجل المتابعة (عند تفعيله «لمن أمنحه»)', 'السجل'], ['resources', 'المصادر (عند تفعيلها «لمن أمنحه»)', 'المصادر'], ['noor', 'تحليل درجات نور', 'نور'], ['gifted', 'رعاية الموهوبين — ملفات الطلاب واللجنة', 'الموهوبون'], ['clarify', 'طلبات التوضيح — إرسالها لأي موظف', 'التوضيح'], ['visits', 'الزيارات الصفية — زيارة الفصول وتقييم المعلمين', 'الزيارات'], ['pitems', 'بنود أولياء الأمور — مراجعات وأسئلة ومرفقات لأولياء الأمور', 'البنود'], ['lijan', 'اللجان والمقاعد — توزيع الطلاب على لجان الاختبار والكروكي والكشوف', 'اللجان'], ['sb_view', 'حصص الانتظار والتأمين — عرض', 'الانتظار: عرض'], ['sb_cover', 'حصص الانتظار — إعداد تأمين اليوم وتوزيع البدلاء', 'الانتظار: تأمين'], ['sb_roster', 'حصص الانتظار — جدول الانتظار الأسبوعي', 'الانتظار: الأسبوعي'], ['sb_approve', 'حصص الانتظار — اعتماد التأمين', 'الانتظار: اعتماد'], ['sb_print', 'حصص الانتظار — الطباعة والتصدير', 'الانتظار: طباعة']];
+  const MODULES = [['assess', 'التقويم والاختبارات (عند تفعيله «لمن أمنحه»)', 'التقويم'], ['analysis', 'تحليل النتائج والاختبارات التشخيصية', 'التحليل'], ['supervision', 'الإشراف التربوي', 'الإشراف'], ['attendance', 'الحضور والسلوك — مشرف دور', 'الحضور'], ['counselor', 'الإرشاد الطلابي — الإحالات', 'الموجه'], ['deputy', 'الوكيل — استقبال إحالات الطلاب', 'الوكيل'], ['records', 'سجل المتابعة (عند تفعيله «لمن أمنحه»)', 'السجل'], ['resources', 'المصادر (عند تفعيلها «لمن أمنحه»)', 'المصادر'], ['noor', 'تحليل درجات نور', 'نور'], ['gifted', 'رعاية الموهوبين — ملفات الطلاب واللجنة', 'الموهوبون'], ['clarify', 'طلبات التوضيح — إرسالها لأي موظف', 'التوضيح'], ['visits', 'الزيارات الصفية — زيارة الفصول وتقييم المعلمين', 'الزيارات'], ['pitems', 'بنود أولياء الأمور — مراجعات وأسئلة ومرفقات لأولياء الأمور', 'البنود'], ['paper', 'التصحيح الآلي — إنشاء نماذج الإجابة والتصحيح لكل اختبارات المدرسة', 'التصحيح'], ['lijan', 'اللجان والمقاعد — توزيع الطلاب على لجان الاختبار والكروكي والكشوف', 'اللجان'], ['sb_view', 'حصص الانتظار والتأمين — عرض', 'الانتظار: عرض'], ['sb_cover', 'حصص الانتظار — إعداد تأمين اليوم وتوزيع البدلاء', 'الانتظار: تأمين'], ['sb_roster', 'حصص الانتظار — جدول الانتظار الأسبوعي', 'الانتظار: الأسبوعي'], ['sb_approve', 'حصص الانتظار — اعتماد التأمين', 'الانتظار: اعتماد'], ['sb_print', 'حصص الانتظار — الطباعة والتصدير', 'الانتظار: طباعة']];
   A.hasModule = m => !!S.me && (S.me.is_owner || (S.grants || []).some(g => g.module === m && g.staff_id === S.me.id));
   async function loadGrants() { try { S.grants = await api.moduleGrants(); } catch (_) { S.grants = []; } }
   const prevAfter = window.APP_AFTER_WEEK;
@@ -6996,6 +6996,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   window.APP_AFTER_WEEK = async function () { if (prevAfter) await prevAfter.apply(this, arguments); try { S.weekQuizzes = S.weekId ? await api.rpc('week_quizzes', { p_week: S.weekId }) : []; } catch (_) { S.weekQuizzes = []; } };
   // ظهور البند للمعلمين يتحكم فيه المالك (للجميع / لمن يُمنح / مخفي) — البيانات تبقى كما هي
   A.assessMode = () => A.featMode ? A.featMode('assess') : 'all';
+    // صلاحية «التصحيح الآلي» الممنوحة: كل اختبارات المدرسة الورقية ولو كان بند الاختبارات مخفياً عنه
+  A.canPaperAll = () => !!(S.me && !S.me.is_owner && A.hasModule && A.hasModule('paper'));
   A.canAssess = () => { if (!S.me) return false; if (S.me.is_owner || (A.hasModule && A.hasModule('supervision'))) return true; if (A.coordOnly && A.coordOnly()) return false; const md = A.assessMode(); if (md === 'off') return false; if (md === 'granted') return !!(A.hasModule && A.hasModule('assess')); return A.anyPerm('review') || (A.myMem() || {}).role === 'teacher' || S.entries.some(e => e.teacher_id === S.me.id); };
   V.assess = async function (root) {
     if (!A.canAssess()) { root.innerHTML = `<div class="card">${A.emptyBox('هذا البند غير مفعّل لحسابك', 'يفعّله مالك النظام.')}</div>`; return; }
@@ -7006,7 +7008,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     let tab = A.LS.get('as_t') || 'quizzes';
     // من أُتيح له «الواجب الإلكتروني برابط» فقط (دون بند الاختبارات كاملاً): تبويبات الواجب والبنك والدروس والنتائج
     const hwOnly = !!(A.ehwOnly && A.ehwOnly());
-    if (hwOnly) { const keep = ['quizzes', 'bank', 'curriculum', 'results']; for (let i = tabs.length - 1; i >= 0; i--) if (!keep.includes(tabs[i][0])) tabs.splice(i, 1); tabs[0][1] = 'الواجبات الإلكترونية'; if (!keep.includes(tab)) tab = 'quizzes'; }
+    // من دخل بصلاحية «التصحيح الآلي» دون بند الاختبارات كاملاً: تبويب الاختبارات الورقية (مع تبويبات الواجب إن أُتيح له)
+    const paperOnly = !!(A.canPaperAll && A.canPaperAll()) && !(A.canAssessFull ? A.canAssessFull() : false);
+    if (paperOnly && !hwOnly) { tabs.splice(0, tabs.length, ['paper', 'الاختبارات الورقية والتصحيح الآلي']); tab = 'paper'; }
+    if (hwOnly) { const keep = ['quizzes', 'bank', 'curriculum', 'results'].concat(paperOnly ? ['paper'] : []); for (let i = tabs.length - 1; i >= 0; i--) if (!keep.includes(tabs[i][0])) tabs.splice(i, 1); (tabs.find(t => t[0] === 'quizzes') || [])[1] = 'الواجبات الإلكترونية'; if (!keep.includes(tab)) tab = 'quizzes'; }
     root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>${hwOnly ? 'الواجبات الإلكترونية' : 'الاختبارات'}</h2><p class="sub" style="margin:2px 0 0">${hwOnly ? 'أنشئ واجباً تفاعلياً برابط ورمز QR من بنك الأسئلة أو باستيراد ملف Excel أو Word، وتابع نتائجه لحظياً.' : 'اختبارات ورقية بأوراق تظليل وتصحيح آلي، واختبارات إلكترونية برابط للطالب، بنك أسئلة وجدول مواصفات، تحليل شامل ولجان وخطط علاجية — في مكان واحد.'}</p></div></div>
       <div class="row" style="margin-bottom:10px;gap:8px"><label class="small">المادة <select class="in" id="asS" style="max-width:220px">${subs.map(s => `<option value="${s.id}" ${s.id === ctx.subj ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
         <label class="small">الصف <select class="in" id="asG" style="max-width:220px">${grades.map(g => `<option value="${esc(g)}" ${g === ctx.grade ? 'selected' : ''}>${esc(gLabel(g))}</option>`).join('')}</select></label></div>
@@ -9187,7 +9192,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
   const clsName = id => (A.cls(id) || {}).name || '';
   const realMe = () => S.realMe || S.me;
-  const lead = () => realMe().is_owner || (A.hasModule && A.hasModule('supervision'));
+  const lead = () => realMe().is_owner || (A.hasModule && (A.hasModule('supervision') || A.hasModule('paper')));
   const mine = e => e.teacher_id === S.me.id || (e.teachers || []).includes(S.me.id);
   const canSee = e => lead() || mine(e);
   const canEdit = e => lead() || mine(e);
@@ -9288,6 +9293,29 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const ansText = (e, ans) => QS(e).map((Q, q) => ans[q] >= 0 ? Q.lab[ans[q]] : '-').join(' ');
 
   // ===================== القائمة =====================
+  // ---------- صلاحية «التصحيح الآلي» لكل اختبارات المدرسة (المالك فقط يمنحها ويسحبها) ----------
+  async function grantsDlg() {
+    if (!S.me.is_owner || S.realMe) return;
+    const reload = async () => { try { S.grants = await api.moduleGrants(); } catch (_) {} };
+    await reload();
+    const people = S.staff.filter(p => p.active && !p.is_owner).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'));
+    const has = id => (S.grants || []).some(g => g.staff_id === id && g.module === 'paper');
+    const m = A.modal(`<h3>صلاحيات التصحيح الآلي</h3>
+      <p class="sub">من تمنحه يرى <b>كل اختبارات المدرسة الورقية</b> وينشئ الاختبارات ونماذج الإجابة ويطبع الأوراق ويصحّح ويعتمد الدرجات ويعدّلها ويحذف الاختبارات، من حسابه. يمكنك سحبها في أي وقت ويختفي ذلك من حسابه فوراً بعد تحديث صفحته. أما المعلم غير الممنوح فيبقى كما هو: يرى اختباراته هو فقط إن كان بند الاختبارات متاحاً له.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><input class="in" id="pgQ" placeholder="بحث بالاسم أو المسمى أو التخصص" style="max-width:260px" aria-label="بحث"><label class="chk small"><input type="checkbox" id="pgOn"> الممنوحون فقط</label><span class="grow"></span><span class="small muted" id="pgN"></span><button class="btn ghost sm danger" id="pgOff">سحب من الجميع</button></div>
+      <div id="pgL" style="max-height:52vh;overflow:auto;border:1px solid var(--line,#dde6f2);border-radius:10px"></div>`, { cls: 'wide' });
+    const draw = () => {
+      const q = A.normKey(m.el.querySelector('#pgQ').value || ''), on = m.el.querySelector('#pgOn').checked;
+      const l = people.filter(p => (!on || has(p.id)) && (!q || A.normKey(p.full_name + ' ' + (p.title || '') + ' ' + (p.specialty || '')).includes(q)));
+      m.el.querySelector('#pgL').innerHTML = l.map(p => `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line,#eef2f8)"><input type="checkbox" data-pg="${p.id}" ${has(p.id) ? 'checked' : ''}><span class="grow"><b>${esc(p.full_name)}</b><span class="small muted"> ${esc([p.title, p.specialty].filter(Boolean).join(' · '))}</span></span>${has(p.id) ? '<span class="pill st-approved">ممنوح</span>' : ''}</label>`).join('') || `<div style="padding:12px">${A.emptyBox(on ? 'لم تمنح الصلاحية لأحد بعد' : 'لا يوجد موظفون')}</div>`;
+      const n = people.filter(p => has(p.id)).length; m.el.querySelector('#pgN').textContent = `الممنوحون: ${AR(n)}`; m.el.querySelector('#pgOff').disabled = !n;
+      m.el.querySelectorAll('[data-pg]').forEach(i => i.onchange = () => A.run(null, async () => { i.disabled = true; try { if (i.checked) await api.grantModule(i.dataset.pg, 'paper'); else await api.revokeModule(i.dataset.pg, 'paper'); await reload(); A.toast(i.checked ? 'مُنحت صلاحية التصحيح الآلي' : 'سُحبت صلاحية التصحيح الآلي', 'ok'); } finally { draw(); } }));
+    };
+    m.el.querySelector('#pgQ').oninput = draw; m.el.querySelector('#pgOn').onchange = draw;
+    m.el.querySelector('#pgOff').onclick = ev => A.run(ev.currentTarget, async () => { const ids = people.filter(p => has(p.id)).map(p => p.id); if (!ids.length) return; if (!(await A.confirmBox(`سحب صلاحية التصحيح الآلي من ${AR(ids.length)}؟<br><span class="small muted">الاختبارات والنتائج المحفوظة لا تتأثر.</span>`, 'سحب', true))) return; for (const id of ids) await api.revokeModule(id, 'paper'); await reload(); draw(); A.toast('سُحبت الصلاحية من الجميع', 'ok'); });
+    draw();
+  }
+
   V.paper = async function (root) {
     if (!(A.canAssess && A.canAssess())) { root.innerHTML = `<div class="card">${A.emptyBox('هذا البند غير مفعّل لحسابك', 'يفعّله مالك النظام.')}</div>`; return; }
     if (st.view === 'exam' && st.exam) return examView(root);
@@ -9299,7 +9327,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const box = $('#ppB', root);
     const vw = A.LS.get('pp_v') || 'subj';
     box.innerHTML = `<div class="row" style="gap:8px;margin:6px 0 10px;flex-wrap:wrap"><input class="in" id="ppQ" placeholder="بحث باسم الاختبار أو المادة أو الفصل" style="max-width:260px"><div class="chip-filter" id="ppV" style="margin:0" role="group" aria-label="طريقة العرض"><button data-v="subj" class="${vw === 'subj' ? 'on' : ''}">حسب المادة</button><button data-v="cls" class="${vw === 'cls' ? 'on' : ''}">حسب الفصل</button><button data-v="tbl" class="${vw === 'tbl' ? 'on' : ''}">جدول</button></div><div class="grow"></div>
-        <button class="btn ghost sm" id="ppSt">📊 الإحصاءات العامة</button><button class="btn ghost sm" id="ppQz">تحليل اختبار إلكتروني</button><button class="btn ghost sm" id="ppRd">تحليل اختبار جاهز (Excel)</button><button class="btn" id="ppNew">${I.plus} اختبار ورقي جديد</button></div>
+        <button class="btn ghost sm" id="ppSt">📊 الإحصاءات العامة</button><button class="btn ghost sm" id="ppQz">تحليل اختبار إلكتروني</button><button class="btn ghost sm" id="ppRd">تحليل اختبار جاهز (Excel)</button>${realMe().is_owner && !S.realMe ? '<button class="btn ghost sm" id="ppGr">🔑 صلاحيات التصحيح</button>' : ''}<button class="btn" id="ppNew">${I.plus} اختبار ورقي جديد</button></div>
       <div id="ppKp"></div><div id="ppG"></div>`;
     hubCss();
     const RS = await hubResults(all), open = (e, tab, c) => { ctxF.c = c || ''; ctxF.m = ''; st = { view: 'exam', exam: e, tab: tab || 'key' }; V.paper(root); };
@@ -9334,6 +9362,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     $('#ppQ', box).oninput = draw; draw();
     if (A.LS.get('pp_open') === 'stats') { A.LS.set('pp_open', ''); hubStats(all, RS, open); }
     $('#ppNew', box).onclick = () => editExam(null, root);
+    const gr = $('#ppGr', box); if (gr) gr.onclick = () => grantsDlg();
     $('#ppRd', box).onclick = () => editExam(null, root, { import: true });
     $('#ppQz', box).onclick = () => fromQuiz(root);
   };
@@ -25497,7 +25526,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   A.canHw = () => { if (!S.me) return false; if (S.me.is_owner) return true; const e = ehw(); return e.mode === 'all' ? teacherish() : e.mode === 'granted' ? e.staff.includes(S.me.id) : e.mode === 'off' ? false : A.canAssessFull(); };
   A.canEhw = () => { if (!S.me || S.me.is_owner) return false; const m = ehw().mode; return (m === 'all' || m === 'granted') && A.canHw(); };
   A.ehwOnly = () => !A.canAssessFull() && A.canEhw();
-  A.canAssess = () => A.canAssessFull() || A.canEhw();
+  A.canAssess = () => A.canAssessFull() || A.canEhw() || !!(A.canPaperAll && A.canPaperAll());
 
   // ---------- تصدير Excel بصيغة القالب ----------
   const TN = { mcq: 'اختيار من متعدد', multi: 'اختيار متعدد الإجابات', tf: 'صواب وخطأ', short: 'إجابة قصيرة', blank: 'أكمل الفراغ', match: 'مزاوجة', order: 'ترتيب', essay: 'مقالي' };

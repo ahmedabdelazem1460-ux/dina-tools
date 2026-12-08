@@ -101,9 +101,9 @@
     const byW = {}; E.forEach(e => (byW[e.week_id] = byW[e.week_id] || []).push(e));
     weeks.forEach(w => {
       const due = weekDue(w, c), ws = riy(w.start_date), we = ws + 7 * DAYms, passed = now > due, T = {};
-      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), dlv: 0, lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
+      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), dlv: 0, all: [], lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
       (byW[w.id] || []).slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => {
-        if (!e.teacher_id || !isReq(e, w)) return; const o = one(e.teacher_id); o.req++;
+        if (!e.teacher_id || !isReq(e, w)) return; const o = one(e.teacher_id); o.req++; o.all.push(e);
         const cs = e.class_id + '|' + e.subject_id; o.cs.add(cs);
         if ((e.homework || '').trim()) o.hw++; else o.noHw.push(e);
         if (e.status === 'approved') o.appr++; if (e.status === 'returned') { o.ret++; o.retList.push(e); }
@@ -232,7 +232,10 @@
     const bindRows = () => $$('[data-tch]', T).forEach(r => { const go = () => teacherDrill(r.dataset.tch, R.filter(o => o.t === r.dataset.tch), c, () => kpiTab(B, st, save, rep)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     bindRows();
     const re = () => { save(); kpiTab(B, st, save, rep); };
-    $('#tkW0', B).onchange = e => { st.from = e.target.value; re(); }; $('#tkW1', B).onchange = e => { st.to = e.target.value; re(); };
+    // اختيار «من» بعد «إلى» يجعل الفترة ذلك الأسبوع وحده (لا يُقلب الترتيب فيرجع لأسبوع سابق)
+    const ix = id => W.findIndex(w => w.id === id);
+    $('#tkW0', B).onchange = e => { st.from = e.target.value; if (ix(st.from) > ix(st.to)) st.to = st.from; re(); };
+    $('#tkW1', B).onchange = e => { st.to = e.target.value; if (ix(st.to) < ix(st.from)) st.from = st.to; re(); };
     $('#tkCur', B).onclick = () => { st.from = st.to = cw.id; re(); };
     let qt; $('#tkQ', B).oninput = e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; re(); }, 350); };
     $('#tkBand', B).onchange = e => { st.band = e.target.value; re(); };
@@ -344,6 +347,7 @@
           act: Object.entries(o.actN).map(([k2, n]) => `${k2}: ${AR(n)}`).join(' · ') || '—' })[k]}</td></tr>`).join('')}</tbody></table></div>
         ${o.perfList.length ? `<details><summary>المهام الأدائية (${AR(o.perfList.length)})</summary><ul>${o.perfList.map(e => `<li>${esc((A.cls(e.class_id) || {}).name || '')} · ${esc(A.subjName(e.subject_id))}: ${esc(e.perf_task.text)}</li>`).join('')}</ul></details>` : ''}
         ${o.missList.length || o.lateList.length ? `<details><summary>حصص ناقصة/متأخرة (${AR(o.missList.length + o.lateList.length)})</summary>${lessonRows(o.missList.concat(o.lateList).map(e => [o.w, e, o.due]))}</details>` : ''}
+        ${o.all.length ? `<details><summary>كل الحصص وأوقات تسليمها (${AR(o.all.length)})</summary>${lessonRows(o.all.map(e => [o.w, e, o.due]))}</details>` : ''}
         ${o.confList.length ? `<details><summary>حصص لم يُؤكَّد تنفيذها (${AR(o.confList.length)})</summary>${lessonRows(o.confList.map(e => [o.w, e, o.due]))}</details>` : ''}</div>`).join('')}
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-a="task">🎯 تكليف</button><button class="btn ghost sm" data-a="remind">🔔 تذكير</button>${canClar() ? '<button class="btn ghost sm" data-a="clar">💬 طلب توضيح</button>' : ''}${canAcct() ? '<button class="btn ghost sm" data-a="acct">📄 مساءلة</button>' : ''}</div>`, { cls: 'wide' });
     const w0 = rows[rows.length - 1] && rows[rows.length - 1].w;
@@ -666,7 +670,7 @@
   function myCard(p) {
     const t = p._t, over = t.due_at && !p.done_at && Date.now() > new Date(t.due_at);
     return `<div class="tk-card ${t.priority || 'normal'} ${t.status !== 'open' ? 'closed' : ''}"><div class="tk-top"><div style="min-width:0;flex:1 1 240px"><div class="tk-meta"><b>#${AR(t.no || '')}</b>${priChip(t.priority)}<span>${esc(KIND[t.kind] || 'مهمة')}</span>${pChip(p)}${!p.done_at && t.status === 'open' ? cd(t.due_at) : ''}</div>
-      <div class="tk-title">${esc(t.title)}</div><div class="tk-meta"><span>من: ${esc(nm(t.created_by))}</span>${t.link && t.link.label ? `<span>🔗 ${esc(t.link.label)}</span>` : ''}${p.ack_at ? '<span>✍️ أقررت بالاستلام</span>' : ''}</div></div>
+      <div class="tk-title">${esc(t.title)}</div><div class="tk-meta"><span>من: ${esc(nm(t.created_by))}</span>${t.link && t.link.label ? `<span>🔗 ${esc(t.link.label)}</span>` : ''}${p.ack_at ? '<span>✍️ أقررت بالاستلام</span>' : ''}${p.done_at ? `<span>✓ أُنجز: ${esc(fmt(p.done_at))}${t.due_at && new Date(p.done_at) > new Date(t.due_at) ? ` <b style="color:#B42318">(متأخر ${hrs(new Date(p.done_at) - new Date(t.due_at))})</b>` : ''}</span>` : ''}</div></div>
       <div>${gaugeP(p.progress || 0)}</div></div>${over ? '<div class="small" style="color:#B42318;font-weight:800;margin-top:4px">تجاوز الموعد — أنجزه واذكر سبب التأخر.</div>' : ''}${p.status === 'returned' && p.review_note ? `<div class="small" style="color:#9B1C1C;margin-top:4px">أُعيد إليك: ${esc(p.review_note)}</div>` : ''}
       <div style="margin-top:8px"><button class="btn sm" data-my="${p.id}">${p.done_at ? 'عرض' : 'فتح وإنجاز'}</button></div></div>`;
   }

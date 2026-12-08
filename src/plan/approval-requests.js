@@ -103,6 +103,7 @@
     const del = m.el.querySelector('#pfDel'); if (del) del.onclick = ev => A.run(ev.currentTarget, async () => {
       if (!await A.confirmBox('حذف المهمة الأدائية من هذه الحصة؟', 'حذف', true)) return;
       const r = await api.requestPerf(e.id, { delete: true });
+      if (A.perfSync) await A.perfSync(e, cur.text, null);
       m.close(); await A.loadWeek();
       A.toast(r && isPriv() ? 'حُذفت المهمة من الخطة' : 'أُرسل طلب الحذف للاعتماد', 'ok');
       if (root && root.isConnected) V._exec(root, opts);
@@ -117,7 +118,9 @@
       const text = m.el.querySelector('#pfT').value.trim();
       if (!type) throw new Error('اختر نوع المهمة أولاً');
       if (!text) throw new Error('اكتب نص المهمة');
-      const r = await api.requestPerf(e.id, { type, text, due: m.el.querySelector('#pfD').value.trim(), due_date: m.el.querySelector('#pfDD').value || '' });
+      const nt = { type, text, due: m.el.querySelector('#pfD').value.trim(), due_date: m.el.querySelector('#pfDD').value || '' };
+      const r = await api.requestPerf(e.id, nt);
+      if (cur && A.perfSync && (cur.text || '').trim() !== text) await A.perfSync(e, cur.text, nt);
       m.close(); await A.loadWeek();
       A.toast(r && isPriv() ? 'حُفظت المهمة في الخطة' : 'أُرسلت المهمة للاعتماد، وتظهر في الخطة بعلامة «بانتظار الاعتماد»', 'ok');
       if (root && root.isConnected) V._exec(root, opts);

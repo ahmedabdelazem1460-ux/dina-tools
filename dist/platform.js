@@ -1343,6 +1343,22 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
   ];
   const perfName = k => (PERF.find(x => x[0] === k) || [])[1] || '';
   const filled = e => !!(e.topic || '').trim() || !!(e.homework || '').trim();
+  // المهمة الأدائية واحدة لكل فصل ومادة في الأسبوع: تعديلها أو حذفها في حصة يُطبَّق على نسخها المطابقة في حصص الأسبوع الأخرى
+  const perfNorm = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  async function perfSync(e, oldText, newTask) {
+    const k = perfNorm(oldText); if (!k) return 0; let n = 0;
+    const sib = (S.entries || []).filter(x => x.id !== e.id && x.week_id === e.week_id && x.class_id === e.class_id && x.subject_id === e.subject_id && x.perf_task && perfNorm(x.perf_task.text) === k);
+    for (const x of sib) {
+      try {
+        let r;
+        if (x.status === 'approved') r = await api.requestPerf(x.id, newTask ? newTask : { delete: true });
+        else { const patch = { perf_task: newTask ? { ...(x.perf_task || {}), ...newTask } : null }; patch.status = (x.topic || x.homework || x.note || newTask) ? 'submitted' : 'draft'; r = await api.saveEntry(x.id, patch); }
+        if (r) Object.assign(x, r); n++;
+        const el = document.querySelector(`[data-eid="${x.id}"]`); if (el) { const i = el.querySelector('[data-p=text]'); if (i && x.perf_task !== undefined) i.value = (x.perf_task || {}).text || ''; }
+      } catch (_) { }
+    }
+    return n;
+  }
 
   // ---------- واجهات مساعدة ----------
   function toast(m, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = m; $('#toasts').appendChild(t); setTimeout(() => t.remove(), type === 'err' ? 6000 : 3200); }
@@ -1369,6 +1385,11 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     try { return await fn(); } catch (e) { console.error(e); ((window.APP && window.APP.toast) || toast)(apiMsg(e), 'err'); } finally { if (b && b.isConnected) { b.disabled = false; b.innerHTML = b.dataset.l; } }
   }
   const pill = st => `<span class="pill st-${st}">${STATUS[st] || st}</span>`;
+  // وقت التسليم لكل حصة (للمعلم وللجميع): الفعلي مقارنةً بموعد تسليم الأسبوع، أو آخر حفظ للمكتملة غير المرسلة
+  const sentAt = e => { if (!e || !e.subject_id) return ''; const w = (S.weeks || []).find(x => x.id === e.week_id) || {}, dl = w.deadline ? new Date(w.deadline).getTime() : null;
+    const at = e.submitted_at || (filled(e) ? e.updated_at : null); if (!at) return '';
+    const t = new Date(at).getTime(), d = dl ? t - dl : 0, hh = Math.abs(d) / 36e5, rel = hh < 24 ? AR(Math.max(1, Math.round(hh))) + ' ساعة' : AR(Math.round(hh / 24)) + ' يوم';
+    return `<div class="small" style="margin-top:4px;color:${dl && d > 0 ? '#B42318' : '#4D6A8F'}">${e.submitted_at ? 'سُلّمت' : 'حُفظت'}: ${esc(fmtDT(at))}${dl ? (d > 0 ? ` · <b>متأخرة ${rel}</b>` : ` · <span style="color:#1F6B43">قبل الموعد بـ ${rel}</span>`) : ''}</div>`; };
   const bar = (a, b) => `<div class="bar ${a >= b && b ? 'done' : ''}"><i style="width:${pct(a, b)}%"></i></div>`;
   const emptyBox = (t, sub = '') => `<div class="empty">${I.book}<div style="font-weight:800;font-size:17px">${t}</div><div class="small" style="margin-top:6px">${sub}</div></div>`;
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
@@ -1756,7 +1777,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     el.className = `lesson ${e.status}`; el.dataset.eid = e.id;
     el.innerHTML = `
       <div class="side"><div><span class="pn">${AR(e.period + 1)}</span> <span class="pw">الحصة ${PER[e.period]}</span></div>
-        <div class="cl">${esc(c.name || '')}</div><div class="sj">${esc(subjName(e.subject_id))}</div><div data-st>${pill(e.status)}</div>${e.teacher_id !== S.me.id && delegOf(e) ? `<div class="pill st-submitted" style="margin-top:6px" title="تكليف مؤقت للإدخال">نيابة عن ${esc(personName(e.teacher_id))}</div>` : ''}</div>
+        <div class="cl">${esc(c.name || '')}</div><div class="sj">${esc(subjName(e.subject_id))}</div><div data-st>${pill(e.status)}${sentAt(e)}</div>${e.teacher_id !== S.me.id && delegOf(e) ? `<div class="pill st-submitted" style="margin-top:6px" title="تكليف مؤقت للإدخال">نيابة عن ${esc(personName(e.teacher_id))}</div>` : ''}</div>
       <div class="main">
         ${e.status === 'returned' && e.review_note ? `<div class="rnote">ملاحظة المراجعة: ${esc(e.review_note)}</div>` : ''}
         <div class="field full"><label>الموضوع / الدرس</label><textarea class="in" rows="1" data-k="topic" ${ro ? 'readonly' : ''} placeholder="مثال: الفعل الماضي — ص ٤٥">${esc(e.topic)}</textarea></div>
@@ -1780,9 +1801,11 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
         patch.status = (patch.topic || patch.homework || patch.note || ptv) ? 'submitted' : 'draft';
         const ss = $('#saveState'); ss && (ss.textContent = 'جارٍ الحفظ…');
         try {
+          const oldPf = (e.perf_task || {}).text || '';
           const r = await api.saveEntry(e.id, patch);
           Object.assign(e, r); const i = S.entries.findIndex(x => x.id === e.id); if (i >= 0) S.entries[i] = e;
-          el.className = `lesson ${e.status}`; $('[data-st]', el).innerHTML = pill(e.status);
+          if (oldPf.trim() && perfNorm(oldPf) !== perfNorm((ptv || {}).text)) { const n = await perfSync(e, oldPf, ptv); if (n) toast(ptv ? `عُدّلت المهمة الأدائية في ${n} حصة أخرى لنفس الفصل والمادة` : `حُذفت المهمة الأدائية أيضاً من ${n} حصة أخرى لنفس الفصل والمادة`, 'ok'); }
+          el.className = `lesson ${e.status}`; $('[data-st]', el).innerHTML = pill(e.status) + sentAt(e);
           ss && (ss.textContent = 'حُفظ ✓'); renderNav(); updateMyProgress();
         } catch (err) { ss && (ss.textContent = ''); toast(apiMsg(err), 'err'); }
       };
@@ -1979,7 +2002,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
           <td class="per">${AR(e.period + 1)}</td>
           <td><b>${esc(subjName(e.subject_id) || '—')}</b>${ttEd ? ` <button class="ldx" data-es="${e.id}" title="تعديل هذه الحصة في الجدول المعتمد" aria-label="تعديل الحصة في الجدول">✎</button>` : ''}<div class="small ${e.teacher_id ? 'muted' : ''}" style="${e.teacher_id ? '' : 'color:var(--bad)'}">${e.subject_id ? (e.teacher_id ? esc(personName(e.teacher_id)) : `<a href="#" class="assignlink" data-assign-c="${e.class_id}" data-assign-s="${e.subject_id}">بلا معلم — إسناد</a>`) : ''}</div></td>
           ${['topic', 'homework', 'note'].map(k2 => `<td>${ed ? `<textarea data-k="${k2}" rows="1">${esc(e[k2])}</textarea>` : `<div style="padding:6px">${esc(e[k2]) || '<span class="faint">–</span>'}</div>`}</td>`).join('')}
-          <td>${pill(e.status)}${ownerStamp(e)}${e.subject_id && APP.exPill ? `<div style="margin-top:4px">${APP.exPill(e.exec_status)}</div>` : ''}${e.review_note ? `<div class="small" style="color:var(--warn);margin-top:4px">${esc(e.review_note)}</div>` : ''}${e.perf_task && e.perf_task.text ? `<div class="small" style="margin-top:4px" title="${esc(e.perf_task.text)}${e.perf_task.due ? ' — ' + esc(e.perf_task.due) : ''}"><span class="pill st-submitted">مهمة: ${esc(perfName(e.perf_task.type) || 'أدائية')}</span></div>` : ''}</td>`;
+          <td>${pill(e.status)}${sentAt(e)}${ownerStamp(e)}${e.subject_id && APP.exPill ? `<div style="margin-top:4px">${APP.exPill(e.exec_status)}</div>` : ''}${e.review_note ? `<div class="small" style="color:var(--warn);margin-top:4px">${esc(e.review_note)}</div>` : ''}${e.perf_task && e.perf_task.text ? `<div class="small" style="margin-top:4px" title="${esc(e.perf_task.text)}${e.perf_task.due ? ' — ' + esc(e.perf_task.due) : ''}"><span class="pill st-submitted">مهمة: ${esc(perfName(e.perf_task.type) || 'أدائية')}</span></div>` : ''}</td>`;
         if (ed) {
           const save = async () => {
             const patch = {}; $$('[data-k]', tr).forEach(i => patch[i.dataset.k] = i.value.trim());
@@ -2069,7 +2092,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
   }
 
   // ---------- مشترك مع الملفات الأخرى ----------
-  window.APP = { gradeName, coordOnly, NAV, navOK, ownerStamp, VIEW_PERMS, TITLE_SUGG, allTitles, viewOK, stageOf, featMode, featGate, FEAT_DEF, PERF, perfName, start: () => start(), TOOL_PERMS, TOOL_KEYS, cnt, api, S, $, $$, esc, AR, DAYS, PER, ORD, STATUS, WSTATUS, ROLES, PERMS, ROLE_DEFAULTS, I, parseDate, isoDate, dmy, weekDates, fmtDT, pct, norm, normKey, genPass, toast, modal, confirmBox, run, pill, bar, emptyBox, download, section, week, subj, subjName, person, personName, cls, myMem, perm, anyPerm, holidayOf, required, filled, stats, loadSection, loadWeek, refreshPeople, refreshMyCards, delegOf, shell, route, renderNav, LS, DEMO };
+  window.APP = { gradeName, coordOnly, NAV, navOK, ownerStamp, VIEW_PERMS, TITLE_SUGG, allTitles, viewOK, stageOf, featMode, featGate, FEAT_DEF, PERF, perfName, start: () => start(), TOOL_PERMS, TOOL_KEYS, cnt, api, S, $, $$, esc, AR, DAYS, PER, ORD, STATUS, WSTATUS, ROLES, PERMS, ROLE_DEFAULTS, I, parseDate, isoDate, dmy, weekDates, fmtDT, pct, norm, normKey, genPass, toast, modal, confirmBox, run, pill, bar, emptyBox, download, section, week, subj, subjName, person, personName, cls, myMem, perm, anyPerm, holidayOf, required, filled, perfSync, sentAt, stats, loadSection, loadWeek, refreshPeople, refreshMyCards, delegOf, shell, route, renderNav, LS, DEMO };
 
   // ---------- تشغيل ----------
   window.addEventListener('DOMContentLoaded', async () => {
@@ -18189,7 +18212,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
             if (hwFull ? (ov || !ch2 || clr(ch2, 'homework')) && !same(ch2, hwFull) : clr(ch2, 'homework')) patch.homework = hwFull;
             const np = F.perf.trim(), cp = ptxt(e) || '';
             if (np ? (ov || !cp || clr(cp, 'perf')) && !same(cp, np) : clr(cp, 'perf')) patch.perf_task = np ? { ...(e.perf_task || {}), type: F.perfType || (e.perf_task || {}).type || '', text: np } : null;
-            if (!Object.keys(patch).length) continue; const r = await api.saveEntry(e.id, patch); Object.assign(e, r); n++; } }
+            if (!Object.keys(patch).length) continue; const opf = ptxt(e) || ''; const r = await api.saveEntry(e.id, patch); Object.assign(e, r); n++;
+            if ('perf_task' in patch && opf.trim() && A.perfSync) n += await A.perfSync(e, opf, patch.perf_task); } }
         await loadP(true); return { saved, n };
       };
       q('#qpSv').onclick = ev => A.run(ev.currentTarget, async () => { const r = await save(); m.close(); A.toast(r.n ? `حُفظ التحضير وأُضيف إلى ${A.cnt(r.n, 'حصة', 'حصص')} في الخطة` : 'حُفظ التحضير', 'ok'); done && done(); });
@@ -21982,6 +22006,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const del = m.el.querySelector('#pfDel'); if (del) del.onclick = ev => A.run(ev.currentTarget, async () => {
       if (!await A.confirmBox('حذف المهمة الأدائية من هذه الحصة؟', 'حذف', true)) return;
       const r = await api.requestPerf(e.id, { delete: true });
+      if (A.perfSync) await A.perfSync(e, cur.text, null);
       m.close(); await A.loadWeek();
       A.toast(r && isPriv() ? 'حُذفت المهمة من الخطة' : 'أُرسل طلب الحذف للاعتماد', 'ok');
       if (root && root.isConnected) V._exec(root, opts);
@@ -21996,7 +22021,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
       const text = m.el.querySelector('#pfT').value.trim();
       if (!type) throw new Error('اختر نوع المهمة أولاً');
       if (!text) throw new Error('اكتب نص المهمة');
-      const r = await api.requestPerf(e.id, { type, text, due: m.el.querySelector('#pfD').value.trim(), due_date: m.el.querySelector('#pfDD').value || '' });
+      const nt = { type, text, due: m.el.querySelector('#pfD').value.trim(), due_date: m.el.querySelector('#pfDD').value || '' };
+      const r = await api.requestPerf(e.id, nt);
+      if (cur && A.perfSync && (cur.text || '').trim() !== text) await A.perfSync(e, cur.text, nt);
       m.close(); await A.loadWeek();
       A.toast(r && isPriv() ? 'حُفظت المهمة في الخطة' : 'أُرسلت المهمة للاعتماد، وتظهر في الخطة بعلامة «بانتظار الاعتماد»', 'ok');
       if (root && root.isConnected) V._exec(root, opts);
@@ -31185,9 +31212,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const byW = {}; E.forEach(e => (byW[e.week_id] = byW[e.week_id] || []).push(e));
     weeks.forEach(w => {
       const due = weekDue(w, c), ws = riy(w.start_date), we = ws + 7 * DAYms, passed = now > due, T = {};
-      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), dlv: 0, lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
+      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), dlv: 0, all: [], lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
       (byW[w.id] || []).slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => {
-        if (!e.teacher_id || !isReq(e, w)) return; const o = one(e.teacher_id); o.req++;
+        if (!e.teacher_id || !isReq(e, w)) return; const o = one(e.teacher_id); o.req++; o.all.push(e);
         const cs = e.class_id + '|' + e.subject_id; o.cs.add(cs);
         if ((e.homework || '').trim()) o.hw++; else o.noHw.push(e);
         if (e.status === 'approved') o.appr++; if (e.status === 'returned') { o.ret++; o.retList.push(e); }
@@ -31316,7 +31343,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const bindRows = () => $$('[data-tch]', T).forEach(r => { const go = () => teacherDrill(r.dataset.tch, R.filter(o => o.t === r.dataset.tch), c, () => kpiTab(B, st, save, rep)); r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     bindRows();
     const re = () => { save(); kpiTab(B, st, save, rep); };
-    $('#tkW0', B).onchange = e => { st.from = e.target.value; re(); }; $('#tkW1', B).onchange = e => { st.to = e.target.value; re(); };
+    // اختيار «من» بعد «إلى» يجعل الفترة ذلك الأسبوع وحده (لا يُقلب الترتيب فيرجع لأسبوع سابق)
+    const ix = id => W.findIndex(w => w.id === id);
+    $('#tkW0', B).onchange = e => { st.from = e.target.value; if (ix(st.from) > ix(st.to)) st.to = st.from; re(); };
+    $('#tkW1', B).onchange = e => { st.to = e.target.value; if (ix(st.to) < ix(st.from)) st.from = st.to; re(); };
     $('#tkCur', B).onclick = () => { st.from = st.to = cw.id; re(); };
     let qt; $('#tkQ', B).oninput = e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; re(); }, 350); };
     $('#tkBand', B).onchange = e => { st.band = e.target.value; re(); };
@@ -31428,6 +31458,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           act: Object.entries(o.actN).map(([k2, n]) => `${k2}: ${AR(n)}`).join(' · ') || '—' })[k]}</td></tr>`).join('')}</tbody></table></div>
         ${o.perfList.length ? `<details><summary>المهام الأدائية (${AR(o.perfList.length)})</summary><ul>${o.perfList.map(e => `<li>${esc((A.cls(e.class_id) || {}).name || '')} · ${esc(A.subjName(e.subject_id))}: ${esc(e.perf_task.text)}</li>`).join('')}</ul></details>` : ''}
         ${o.missList.length || o.lateList.length ? `<details><summary>حصص ناقصة/متأخرة (${AR(o.missList.length + o.lateList.length)})</summary>${lessonRows(o.missList.concat(o.lateList).map(e => [o.w, e, o.due]))}</details>` : ''}
+        ${o.all.length ? `<details><summary>كل الحصص وأوقات تسليمها (${AR(o.all.length)})</summary>${lessonRows(o.all.map(e => [o.w, e, o.due]))}</details>` : ''}
         ${o.confList.length ? `<details><summary>حصص لم يُؤكَّد تنفيذها (${AR(o.confList.length)})</summary>${lessonRows(o.confList.map(e => [o.w, e, o.due]))}</details>` : ''}</div>`).join('')}
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-a="task">🎯 تكليف</button><button class="btn ghost sm" data-a="remind">🔔 تذكير</button>${canClar() ? '<button class="btn ghost sm" data-a="clar">💬 طلب توضيح</button>' : ''}${canAcct() ? '<button class="btn ghost sm" data-a="acct">📄 مساءلة</button>' : ''}</div>`, { cls: 'wide' });
     const w0 = rows[rows.length - 1] && rows[rows.length - 1].w;
@@ -31750,7 +31781,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   function myCard(p) {
     const t = p._t, over = t.due_at && !p.done_at && Date.now() > new Date(t.due_at);
     return `<div class="tk-card ${t.priority || 'normal'} ${t.status !== 'open' ? 'closed' : ''}"><div class="tk-top"><div style="min-width:0;flex:1 1 240px"><div class="tk-meta"><b>#${AR(t.no || '')}</b>${priChip(t.priority)}<span>${esc(KIND[t.kind] || 'مهمة')}</span>${pChip(p)}${!p.done_at && t.status === 'open' ? cd(t.due_at) : ''}</div>
-      <div class="tk-title">${esc(t.title)}</div><div class="tk-meta"><span>من: ${esc(nm(t.created_by))}</span>${t.link && t.link.label ? `<span>🔗 ${esc(t.link.label)}</span>` : ''}${p.ack_at ? '<span>✍️ أقررت بالاستلام</span>' : ''}</div></div>
+      <div class="tk-title">${esc(t.title)}</div><div class="tk-meta"><span>من: ${esc(nm(t.created_by))}</span>${t.link && t.link.label ? `<span>🔗 ${esc(t.link.label)}</span>` : ''}${p.ack_at ? '<span>✍️ أقررت بالاستلام</span>' : ''}${p.done_at ? `<span>✓ أُنجز: ${esc(fmt(p.done_at))}${t.due_at && new Date(p.done_at) > new Date(t.due_at) ? ` <b style="color:#B42318">(متأخر ${hrs(new Date(p.done_at) - new Date(t.due_at))})</b>` : ''}</span>` : ''}</div></div>
       <div>${gaugeP(p.progress || 0)}</div></div>${over ? '<div class="small" style="color:#B42318;font-weight:800;margin-top:4px">تجاوز الموعد — أنجزه واذكر سبب التأخر.</div>' : ''}${p.status === 'returned' && p.review_note ? `<div class="small" style="color:#9B1C1C;margin-top:4px">أُعيد إليك: ${esc(p.review_note)}</div>` : ''}
       <div style="margin-top:8px"><button class="btn sm" data-my="${p.id}">${p.done_at ? 'عرض' : 'فتح وإنجاز'}</button></div></div>`;
   }

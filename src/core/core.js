@@ -123,6 +123,22 @@
   ];
   const perfName = k => (PERF.find(x => x[0] === k) || [])[1] || '';
   const filled = e => !!(e.topic || '').trim() || !!(e.homework || '').trim();
+  // المهمة الأدائية واحدة لكل فصل ومادة في الأسبوع: تعديلها أو حذفها في حصة يُطبَّق على نسخها المطابقة في حصص الأسبوع الأخرى
+  const perfNorm = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  async function perfSync(e, oldText, newTask) {
+    const k = perfNorm(oldText); if (!k) return 0; let n = 0;
+    const sib = (S.entries || []).filter(x => x.id !== e.id && x.week_id === e.week_id && x.class_id === e.class_id && x.subject_id === e.subject_id && x.perf_task && perfNorm(x.perf_task.text) === k);
+    for (const x of sib) {
+      try {
+        let r;
+        if (x.status === 'approved') r = await api.requestPerf(x.id, newTask ? newTask : { delete: true });
+        else { const patch = { perf_task: newTask ? { ...(x.perf_task || {}), ...newTask } : null }; patch.status = (x.topic || x.homework || x.note || newTask) ? 'submitted' : 'draft'; r = await api.saveEntry(x.id, patch); }
+        if (r) Object.assign(x, r); n++;
+        const el = document.querySelector(`[data-eid="${x.id}"]`); if (el) { const i = el.querySelector('[data-p=text]'); if (i && x.perf_task !== undefined) i.value = (x.perf_task || {}).text || ''; }
+      } catch (_) { }
+    }
+    return n;
+  }
 
   // ---------- واجهات مساعدة ----------
   function toast(m, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = m; $('#toasts').appendChild(t); setTimeout(() => t.remove(), type === 'err' ? 6000 : 3200); }
@@ -149,6 +165,11 @@
     try { return await fn(); } catch (e) { console.error(e); ((window.APP && window.APP.toast) || toast)(apiMsg(e), 'err'); } finally { if (b && b.isConnected) { b.disabled = false; b.innerHTML = b.dataset.l; } }
   }
   const pill = st => `<span class="pill st-${st}">${STATUS[st] || st}</span>`;
+  // وقت التسليم لكل حصة (للمعلم وللجميع): الفعلي مقارنةً بموعد تسليم الأسبوع، أو آخر حفظ للمكتملة غير المرسلة
+  const sentAt = e => { if (!e || !e.subject_id) return ''; const w = (S.weeks || []).find(x => x.id === e.week_id) || {}, dl = w.deadline ? new Date(w.deadline).getTime() : null;
+    const at = e.submitted_at || (filled(e) ? e.updated_at : null); if (!at) return '';
+    const t = new Date(at).getTime(), d = dl ? t - dl : 0, hh = Math.abs(d) / 36e5, rel = hh < 24 ? AR(Math.max(1, Math.round(hh))) + ' ساعة' : AR(Math.round(hh / 24)) + ' يوم';
+    return `<div class="small" style="margin-top:4px;color:${dl && d > 0 ? '#B42318' : '#4D6A8F'}">${e.submitted_at ? 'سُلّمت' : 'حُفظت'}: ${esc(fmtDT(at))}${dl ? (d > 0 ? ` · <b>متأخرة ${rel}</b>` : ` · <span style="color:#1F6B43">قبل الموعد بـ ${rel}</span>`) : ''}</div>`; };
   const bar = (a, b) => `<div class="bar ${a >= b && b ? 'done' : ''}"><i style="width:${pct(a, b)}%"></i></div>`;
   const emptyBox = (t, sub = '') => `<div class="empty">${I.book}<div style="font-weight:800;font-size:17px">${t}</div><div class="small" style="margin-top:6px">${sub}</div></div>`;
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
@@ -536,7 +557,7 @@
     el.className = `lesson ${e.status}`; el.dataset.eid = e.id;
     el.innerHTML = `
       <div class="side"><div><span class="pn">${AR(e.period + 1)}</span> <span class="pw">الحصة ${PER[e.period]}</span></div>
-        <div class="cl">${esc(c.name || '')}</div><div class="sj">${esc(subjName(e.subject_id))}</div><div data-st>${pill(e.status)}</div>${e.teacher_id !== S.me.id && delegOf(e) ? `<div class="pill st-submitted" style="margin-top:6px" title="تكليف مؤقت للإدخال">نيابة عن ${esc(personName(e.teacher_id))}</div>` : ''}</div>
+        <div class="cl">${esc(c.name || '')}</div><div class="sj">${esc(subjName(e.subject_id))}</div><div data-st>${pill(e.status)}${sentAt(e)}</div>${e.teacher_id !== S.me.id && delegOf(e) ? `<div class="pill st-submitted" style="margin-top:6px" title="تكليف مؤقت للإدخال">نيابة عن ${esc(personName(e.teacher_id))}</div>` : ''}</div>
       <div class="main">
         ${e.status === 'returned' && e.review_note ? `<div class="rnote">ملاحظة المراجعة: ${esc(e.review_note)}</div>` : ''}
         <div class="field full"><label>الموضوع / الدرس</label><textarea class="in" rows="1" data-k="topic" ${ro ? 'readonly' : ''} placeholder="مثال: الفعل الماضي — ص ٤٥">${esc(e.topic)}</textarea></div>
@@ -560,9 +581,11 @@
         patch.status = (patch.topic || patch.homework || patch.note || ptv) ? 'submitted' : 'draft';
         const ss = $('#saveState'); ss && (ss.textContent = 'جارٍ الحفظ…');
         try {
+          const oldPf = (e.perf_task || {}).text || '';
           const r = await api.saveEntry(e.id, patch);
           Object.assign(e, r); const i = S.entries.findIndex(x => x.id === e.id); if (i >= 0) S.entries[i] = e;
-          el.className = `lesson ${e.status}`; $('[data-st]', el).innerHTML = pill(e.status);
+          if (oldPf.trim() && perfNorm(oldPf) !== perfNorm((ptv || {}).text)) { const n = await perfSync(e, oldPf, ptv); if (n) toast(ptv ? `عُدّلت المهمة الأدائية في ${n} حصة أخرى لنفس الفصل والمادة` : `حُذفت المهمة الأدائية أيضاً من ${n} حصة أخرى لنفس الفصل والمادة`, 'ok'); }
+          el.className = `lesson ${e.status}`; $('[data-st]', el).innerHTML = pill(e.status) + sentAt(e);
           ss && (ss.textContent = 'حُفظ ✓'); renderNav(); updateMyProgress();
         } catch (err) { ss && (ss.textContent = ''); toast(apiMsg(err), 'err'); }
       };
@@ -759,7 +782,7 @@
           <td class="per">${AR(e.period + 1)}</td>
           <td><b>${esc(subjName(e.subject_id) || '—')}</b>${ttEd ? ` <button class="ldx" data-es="${e.id}" title="تعديل هذه الحصة في الجدول المعتمد" aria-label="تعديل الحصة في الجدول">✎</button>` : ''}<div class="small ${e.teacher_id ? 'muted' : ''}" style="${e.teacher_id ? '' : 'color:var(--bad)'}">${e.subject_id ? (e.teacher_id ? esc(personName(e.teacher_id)) : `<a href="#" class="assignlink" data-assign-c="${e.class_id}" data-assign-s="${e.subject_id}">بلا معلم — إسناد</a>`) : ''}</div></td>
           ${['topic', 'homework', 'note'].map(k2 => `<td>${ed ? `<textarea data-k="${k2}" rows="1">${esc(e[k2])}</textarea>` : `<div style="padding:6px">${esc(e[k2]) || '<span class="faint">–</span>'}</div>`}</td>`).join('')}
-          <td>${pill(e.status)}${ownerStamp(e)}${e.subject_id && APP.exPill ? `<div style="margin-top:4px">${APP.exPill(e.exec_status)}</div>` : ''}${e.review_note ? `<div class="small" style="color:var(--warn);margin-top:4px">${esc(e.review_note)}</div>` : ''}${e.perf_task && e.perf_task.text ? `<div class="small" style="margin-top:4px" title="${esc(e.perf_task.text)}${e.perf_task.due ? ' — ' + esc(e.perf_task.due) : ''}"><span class="pill st-submitted">مهمة: ${esc(perfName(e.perf_task.type) || 'أدائية')}</span></div>` : ''}</td>`;
+          <td>${pill(e.status)}${sentAt(e)}${ownerStamp(e)}${e.subject_id && APP.exPill ? `<div style="margin-top:4px">${APP.exPill(e.exec_status)}</div>` : ''}${e.review_note ? `<div class="small" style="color:var(--warn);margin-top:4px">${esc(e.review_note)}</div>` : ''}${e.perf_task && e.perf_task.text ? `<div class="small" style="margin-top:4px" title="${esc(e.perf_task.text)}${e.perf_task.due ? ' — ' + esc(e.perf_task.due) : ''}"><span class="pill st-submitted">مهمة: ${esc(perfName(e.perf_task.type) || 'أدائية')}</span></div>` : ''}</td>`;
         if (ed) {
           const save = async () => {
             const patch = {}; $$('[data-k]', tr).forEach(i => patch[i.dataset.k] = i.value.trim());
@@ -849,7 +872,7 @@
   }
 
   // ---------- مشترك مع الملفات الأخرى ----------
-  window.APP = { gradeName, coordOnly, NAV, navOK, ownerStamp, VIEW_PERMS, TITLE_SUGG, allTitles, viewOK, stageOf, featMode, featGate, FEAT_DEF, PERF, perfName, start: () => start(), TOOL_PERMS, TOOL_KEYS, cnt, api, S, $, $$, esc, AR, DAYS, PER, ORD, STATUS, WSTATUS, ROLES, PERMS, ROLE_DEFAULTS, I, parseDate, isoDate, dmy, weekDates, fmtDT, pct, norm, normKey, genPass, toast, modal, confirmBox, run, pill, bar, emptyBox, download, section, week, subj, subjName, person, personName, cls, myMem, perm, anyPerm, holidayOf, required, filled, stats, loadSection, loadWeek, refreshPeople, refreshMyCards, delegOf, shell, route, renderNav, LS, DEMO };
+  window.APP = { gradeName, coordOnly, NAV, navOK, ownerStamp, VIEW_PERMS, TITLE_SUGG, allTitles, viewOK, stageOf, featMode, featGate, FEAT_DEF, PERF, perfName, start: () => start(), TOOL_PERMS, TOOL_KEYS, cnt, api, S, $, $$, esc, AR, DAYS, PER, ORD, STATUS, WSTATUS, ROLES, PERMS, ROLE_DEFAULTS, I, parseDate, isoDate, dmy, weekDates, fmtDT, pct, norm, normKey, genPass, toast, modal, confirmBox, run, pill, bar, emptyBox, download, section, week, subj, subjName, person, personName, cls, myMem, perm, anyPerm, holidayOf, required, filled, perfSync, sentAt, stats, loadSection, loadWeek, refreshPeople, refreshMyCards, delegOf, shell, route, renderNav, LS, DEMO };
 
   // ---------- تشغيل ----------
   window.addEventListener('DOMContentLoaded', async () => {

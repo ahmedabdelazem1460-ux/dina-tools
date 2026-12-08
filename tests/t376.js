@@ -32,6 +32,17 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
         const r = { items: div.querySelectorAll('.pfw-i').length, first: DinaPerf.perfFirst(E).size, days: div.textContent.includes('الأحد · الثلاثاء') }; div.remove(); return r; });
       ok(pf.items === 2 && pf.first === 2 && pf.days, `بطاقة مهام الأسبوع لولي الأمر والطالب: مهمتان لا ثلاث، وأيامها معاً (${JSON.stringify(pf)})`);
     }
+    if (w === 1440) { // اختيار «من» أسبوع لاحق لا يرجع لأسبوع سابق
+      const ids = await p.evaluate(() => { const w0 = APP.S.weeks[0]; const mk = (n, d) => Object.assign({}, w0, { id: 'wk' + n, number: n, word: 'أسبوع ' + n, start_date: d }); APP.S.weeks.push(mk(90, '2027-01-03'), mk(91, '2027-01-10')); APP.LS.set('tk_st', JSON.stringify({ tab: 'kpi', from: w0.id, to: w0.id })); location.hash = '#/home'; return [w0.id, 'wk90', 'wk91']; });
+      await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#/track'; }); await p.waitForSelector('#tkW0');
+      await p.selectOption('#tkW0', 'wk91'); await p.waitForTimeout(1200);
+      const v = await p.evaluate(() => [document.querySelector('#tkW0').value, document.querySelector('#tkW1').value]);
+      ok(v[0] === 'wk91' && v[1] === 'wk91', `اختيار «من» أسبوع لاحق يبقى عليه (${v})`);
+      await p.selectOption('#tkW1', ids[0]); await p.waitForTimeout(1200);
+      const v2 = await p.evaluate(() => [document.querySelector('#tkW0').value, document.querySelector('#tkW1').value]);
+      ok(v2[0] === ids[0] && v2[1] === ids[0], 'اختيار «إلى» أسبوع سابق يبقى عليه');
+      await p.evaluate(() => { APP.S.weeks = APP.S.weeks.filter(x => !/^wk9/.test(x.id)); APP.LS.set('tk_st', '{}'); });
+    }
     // (٣) صفحة المركز
     await p.evaluate(() => { APP.LS.set('tk_st', JSON.stringify({ tab: 'kpi' })); location.hash = '#/track'; });
     await p.waitForSelector('.tk-ks', { timeout: 15000 }); ok(true, `${w}: مؤشر الالتزام الأسبوعي ظاهر للمالك`);

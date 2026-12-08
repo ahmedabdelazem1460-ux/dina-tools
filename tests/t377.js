@@ -25,7 +25,17 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
     await p.$eval('#pfDel', x => x.click()); await p.waitForTimeout(400); const cb = await p.$$('.modal .btn.bad, .modal button'); await p.evaluate(() => { const b = [...document.querySelectorAll('.modal button')].find(x => /^حذف$/.test(x.textContent.trim())); b && b.click(); }); await p.waitForTimeout(1500);
     ok((await perfOf(ids[2])) === 'null', `${w}: «حذف المهمة» يحذفها فعلاً`);
     await p.evaluate(() => document.getElementById('tx').remove());
-    // (٤) المحرر الأساسي ما زال سليماً
+    // (٤) الحذف/التعديل يشمل نسخ المهمة نفسها في حصص الأسبوع الأخرى لنفس الفصل والمادة
+    const pair = await p.evaluate(async () => { const S = APP.S, g = {}; S.entries.filter(x => x.subject_id && x.teacher_id && x.status !== 'approved').forEach(x => { const k = x.class_id + x.subject_id; (g[k] = g[k] || []).push(x); });
+      const L = Object.values(g).find(a => a.length >= 3); for (const e of L.slice(0, 3)) { Object.assign(e, await APP.api.saveEntry(e.id, { topic: 'د', perf_task: { type: 'research', text: 'بحث مشترك', due: '' }, status: 'submitted' })); }
+      const t = S.staff.find(y => y.id === L[0].teacher_id); APP.S.realMe = APP.S.me; APP.S.me = Object.assign({}, t, { is_owner: false }); location.hash = '#/home'; return L.slice(0, 3).map(e => e.id); });
+    await p.waitForTimeout(500); await p.evaluate(() => { location.hash = '#/my'; }); await p.waitForTimeout(2500);
+    const inp = await p.$(`[data-eid="${pair[0]}"] [data-p=text]`);
+    if (inp) { await inp.evaluate(x => x.closest('details').open = true); await inp.fill(''); await inp.dispatchEvent('input'); await inp.evaluate(x => x.blur()); await p.waitForTimeout(2500); }
+    const after = await Promise.all(pair.map(perfOf)); ok(!!inp && after.every(x => x === 'null'), `${w}: حذف المهمة من حصة يحذف نسخها في الحصص الأخرى (${after.join(',')})`);
+    ok(/سُلّمت: |حُفظت: /.test(await p.innerText(`[data-eid="${pair[1]}"]`)), `${w}: وقت التسليم ظاهر للمعلم على الحصة`);
+    await p.screenshot({ path: `/tmp/t377_my_${w}.png` });
+    await p.evaluate(() => { APP.S.me = APP.S.realMe; APP.S.realMe = null; });
     await p.close();
   }
   console.log(errs.length ? '✗ أخطاء: ' + errs.slice(0, 5).join(' | ') : '✓ بلا أخطاء صفحة'); if (errs.length) fail++;

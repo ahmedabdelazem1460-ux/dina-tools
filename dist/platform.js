@@ -31185,13 +31185,15 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const byW = {}; E.forEach(e => (byW[e.week_id] = byW[e.week_id] || []).push(e));
     weeks.forEach(w => {
       const due = weekDue(w, c), ws = riy(w.start_date), we = ws + 7 * DAYms, passed = now > due, T = {};
-      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
+      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), dlv: 0, lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
       (byW[w.id] || []).slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => {
         if (!e.teacher_id || !isReq(e, w)) return; const o = one(e.teacher_id); o.req++;
         const cs = e.class_id + '|' + e.subject_id; o.cs.add(cs);
         if ((e.homework || '').trim()) o.hw++; else o.noHw.push(e);
         if (e.status === 'approved') o.appr++; if (e.status === 'returned') { o.ret++; o.retList.push(e); }
-        if (sentSt(e)) { o.sent++; const at = e.submitted_at ? new Date(e.submitted_at).getTime() : null;
+        // المكتملة تُحسب مُسلَّمة ولو بقيت «مسودة» (إدخال من الجدول/الاستيراد أو لم يضغط إرسال): وقتها آخر تعديل
+        const sub = sentSt(e), full = !!((e.topic || '').trim() || (e.homework || '').trim()); if (sub) o.sent++;
+        if (sub || full) { o.dlv++; const at = e.submitted_at ? new Date(e.submitted_at).getTime() : (!sub && e.updated_at ? new Date(e.updated_at).getTime() : null);
           if (at == null) o.ontime++; else if (at <= due - (+c.earlyH || 0) * H) o.early++; else if (at <= due) o.ontime++; else { o.late++; o.lateList.push(e); } }
         else if (passed) { o.missing++; o.missList.push(e); } else o.pending++;
         const ld = ws + e.day * DAYms; if (ld < tdy) { o.past++; if ((e.exec_status || 'pending') !== 'pending') o.conf++; else { o.lateConf++; o.confList.push(e); } }
@@ -31202,7 +31204,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         if (doneAt != null) { o.tDue++; if (doneAt <= d) o.tOn++; else o.tLate++; } else if (now > d) { o.tDue++; o.tOver++; } else o.tOpen++; });
       (act || []).forEach(r => { const d = riy(r.d); if (d < ws || d >= we || !ACTW[r.c]) return; const o = T[r.s]; if (!o) return; o.act += (r.n || 0) * ACTW[r.c]; o.actN[r.c] = (o.actN[r.c] || 0) + (r.n || 0); });
       Object.values(T).forEach(o => {
-        const evalN = passed ? o.req : o.sent;
+        const evalN = passed ? o.req : o.dlv;
         o.s = {
           plan: evalN ? Math.round(100 * (o.early + o.ontime + .5 * o.late) / evalN) : null,
           exec: o.past ? pct(o.conf, o.past) : null,
@@ -31215,7 +31217,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         let sw = 0, ss = 0; COMP.forEach(([k]) => { const wt = +c.w[k] || 0; if (wt > 0 && o.s[k] != null) { sw += wt; ss += wt * o.s[k]; } });
         o.early100 = o.req > 0 && o.early === o.req;
         o.score = sw ? Math.min(100, Math.round(ss / sw + (o.early100 ? (+c.bonus || 0) : 0))) : null;
-        o.state = !passed && o.sent < o.req ? 'open' : 'closed';
+        o.state = !passed && o.dlv < o.req ? 'open' : 'closed';
         out.push(o);
       });
     });
@@ -31364,10 +31366,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const hrs = ms => { const h = Math.round(Math.abs(ms) / H); return h < 24 ? AR(Math.max(1, h)) + ' ساعة' : AR(Math.round(h / 24)) + ' يوم'; };
   function delivered(e, due) {
     if (e.submitted_at) { const d = new Date(e.submitted_at).getTime() - (due || 0); return `${esc(fmt(e.submitted_at))}${due ? (d > 0 ? `<div style="color:#B42318;font-weight:800">متأخر ${hrs(d)}</div>` : `<div style="color:#1F6B43">قبل الموعد بـ ${hrs(d)}</div>`) : ''}`; }
-    const wrote = (e.topic || '').trim() || (e.homework || '').trim() || (e.note || '').trim();
+    if (((e.topic || '').trim() || (e.homework || '').trim()) && e.updated_at) { const d = new Date(e.updated_at).getTime() - (due || 0); return `${esc(fmt(e.updated_at))} <span class="small muted">(مكتملة — آخر تعديل)</span>${due ? (d > 0 ? `<div style="color:#B42318;font-weight:800">متأخر ${hrs(d)}</div>` : `<div style="color:#1F6B43">قبل الموعد بـ ${hrs(d)}</div>`) : ''}`; }
+    const wrote = (e.note || '').trim();
     return wrote && e.updated_at ? `<span style="color:#8A5A12;font-weight:800">لم يُرسل</span><div class="small">مسودة — آخر تعديل ${esc(fmt(e.updated_at))}</div>` : '<span style="color:#B42318;font-weight:800">لم يُسلَّم</span>';
   }
-  const deliveredTxt = (e, due) => e.submitted_at ? fmt(e.submitted_at) + (due && new Date(e.submitted_at) > due ? ' (متأخر ' + hrs(new Date(e.submitted_at) - due) + ')' : '') : ((e.topic || e.homework || e.note) && e.updated_at ? 'مسودة لم تُرسل — آخر تعديل ' + fmt(e.updated_at) : 'لم يُسلَّم');
+  const deliveredTxt = (e, due) => !e.submitted_at && ((e.topic || '').trim() || (e.homework || '').trim()) && e.updated_at ? fmt(e.updated_at) + ' (مكتملة — آخر تعديل)' + (due && new Date(e.updated_at) > due ? ' (متأخر ' + hrs(new Date(e.updated_at) - due) + ')' : '') : e.submitted_at ? fmt(e.submitted_at) + (due && new Date(e.submitted_at) > due ? ' (متأخر ' + hrs(new Date(e.submitted_at) - due) + ')' : '') : ((e.topic || e.homework || e.note) && e.updated_at ? 'مسودة لم تُرسل — آخر تعديل ' + fmt(e.updated_at) : 'لم يُسلَّم');
   // ===== تقرير خاص لكل مكوّن بمؤشره وجدوله وتفاصيله =====
   const cName = e => `${esc((A.cls(e.class_id) || {}).name || '')} · ${esc(A.subjName(e.subject_id))} · ${A.DAYS[e.day]} ح${AR(e.period + 1)}`;
   function compAvg(R, k) { const L = R.map(o => o.s[k]).filter(x => x != null); return L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length) : null; }
@@ -31450,8 +31453,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   // الرادار الذكي: فجوات تحتاج إجراء
   function radarItems(R, D, c, weeks) {
     const now = Date.now(), I = [], cw = weeks[weeks.length - 1];
-    const open = R.filter(o => o.w.id === cw.id && o.req && o.sent < o.req), due = weekDue(cw, c);
-    if (open.length) I.push({ k: 'plan', ic: '📅', t: now > due ? `${AR(open.length)} معلم لم يكملوا خطة الأسبوع ${cw.word || ''} بعد انتهاء موعدها` : `${AR(open.length)} معلم لم يكملوا خطة الأسبوع ${cw.word || ''} — يتبقى ${AR(Math.max(0, Math.ceil((due - now) / H)))} ساعة`, ids: open.map(o => o.t), urgent: now > due || due - now < 24 * H, body: o => `متبقٍ عليك ${o.req - o.sent} حصة من خطة الأسبوع ${cw.word || ''}.` , byT: Object.fromEntries(open.map(o => [o.t, o])) });
+    const open = R.filter(o => o.w.id === cw.id && o.req && o.dlv < o.req), due = weekDue(cw, c);
+    if (open.length) I.push({ k: 'plan', ic: '📅', t: now > due ? `${AR(open.length)} معلم لم يكملوا خطة الأسبوع ${cw.word || ''} بعد انتهاء موعدها` : `${AR(open.length)} معلم لم يكملوا خطة الأسبوع ${cw.word || ''} — يتبقى ${AR(Math.max(0, Math.ceil((due - now) / H)))} ساعة`, ids: open.map(o => o.t), urgent: now > due || due - now < 24 * H, body: o => `متبقٍ عليك ${o.req - o.dlv} حصة من خطة الأسبوع ${cw.word || ''}.` , byT: Object.fromEntries(open.map(o => [o.t, o])) });
     const lc = R.filter(o => o.lateConf >= 2);
     if (lc.length) I.push({ k: 'exec', ic: '✅', t: `${AR(lc.length)} معلم لديهم حصتان أو أكثر مضى يومها دون تأكيد التنفيذ`, ids: [...new Set(lc.map(o => o.t))], body: o => `لديك ${o.lateConf} حصة مضى يومها دون تأكيد التنفيذ.`, byT: Object.fromEntries(lc.map(o => [o.t, o])) });
     if (c.perfPer !== 'none') { const np = R.filter(o => o.w.id === cw.id && o.req && (c.perfPer === 'teacher' ? o.perf.size < (+c.perfN || 1) : o.csPerf.size < o.cs.size)); if (np.length) I.push({ k: 'perf', ic: '⭐', t: `${AR(np.length)} معلم لم يكملوا المهام الأدائية المطلوبة للأسبوع ${cw.word || ''}`, ids: np.map(o => o.t), body: () => `يرجى إضافة المهمة الأدائية للأسبوع ${cw.word || ''} (تكفي مرة واحدة لكل فصل ومادة).`, byT: {} }); }
@@ -31792,7 +31795,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const P = await myLoad(), c = cfg(); let f = A.LS.get('mt_f') || 'open';
     let self = '';
     if (c.selfView && (S.entries || []).length) { const w = A.week && A.week(); if (w) { const D = await loadData([w], false); const R = compute([w], D.E, D.P, null, c).find(o => o.t === S.me.id);
-      if (R) self = `<div class="tk-my"><h3>📈 مؤشر التزامي — الأسبوع ${esc(w.word || AR(w.number))}</h3><div class="tk-score">${gauge(R.score, c)}<div>${bandHtml(R.score, c)}${R.early100 ? ' <span class="tk-chip" style="background:#E6F4EC;color:#1F6B43">⏩ سبّاق</span>' : ''}<div class="small muted">${AR(R.sent)} من ${AR(R.req)} حصة مُسلَّمة · ${AR(R.early)} مبكرة · ${AR(R.lateConf)} تأكيد متأخر · ${AR(R.perf.size)} مهمة أدائية</div></div></div></div>`; } }
+      if (R) self = `<div class="tk-my"><h3>📈 مؤشر التزامي — الأسبوع ${esc(w.word || AR(w.number))}</h3><div class="tk-score">${gauge(R.score, c)}<div>${bandHtml(R.score, c)}${R.early100 ? ' <span class="tk-chip" style="background:#E6F4EC;color:#1F6B43">⏩ سبّاق</span>' : ''}<div class="small muted">${AR(R.dlv)} من ${AR(R.req)} حصة مكتملة · ${AR(R.early)} مبكرة · ${AR(R.lateConf)} تأكيد متأخر · ${AR(R.perf.size)} مهمة أدائية</div></div></div></div>`; } }
     const draw = () => { const L = P.filter(p => f === 'all' || (f === 'open' ? p._t.status === 'open' && !['done', 'approved'].includes(p.status) : ['done', 'approved'].includes(p.status) || p._t.status !== 'open'));
       root.innerHTML = `<div class="tk-hero"><h2>مهامي وتكاليفي</h2><p>التكاليف الموجهة إليك: أقرّ بالاستلام، حدّث نسبة الإنجاز، وأرفق الشواهد عند الإنجاز.</p></div>${self}
         <div class="tk-tabs" role="tablist">${[['open', 'الجارية'], ['done', 'المنجزة'], ['all', 'الكل']].map(([k, l]) => `<button role="tab" type="button" data-mf="${k}" aria-selected="${f === k}">${l}</button>`).join('')}</div>

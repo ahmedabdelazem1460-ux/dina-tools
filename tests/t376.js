@@ -11,14 +11,16 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
         const iso = d => new Date(d).toISOString(), day = 864e5, now = Date.now();
         const fut = { id: 'wF', start_date: new Date(now + 10 * day).toISOString().slice(0, 10), deadline: iso(now + 7 * day), holidays: [] };
         const past = { id: 'wP', start_date: new Date(now - 12 * day).toISOString().slice(0, 10), deadline: iso(now - 14 * day), holidays: [] };
-        const e = (wk, t, d, pr, st, at, perf) => ({ id: Math.random() + '', week_id: wk, class_id: cls.id, subject_id: sub.id, teacher_id: t, day: d, period: pr, status: st, submitted_at: at, exec_status: 'pending', topic: 'x', homework: '', perf_task: perf ? { text: perf } : null });
+        const e = (wk, t, d, pr, st, at, perf) => ({ id: Math.random() + '', week_id: wk, class_id: cls.id, subject_id: sub.id, teacher_id: t, day: d, period: pr, status: st, submitted_at: at, exec_status: 'pending', topic: st === 'empty' ? '' : 'x', homework: '', perf_task: perf ? { text: perf } : null });
         const E = [e('wF', T1, 0, 0, 'submitted', iso(now - 5 * day), 'مطوية الصلاة'), e('wF', T1, 1, 0, 'submitted', iso(now - 5 * day), '  مطوية   الصلاة '), e('wF', T2, 0, 1, 'empty', null),
           e('wP', T2, 0, 2, 'submitted', iso(now - 13 * day)), e('wP', T2, 1, 2, 'empty', null)];
         const c = Object.assign({}, { w: { plan: 4, exec: 3, perf: 2, tasks: 3, appr: 0, hw: 0, act: 0 }, earlyH: 24, graceH: 0, bonus: 5, perfPer: 'cs', perfN: 1, actN: 20, bands: [90, 80, 70] });
+        E.push(Object.assign(e('wP', 't-draft', 0, 3, 'draft', null), { updated_at: iso(now - 15 * day) }), Object.assign(e('wP', 't-draft', 1, 3, 'draft', null), { updated_at: iso(now - 13 * day) }));
         const R = A.trackCompute([fut, past], E, [], null, c), g = (t, wk) => R.find(o => o.t === t && o.w.id === wk);
         const a = g(T1, 'wF'), bb = g(T2, 'wF'), cc = g(T2, 'wP');
-        return { aPlan: a.s.plan, aEarly: a.early100, aPerf: a.perf.size, aScore: a.score, bPlan: bb.s.plan, bPend: bb.pending, bMiss: bb.missing, cPlan: cc.s.plan, cMiss: cc.missing, cLate: cc.late };
+        const dd = g('t-draft', 'wP'); return { dPlan: dd.s.plan, dMiss: dd.missing, dLate: dd.late, aPlan: a.s.plan, aEarly: a.early100, aPerf: a.perf.size, aScore: a.score, bPlan: bb.s.plan, bPend: bb.pending, bMiss: bb.missing, cPlan: cc.s.plan, cMiss: cc.missing, cLate: cc.late };
       });
+      ok(r.dMiss === 0 && r.dLate === 1 && r.dPlan === 75, `الحصة المكتملة ولو بقيت مسودة تُحسب مُسلَّمة بوقت آخر تعديل (${r.dPlan}٪)`);
       ok(r.aPlan === 100 && r.aEarly, `المُدخل مبكراً لأسبوع قادم يُحسب له كاملاً (خطة ${r.aPlan}، سبّاق)`);
       ok(r.aPerf === 1, `المهمة الأدائية المكررة في حصتين = مهمة واحدة (${r.aPerf})`);
       ok(r.bPlan === null && r.bPend === 1 && r.bMiss === 0, 'من لم يسلّم قبل حلول الموعد لا يُحسب عليه (لا يُقاس بعد)');

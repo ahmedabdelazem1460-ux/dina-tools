@@ -16123,6 +16123,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (e && e.sub_teacher) { used.add(e.sub_teacher); dayN[e.sub_teacher] = (dayN[e.sub_teacher] || 0) + 1; return { t: e.sub_teacher, why: e.prio || e.kind }; }
         const free = t => isFree(t, x.period) && !used.has(t) && okFor(t, x.period);
         const take = (t, why) => { used.add(t); dayN[t] = (dayN[t] || 0) + 1; return { t, why }; };
+        // الحصة الطارئة: البديل الذي اختاره المستخدم من قائمة المتاحين
+        if (x.em && x.em.sub && isFree(x.em.sub, x.period) && !used.has(x.em.sub)) { const c = x.em.sub; return take(c, freedAt(x.period).has(c) ? 'empty' : (cfg.roster[d + '|' + x.period] || []).includes(c) ? 'standby' : 'manual'); }
         const fr = [...freedAt(x.period)].filter(free).sort((a, b) => (covN[a] || 0) - (covN[b] || 0));
         const sb = (cfg.roster[d + '|' + x.period] || []).find(t => free(t));
         if (cfg.prio !== 'off' && cfg.prio !== 'after' && fr[0]) return take(fr[0], 'empty');
@@ -16130,7 +16132,13 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (cfg.prio === 'after' && fr[0]) return take(fr[0], 'empty');
         const alt = C.T.filter(t => free(t) && ruleOf(cfg, t).mode !== 'never').sort((a, b) => (ruleOf(cfg, a).mode === 'last') - (ruleOf(cfg, b).mode === 'last') || (covN[a] || 0) - (covN[b] || 0) || (C.load[a] || 0) - (C.load[b] || 0))[0];
         return alt ? take(alt, ruleOf(cfg, alt).mode === 'last' ? 'last' : 'auto') : { t: '', why: '' }; };
-      const rows = needs.map(x => { const r = pickFor(x), e = ex.find(y => y.class_id === x.class_id && y.period === x.period); return { x, sub: r.t, why: r.why, saved: !!e, rec: e }; });
+      const picks = new Map(); needs.filter(x => x.em && x.em.sub).forEach(x => picks.set(x, pickFor(x))); needs.forEach(x => { if (!picks.has(x)) picks.set(x, pickFor(x)); });
+      // ترتيب المتاحين لحصة بالتوزيع العادل (نفس أولوية التأمين): فصله خالٍ ← المنتظر بترتيبه ← الأقل تغطية ثم الأقل نصاباً، و«عند الضرورة» آخراً، ومن يتجاوز حده بعدهم
+      const rankFor = (p, excl, keepT) => { const used = new Set(taken[p] || []); if (keepT) used.delete(keepT); const sb = cfg.roster[d + '|' + p] || [], fr = freedAt(p), aft = cfg.prio === 'after', off = cfg.prio === 'off';
+        return C.T.filter(t => t !== excl && isFree(t, p) && !used.has(t) && ruleOf(cfg, t).mode !== 'never').map(t => { const r = ruleOf(cfg, t), e = fr.has(t) && !off, s = sb.includes(t);
+            return { t, ok: okFor(t, p) || t === keepT, g: e ? (aft ? 1 : 0) : s ? (aft ? 0 : 1) : 2, sbi: sb.indexOf(t), last: r.mode === 'last', why: fr.has(t) ? 'empty' : s ? 'standby' : r.mode === 'last' ? 'last' : 'auto' }; })
+          .sort((a, b) => (b.ok - a.ok) || a.g - b.g || (a.g === b.g && a.sbi >= 0 && b.sbi >= 0 ? a.sbi - b.sbi : 0) || (a.last - b.last) || (covN[a.t] || 0) - (covN[b.t] || 0) || (C.load[a.t] || 0) - (C.load[b.t] || 0)); };
+      const rows = needs.map(x => { const r = picks.get(x), e = ex.find(y => y.class_id === x.class_id && y.period === x.period); return { x, sub: r.t, why: r.why, saved: !!e, rec: e }; });
       const WHY = { empty: ['فصله خالٍ', 'sb-wE'], standby: ['منتظر', 'sb-wS'], auto: ['توزيع عادل', 'sb-wA'], last: ['عند الضرورة', 'sb-wL'] };
       const allCls = S.classes.filter(c => c.active !== false);
       const pendO = (pendAll || []).filter(x => x.day !== day).sort((a, b) => a.day.localeCompare(b.day));
@@ -16197,40 +16205,52 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       // نافذة الحصة الطارئة
       function emDialog() {
         const tch = C.T.slice(), lessonOf = (t, p) => C.mine.find(x => x.day === d && x.period === p && x.teacher_id === t && x.subject_id), slotOf = (c, p) => C.mine.find(x => x.day === d && x.class_id === c && x.period === p && x.subject_id);
-        let mode = A.LS.get('sb_emm') || 'cls', sel = new Set();
+        let mode = A.LS.get('sb_emm') || 'cls'; const sel = new Set(), pick = {};
         const m = A.modal(`<h3>🚨 حصة طارئة — ${DAYS[d] || ''} ${AR(A.dmy(A.parseDate(day)))}</h3>
-          <p class="small muted" style="margin:0 0 8px">حدّد الحصة التي طرأ عليها ظرف، ويُعيَّن لها البديل تلقائياً بآلية التأمين المتبعة (فصله خالٍ ← المنتظر ← الأقل تغطية مع القيود)، ويمكنك تغييره من الجدول.</p>
+          <p class="small muted" style="margin:0 0 8px">حدّد الحصة، فيظهر معلمها الأساسي والبديل المقترح وكل المعلمين المتاحين مرتّبين بالتوزيع العادل (فصله خالٍ ← المنتظر ← الأقل تغطية ونصاباً مع القيود). اختر المعلم ثم اعتمد.</p>
           <div class="kpick" id="emM" role="group" aria-label="نوع الحصة الطارئة"><button type="button" data-m="cls">حصة لفصل محدد</button><button type="button" data-m="tch">معلم خرج أو استُدعي</button></div>
           <div class="grid g2" style="margin-top:8px"><div class="field" id="emCw"><label for="emC">الفصل</label><select class="in" id="emC"><option value="">— اختر الفصل —</option>${allCls.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
-            <div class="field" id="emTw"><label for="emT">المعلم</label><select class="in" id="emT"><option value="">— اختر المعلم —</option>${tch.map(t => `<option value="${t}">${esc(pn(t))}</option>`).join('')}</select></div>
+            <div class="field" id="emTw"><label for="emT">المعلم الخارج</label><select class="in" id="emT"><option value="">— اختر المعلم —</option>${tch.map(t => `<option value="${t}">${esc(pn(t))}</option>`).join('')}</select></div>
             <div class="field"><label for="emW">السبب</label><select class="in" id="emW">${EMW.map(w => `<option>${w}</option>`).join('')}</select></div>
             <div class="field"><label for="emN">تفصيل (اختياري)</label><input class="in" id="emN" maxlength="80" placeholder="مثال: استدعاء ولي أمر"></div></div>
-          <div class="field"><label>الحصص</label><div class="sb-emp2" id="emP" role="group" aria-label="الحصص"></div><div class="small muted" id="emPv" style="margin-top:6px"></div></div>
+          <div class="field"><label>الحصص</label><div class="sb-emp2" id="emP" role="group" aria-label="الحصص"></div></div>
+          <div id="emPv"></div>
           ${locked ? `<div class="notice warn" style="display:block">تأمين هذا اليوم معتمد — ${apv ? 'سيُعاد فتحه لإضافة الحصة ثم يُعتمد.' : 'ستُضاف الحصة ويُرسل اليوم للاعتماد ويُشعَر المعتمدون.'}</div>` : ''}
-          ${apv ? `<label class="chk"><input type="checkbox" id="emAp" ${locked ? 'checked' : ''}> اعتماد التأمين فوراً وإشعار البديل</label>` : `<label class="chk"><input type="checkbox" id="emSd" checked> إرسال للاعتماد الآن</label>`}
-          <div class="acts"><button class="btn" id="emGo">إضافة وتعيين البديل</button></div>`, { cls: 'wide' });
+          <div class="acts" style="flex-wrap:wrap">${apv ? `<button class="btn ok" id="emAp">${I.check || ''} اعتماد وإشعار البديل</button><button class="btn ghost" data-go="save">حفظ دون اعتماد</button>` : `<button class="btn" id="emSd">إرسال للاعتماد</button>${locked ? '' : '<button class="btn ghost" data-go="save">حفظ كمسودة</button>'}`}</div>`, { cls: 'wide' });
         const E = m.el, q = s => E.querySelector(s);
+        // الحصص المطلوب تأمينها للاختيار الحالي: [{p, sl (حصة الجدول), out (المعلم الخارج)}]
+        const targets = () => { const c = q('#emC').value, t = q('#emT').value; return [...sel].sort((a, b) => a - b).map(p => { if (mode === 'cls') { if (!c) return null; const sl = slotOf(c, p); return { p, c, sl, out: sl ? sl.teacher_id : null, empty: isEmpty(c, p) }; } if (!t) return null; const sl = lessonOf(t, p); return { p, c: sl ? sl.class_id : null, sl, out: t, empty: sl ? isEmpty(sl.class_id, p) : false }; }).filter(Boolean); };
+        const card = g => { const k = g.p; if (g.empty) return `<div class="sb-ec2"><b>${PER[k] || 'الحصة ' + AR(k + 1)}</b> — الفصل خالٍ في هذه الحصة، لا يحتاج تأميناً.</div>`;
+          if (!g.c) return `<div class="sb-ec2"><b>${PER[k] || 'الحصة ' + AR(k + 1)}</b> — لا حصة له فيها، ولن يُكلَّف بالانتظار فيها.</div>`;
+          const L = rankFor(k, g.out), first = (L.find(x => x.ok) || {}).t || ''; if (pick[k] === undefined || (pick[k] && !L.some(x => x.t === pick[k]))) pick[k] = first;
+          const W = { empty: ['فصله خالٍ', 'sb-wE'], standby: ['منتظر', 'sb-wS'], auto: ['توزيع عادل', 'sb-wA'], last: ['عند الضرورة', 'sb-wL'] };
+          return `<div class="sb-ec2"><div class="sb-ech"><b>${PER[k] || 'الحصة ' + AR(k + 1)} · ${esc(cName(g.c))}</b><span>${esc(g.sl ? A.subjName(g.sl.subject_id) : 'لا حصة مجدولة')}</span><span>المعلم الأساسي: <b>${esc(g.out ? pn(g.out) : '—')}</b></span>${first ? `<span>المقترح: <b class="sb-sug">${esc(pn(first))}</b></span>` : '<span class="sb-wL sb-why">لا يوجد معلم متاح</span>'}</div>
+            <div class="sb-cand" role="radiogroup" aria-label="البديل — ${esc(PER[k] || 'الحصة ' + AR(k + 1))}">${L.map((x, i) => { const r = ruleOf(cfg, x.t), w = W[x.why];
+              return `<label class="sb-cn ${pick[k] === x.t ? 'on' : ''} ${x.ok ? '' : 'over'}"><input type="radio" name="emS${k}" value="${x.t}" data-pk="${k}" ${pick[k] === x.t ? 'checked' : ''}><span class="sb-cr">${AR(i + 1)}</span><b>${esc(pn(x.t))}</b>${x.t === first ? '<span class="sb-why sb-wE">المقترح</span>' : ''}<span class="sb-why ${w[1]}">${w[0]}${x.sbi >= 0 ? ' ' + AR(x.sbi + 1) : ''}</span><small>غطّى ${AR(covN[x.t] || 0)} · نصابه ${AR(C.load[x.t] || 0)}${r.mode !== 'normal' && r.mode !== 'last' ? ' · ' + RMODE[r.mode] : ''}${x.ok ? '' : ' · تجاوز حدّه'}</small></label>`; }).join('')}
+              <label class="sb-cn ${pick[k] === '' ? 'on' : ''}"><input type="radio" name="emS${k}" value="" data-pk="${k}" ${pick[k] === '' ? 'checked' : ''}><b>بلا بديل الآن</b></label></div></div>`; };
         const paint = () => { E.querySelectorAll('#emM button').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-pressed', b.dataset.m === mode); });
           q('#emCw').style.display = mode === 'cls' ? '' : 'none'; q('#emTw').style.display = mode === 'tch' ? '' : 'none'; const c = q('#emC').value, t = q('#emT').value;
-          q('#emP').innerHTML = Array.from({ length: P }, (_, p) => { const sl = mode === 'cls' ? (c && slotOf(c, p)) : (t && lessonOf(t, p)); const tip = sl ? `${A.subjName(sl.subject_id)} — ${mode === 'cls' ? pn(sl.teacher_id) : cName(sl.class_id)}` : (mode === 'tch' && t ? 'لا حصة له (يُستبعد من التأمين فيها)' : 'لا حصة مجدولة');
+          q('#emP').innerHTML = Array.from({ length: P }, (_, p) => { const sl = mode === 'cls' ? (c && slotOf(c, p)) : (t && lessonOf(t, p)); const tip = sl ? `${A.subjName(sl.subject_id)} — ${mode === 'cls' ? pn(sl.teacher_id) : cName(sl.class_id)}` : 'لا حصة مجدولة';
             return `<button type="button" data-p="${p}" class="${sel.has(p) ? 'on' : ''} ${sl ? 'has' : ''}" aria-pressed="${sel.has(p)}" title="${esc(tip)}">${PER[p] || AR(p + 1)}</button>`; }).join('');
           q('#emP').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = +b.dataset.p; sel.has(p) ? sel.delete(p) : sel.add(p); paint(); });
-          const L = [...sel].sort((a, b) => a - b).map(p => { const sl = mode === 'cls' ? (c && slotOf(c, p)) : (t && lessonOf(t, p)); if (mode === 'cls' && c && isEmpty(c, p)) return `• ${PER[p] || AR(p + 1)}: الفصل خالٍ — لا يحتاج تأميناً`; return `• ${PER[p] || AR(p + 1)}: ${sl ? esc(A.subjName(sl.subject_id)) + ' — ' + esc(mode === 'cls' ? pn(sl.teacher_id) : cName(sl.class_id)) : mode === 'tch' ? 'لا حصة له، ولن يُكلَّف فيها' : 'لا حصة مجدولة — يُعيَّن بديل للفصل'}`; });
-          q('#emPv').innerHTML = L.join('<br>'); };
+          q('#emPv').innerHTML = targets().map(card).join('') || '<p class="small muted">اختر الحصة لتظهر قائمة المعلمين المتاحين.</p>';
+          q('#emPv').querySelectorAll('[data-pk]').forEach(r => r.onchange = () => { pick[+r.dataset.pk] = r.value; q('#emPv').querySelectorAll(`[data-pk="${r.dataset.pk}"]`).forEach(x => x.closest('.sb-cn').classList.toggle('on', x.checked)); }); };
         q('#emM').querySelectorAll('button').forEach(b => b.onclick = () => { mode = b.dataset.m; A.LS.set('sb_emm', mode); paint(); });
         q('#emC').onchange = paint; q('#emT').onchange = paint; paint();
-        q('#emGo').onclick = ev => A.run(ev.currentTarget, async () => {
+        const go = kind => ev => A.run(ev.currentTarget, async () => {
           const c = q('#emC').value, t = q('#emT').value, w = q('#emW').value, n = q('#emN').value.trim();
           if (mode === 'cls' && !c) throw new Error('اختر الفصل'); if (mode === 'tch' && !t) throw new Error('اختر المعلم'); if (!sel.size) throw new Error('اختر حصة واحدة على الأقل');
-          let add = 0; [...sel].sort((a, b) => a - b).forEach(p => { const sl = mode === 'cls' ? slotOf(c, p) : null;
-            const it = mode === 'cls' ? { class_id: c, period: p, t: (sl && sl.teacher_id) || null } : { class_id: null, period: p, t };
-            if (extra.some(e => e.period === p && (e.class_id || null) === it.class_id && (e.t || null) === it.t)) return;
-            extra.push(Object.assign(it, { why: w, note: n, by: S.me.id, at: new Date().toISOString() })); add++; });
-          if (!add) throw new Error('هذه الحصص مضافة من قبل');
-          const now = apv ? q('#emAp').checked : q('#emSd').checked;
-          if (locked && apv) { if (A.DEMO) await api.upd('standby_days', DAYROW.id, { status: 'pending', signs: {}, approved_at: null, approved_by: null }); else await api.rpc('sb_reopen', { p_section: sec.id, p_day: day }); }
-          act = apv ? (now ? 'approve' : 'save') : (now || locked ? 'send' : 'save');
+          const G = targets(); let add = 0;
+          G.forEach(g => { const it = mode === 'cls' ? { class_id: c, period: g.p, t: g.out || null } : { class_id: null, period: g.p, t };
+            const old = extra.find(e => e.period === g.p && (e.class_id || null) === it.class_id && (e.t || null) === it.t);
+            const sub = g.c && !g.empty ? (pick[g.p] || null) : null;
+            if (old) { old.sub = sub; old.why = w; old.note = n; return; }
+            extra.push(Object.assign(it, { sub, why: w, note: n, by: S.me.id, at: new Date().toISOString() })); add++; });
+          if (!add && !G.length) throw new Error('لا حصص صالحة');
+          if (locked && apv && kind === 'approve') { if (A.DEMO) await api.upd('standby_days', DAYROW.id, { status: 'pending', signs: {}, approved_at: null, approved_by: null }); else await api.rpc('sb_reopen', { p_section: sec.id, p_day: day }); }
+          act = kind === 'approve' ? 'approve' : kind === 'send' || locked ? 'send' : 'save';
           m.close(); await draw(); });
+        const a1 = q('#emAp'); if (a1) a1.onclick = go('approve'); const a2 = q('#emSd'); if (a2) a2.onclick = go('send'); const a3 = E.querySelector('[data-go="save"]'); if (a3) a3.onclick = go('save');
       }
       const runAct = async k => { const em = rows.filter(r => r.x.em), miss = em.filter(r => !r.sub);
         const missAll = rows.filter(r => !r.sub);
@@ -16393,7 +16413,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   function css() {
     if (document.getElementById('sbp-css')) return;
     const s = document.createElement('style'); s.id = 'sbp-css';
-    s.textContent = `.sb-emg{margin-top:10px;border:1.5px solid #F3C98B;background:#FFFAF1;border-radius:14px;padding:10px 12px}.sb-emh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sb-emh b{color:#8A4B00}.sb-eml{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sb-emc{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F3C98B;border-radius:999px;padding:3px 6px 3px 12px;font-size:13px}.sb-emb{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:#FFF0DC;color:#8A4B00;font-size:12px;font-weight:700}.sb-emp2{display:flex;flex-wrap:wrap;gap:6px}.sb-emp2 button{min-width:44px;min-height:40px;border-radius:10px;border:1.5px solid #CFE0F2;background:#fff;color:#082B5A;font:inherit;cursor:pointer}.sb-emp2 button.has{border-color:#3AB1DB}.sb-emp2 button.on{background:#005499;border-color:#005499;color:#fff}.sb-emp2 button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.sb-why{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.sb-wE{background:#E8F6EE;color:#1F6B43}.sb-wS{background:#E4EBF5;color:#082B5A}.sb-wA{background:#EEF6FB;color:#005499}.sb-wL{background:#FFF4E0;color:#8A5A00}
+    s.textContent = `.sb-emg{margin-top:10px;border:1.5px solid #F3C98B;background:#FFFAF1;border-radius:14px;padding:10px 12px}.sb-emh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sb-emh b{color:#8A4B00}.sb-eml{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sb-emc{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F3C98B;border-radius:999px;padding:3px 6px 3px 12px;font-size:13px}.sb-emb{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:#FFF0DC;color:#8A4B00;font-size:12px;font-weight:700}.sb-ec2{border:1px solid #CFE0F2;border-radius:12px;padding:10px;margin:8px 0;background:#fff}.sb-ech{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:8px}.sb-ech b{color:#082B5A}.sb-sug{color:#2E8B57!important}.sb-cand{display:grid;gap:6px;max-height:300px;overflow:auto;padding:2px}.sb-cn{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border:1.5px solid #E2ECF6;border-radius:10px;padding:7px 10px;cursor:pointer;min-height:44px}.sb-cn.on{border-color:#005499;background:#EEF6FB}.sb-cn.over{opacity:.7}.sb-cn small{color:#5B6B7F;margin-inline-start:auto}.sb-cn input{accent-color:#005499}.sb-cr{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#E4EBF5;color:#082B5A;font-size:12px;font-weight:700}.sb-cn:focus-within{outline:3px solid #3AB1DB;outline-offset:1px}.sb-emp2{display:flex;flex-wrap:wrap;gap:6px}.sb-emp2 button{min-width:44px;min-height:40px;border-radius:10px;border:1.5px solid #CFE0F2;background:#fff;color:#082B5A;font:inherit;cursor:pointer}.sb-emp2 button.has{border-color:#3AB1DB}.sb-emp2 button.on{background:#005499;border-color:#005499;color:#fff}.sb-emp2 button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.sb-why{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.sb-wE{background:#E8F6EE;color:#1F6B43}.sb-wS{background:#E4EBF5;color:#082B5A}.sb-wA{background:#EEF6FB;color:#005499}.sb-wL{background:#FFF4E0;color:#8A5A00}
       .sb-ecls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sb-ec{border:1px solid var(--border,#E4EBF5);border-radius:10px;padding:4px 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sb-ec.on{border-color:#2E8B57;background:#F3FBF6}
       .sb-eps{display:inline-flex;flex-wrap:wrap;gap:3px}.sb-eps button{min-width:28px;height:28px;border-radius:8px;border:1px solid #CFE0F2;background:#fff;color:#082B5A;font:inherit;font-size:12px;cursor:pointer}.sb-eps button.on{background:#082B5A;color:#fff;border-color:#082B5A}.sb-eps button:focus-visible{outline:3px solid #3AB1DB;outline-offset:1px}
       .sb-fh{margin:18px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sb-ft td{vertical-align:middle}.sb-sigs{margin-bottom:6px}

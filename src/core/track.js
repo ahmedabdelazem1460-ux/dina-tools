@@ -713,6 +713,16 @@
     ['ask', 'extend'].forEach(a => { const b = g(a === 'ask' ? '#myAsk' : '#myExt'); if (b) b.onclick = async () => { const v = await askText(a === 'ask' ? 'ما الذي تحتاج توضيحه؟' : 'الموعد المقترح وسبب طلب التمديد'); if (!v) return; try { await act(p, a, { note: v }); A.toast('أُرسل', 'ok'); } catch (e) { A.toast(errMsg(e), 'err'); } }; });
   }
 
+  // تنبيه للمعلم: حصص مكتملة محفوظة «مسودة» لم تُرسل للمراجعة — زر «إرسال الآن» (بطلب المالك يظهر للجميع)
+  A.myDrafts = function (el) {
+    if (!el || !S.me) return; const w = A.week && A.week();
+    const L = (w && w.status === 'open') ? (S.entries || []).filter(e => e.teacher_id === S.me.id && e.status === 'draft' && ((e.topic || '').trim() || (e.homework || '').trim())) : [];
+    if (!L.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="notice warn" role="status" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0"><span>⚠️ لديك <b>${AR(L.length)}</b> حصة مكتملة محفوظة ولم تُرسل للمراجعة — أكمل الإرسال.</span><button class="btn sm" id="myDrGo">إرسال الآن</button></div>`;
+    $('#myDrGo', el).onclick = ev => A.run(ev.currentTarget, async () => { let n = 0; for (const e of L) { try { const r = await api.saveEntry(e.id, { status: 'submitted' }); Object.assign(e, r || { status: 'submitted' }); n++; } catch (_) { } }
+      el.innerHTML = `<div class="notice ok" role="status" style="margin:8px 0">✓ تم إرسال ${AR(n)} حصة للمراجعة.</div>`; A.toast('تم الإرسال', 'ok'); if (A.renderNav) A.renderNav(); });
+  };
+
   // بطاقة في «المطلوب مني»
   A.myTasks = async function (el) {
     if (!el || !tOn()) { if (el) el.innerHTML = ''; return; }

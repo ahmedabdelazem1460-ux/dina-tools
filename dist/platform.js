@@ -1354,7 +1354,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
         if (x.status === 'approved') r = await api.requestPerf(x.id, newTask ? newTask : { delete: true });
         else { const patch = { perf_task: newTask ? { ...(x.perf_task || {}), ...newTask } : null }; patch.status = (x.topic || x.homework || x.note || newTask) ? 'submitted' : 'draft'; r = await api.saveEntry(x.id, patch); }
         if (r) Object.assign(x, r); n++;
-        const el = document.querySelector(`[data-eid="${x.id}"]`); if (el) { const i = el.querySelector('[data-p=text]'); if (i && x.perf_task !== undefined) i.value = (x.perf_task || {}).text || ''; }
+        document.querySelectorAll(`[data-eid="${x.id}"]`).forEach(el => { const pt = x.perf_task || {}; el.querySelectorAll('[data-p]').forEach(i => { i.value = pt[i.dataset.p] || ''; }); if (el._resync) el._resync(); });
       } catch (_) { }
     }
     return n;
@@ -1793,22 +1793,27 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     if (!ro) {
       const save = async () => {
         pending.delete(e.id);
-        const patch = {}; $$('[data-k]', el).forEach(i => patch[i.dataset.k] = i.value.trim());
-        const pt = {}; $$('[data-p]', el).forEach(i => pt[i.dataset.p] = i.value.trim()); const ptv = pt.text ? pt : null;
-        if (patch.topic === e.topic && patch.homework === e.homework && patch.note === e.note && JSON.stringify(ptv) === JSON.stringify(e.perf_task || null)) return;
-        patch.perf_task = ptv;
+        // يُرسَل فقط ما غيّره المعلم في هذه البطاقة (لا تُعاد قيمة قديمة ظاهرة في بطاقة أخرى أو قبل التحديث)
+        const cur = snap(), patch = {};
+        ['topic', 'homework', 'note'].forEach(k => { if (cur.k[k] !== base0.k[k]) patch[k] = cur.k[k]; });
+        const pfCh = JSON.stringify(cur.p) !== JSON.stringify(base0.p), ptv = cur.p.text ? cur.p : null;
+        if (pfCh) patch.perf_task = ptv;
+        if (!Object.keys(patch).length) return;
+        const m = { ...e, ...patch };
         // الإرسال التلقائي للمراجعة: أي حصة فيها محتوى تظهر للمراجع مباشرة ولو لم يكتمل الأسبوع
-        patch.status = (patch.topic || patch.homework || patch.note || ptv) ? 'submitted' : 'draft';
+        patch.status = ((m.topic || '').trim() || (m.homework || '').trim() || (m.note || '').trim() || (m.perf_task && (m.perf_task.text || '').trim())) ? 'submitted' : 'draft';
         const ss = $('#saveState'); ss && (ss.textContent = 'جارٍ الحفظ…');
         try {
           const oldPf = (e.perf_task || {}).text || '';
-          const r = await api.saveEntry(e.id, patch);
+          const r = await api.saveEntry(e.id, patch); base0 = cur;
           Object.assign(e, r); const i = S.entries.findIndex(x => x.id === e.id); if (i >= 0) S.entries[i] = e;
-          if (oldPf.trim() && perfNorm(oldPf) !== perfNorm((ptv || {}).text)) { const n = await perfSync(e, oldPf, ptv); if (n) toast(ptv ? `عُدّلت المهمة الأدائية في ${n} حصة أخرى لنفس الفصل والمادة` : `حُذفت المهمة الأدائية أيضاً من ${n} حصة أخرى لنفس الفصل والمادة`, 'ok'); }
+          if (pfCh && oldPf.trim() && perfNorm(oldPf) !== perfNorm((ptv || {}).text)) { const n = await perfSync(e, oldPf, ptv); if (n) toast(ptv ? `عُدّلت المهمة الأدائية في ${n} حصة أخرى لنفس الفصل والمادة` : `حُذفت المهمة الأدائية أيضاً من ${n} حصة أخرى لنفس الفصل والمادة`, 'ok'); }
           el.className = `lesson ${e.status}`; $('[data-st]', el).innerHTML = pill(e.status) + sentAt(e);
           ss && (ss.textContent = 'حُفظ ✓'); renderNav(); updateMyProgress();
         } catch (err) { ss && (ss.textContent = ''); toast(apiMsg(err), 'err'); }
       };
+      const snap = () => { const k = {}, p = {}; $$('[data-k]', el).forEach(i => k[i.dataset.k] = i.value.trim()); $$('[data-p]', el).forEach(i => p[i.dataset.p] = i.value.trim()); return { k, p }; };
+      let base0 = snap(); el._resync = () => { base0 = snap(); };
       const deb = debounce(save, 900);
       $$('[data-k],[data-p]', el).forEach(i => { i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => { pending.set(e.id, save); deb(); }); i.addEventListener('blur', () => { if (pending.has(e.id)) save(); }); });
       const at = $('[data-attach]', el); if (at) at.onclick = () => APP.pickResource ? APP.pickResource(e.subject_id, e.class_id, r => { const hw = $('[data-k=homework]', el); hw.value = ((hw.value || '').trim() + ' ' + r.title + ': ' + r.url).trim(); hw.dispatchEvent(new Event('input')); save(); toast('أُضيف رابط المصدر إلى الواجب', 'ok'); }) : null;
@@ -14203,6 +14208,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const w = A.week(), open = w && w.status === 'open';
     const st = lsGet(), saved = st[g.key] || {}; const cfg = { ex: saved.ex || g.defEx || [], off: saved.off || {} };
     let P = plan(g, cfg), rows = [], base = [], dirty = false;
+    // المهمة الأدائية للأسبوع: ما هو مدخل الآن في فصول المجموعة (أول مهمة)
+    const pfE = g.entries.slice().sort((a, b) => a.day - b.day || a.period - b.period).find(e => e.perf_task && (e.perf_task.text || '').trim());
+    const pfOld = { text: pfE ? pfE.perf_task.text : '', due: pfE ? (pfE.perf_task.due || '') : '', type: pfE ? (pfE.perf_task.type || '') : '' };
+    const pfN = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
     // base: نص كل درس كما هو الآن في أول فصل مكتوب (يُعتبر الفصل «متزامناً» إن طابقه فيُحدَّث معه)
     const seed = () => { base = Array.from({ length: P.n }, (_, i) => { const lead = P.map(i).find(x => x.e && has(x.e)); const s = lead ? lead.e : {}; return { topic: s.topic || '', homework: s.homework || '', note: s.note || '' }; }); if (!dirty) rows = base.map(x => ({ ...x })); while (rows.length < P.n) rows.push({ topic: '', homework: '', note: '' }); };
     seed();
@@ -14211,6 +14220,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       <p class="small muted" style="margin:0 0 6px">تحت كل درس: إلى أي حصة يُرحَّل في كل فصل — ✓ مطابقة · ← ستُحدَّث · ⚠ مكتوبة بشكل مختلف (تبقى) · 🔒 معتمدة.</p>
       <div data-u="unL"></div>
       <label class="chk" style="margin-top:10px"><input type="checkbox" data-u="unOv"> استبدال الحصص التي كُتبت فيها خطة مختلفة <span class="small muted">(بدونه تبقى كما هي)</span></label>
+      <div class="field un-pf" style="margin-top:10px;border:1.5px solid #BADF93;background:#F4FAF6;border-radius:12px;padding:8px 10px"><label for="unPf_${esc(g.key)}"><b>⭐ المهمة الأدائية لهذا الأسبوع</b> <span class="small muted">(مرة واحدة لكل فصل محدد — امسحها لإزالتها من كل الفصول)</span></label>
+        <div class="grid g2"><input class="in" data-u="unPf" id="unPf_${esc(g.key)}" value="${esc(pfOld.text)}" placeholder="نص المهمة الأدائية (اختياري)" ${open ? '' : 'readonly'}><input class="in" data-u="unPfD" value="${esc(pfOld.due)}" placeholder="موعد التسليم — مثال: الخميس القادم" aria-label="موعد تسليم المهمة الأدائية" ${open ? '' : 'readonly'}></div></div>
       <div class="acts"><span class="small muted grow" data-u="unSum" role="status" aria-live="polite"></span>${open ? '<button class="btn" data-u="unGo">حفظ وترحيل إلى الفصول</button>' : '<span class="notice warn" style="margin:0">الأسبوع مقفل — للعرض فقط</span>'}</div>`;
     const drawC = () => {
       $('[data-u="unC"]', el).innerHTML = g.classes.map(c => { const on = !cfg.ex.includes(c), n = P.per[c].length; return `<div class="un-c ${on ? 'on' : ''}"><label class="chk"><input type="checkbox" data-in="${c}" ${on ? 'checked' : ''}> <b>${esc(clsOf(c).name)}</b> <span class="small muted">${AR(n)} حصص</span></label>
@@ -14234,9 +14245,23 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     $('[data-u="unOv"]', el).onchange = sum;
     drawC(); drawL();
     const go = $('[data-u="unGo"]', el); if (go) go.onclick = ev => A.run(ev.currentTarget, async () => {
-      const { out } = todo(); if (!out.length) { A.toast('لا يوجد تغيير للترحيل'); return; }
+      const { out } = todo();
+      // المهمة الأدائية: تُكتب في أول حصة غير معتمدة لكل فصل محدد، وتُزال نسخها القديمة من باقي حصصه (المعتمدة بطلب اعتماد)
+      const pfT = ($('[data-u="unPf"]', el).value || '').trim(), pfD = ($('[data-u="unPfD"]', el).value || '').trim(), pfCh = pfN(pfT) !== pfN(pfOld.text) || pfD !== pfOld.due;
+      if (!out.length && !pfCh) { A.toast('لا يوجد تغيير للترحيل'); return; }
+      let pfDone = 0;
+      if (pfCh) for (const c of P.inc) {
+        const L = g.entries.filter(e => e.class_id === c).sort((a, b) => a.day - b.day || a.period - b.period);
+        const tgt = pfT ? (L.find(e => e.perf_task && pfN(e.perf_task.text) === pfN(pfOld.text) && e.status !== 'approved') || L.find(e => e.status !== 'approved')) : null;
+        for (const e of L) {
+          const isOld = e.perf_task && (pfN(e.perf_task.text) === pfN(pfOld.text) || (pfT && pfN(e.perf_task.text) === pfN(pfT)));
+          let nt; if (e === tgt) nt = { ...(e.perf_task || {}), type: (e.perf_task || {}).type || pfOld.type || '', text: pfT, due: pfD }; else if (isOld) nt = null; else continue;
+          try { let r; if (e.status === 'approved') r = await api.requestPerf(e.id, nt ? nt : { delete: true }); else { const pt = { perf_task: nt }; pt.status = (has(e) || nt) ? 'submitted' : 'draft'; r = await api.saveEntry(e.id, pt); }
+            if (r) Object.assign(e, r); pfDone++; } catch (er) { A.toast(er.message || 'تعذّر حفظ المهمة الأدائية', 'err'); }
+        }
+      }
       let done = 0; for (let i = 0; i < out.length; i += 6) { await Promise.all(out.slice(i, i + 6).map(async ({ e, l }) => { const patch = { topic: l.topic.trim(), homework: l.homework.trim(), note: l.note.trim() }; patch.status = has(patch) || e.perf_task ? 'submitted' : 'draft'; const r = await api.saveEntry(e.id, patch); Object.assign(e, r || patch); const k = S.entries.findIndex(x => x.id === e.id); if (k >= 0) S.entries[k] = e; done++; })); }
-      delete el.dataset.dirty; if (close) close(); A.toast(`رُحِّلت الخطة إلى ${A.cnt(done, 'حصة', 'حصص')} في ${A.cnt(P.inc.length, 'فصل', 'فصول')}`, 'ok'); if (onDone) onDone();
+      delete el.dataset.dirty; if (close) close(); A.toast(`رُحِّلت الخطة إلى ${A.cnt(done, 'حصة', 'حصص')} في ${A.cnt(P.inc.length, 'فصل', 'فصول')}${pfCh ? (pfT ? ' وحُدّثت المهمة الأدائية' : ' وأُزيلت المهمة الأدائية') : ''}`, 'ok'); if (onDone) onDone();
     });
   };
 
@@ -15371,7 +15396,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           ${live ? card('live', live.n, 'حصص عن بعد بلا درس أو واجب', `${AR(live.total)} حصة في الجدول الاستثنائي`, 'أضِفها', live.n ? 'warn' : '') : ''}
           ${quiz ? card('quiz', quiz.n, 'إجابات تحتاج تصحيحاً يدوياً', quiz.open ? `${AR(quiz.open)} اختبار منشور` : '', 'التصحيح', quiz.n ? 'warn' : '') : ''}
         </div>
-        <div id="myPa"></div><div id="myDu"></div><div id="myAc"></div><div id="myTk"></div><div id="myPrep"></div>
+        <div id="myPa"></div><div id="myDu"></div><div id="myDr"></div><div id="myAc"></div><div id="myTk"></div><div id="myPrep"></div>
         ${todayL.length ? `<div class="mt-today"><span class="small muted">حصصك اليوم:</span>${todayL.map(e => `<span class="mt-p ${e.exec_status && e.exec_status !== 'pending' ? 'ok' : ''}">${AR(e.period + 1)} · ${esc(A.subjName(e.subject_id))} — ${esc((A.cls(e.class_id) || {}).name || '')}</span>`).join('')}</div>` : ''}`;
       $$('[data-mt]', box).forEach(b => b.onclick = () => {
         const k = b.dataset.mt;
@@ -15383,7 +15408,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         else if (k === 'quiz') { A.LS.set('as_t', 'results'); location.hash = '#/assess'; }
       });
     };
-    draw(null, null); if (A.myPeriodAtt) A.myPeriodAtt($('#myPa', box)); if (A.myDuty) A.myDuty($('#myDu', box)); if (A.myAcct) A.myAcct($('#myAc', box)); if (A.myTasks) A.myTasks($('#myTk', box)); if (A.myPrepBoard) A.myPrepBoard($('#myPrep', box));
+    draw(null, null); if (A.myPeriodAtt) A.myPeriodAtt($('#myPa', box)); if (A.myDuty) A.myDuty($('#myDu', box)); if (A.myAcct) A.myAcct($('#myAc', box)); if (A.myTasks) A.myTasks($('#myTk', box)); if (A.myDrafts) A.myDrafts($('#myDr', box)); if (A.myPrepBoard) A.myPrepBoard($('#myPrep', box));
     // البيانات الإضافية (جداول عن بعد + الاختبارات) دون تأخير اللوحة
     let live = null, quiz = null;
     try { const td = iso(new Date()), l = (await api.list('display_schedules', { section_id: S.sectionId })).filter(d => d.published && d.date_to >= td && d.date_from <= td);
@@ -15392,7 +15417,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (total) live = { n, total }; } } catch (_) { }
     try { const zs = (await api.list('quizzes', { school_id: S.school.id, teacher_id: S.me.id }, { select: 'id,status' })); const pub = zs.filter(z => z.status === 'published');
       if (zs.length) { const at = await api.list('quiz_attempts', { quiz_id: zs.map(z => z.id) }, { select: 'quiz_id,pending_manual' }).catch(() => []); quiz = { n: at.filter(a => a.pending_manual).length, open: pub.length }; } } catch (_) { }
-    if (document.body.contains(box)) { draw(live, quiz); if (A.myPeriodAtt) A.myPeriodAtt($('#myPa', box)); if (A.myDuty) A.myDuty($('#myDu', box)); if (A.myAcct) A.myAcct($('#myAc', box)); if (A.myTasks) A.myTasks($('#myTk', box)); if (A.myPrepBoard) A.myPrepBoard($('#myPrep', box)); }
+    if (document.body.contains(box)) { draw(live, quiz); if (A.myPeriodAtt) A.myPeriodAtt($('#myPa', box)); if (A.myDuty) A.myDuty($('#myDu', box)); if (A.myAcct) A.myAcct($('#myAc', box)); if (A.myTasks) A.myTasks($('#myTk', box)); if (A.myDrafts) A.myDrafts($('#myDr', box)); if (A.myPrepBoard) A.myPrepBoard($('#myPrep', box)); }
   }
 
   // ======================= (٢) استيراد الأسئلة من الملفات =======================
@@ -31874,6 +31899,16 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     if (g('#myDone')) g('#myDone').onclick = ev => run(ev.currentTarget, async () => { await act(p, 'done', { note: g('#myRp').value.trim(), files, late: g('#myLt') ? g('#myLt').value.trim() : '' }); A.toast('أُرسل الإنجاز', 'ok'); re(); });
     ['ask', 'extend'].forEach(a => { const b = g(a === 'ask' ? '#myAsk' : '#myExt'); if (b) b.onclick = async () => { const v = await askText(a === 'ask' ? 'ما الذي تحتاج توضيحه؟' : 'الموعد المقترح وسبب طلب التمديد'); if (!v) return; try { await act(p, a, { note: v }); A.toast('أُرسل', 'ok'); } catch (e) { A.toast(errMsg(e), 'err'); } }; });
   }
+
+  // تنبيه للمعلم: حصص مكتملة محفوظة «مسودة» لم تُرسل للمراجعة — زر «إرسال الآن» (بطلب المالك يظهر للجميع)
+  A.myDrafts = function (el) {
+    if (!el || !S.me) return; const w = A.week && A.week();
+    const L = (w && w.status === 'open') ? (S.entries || []).filter(e => e.teacher_id === S.me.id && e.status === 'draft' && ((e.topic || '').trim() || (e.homework || '').trim())) : [];
+    if (!L.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="notice warn" role="status" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0"><span>⚠️ لديك <b>${AR(L.length)}</b> حصة مكتملة محفوظة ولم تُرسل للمراجعة — أكمل الإرسال.</span><button class="btn sm" id="myDrGo">إرسال الآن</button></div>`;
+    $('#myDrGo', el).onclick = ev => A.run(ev.currentTarget, async () => { let n = 0; for (const e of L) { try { const r = await api.saveEntry(e.id, { status: 'submitted' }); Object.assign(e, r || { status: 'submitted' }); n++; } catch (_) { } }
+      el.innerHTML = `<div class="notice ok" role="status" style="margin:8px 0">✓ تم إرسال ${AR(n)} حصة للمراجعة.</div>`; A.toast('تم الإرسال', 'ok'); if (A.renderNav) A.renderNav(); });
+  };
 
   // بطاقة في «المطلوب مني»
   A.myTasks = async function (el) {

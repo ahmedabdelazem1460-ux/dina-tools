@@ -134,7 +134,7 @@
         if (x.status === 'approved') r = await api.requestPerf(x.id, newTask ? newTask : { delete: true });
         else { const patch = { perf_task: newTask ? { ...(x.perf_task || {}), ...newTask } : null }; patch.status = (x.topic || x.homework || x.note || newTask) ? 'submitted' : 'draft'; r = await api.saveEntry(x.id, patch); }
         if (r) Object.assign(x, r); n++;
-        const el = document.querySelector(`[data-eid="${x.id}"]`); if (el) { const i = el.querySelector('[data-p=text]'); if (i && x.perf_task !== undefined) i.value = (x.perf_task || {}).text || ''; }
+        document.querySelectorAll(`[data-eid="${x.id}"]`).forEach(el => { const pt = x.perf_task || {}; el.querySelectorAll('[data-p]').forEach(i => { i.value = pt[i.dataset.p] || ''; }); if (el._resync) el._resync(); });
       } catch (_) { }
     }
     return n;
@@ -573,22 +573,27 @@
     if (!ro) {
       const save = async () => {
         pending.delete(e.id);
-        const patch = {}; $$('[data-k]', el).forEach(i => patch[i.dataset.k] = i.value.trim());
-        const pt = {}; $$('[data-p]', el).forEach(i => pt[i.dataset.p] = i.value.trim()); const ptv = pt.text ? pt : null;
-        if (patch.topic === e.topic && patch.homework === e.homework && patch.note === e.note && JSON.stringify(ptv) === JSON.stringify(e.perf_task || null)) return;
-        patch.perf_task = ptv;
+        // يُرسَل فقط ما غيّره المعلم في هذه البطاقة (لا تُعاد قيمة قديمة ظاهرة في بطاقة أخرى أو قبل التحديث)
+        const cur = snap(), patch = {};
+        ['topic', 'homework', 'note'].forEach(k => { if (cur.k[k] !== base0.k[k]) patch[k] = cur.k[k]; });
+        const pfCh = JSON.stringify(cur.p) !== JSON.stringify(base0.p), ptv = cur.p.text ? cur.p : null;
+        if (pfCh) patch.perf_task = ptv;
+        if (!Object.keys(patch).length) return;
+        const m = { ...e, ...patch };
         // الإرسال التلقائي للمراجعة: أي حصة فيها محتوى تظهر للمراجع مباشرة ولو لم يكتمل الأسبوع
-        patch.status = (patch.topic || patch.homework || patch.note || ptv) ? 'submitted' : 'draft';
+        patch.status = ((m.topic || '').trim() || (m.homework || '').trim() || (m.note || '').trim() || (m.perf_task && (m.perf_task.text || '').trim())) ? 'submitted' : 'draft';
         const ss = $('#saveState'); ss && (ss.textContent = 'جارٍ الحفظ…');
         try {
           const oldPf = (e.perf_task || {}).text || '';
-          const r = await api.saveEntry(e.id, patch);
+          const r = await api.saveEntry(e.id, patch); base0 = cur;
           Object.assign(e, r); const i = S.entries.findIndex(x => x.id === e.id); if (i >= 0) S.entries[i] = e;
-          if (oldPf.trim() && perfNorm(oldPf) !== perfNorm((ptv || {}).text)) { const n = await perfSync(e, oldPf, ptv); if (n) toast(ptv ? `عُدّلت المهمة الأدائية في ${n} حصة أخرى لنفس الفصل والمادة` : `حُذفت المهمة الأدائية أيضاً من ${n} حصة أخرى لنفس الفصل والمادة`, 'ok'); }
+          if (pfCh && oldPf.trim() && perfNorm(oldPf) !== perfNorm((ptv || {}).text)) { const n = await perfSync(e, oldPf, ptv); if (n) toast(ptv ? `عُدّلت المهمة الأدائية في ${n} حصة أخرى لنفس الفصل والمادة` : `حُذفت المهمة الأدائية أيضاً من ${n} حصة أخرى لنفس الفصل والمادة`, 'ok'); }
           el.className = `lesson ${e.status}`; $('[data-st]', el).innerHTML = pill(e.status) + sentAt(e);
           ss && (ss.textContent = 'حُفظ ✓'); renderNav(); updateMyProgress();
         } catch (err) { ss && (ss.textContent = ''); toast(apiMsg(err), 'err'); }
       };
+      const snap = () => { const k = {}, p = {}; $$('[data-k]', el).forEach(i => k[i.dataset.k] = i.value.trim()); $$('[data-p]', el).forEach(i => p[i.dataset.p] = i.value.trim()); return { k, p }; };
+      let base0 = snap(); el._resync = () => { base0 = snap(); };
       const deb = debounce(save, 900);
       $$('[data-k],[data-p]', el).forEach(i => { i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => { pending.set(e.id, save); deb(); }); i.addEventListener('blur', () => { if (pending.has(e.id)) save(); }); });
       const at = $('[data-attach]', el); if (at) at.onclick = () => APP.pickResource ? APP.pickResource(e.subject_id, e.class_id, r => { const hw = $('[data-k=homework]', el); hw.value = ((hw.value || '').trim() + ' ' + r.title + ': ' + r.url).trim(); hw.dispatchEvent(new Event('input')); save(); toast('أُضيف رابط المصدر إلى الواجب', 'ok'); }) : null;

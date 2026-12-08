@@ -35,6 +35,10 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
     const inp = await p.$(`[data-eid="${pair[0]}"] [data-p=text]`);
     if (inp) { await inp.evaluate(x => x.closest('details').open = true); await inp.fill(''); await inp.dispatchEvent('input'); await inp.evaluate(x => x.blur()); await p.waitForTimeout(2500); }
     const after = await Promise.all(pair.map(perfOf)); ok(!!inp && after.every(x => x === 'null'), `${w}: حذف المهمة من حصة يحذف نسخها في الحصص الأخرى (${after.join(',')})`);
+    { const t2 = await p.$(`[data-eid="${pair[1]}"] [data-k=topic]`); await t2.fill('درس معدّل'); await t2.dispatchEvent('input'); await t2.evaluate(x => x.blur()); await p.waitForTimeout(2000);
+      ok((await perfOf(pair[1])) === 'null' && /درس معدّل/.test(await p.evaluate(async i => (await APP.api.list('plan_entries', { id: i }))[0].topic, pair[1])), `${w}: تعديل الدرس في حصة أخرى لا يعيد المهمة المحذوفة`); }
+    { await p.evaluate(async i => { const e = APP.S.entries.find(x => x.id === i); Object.assign(e, await APP.api.saveEntry(i, { status: 'draft', topic: 'مكتملة' })); location.hash = '#/home'; }, pair[2]); await p.waitForTimeout(400); await p.evaluate(() => { location.hash = '#/my'; }); await p.waitForTimeout(2500);
+      const b2 = await p.$('#myDrGo'); ok(!!b2, `${w}: تنبيه المعلم «حصص مكتملة لم تُرسل»`); if (b2) { await b2.evaluate(x => x.click()); await p.waitForTimeout(1200); ok((await p.evaluate(async i => (await APP.api.list('plan_entries', { id: i }))[0].status, pair[2])) === 'submitted' && /تم إرسال/.test(await p.innerText('#myDr')), `${w}: «إرسال الآن» يرسلها ويظهر «تم الإرسال»`); } }
     ok(/سُلّمت: |حُفظت: /.test(await p.innerText(`[data-eid="${pair[1]}"]`)), `${w}: وقت التسليم ظاهر للمعلم على الحصة`);
     await p.screenshot({ path: `/tmp/t377_my_${w}.png` });
     await p.evaluate(() => { APP.S.me = APP.S.realMe; APP.S.realMe = null; });

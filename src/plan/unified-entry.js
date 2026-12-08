@@ -48,6 +48,10 @@
     const w = A.week(), open = w && w.status === 'open';
     const st = lsGet(), saved = st[g.key] || {}; const cfg = { ex: saved.ex || g.defEx || [], off: saved.off || {} };
     let P = plan(g, cfg), rows = [], base = [], dirty = false;
+    // المهمة الأدائية للأسبوع: ما هو مدخل الآن في فصول المجموعة (أول مهمة)
+    const pfE = g.entries.slice().sort((a, b) => a.day - b.day || a.period - b.period).find(e => e.perf_task && (e.perf_task.text || '').trim());
+    const pfOld = { text: pfE ? pfE.perf_task.text : '', due: pfE ? (pfE.perf_task.due || '') : '', type: pfE ? (pfE.perf_task.type || '') : '' };
+    const pfN = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
     // base: نص كل درس كما هو الآن في أول فصل مكتوب (يُعتبر الفصل «متزامناً» إن طابقه فيُحدَّث معه)
     const seed = () => { base = Array.from({ length: P.n }, (_, i) => { const lead = P.map(i).find(x => x.e && has(x.e)); const s = lead ? lead.e : {}; return { topic: s.topic || '', homework: s.homework || '', note: s.note || '' }; }); if (!dirty) rows = base.map(x => ({ ...x })); while (rows.length < P.n) rows.push({ topic: '', homework: '', note: '' }); };
     seed();
@@ -56,6 +60,8 @@
       <p class="small muted" style="margin:0 0 6px">تحت كل درس: إلى أي حصة يُرحَّل في كل فصل — ✓ مطابقة · ← ستُحدَّث · ⚠ مكتوبة بشكل مختلف (تبقى) · 🔒 معتمدة.</p>
       <div data-u="unL"></div>
       <label class="chk" style="margin-top:10px"><input type="checkbox" data-u="unOv"> استبدال الحصص التي كُتبت فيها خطة مختلفة <span class="small muted">(بدونه تبقى كما هي)</span></label>
+      <div class="field un-pf" style="margin-top:10px;border:1.5px solid #BADF93;background:#F4FAF6;border-radius:12px;padding:8px 10px"><label for="unPf_${esc(g.key)}"><b>⭐ المهمة الأدائية لهذا الأسبوع</b> <span class="small muted">(مرة واحدة لكل فصل محدد — امسحها لإزالتها من كل الفصول)</span></label>
+        <div class="grid g2"><input class="in" data-u="unPf" id="unPf_${esc(g.key)}" value="${esc(pfOld.text)}" placeholder="نص المهمة الأدائية (اختياري)" ${open ? '' : 'readonly'}><input class="in" data-u="unPfD" value="${esc(pfOld.due)}" placeholder="موعد التسليم — مثال: الخميس القادم" aria-label="موعد تسليم المهمة الأدائية" ${open ? '' : 'readonly'}></div></div>
       <div class="acts"><span class="small muted grow" data-u="unSum" role="status" aria-live="polite"></span>${open ? '<button class="btn" data-u="unGo">حفظ وترحيل إلى الفصول</button>' : '<span class="notice warn" style="margin:0">الأسبوع مقفل — للعرض فقط</span>'}</div>`;
     const drawC = () => {
       $('[data-u="unC"]', el).innerHTML = g.classes.map(c => { const on = !cfg.ex.includes(c), n = P.per[c].length; return `<div class="un-c ${on ? 'on' : ''}"><label class="chk"><input type="checkbox" data-in="${c}" ${on ? 'checked' : ''}> <b>${esc(clsOf(c).name)}</b> <span class="small muted">${AR(n)} حصص</span></label>
@@ -79,9 +85,23 @@
     $('[data-u="unOv"]', el).onchange = sum;
     drawC(); drawL();
     const go = $('[data-u="unGo"]', el); if (go) go.onclick = ev => A.run(ev.currentTarget, async () => {
-      const { out } = todo(); if (!out.length) { A.toast('لا يوجد تغيير للترحيل'); return; }
+      const { out } = todo();
+      // المهمة الأدائية: تُكتب في أول حصة غير معتمدة لكل فصل محدد، وتُزال نسخها القديمة من باقي حصصه (المعتمدة بطلب اعتماد)
+      const pfT = ($('[data-u="unPf"]', el).value || '').trim(), pfD = ($('[data-u="unPfD"]', el).value || '').trim(), pfCh = pfN(pfT) !== pfN(pfOld.text) || pfD !== pfOld.due;
+      if (!out.length && !pfCh) { A.toast('لا يوجد تغيير للترحيل'); return; }
+      let pfDone = 0;
+      if (pfCh) for (const c of P.inc) {
+        const L = g.entries.filter(e => e.class_id === c).sort((a, b) => a.day - b.day || a.period - b.period);
+        const tgt = pfT ? (L.find(e => e.perf_task && pfN(e.perf_task.text) === pfN(pfOld.text) && e.status !== 'approved') || L.find(e => e.status !== 'approved')) : null;
+        for (const e of L) {
+          const isOld = e.perf_task && (pfN(e.perf_task.text) === pfN(pfOld.text) || (pfT && pfN(e.perf_task.text) === pfN(pfT)));
+          let nt; if (e === tgt) nt = { ...(e.perf_task || {}), type: (e.perf_task || {}).type || pfOld.type || '', text: pfT, due: pfD }; else if (isOld) nt = null; else continue;
+          try { let r; if (e.status === 'approved') r = await api.requestPerf(e.id, nt ? nt : { delete: true }); else { const pt = { perf_task: nt }; pt.status = (has(e) || nt) ? 'submitted' : 'draft'; r = await api.saveEntry(e.id, pt); }
+            if (r) Object.assign(e, r); pfDone++; } catch (er) { A.toast(er.message || 'تعذّر حفظ المهمة الأدائية', 'err'); }
+        }
+      }
       let done = 0; for (let i = 0; i < out.length; i += 6) { await Promise.all(out.slice(i, i + 6).map(async ({ e, l }) => { const patch = { topic: l.topic.trim(), homework: l.homework.trim(), note: l.note.trim() }; patch.status = has(patch) || e.perf_task ? 'submitted' : 'draft'; const r = await api.saveEntry(e.id, patch); Object.assign(e, r || patch); const k = S.entries.findIndex(x => x.id === e.id); if (k >= 0) S.entries[k] = e; done++; })); }
-      delete el.dataset.dirty; if (close) close(); A.toast(`رُحِّلت الخطة إلى ${A.cnt(done, 'حصة', 'حصص')} في ${A.cnt(P.inc.length, 'فصل', 'فصول')}`, 'ok'); if (onDone) onDone();
+      delete el.dataset.dirty; if (close) close(); A.toast(`رُحِّلت الخطة إلى ${A.cnt(done, 'حصة', 'حصص')} في ${A.cnt(P.inc.length, 'فصل', 'فصول')}${pfCh ? (pfT ? ' وحُدّثت المهمة الأدائية' : ' وأُزيلت المهمة الأدائية') : ''}`, 'ok'); if (onDone) onDone();
     });
   };
 

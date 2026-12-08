@@ -6814,51 +6814,32 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     if (!(S.me && S.me.is_owner)) { root.innerHTML = ''; location.hash = '#/home'; return; }
     root.innerHTML = '<div class="spinner"></div>';
     await loadStudents(true);
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>إدارة الطلاب</h2><p class="sub" style="margin:2px 0 0"><span id="stN">${AR(STU.length)}</span> طالب في قاعدة البيانات · الإضافة إلى فصول القسم المختار أعلى الصفحة.</p></div></div><div id="atb"></div></div>`;
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2>إدارة الطلاب</h2><p class="sub" style="margin:2px 0 0" id="stN"></p></div></div><div id="atb"></div></div>`;
     tStudents($('#atb', root));
   };
 
   async function tStudents(box) {
+    let first = true, AC = null;
+    const allCls = async () => { if (AC) return AC; AC = []; for (const sec of S.sections) { const cl = sec.id === S.sectionId ? S.classes : await api.classes(sec.id); (cl || []).forEach(c => AC.push(c)); } return AC; };
     const draw = () => {
       const by = {}; STU.forEach(s => by[s.class_id] = (by[s.class_id] || 0) + 1);
-      const cnt = $('#stN'); if (cnt) cnt.textContent = AR(STU.length);
-      box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0">استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
-        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد ملف</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}</div>
+      const secNm = esc((S.sections.find(x => x.id === S.sectionId) || {}).name || ''), inSec = STU.filter(x => x.section_id === S.sectionId).length;
+      const cnt = $('#stN'); if (cnt) cnt.innerHTML = `<b>${AR(inSec)}</b> طالب في «${secNm}»${S.sections.length > 1 ? ` · ${AR(STU.length)} في كل الأقسام` : ''} · الإضافة والاستيراد إلى القسم المختار أعلى الصفحة فقط.`;
+      box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0"><b>كل قسم على حدة:</b> الاستيراد والإضافة إلى «${secNm}» فقط — الصفوف التي فصولها في قسم آخر تُترك مع ذكر السبب، ويظهر لك قبل الاعتماد كل جديد وكل تعديل (القديم ← الجديد). لاستيراد قسم آخر اختره من القائمة العلوية.<br>استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
+        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}</div>
         <div id="stBr"></div>`;
       const sDup = $('#stDup', box); if (sDup) sDup.onclick = () => A.peopleDups('student', async () => { await loadStudents(true); draw(); });
       $('#stTpl', box).onclick = () => { const ws = XLSX.utils.json_to_sheet([{ الاسم: 'محمد عبدالله العتيبي', الفصل: (classesOf()[0] || {}).name || '', 'رقم الهوية': '1100000001', 'رقم الطالب': '1001', 'اسم ولي الأمر': 'عبدالله العتيبي', 'جوال ولي الأمر': '0500000000' }]); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الطلاب'); XLSX.writeFile(wb, 'نموذج بيانات الطلاب.xlsx'); };
-      $('#stAdd', box).onclick = () => { const m = A.modal(`<h3>إضافة طالب</h3><div class="grid g2"><div class="field"><label for="sn">الاسم</label><input class="in" id="sn"></div><div class="field"><label for="sc">الفصل</label><select class="in" id="sc">${classesOf().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="snid">رقم الهوية / الإقامة</label><input class="in" id="snid" dir="ltr" inputmode="numeric"></div><div class="field"><label for="sno">رقم الطالب</label><input class="in" id="sno"></div><div class="field"><label for="sph">جوال ولي الأمر</label><input class="in" id="sph" dir="ltr"></div></div><div class="acts"><button class="btn" id="sgo">إضافة</button></div>`);
-        m.el.querySelector('#sgo').onclick = e => A.run(e.currentTarget, async () => { const n = m.el.querySelector('#sn').value.trim(); if (n.length < 5) throw new Error('اكتب الاسم كاملاً'); const c = m.el.querySelector('#sc').value; await api.ins('students', { school_id: sch(), section_id: (A.cls(c) || {}).section_id || S.sectionId, class_id: c, full_name: n, student_no: m.el.querySelector('#sno').value.trim() || null, national_id: m.el.querySelector('#snid').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '') || null, guardian_phone: m.el.querySelector('#sph').value.trim() || null }); m.close(); await loadStudents(true); draw(); A.toast('أُضيف الطالب', 'ok'); }); };
-      const bindRows = el => { $$('[data-ed]', el).forEach(b => b.onclick = () => { const st = STU.find(x => x.id === b.dataset.ed); const m = A.modal(`<h3>تعديل بيانات الطالب</h3><div class="grid g2"><div class="field"><label for="en">الاسم</label><input class="in" id="en" value="${esc(st.full_name)}"></div><div class="field"><label for="ec">الفصل</label><select class="in" id="ec">${classesOf().map(c => `<option value="${c.id}" ${c.id === st.class_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="enid">رقم الهوية / الإقامة</label><input class="in" id="enid" dir="ltr" inputmode="numeric" value="${esc(st.national_id || '')}"></div><div class="field"><label for="eno">رقم الطالب</label><input class="in" id="eno" value="${esc(st.student_no || '')}"></div><div class="field"><label for="egn">اسم ولي الأمر</label><input class="in" id="egn" value="${esc(st.guardian_name || '')}"></div><div class="field"><label for="egp">جوال ولي الأمر</label><input class="in" id="egp" dir="ltr" value="${esc(st.guardian_phone || '')}"></div></div><div class="acts"><button class="btn" id="ego">حفظ</button></div>`);
+      $('#stAdd', box).onclick = () => { const m = A.modal(`<h3>إضافة طالب إلى «${secNm}»</h3><div class="grid g2"><div class="field"><label for="sn">الاسم</label><input class="in" id="sn"></div><div class="field"><label for="sc">الفصل</label><select class="in" id="sc">${classesOf().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="snid">رقم الهوية / الإقامة</label><input class="in" id="snid" dir="ltr" inputmode="numeric"></div><div class="field"><label for="sno">رقم الطالب</label><input class="in" id="sno"></div><div class="field"><label for="sph">جوال ولي الأمر</label><input class="in" id="sph" dir="ltr"></div></div><div class="acts"><button class="btn" id="sgo">إضافة</button></div>`);
+        m.el.querySelector('#sgo').onclick = e => A.run(e.currentTarget, async () => { const n = m.el.querySelector('#sn').value.trim(); if (n.length < 5) throw new Error('اكتب الاسم كاملاً'); const c = m.el.querySelector('#sc').value; if (!c) throw new Error('لا فصول في هذا القسم'); await api.ins('students', { school_id: sch(), section_id: S.sectionId, class_id: c, full_name: n, student_no: m.el.querySelector('#sno').value.trim() || null, national_id: m.el.querySelector('#snid').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '') || null, guardian_phone: m.el.querySelector('#sph').value.trim() || null }); m.close(); await loadStudents(true); draw(); A.toast('أُضيف الطالب', 'ok'); }); };
+      const bindRows = el => { $$('[data-ed]', el).forEach(b => b.onclick = async () => { const st = STU.find(x => x.id === b.dataset.ed); const AC = await allCls(); const ssec = st.section_id || ((AC.find(c => c.id === st.class_id) || {}).section_id) || S.sectionId; const own = AC.filter(c => c.section_id === ssec && c.active !== false); const m = A.modal(`<h3>تعديل بيانات الطالب</h3><p class="small muted" style="margin-top:0">${esc((S.sections.find(x => x.id === ssec) || {}).name || '')} — النقل بين فصول هذا القسم فقط.</p><div class="grid g2"><div class="field"><label for="en">الاسم</label><input class="in" id="en" value="${esc(st.full_name)}"></div><div class="field"><label for="ec">الفصل</label><select class="in" id="ec">${own.map(c => `<option value="${c.id}" ${c.id === st.class_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="enid">رقم الهوية / الإقامة</label><input class="in" id="enid" dir="ltr" inputmode="numeric" value="${esc(st.national_id || '')}"></div><div class="field"><label for="eno">رقم الطالب</label><input class="in" id="eno" value="${esc(st.student_no || '')}"></div><div class="field"><label for="egn">اسم ولي الأمر</label><input class="in" id="egn" value="${esc(st.guardian_name || '')}"></div><div class="field"><label for="egp">جوال ولي الأمر</label><input class="in" id="egp" dir="ltr" value="${esc(st.guardian_phone || '')}"></div></div><div class="acts"><button class="btn" id="ego">حفظ</button></div>`);
         m.el.querySelector('#ego').onclick = e => A.run(e.currentTarget, async () => { const n = m.el.querySelector('#en').value.trim(); if (n.length < 5) throw new Error('اكتب الاسم كاملاً'); await api.upd('students', st.id, { full_name: n, class_id: m.el.querySelector('#ec').value, national_id: m.el.querySelector('#enid').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '') || null, student_no: m.el.querySelector('#eno').value.trim() || null, guardian_name: m.el.querySelector('#egn').value.trim() || null, guardian_phone: m.el.querySelector('#egp').value.trim() || null }); m.close(); await loadStudents(true); draw(); A.toast('حُفظ', 'ok'); }); });
       $$('[data-prm]', el).forEach(b => b.onclick = () => A.peopleRemove('student', STU.find(x => x.id === b.dataset.prm), async () => { await loadStudents(true); draw(); }));
       $$('[data-off]', el).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('إيقاف هذا الطالب (نقل أو انسحاب)؟ يبقى سجله في التقارير.', 'إيقاف', true))) return; A.run(null, async () => { await api.upd('students', b.dataset.off, { active: false }); await loadStudents(true); draw(); }); }); };
-      if (A.stuBrowser) A.stuBrowser($('#stBr', box), { STU, bind: bindRows }); else bindRows(box);
+      if (A.stuBrowser) A.stuBrowser($('#stBr', box), { STU, bind: bindRows, fresh: first }); else bindRows(box); first = false;
       $('#stF', box).onchange = e => A.run(null, async () => {
-        const f = e.target.files[0]; if (!f) return; e.target.value = ''; const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-        // كل أوراق الملف (ورقة لكل فصل أو ورقة واحدة)، مع حفظ اسم الورقة للاستعانة به إذا لم يُعرف الفصل
-        const rows = []; wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '' }).forEach((r, i) => rows.push({ r, sheet: sn, line: i + 2 })));
-        const allCls = []; for (const sec of S.sections) { const cl = sec.id === S.sectionId ? S.classes : await api.classes(sec.id); cl.filter(c => c.active !== false).forEach(c => allCls.push(c)); }
-        const norm = x => A.normKey(String(x || '')).replace(/\s+/g, ' ').trim();
-        const short = x => norm(x).replace(/ ?(ابتدائي|متوسط|ثانوي|بنين|بنات)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
-        // القسم الحالي أولاً؛ ولا يُختار فصل من قسم آخر إلا إذا كان وحيداً بهذا الاسم — حتى لا يذهب طلاب البنين لفصل بالاسم نفسه في البنات
-        const pick = list => { const here = list.filter(c => c.section_id === S.sectionId); if (here.length === 1) return here[0]; if (!here.length && list.length === 1) return list[0]; return null; };
-        const findC = (name, sheet) => {
-          for (const v of [name, sheet]) { if (!String(v || '').trim()) continue; const c = pick(allCls.filter(x => norm(x.name) === norm(v))); if (c) return c; }
-          for (const v of [name, sheet]) { if (!String(v || '').trim()) continue; const c = pick(allCls.filter(x => short(x.name) === short(v))); if (c) return c; }
-          return null;
-        };
-        const ok = [], bad = []; rows.forEach(({ r, sheet, line }) => { const n = String(r['الاسم'] || r['اسم الطالب'] || '').trim(); if (!n) return; const c = findC(r['الفصل'], sheet); if (!c) bad.push(`${sheet} (${AR(line)})`); else ok.push({ n, c, r }); });
-        if (!ok.length && !bad.length) throw new Error('لم أجد صفوفاً فيها عمود «الاسم» في أي ورقة من الملف');
-        const byC = {}; ok.forEach(({ c }) => byC[c.id] = (byC[c.id] || 0) + 1);
-        const secName = id => esc((S.sections.find(x => x.id === id) || {}).name || '');
-        const sum = Object.entries(byC).map(([id, k]) => { const c = allCls.find(x => x.id === id); return `<li>${esc(c.name)} <span class="faint">· ${secName(c.section_id)}</span> — ${A.cnt(k, 'طالب', 'طلاب')}</li>`; }).join('');
-        if (!(await A.confirmBox(`<b>معاينة الاستيراد</b> (${A.cnt(wb.SheetNames.length, 'ورقة', 'أوراق')}):<ul style="margin:6px 0;padding-inline-start:18px;max-height:220px;overflow:auto">${sum || '<li>لا شيء</li>'}</ul>${bad.length ? `<div class="small" style="color:var(--warn)">تُترك ${A.cnt(bad.length, 'صف', 'صفوف')} لم يُعرف فصلها: ${esc(bad.slice(0, 8).join('، '))}${bad.length > 8 ? '…' : ''}<br>تأكد أن الفصل موجود في المنصة، وأنك في القسم الصحيح من القائمة العلوية.</div>` : ''}<div class="small muted" style="margin-top:6px">لا يُحذف أي طالب؛ المطابق بالاسم والفصل يُحدَّث فقط.</div>`, ok.length ? 'استيراد' : 'إغلاق'))) return;
-        if (!ok.length) return;
-        const exist = new Map(STU.map(s => [norm(s.full_name) + '|' + s.class_id, s])); const add = [];
-        for (const { n, c, r } of ok) { const nid = String(r['رقم الهوية'] || r['الهوية'] || r['السجل المدني'] || r['رقم الإقامة'] || r['رقم الهوية الوطنية'] || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); const p = { ...(nid ? { national_id: nid } : {}), student_no: String(r['رقم الطالب'] || '').trim() || null, guardian_name: String(r['اسم ولي الأمر'] || '').trim() || null, guardian_phone: String(r['جوال ولي الأمر'] || '').trim() || null }; const x = exist.get(norm(n) + '|' + c.id); if (x) await api.upd('students', x.id, p); else add.push({ school_id: sch(), section_id: c.section_id, class_id: c.id, full_name: n, ...p }); }
-        for (let i = 0; i < add.length; i += 400) await api.ins('students', add.slice(i, i + 400));
-        await loadStudents(true); draw(); A.toast(`استُورد ${A.cnt(add.length, 'طالب جديد', 'طلاب جدد')} وحُدِّث ${AR(ok.length - add.length)}`, 'ok');
+        const f = e.target.files[0]; if (!f) return; e.target.value = '';
+        await A.stuImport(f, { STU, allCls: await allCls(), done: async () => { await loadStudents(true); draw(); } });
       });
     };
     draw();
@@ -25787,13 +25768,13 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     return CLS;
   }
   const css = `
-  .sb-lv{display:grid;gap:6px;margin:10px 0}.sb-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sb-row>span{font-size:12.5px;font-weight:800;color:#5B7090;min-width:56px}
-  .sb-row button{border:1.5px solid #DCE7F3;background:#fff;color:#082B5A;border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-  .sb-row button b{font-size:11.5px;background:#EEF3F9;border-radius:99px;padding:0 7px;color:#005499}
-  .sb-row button.on{background:#082B5A;border-color:#082B5A;color:#fff}.sb-row button.on b{background:rgba(255,255,255,.18);color:#fff}
-  .sb-crumb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:#5B7090;margin:2px 0 6px}.sb-crumb b{color:#082B5A}
-  .sb-bars{display:grid;gap:6px;margin:6px 0 12px}.sb-bar{display:grid;grid-template-columns:minmax(110px,180px) 1fr 52px;gap:8px;align-items:center;font-size:13px;border:0;background:none;font:inherit;text-align:start;cursor:pointer;padding:2px 4px;border-radius:8px;color:#082B5A}
-  .sb-bar:hover,.sb-bar:focus-visible{background:#F2F7FC;outline:none}.sb-bar i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#3AB1DB,#005499);min-width:3px}.sb-bar b{text-align:end}
+  .sb-fl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0 8px;padding:12px;border:1px solid #E4EBF5;border-radius:16px;background:linear-gradient(180deg,#F7FAFE,#fff)}
+  .sb-fl .field{margin:0}.sb-fl label{font-size:12.5px;font-weight:800;color:#5B7090;display:block;margin-bottom:4px}.sb-fl select.on{border-color:#005499;box-shadow:0 0 0 3px rgba(58,177,219,.18);font-weight:800}
+  .sb-other{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;padding:8px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F2D49B;color:#7A4B00;font-size:13px}
+  .sb-bars{display:grid;gap:4px;margin:8px 0 4px}.sb-bar{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;font-size:13px;cursor:pointer;padding:5px 6px;border-radius:10px;color:#082B5A;text-align:start}
+  .sb-bar:hover,.sb-bar:focus-visible{background:#F2F7FC;outline:2px solid transparent}.sb-bar:focus-visible{box-shadow:0 0 0 2px #3AB1DB}.sb-bl{flex:0 0 170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+  .sb-bt{flex:1;display:flex;direction:rtl;justify-content:flex-start;height:14px;border-radius:7px;background:#EEF3F9;overflow:hidden}.sb-bt i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#3AB1DB,#005499);min-width:4px}.sb-bar b{flex:0 0 44px;text-align:end}
+  @media (max-width:560px){.sb-bl{flex-basis:96px}.sb-fl{grid-template-columns:1fr 1fr}}
   .sb-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
   .sb-grp{border:1px solid #DCE7F3;border-radius:16px;margin:10px 0;overflow:hidden;background:#fff}
   .sb-grp>header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:linear-gradient(90deg,#F2F7FC,#fff);border-bottom:1px solid #E4EBF5}
@@ -25802,7 +25783,9 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   if (!document.getElementById('app61css')) { const s = document.createElement('style'); s.id = 'app61css'; s.textContent = css; document.head.appendChild(s); }
 
   A.stuBrowser = async function (el, o) {
-    const STU = o.STU || [], bind = o.bind || (() => { });
+    const own = !!(S.me && S.me.is_owner), STU = (o.STU || []).filter(x => own || !x.section_id || x.section_id === S.sectionId), bind = o.bind || (() => { });
+    // الأصل: طلاب القسم المختار أعلى الصفحة؛ والمالك يطّلع على الأقسام الأخرى من قائمة «القسم»
+    if (o.fresh || !own || st.base !== S.sectionId) Object.assign(st, { sec: S.sectionId || '', stage: '', grade: '', cls: '', miss: '', base: S.sectionId });
     el.innerHTML = '<div class="spinner"></div>';
     const cls = await allClasses();
     const cOf = id => cls.find(c => c.id === id) || (A.cls && A.cls(id)) || {};
@@ -25824,7 +25807,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       const stages = [...cnt(lv1, 'stage').entries()].sort((a, b) => ['KG', 'ابتدائي', 'متوسط', 'ثانوي'].indexOf(a[0]) - ['KG', 'ابتدائي', 'متوسط', 'ثانوي'].indexOf(b[0]));
       const grades = [...cnt(lv2, 'grade').entries()].sort((a, b) => { const ca = lv2.find(r => r.grade === a[0]).c, cb = lv2.find(r => r.grade === b[0]).c; return sortCls(ca, cb); });
       const classes = [...cnt(lv3, 'cls').entries()].map(([id, n]) => [cOf(id), n]).filter(x => x[0].id).sort((a, b) => sortCls(a[0], b[0]));
-      const chip = (k, v, label, n) => `<button type="button" data-f="${k}" data-v="${esc(v)}" class="${st[k] === v ? 'on' : ''}" aria-pressed="${st[k] === v}">${esc(label)}${n != null ? ` <b>${AR(n)}</b>` : ''}</button>`;
+      const sel = (k, label, items) => `<div class="field"><label for="sbF-${k}">${label}</label><select class="in${st[k] ? ' on' : ''}" id="sbF-${k}" data-fs="${k}">${items.map(([v, l, n]) => `<option value="${esc(v)}" ${st[k] === v ? 'selected' : ''}>${esc(l)} — ${AR(n)}</option>`).join('')}</select></div>`;
       // مستوى الرسم: أدق مستوى لم يُختر بعد
       const level = !st.sec && secs.length > 1 ? ['sec', [...cnt(lv1, 'sec').entries()].map(([k, n]) => [k, secName(k), n])] : !st.stage && stages.length > 1 ? ['stage', stages.map(([k, n]) => [k, k, n])] : !st.grade && grades.length > 1 ? ['grade', grades.map(([k, n]) => [k, k, n])] : !st.cls ? ['cls', classes.map(([c, n]) => [c.id, c.name, n])] : null;
       const mx = level ? Math.max(1, ...level[1].map(x => x[2])) : 1;
@@ -25838,17 +25821,19 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
           <button type="button" class="kpi btnlike" data-k="cls"><span class="more">التفاصيل</span><div class="k">الفصول</div><div class="v">${AR(nCls)}</div><div class="d">متوسط ${AR(per)} طالب للفصل</div></button>
           <button type="button" class="kpi btnlike" data-k="nid"><span class="more">${st.miss === 'nid' ? 'إلغاء التصفية' : 'عرضهم'}</span><div class="k">بلا رقم هوية</div><div class="v"${noNid ? ' style="color:var(--warn)"' : ''}>${AR(noNid)}</div><div class="d">يلزم للربط بأوراق الاختبارات</div></button>
           <button type="button" class="kpi btnlike" data-k="ph"><span class="more">${st.miss === 'ph' ? 'إلغاء التصفية' : 'عرضهم'}</span><div class="k">بلا جوال ولي أمر</div><div class="v"${noPh ? ' style="color:var(--warn)"' : ''}>${AR(noPh)}</div><div class="d">للتواصل والإشعارات</div></button></div>
-        <div class="sb-lv">
-          ${secs.length > 1 ? `<div class="sb-row" role="group" aria-label="القسم"><span>القسم</span>${chip('sec', '', 'الكل', R.length)}${secs.map(x => chip('sec', x.id, x.name, cS.get(x.id) || 0)).join('')}</div>` : ''}
-          ${stages.length ? `<div class="sb-row" role="group" aria-label="المرحلة"><span>المرحلة</span>${chip('stage', '', 'الكل', lv1.length)}${stages.map(([k, n]) => chip('stage', k, k, n)).join('')}</div>` : ''}
-          ${grades.length > 1 || st.grade ? `<div class="sb-row" role="group" aria-label="الصف"><span>الصف</span>${chip('grade', '', 'الكل', lv2.length)}${grades.map(([k, n]) => chip('grade', k, k, n)).join('')}</div>` : ''}
-          ${classes.length ? `<div class="sb-row" role="group" aria-label="الفصل"><span>الفصل</span>${chip('cls', '', 'الكل', lv3.length)}${classes.map(([c, n]) => chip('cls', c.id, classes.filter(([x]) => x.name === c.name).length > 1 ? c.name + ' · ' + secName(c.section_id).replace(/^قسم\s*/, '') : c.name, n)).join('')}</div>` : ''}</div>
-        ${level && level[1].length > 1 ? `<div class="sec-box"><b>التوزيع حسب ${{ sec: 'القسم', stage: 'المرحلة', grade: 'الصف', cls: 'الفصل' }[level[0]]}</b> <span class="small muted">— اضغط أي شريط للنزول إليه</span><div class="sb-bars">${level[1].map(([k, l, n]) => `<button type="button" class="sb-bar" data-lv="${level[0]}" data-v="${esc(k)}" aria-label="${esc(l)}: ${AR(n)} طالب"><span>${esc(l)}</span><i style="width:${Math.round(n / mx * 100)}%"></i><b>${AR(n)}</b></button>`).join('')}</div></div>` : ''}
-        <div class="sb-tools"><input class="in" id="sbQ" value="${esc(st.q)}" placeholder="بحث بالاسم أو رقم الطالب أو الهوية" style="max-width:300px" aria-label="بحث">
+        <div class="sb-fl" role="group" aria-label="تصفية الطلاب">
+          ${own && secs.length > 1 ? sel('sec', 'القسم', [['', 'كل الأقسام', R.length]].concat(secs.map(x => [x.id, x.name + (x.id === S.sectionId ? ' (المختار)' : ''), cS.get(x.id) || 0]))) : ''}
+          ${sel('stage', 'المرحلة', [['', 'كل المراحل', lv1.length]].concat(stages.map(([k, n]) => [k, k, n])))}
+          ${sel('grade', 'الصف', [['', 'كل الصفوف', lv2.length]].concat(grades.map(([k, n]) => [k, k, n])))}
+          ${sel('cls', 'الفصل', [['', 'كل الفصول', lv3.length]].concat(classes.map(([c, n]) => [c.id, classes.filter(([x]) => x.name === c.name).length > 1 ? c.name + ' · ' + secName(c.section_id).replace(/^قسم\s*/, '') : c.name, n])))}
+          <div class="field"><label for="sbQ">بحث</label><input class="in" id="sbQ" value="${esc(st.q)}" placeholder="الاسم أو رقم الطالب أو الهوية"></div></div>
+        ${own && st.sec !== (S.sectionId || '') ? `<div class="sb-other" role="status"><span style="flex:1;min-width:220px">👁 تعرض الآن ${st.sec ? `«<b>${esc(secName(st.sec))}</b>»` : '<b>كل الأقسام</b>'} للاطلاع فقط — الإضافة والاستيراد تكون إلى القسم المختار أعلى الصفحة «<b>${esc(secName(S.sectionId))}</b>».</span><button type="button" class="btn ghost sm" id="sbMine">العودة إلى طلاب قسمي</button></div>` : ''}
+        ${level && level[1].length > 1 ? `<div class="sec-box"><b>التوزيع حسب ${{ sec: 'القسم', stage: 'المرحلة', grade: 'الصف', cls: 'الفصل' }[level[0]]}</b> <span class="small muted">— اضغط أي شريط للنزول إليه</span><div class="sb-bars">${level[1].map(([k, l, n]) => `<button type="button" class="sb-bar" data-lv="${level[0]}" data-v="${esc(k)}" aria-label="${esc(l)}: ${AR(n)} طالب"><span class="sb-bl">${esc(l)}</span><span class="sb-bt"><i style="width:${Math.round(n / mx * 100)}%"></i></span><b>${AR(n)}</b></button>`).join('')}</div></div>` : ''}
+        <div class="sb-tools">
           <div class="rs-seg" role="radiogroup" style="display:flex;border:1.5px solid #DCE7F3;border-radius:12px;overflow:hidden">${[['table', 'جدول'], ['groups', 'قوائم حسب الفصل']].map(([k, l]) => `<button type="button" data-vw="${k}" role="radio" aria-checked="${st.view === k}" style="border:0;padding:6px 12px;font:inherit;cursor:pointer;background:${st.view === k ? '#082B5A' : '#fff'};color:${st.view === k ? '#fff' : '#082B5A'}">${l}</button>`).join('')}</div>
           ${st.miss ? `<span class="pill st-submitted">تصفية: ${st.miss === 'nid' ? 'بلا رقم هوية' : 'بلا جوال ولي أمر'} <button type="button" id="sbMx" aria-label="إلغاء" style="border:0;background:none;cursor:pointer">×</button></span>` : ''}
           <span style="flex:1"></span><button class="btn ghost sm" id="sbP">${A.I.print || ''} طباعة القوائم</button><button class="btn ghost sm" id="sbX">${A.I.down || ''} Excel</button></div>
-        ${crumb.length ? `<div class="sb-crumb">العرض: ${crumb.map(x => `<b>${esc(x)}</b>`).join(' ‹ ')} · ${AR(list.length)} طالب <button class="btn ghost sm" id="sbR">عرض الكل</button></div>` : `<div class="sb-crumb">${AR(list.length)} طالب</div>`}
+        ${crumb.length ? `<div class="sb-crumb">العرض: ${crumb.map(x => `<b>${esc(x)}</b>`).join(' ‹ ')} · ${AR(list.length)} طالب ${st.stage || st.grade || st.cls || st.q || st.miss ? '<button class="btn ghost sm" id="sbR">مسح التصفية</button>' : ''}</div>` : `<div class="sb-crumb">${AR(list.length)} طالب</div>`}
         <div id="sbL"></div>`;
       const row = (r, i) => `<tr><td>${AR(i + 1)}</td><td><b>${esc(r.s.full_name)}</b></td>${st.view === 'table' ? `<td>${esc(r.c.name || '—')}${!st.sec && (S.sections || []).length > 1 ? `<div class="sb-sec">${esc(secName(r.sec))}</div>` : ''}</td>` : ''}<td dir="ltr" class="small">${r.s.national_id ? esc(r.s.national_id) : '<span class="faint">—</span>'}</td><td>${esc(r.s.student_no || '')}</td><td class="small">${esc(r.s.guardian_name || '')} <span dir="ltr">${esc(r.s.guardian_phone || '')}</span></td><td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-ed="${r.s.id}">تعديل</button><button class="btn bad sm" data-off="${r.s.id}" title="إيقاف (لا يحذف سجله)">إيقاف</button>${S.me.is_owner && A.peopleRemove ? `<button class="btn ghost sm" data-prm="${r.s.id}" title="دمج طالب مكرر أو حذفه نهائياً">دمج/حذف</button>` : ''}</td></tr>`;
       const head = withCls => `<thead><tr><th>م</th><th>الطالب</th>${withCls ? '<th>الفصل</th>' : ''}<th>رقم الهوية</th><th>رقم الطالب</th><th>ولي الأمر</th><th></th></tr></thead>`;
@@ -25859,11 +25844,12 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       else L.innerHTML = groups().map(([c, G]) => `<section class="sb-grp"><header><h3>${esc(c.name || 'بلا فصل')}</h3><span class="small muted">${esc(secName(c.section_id))} · ${esc(stage(c))}</span><span class="pill">${AR(G.length)} طالب</span><button class="btn ghost sm" data-pc="${c.id || ''}">${A.I.print || ''} طباعة</button></header><div class="scroll"><table class="tbl">${head(false)}<tbody>${G.map(row).join('')}</tbody></table></div></section>`).join('');
       bind(el);
       // التصفية
-      $$('[data-f]', el).forEach(b => b.onclick = () => { const k = b.dataset.f, v = b.dataset.v; st[k] = st[k] === v && v ? '' : v; const order = ['sec', 'stage', 'grade', 'cls']; order.slice(order.indexOf(k) + 1).forEach(x => st[x] = ''); draw(); });
+      $$('[data-fs]', el).forEach(b => b.onchange = () => { const k = b.dataset.fs; st[k] = b.value; const order = ['sec', 'stage', 'grade', 'cls']; order.slice(order.indexOf(k) + 1).forEach(x => st[x] = ''); draw(); const n = $('#sbF-' + k, el); if (n) n.focus(); });
+      const MI = $('#sbMine', el); if (MI) MI.onclick = () => { Object.assign(st, { sec: S.sectionId || '', stage: '', grade: '', cls: '' }); draw(); };
       $$('[data-lv]', el).forEach(b => b.onclick = () => { st[b.dataset.lv] = b.dataset.v; draw(); });
       $$('[data-vw]', el).forEach(b => b.onclick = () => { st.view = b.dataset.vw; draw(); });
       let tq; $('#sbQ', el).oninput = e => { clearTimeout(tq); tq = setTimeout(() => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('#sbQ', el); n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) { } }, 250); };
-      const R2 = $('#sbR', el); if (R2) R2.onclick = () => { Object.assign(st, { sec: '', stage: '', grade: '', cls: '', q: '', miss: '' }); draw(); };
+      const R2 = $('#sbR', el); if (R2) R2.onclick = () => { Object.assign(st, { sec: own ? st.sec : (S.sectionId || ''), stage: '', grade: '', cls: '', q: '', miss: '' }); draw(); };
       const MX = $('#sbMx', el); if (MX) MX.onclick = () => { st.miss = ''; draw(); };
       // البطاقات التفاعلية
       $$('[data-k]', el).forEach(b => b.onclick = () => { const k = b.dataset.k;
@@ -25886,6 +25872,109 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   };
 })();
 }catch(e){console.error('[dina] src/attendance/students-browser.js',e)}
+
+/* ==== src/attendance/students-import.js ==== */
+;try{
+/* منصة دينا — استيراد الطلاب من Excel إلى القسم المختار فقط (بلا تداخل بين الأقسام):
+   - الفصول تُطابق من فصول القسم المختار أعلى الصفحة وحده؛ الصف المكتوب لفصل في قسم آخر يُترك ويُذكر سببه.
+   - الطالب المسجّل برقم هويته في قسم آخر لا يُضاف مرة ثانية.
+   - معاينة تفاعلية قبل الاعتماد: جديد / تحديث (بكل تعديل: القديم ← الجديد) / بلا تغيير / متروك / تنبيهات، مع تصفية بالفصل وتقرير Excel.
+   - لا يُحذف أي طالب، ولا تُمسح بيانات موجودة بخانة فارغة في الملف. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api, esc, AR } = A;
+  const $$ = (q, r) => [...r.querySelectorAll(q)];
+  const digits = v => String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, '');
+  const norm = x => (A.normKey ? A.normKey(String(x || '')) : String(x || '')).replace(/\s+/g, ' ').trim();
+  const short = x => norm(x).replace(/ ?(ابتدائي|متوسط|ثانوي|بنين|بنات)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
+  const secName = id => ((S.sections || []).find(x => x.id === id) || {}).name || '';
+  const pickVal = (r, keys) => { for (const k of keys) { const v = r[k]; if (v != null && String(v).trim() !== '') return String(v).trim(); } return ''; };
+  const K = { name: ['الاسم', 'اسم الطالب', 'الاسم الكامل', 'Name', 'name'], cls: ['الفصل', 'الشعبة', 'Class', 'class'], nid: ['رقم الهوية', 'الهوية', 'السجل المدني', 'رقم الإقامة', 'رقم الهوية الوطنية', 'national_id'], no: ['رقم الطالب', 'الرقم الأكاديمي', 'student_no'], gname: ['اسم ولي الأمر', 'ولي الأمر'], phone: ['جوال ولي الأمر', 'الجوال', 'رقم الجوال'] };
+  const FL = { class_id: 'الفصل', national_id: 'رقم الهوية', student_no: 'رقم الطالب', guardian_name: 'ولي الأمر', guardian_phone: 'جوال ولي الأمر' };
+  const ST = { new: ['جديد', 'st-approved'], upd: ['تحديث', 'st-submitted'], same: ['بلا تغيير', ''], skip: ['متروك', 'st-returned'] };
+  const css = `.si-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+  .si-k button{border:1.5px solid #DCE7F3;background:#fff;border-radius:14px;padding:8px 10px;font:inherit;text-align:start;cursor:pointer;color:#082B5A}
+  .si-k button b{display:block;font-size:22px;line-height:1.2}.si-k button span{font-size:12px;color:#5B7090}
+  .si-k button.on{border-color:#005499;background:#EEF6FC;box-shadow:0 0 0 3px rgba(58,177,219,.18)}.si-k button:focus-visible{outline:2px solid #3AB1DB;outline-offset:2px}
+  .si-k .si-w b{color:#a85d00}.si-k .si-x b{color:#b42318}.si-k .si-n b{color:#2E8B57}
+  .si-to{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,#082B5A,#005499);color:#fff;font-size:14px}
+  .si-ch{font-size:12px;line-height:1.7}.si-ch s{color:#9aa7b8}.si-ch i{font-style:normal;color:#005499;font-weight:700}
+  .si-bar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:6px 0}`;
+  if (!document.getElementById('stimpcss')) { const s = document.createElement('style'); s.id = 'stimpcss'; s.textContent = css; document.head.appendChild(s); }
+
+  // o: { STU: كل طلاب المدرسة النشطين، allCls: كل فصول المدرسة، done: بعد الاعتماد }
+  A.stuImport = async function (file, o) {
+    const sec = S.sectionId, allCls = o.allCls || [], STU = o.STU || [];
+    const here = allCls.filter(c => c.section_id === sec && c.active !== false), other = allCls.filter(c => c.section_id !== sec && c.active !== false);
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const rows = []; wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '' }).forEach((r, i) => rows.push({ r, sheet: sn, line: i + 2 })));
+    const match = (list, name, sheet) => { for (const f of [norm, short]) for (const v of [name, sheet]) { if (!String(v || '').trim()) continue; const L = list.filter(c => f(c.name) === f(v)); if (L.length) return L[0]; } return null; };
+    const cName = id => (allCls.find(c => c.id === id) || {}).name || '—';
+    const seen = new Set(), items = [];
+    rows.forEach(({ r, sheet, line }) => {
+      const name = pickVal(r, K.name).replace(/\s+/g, ' '); if (!name) return;
+      const it = { line, sheet, name, nid: digits(pickVal(r, K.nid)), no: pickVal(r, K.no), gname: pickVal(r, K.gname), phone: pickVal(r, K.phone), clsTxt: pickVal(r, K.cls) || sheet, notes: [], changes: [] };
+      items.push(it);
+      if (name.length < 5) { it.st = 'skip'; it.why = 'الاسم قصير — اكتبه كاملاً'; return; }
+      const c = match(here, pickVal(r, K.cls), sheet);
+      if (!c) { const oc = match(other, pickVal(r, K.cls), sheet); it.st = 'skip'; it.why = oc ? `الفصل «${oc.name}» تابع لـ«${secName(oc.section_id)}» — اختر ذلك القسم أعلى الصفحة لاستيراده` : `الفصل «${it.clsTxt || 'غير مكتوب'}» غير موجود في «${secName(sec)}»`; return; }
+      it.c = c;
+      // الطالب نفسه في قسم آخر (برقم الهوية) — لا يُضاف مرتين
+      const elsewhere = it.nid && STU.find(s => s.national_id === it.nid && s.section_id && s.section_id !== sec);
+      if (elsewhere) { it.st = 'skip'; it.why = `مسجّل برقم هويته في «${secName(elsewhere.section_id)}» (${elsewhere.full_name} — ${cName(elsewhere.class_id)})`; return; }
+      const key = it.nid || norm(name) + '|' + c.id; if (seen.has(key)) { it.st = 'skip'; it.why = 'مكرر في الملف نفسه'; return; } seen.add(key);
+      const mine = STU.filter(s => (s.section_id || (allCls.find(x => x.id === s.class_id) || {}).section_id) === sec);
+      const ex = (it.nid && mine.find(s => s.national_id === it.nid)) || mine.find(s => norm(s.full_name) === norm(name) && s.class_id === c.id);
+      if (ex) {
+        it.ex = ex; const want = { class_id: c.id, national_id: it.nid, student_no: it.no, guardian_name: it.gname, guardian_phone: it.phone };
+        Object.entries(want).forEach(([f, v]) => { if (!v) return; const old = ex[f] == null ? '' : String(ex[f]); const same = f === 'guardian_phone' || f === 'national_id' ? digits(old) === digits(v) : old.trim() === String(v).trim(); if (!same) it.changes.push([f, old, v]); });
+        if (norm(ex.full_name) !== norm(name)) it.notes.push(`الاسم في المنصة: ${ex.full_name}`);
+        it.st = it.changes.length ? 'upd' : 'same';
+      } else {
+        it.st = 'new';
+        const twin = STU.find(s => s.section_id && s.section_id !== sec && norm(s.full_name) === norm(name));
+        if (twin) it.notes.push(`يوجد اسم مطابق في «${secName(twin.section_id)}» — ${cName(twin.class_id)} (تأكد أنه طالب آخر)`);
+        if (!it.nid) it.notes.push('بلا رقم هوية');
+      }
+    });
+    if (!items.length) throw new Error('لم أجد صفوفاً فيها عمود «الاسم» في أي ورقة من الملف');
+
+    let tab = items.some(x => x.st === 'skip') ? 'skip' : 'new', fc = '', applied = false;
+    const m = A.modal('<div id="siB"></div>', { cls: 'wide', sticky: true });
+    const B = m.el.querySelector('#siB');
+    const cnt = k => items.filter(x => k === 'warn' ? x.notes.length && x.st !== 'skip' : k === 'all' ? true : x.st === k).length;
+    const chText = it => it.changes.map(([f, a, b]) => `${FL[f]}: ${a ? `<s>${esc(f === 'class_id' ? cName(a) : a)}</s> ← ` : ''}<i>${esc(f === 'class_id' ? cName(b) : b)}</i>`).join('<br>');
+    const draw = () => {
+      const L = items.filter(x => (tab === 'all' || (tab === 'warn' ? x.notes.length && x.st !== 'skip' : x.st === tab)) && (!fc || (x.c && x.c.id === fc)));
+      const byC = new Map(); items.filter(x => x.c).forEach(x => byC.set(x.c.id, (byC.get(x.c.id) || 0) + 1));
+      const nNew = cnt('new'), nUpd = cnt('upd');
+      B.innerHTML = `<h3>${applied ? 'نتيجة الاستيراد' : 'معاينة الاستيراد'}</h3>
+        <div class="si-to">⬇ الاستيراد إلى: <b>${esc(secName(sec))}</b> فقط <span style="opacity:.85">· ${esc(file.name)} · ${A.cnt(wb.SheetNames.length, 'ورقة', 'أوراق')} · ${A.cnt(items.length, 'صف', 'صفوف')}</span></div>
+        <div class="si-k" role="tablist" aria-label="حالة الصفوف">
+          ${[['new', 'جديد', 'si-n'], ['upd', 'تحديث بيانات', ''], ['same', 'بلا تغيير', ''], ['skip', 'متروك (لن يُستورد)', 'si-x'], ['warn', 'تنبيهات', 'si-w'], ['all', 'كل الصفوف', '']].map(([k, l, c]) => `<button type="button" role="tab" aria-selected="${tab === k}" data-t="${k}" class="${c} ${tab === k ? 'on' : ''}"><b>${AR(cnt(k))}</b><span>${l}</span></button>`).join('')}</div>
+        <div class="si-bar"><div class="field" style="margin:0;min-width:200px"><label for="siC" class="small">الفصل</label><select class="in" id="siC"><option value="">كل فصول «${esc(secName(sec))}»</option>${[...byC.entries()].map(([id, n]) => `<option value="${id}" ${fc === id ? 'selected' : ''}>${esc(cName(id))} — ${AR(n)}</option>`).join('')}</select></div><span style="flex:1"></span><button class="btn ghost sm" id="siX">${(A.I && A.I.down) || ''} تقرير Excel</button></div>
+        <div class="scroll" style="max-height:48vh"><table class="tbl"><thead><tr><th>#</th><th>الطالب</th><th>الفصل</th><th>الحالة</th><th>التفاصيل والملاحظات</th></tr></thead><tbody>
+          ${L.slice(0, 600).map(x => `<tr><td class="small faint">${esc(x.sheet)} ${AR(x.line)}</td><td><b>${esc(x.name)}</b>${x.nid ? `<div class="small faint" dir="ltr">${esc(x.nid)}</div>` : ''}</td><td class="small">${esc(x.c ? x.c.name : x.clsTxt)}</td><td><span class="pill ${ST[x.st][1]}">${ST[x.st][0]}</span></td><td class="si-ch">${x.st === 'skip' ? `<span style="color:#b42318">${esc(x.why)}</span>` : chText(x)}${x.notes.length ? `<div style="color:#a85d00">⚠ ${x.notes.map(esc).join(' · ')}</div>` : ''}</td></tr>`).join('') || `<tr><td colspan="5">${A.emptyBox('لا صفوف في هذا الاختيار')}</td></tr>`}</tbody></table>${L.length > 600 ? '<p class="small muted">يُعرض أول ٦٠٠ — نزّل تقرير Excel للكل.</p>' : ''}</div>
+        <p class="small muted" style="margin:6px 0 0">لا يُحذف أي طالب، والخانة الفارغة في الملف لا تمسح بيانات موجودة. الأقسام الأخرى لا تتأثر.</p>
+        <div class="acts">${applied ? '<button class="btn" id="siOk">إغلاق</button>' : `<button class="btn ghost" id="siNo">إلغاء</button><button class="btn" id="siGo" ${nNew + nUpd ? '' : 'disabled'}>اعتماد: ${A.cnt(nNew, 'جديد', 'جدد')} + ${A.cnt(nUpd, 'تحديث', 'تحديثات')}</button>`}</div>`;
+      $$('[data-t]', B).forEach(b => b.onclick = () => { tab = b.dataset.t; draw(); const n = B.querySelector(`[data-t="${tab}"]`); if (n) n.focus(); });
+      B.querySelector('#siC').onchange = e => { fc = e.target.value; draw(); };
+      B.querySelector('#siX').onclick = () => { const ws = XLSX.utils.json_to_sheet(items.map(x => ({ الورقة: x.sheet, السطر: x.line, الاسم: x.name, الفصل: x.c ? x.c.name : x.clsTxt, القسم: secName(sec), 'رقم الهوية': x.nid, الحالة: ST[x.st][0], السبب: x.why || '', التعديلات: x.changes.map(([f, a, b]) => `${FL[f]}: ${f === 'class_id' ? cName(a) : a} ← ${f === 'class_id' ? cName(b) : b}`).join(' | '), ملاحظات: x.notes.join(' | ') }))); ws['!views'] = [{ RTL: true }]; const w = XLSX.utils.book_new(); w.Workbook = { Views: [{ RTL: true }] }; XLSX.utils.book_append_sheet(w, ws, 'تقرير الاستيراد'); XLSX.writeFile(w, `تقرير استيراد الطلاب - ${secName(sec)}.xlsx`.replace(/[\\/:*?"<>|]/g, '-')); };
+      const no = B.querySelector('#siNo'); if (no) no.onclick = m.close;
+      const okb = B.querySelector('#siOk'); if (okb) okb.onclick = m.close;
+      const go = B.querySelector('#siGo'); if (go) go.onclick = ev => A.run(ev.currentTarget, async () => {
+        const add = items.filter(x => x.st === 'new').map(x => ({ school_id: S.school.id, section_id: sec, class_id: x.c.id, full_name: x.name, national_id: x.nid || null, student_no: x.no || null, guardian_name: x.gname || null, guardian_phone: x.phone || null, active: true }));
+        for (const x of items.filter(y => y.st === 'upd')) { const p = {}; x.changes.forEach(([f, , b]) => p[f] = f === 'national_id' ? digits(b) : b); if (p.class_id) p.section_id = sec; await api.upd('students', x.ex.id, p); }
+        for (let i = 0; i < add.length; i += 400) await api.ins('students', add.slice(i, i + 400));
+        applied = true; tab = nUpd && !nNew ? 'upd' : 'new'; draw();
+        A.toast(`«${secName(sec)}»: استُورد ${A.cnt(nNew, 'طالب جديد', 'طلاب جدد')} وحُدِّث ${AR(nUpd)}`, 'ok');
+        if (o.done) await o.done();
+      });
+    };
+    draw();
+  };
+})();
+}catch(e){console.error('[dina] src/attendance/students-import.js',e)}
 
 /* ==== src/assess/school-bank.js ==== */
 ;try{

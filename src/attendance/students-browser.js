@@ -17,13 +17,13 @@
     return CLS;
   }
   const css = `
-  .sb-lv{display:grid;gap:6px;margin:10px 0}.sb-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sb-row>span{font-size:12.5px;font-weight:800;color:#5B7090;min-width:56px}
-  .sb-row button{border:1.5px solid #DCE7F3;background:#fff;color:#082B5A;border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-  .sb-row button b{font-size:11.5px;background:#EEF3F9;border-radius:99px;padding:0 7px;color:#005499}
-  .sb-row button.on{background:#082B5A;border-color:#082B5A;color:#fff}.sb-row button.on b{background:rgba(255,255,255,.18);color:#fff}
-  .sb-crumb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:#5B7090;margin:2px 0 6px}.sb-crumb b{color:#082B5A}
-  .sb-bars{display:grid;gap:6px;margin:6px 0 12px}.sb-bar{display:grid;grid-template-columns:minmax(110px,180px) 1fr 52px;gap:8px;align-items:center;font-size:13px;border:0;background:none;font:inherit;text-align:start;cursor:pointer;padding:2px 4px;border-radius:8px;color:#082B5A}
-  .sb-bar:hover,.sb-bar:focus-visible{background:#F2F7FC;outline:none}.sb-bar i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#3AB1DB,#005499);min-width:3px}.sb-bar b{text-align:end}
+  .sb-fl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0 8px;padding:12px;border:1px solid #E4EBF5;border-radius:16px;background:linear-gradient(180deg,#F7FAFE,#fff)}
+  .sb-fl .field{margin:0}.sb-fl label{font-size:12.5px;font-weight:800;color:#5B7090;display:block;margin-bottom:4px}.sb-fl select.on{border-color:#005499;box-shadow:0 0 0 3px rgba(58,177,219,.18);font-weight:800}
+  .sb-other{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;padding:8px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F2D49B;color:#7A4B00;font-size:13px}
+  .sb-bars{display:grid;gap:4px;margin:8px 0 4px}.sb-bar{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;font-size:13px;cursor:pointer;padding:5px 6px;border-radius:10px;color:#082B5A;text-align:start}
+  .sb-bar:hover,.sb-bar:focus-visible{background:#F2F7FC;outline:2px solid transparent}.sb-bar:focus-visible{box-shadow:0 0 0 2px #3AB1DB}.sb-bl{flex:0 0 170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+  .sb-bt{flex:1;display:flex;direction:rtl;justify-content:flex-start;height:14px;border-radius:7px;background:#EEF3F9;overflow:hidden}.sb-bt i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#3AB1DB,#005499);min-width:4px}.sb-bar b{flex:0 0 44px;text-align:end}
+  @media (max-width:560px){.sb-bl{flex-basis:96px}.sb-fl{grid-template-columns:1fr 1fr}}
   .sb-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
   .sb-grp{border:1px solid #DCE7F3;border-radius:16px;margin:10px 0;overflow:hidden;background:#fff}
   .sb-grp>header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:linear-gradient(90deg,#F2F7FC,#fff);border-bottom:1px solid #E4EBF5}
@@ -32,7 +32,9 @@
   if (!document.getElementById('app61css')) { const s = document.createElement('style'); s.id = 'app61css'; s.textContent = css; document.head.appendChild(s); }
 
   A.stuBrowser = async function (el, o) {
-    const STU = o.STU || [], bind = o.bind || (() => { });
+    const own = !!(S.me && S.me.is_owner), STU = (o.STU || []).filter(x => own || !x.section_id || x.section_id === S.sectionId), bind = o.bind || (() => { });
+    // الأصل: طلاب القسم المختار أعلى الصفحة؛ والمالك يطّلع على الأقسام الأخرى من قائمة «القسم»
+    if (o.fresh || !own || st.base !== S.sectionId) Object.assign(st, { sec: S.sectionId || '', stage: '', grade: '', cls: '', miss: '', base: S.sectionId });
     el.innerHTML = '<div class="spinner"></div>';
     const cls = await allClasses();
     const cOf = id => cls.find(c => c.id === id) || (A.cls && A.cls(id)) || {};
@@ -54,7 +56,7 @@
       const stages = [...cnt(lv1, 'stage').entries()].sort((a, b) => ['KG', 'ابتدائي', 'متوسط', 'ثانوي'].indexOf(a[0]) - ['KG', 'ابتدائي', 'متوسط', 'ثانوي'].indexOf(b[0]));
       const grades = [...cnt(lv2, 'grade').entries()].sort((a, b) => { const ca = lv2.find(r => r.grade === a[0]).c, cb = lv2.find(r => r.grade === b[0]).c; return sortCls(ca, cb); });
       const classes = [...cnt(lv3, 'cls').entries()].map(([id, n]) => [cOf(id), n]).filter(x => x[0].id).sort((a, b) => sortCls(a[0], b[0]));
-      const chip = (k, v, label, n) => `<button type="button" data-f="${k}" data-v="${esc(v)}" class="${st[k] === v ? 'on' : ''}" aria-pressed="${st[k] === v}">${esc(label)}${n != null ? ` <b>${AR(n)}</b>` : ''}</button>`;
+      const sel = (k, label, items) => `<div class="field"><label for="sbF-${k}">${label}</label><select class="in${st[k] ? ' on' : ''}" id="sbF-${k}" data-fs="${k}">${items.map(([v, l, n]) => `<option value="${esc(v)}" ${st[k] === v ? 'selected' : ''}>${esc(l)} — ${AR(n)}</option>`).join('')}</select></div>`;
       // مستوى الرسم: أدق مستوى لم يُختر بعد
       const level = !st.sec && secs.length > 1 ? ['sec', [...cnt(lv1, 'sec').entries()].map(([k, n]) => [k, secName(k), n])] : !st.stage && stages.length > 1 ? ['stage', stages.map(([k, n]) => [k, k, n])] : !st.grade && grades.length > 1 ? ['grade', grades.map(([k, n]) => [k, k, n])] : !st.cls ? ['cls', classes.map(([c, n]) => [c.id, c.name, n])] : null;
       const mx = level ? Math.max(1, ...level[1].map(x => x[2])) : 1;
@@ -68,17 +70,19 @@
           <button type="button" class="kpi btnlike" data-k="cls"><span class="more">التفاصيل</span><div class="k">الفصول</div><div class="v">${AR(nCls)}</div><div class="d">متوسط ${AR(per)} طالب للفصل</div></button>
           <button type="button" class="kpi btnlike" data-k="nid"><span class="more">${st.miss === 'nid' ? 'إلغاء التصفية' : 'عرضهم'}</span><div class="k">بلا رقم هوية</div><div class="v"${noNid ? ' style="color:var(--warn)"' : ''}>${AR(noNid)}</div><div class="d">يلزم للربط بأوراق الاختبارات</div></button>
           <button type="button" class="kpi btnlike" data-k="ph"><span class="more">${st.miss === 'ph' ? 'إلغاء التصفية' : 'عرضهم'}</span><div class="k">بلا جوال ولي أمر</div><div class="v"${noPh ? ' style="color:var(--warn)"' : ''}>${AR(noPh)}</div><div class="d">للتواصل والإشعارات</div></button></div>
-        <div class="sb-lv">
-          ${secs.length > 1 ? `<div class="sb-row" role="group" aria-label="القسم"><span>القسم</span>${chip('sec', '', 'الكل', R.length)}${secs.map(x => chip('sec', x.id, x.name, cS.get(x.id) || 0)).join('')}</div>` : ''}
-          ${stages.length ? `<div class="sb-row" role="group" aria-label="المرحلة"><span>المرحلة</span>${chip('stage', '', 'الكل', lv1.length)}${stages.map(([k, n]) => chip('stage', k, k, n)).join('')}</div>` : ''}
-          ${grades.length > 1 || st.grade ? `<div class="sb-row" role="group" aria-label="الصف"><span>الصف</span>${chip('grade', '', 'الكل', lv2.length)}${grades.map(([k, n]) => chip('grade', k, k, n)).join('')}</div>` : ''}
-          ${classes.length ? `<div class="sb-row" role="group" aria-label="الفصل"><span>الفصل</span>${chip('cls', '', 'الكل', lv3.length)}${classes.map(([c, n]) => chip('cls', c.id, classes.filter(([x]) => x.name === c.name).length > 1 ? c.name + ' · ' + secName(c.section_id).replace(/^قسم\s*/, '') : c.name, n)).join('')}</div>` : ''}</div>
-        ${level && level[1].length > 1 ? `<div class="sec-box"><b>التوزيع حسب ${{ sec: 'القسم', stage: 'المرحلة', grade: 'الصف', cls: 'الفصل' }[level[0]]}</b> <span class="small muted">— اضغط أي شريط للنزول إليه</span><div class="sb-bars">${level[1].map(([k, l, n]) => `<button type="button" class="sb-bar" data-lv="${level[0]}" data-v="${esc(k)}" aria-label="${esc(l)}: ${AR(n)} طالب"><span>${esc(l)}</span><i style="width:${Math.round(n / mx * 100)}%"></i><b>${AR(n)}</b></button>`).join('')}</div></div>` : ''}
-        <div class="sb-tools"><input class="in" id="sbQ" value="${esc(st.q)}" placeholder="بحث بالاسم أو رقم الطالب أو الهوية" style="max-width:300px" aria-label="بحث">
+        <div class="sb-fl" role="group" aria-label="تصفية الطلاب">
+          ${own && secs.length > 1 ? sel('sec', 'القسم', [['', 'كل الأقسام', R.length]].concat(secs.map(x => [x.id, x.name + (x.id === S.sectionId ? ' (المختار)' : ''), cS.get(x.id) || 0]))) : ''}
+          ${sel('stage', 'المرحلة', [['', 'كل المراحل', lv1.length]].concat(stages.map(([k, n]) => [k, k, n])))}
+          ${sel('grade', 'الصف', [['', 'كل الصفوف', lv2.length]].concat(grades.map(([k, n]) => [k, k, n])))}
+          ${sel('cls', 'الفصل', [['', 'كل الفصول', lv3.length]].concat(classes.map(([c, n]) => [c.id, classes.filter(([x]) => x.name === c.name).length > 1 ? c.name + ' · ' + secName(c.section_id).replace(/^قسم\s*/, '') : c.name, n])))}
+          <div class="field"><label for="sbQ">بحث</label><input class="in" id="sbQ" value="${esc(st.q)}" placeholder="الاسم أو رقم الطالب أو الهوية"></div></div>
+        ${own && st.sec !== (S.sectionId || '') ? `<div class="sb-other" role="status"><span style="flex:1;min-width:220px">👁 تعرض الآن ${st.sec ? `«<b>${esc(secName(st.sec))}</b>»` : '<b>كل الأقسام</b>'} للاطلاع فقط — الإضافة والاستيراد تكون إلى القسم المختار أعلى الصفحة «<b>${esc(secName(S.sectionId))}</b>».</span><button type="button" class="btn ghost sm" id="sbMine">العودة إلى طلاب قسمي</button></div>` : ''}
+        ${level && level[1].length > 1 ? `<div class="sec-box"><b>التوزيع حسب ${{ sec: 'القسم', stage: 'المرحلة', grade: 'الصف', cls: 'الفصل' }[level[0]]}</b> <span class="small muted">— اضغط أي شريط للنزول إليه</span><div class="sb-bars">${level[1].map(([k, l, n]) => `<button type="button" class="sb-bar" data-lv="${level[0]}" data-v="${esc(k)}" aria-label="${esc(l)}: ${AR(n)} طالب"><span class="sb-bl">${esc(l)}</span><span class="sb-bt"><i style="width:${Math.round(n / mx * 100)}%"></i></span><b>${AR(n)}</b></button>`).join('')}</div></div>` : ''}
+        <div class="sb-tools">
           <div class="rs-seg" role="radiogroup" style="display:flex;border:1.5px solid #DCE7F3;border-radius:12px;overflow:hidden">${[['table', 'جدول'], ['groups', 'قوائم حسب الفصل']].map(([k, l]) => `<button type="button" data-vw="${k}" role="radio" aria-checked="${st.view === k}" style="border:0;padding:6px 12px;font:inherit;cursor:pointer;background:${st.view === k ? '#082B5A' : '#fff'};color:${st.view === k ? '#fff' : '#082B5A'}">${l}</button>`).join('')}</div>
           ${st.miss ? `<span class="pill st-submitted">تصفية: ${st.miss === 'nid' ? 'بلا رقم هوية' : 'بلا جوال ولي أمر'} <button type="button" id="sbMx" aria-label="إلغاء" style="border:0;background:none;cursor:pointer">×</button></span>` : ''}
           <span style="flex:1"></span><button class="btn ghost sm" id="sbP">${A.I.print || ''} طباعة القوائم</button><button class="btn ghost sm" id="sbX">${A.I.down || ''} Excel</button></div>
-        ${crumb.length ? `<div class="sb-crumb">العرض: ${crumb.map(x => `<b>${esc(x)}</b>`).join(' ‹ ')} · ${AR(list.length)} طالب <button class="btn ghost sm" id="sbR">عرض الكل</button></div>` : `<div class="sb-crumb">${AR(list.length)} طالب</div>`}
+        ${crumb.length ? `<div class="sb-crumb">العرض: ${crumb.map(x => `<b>${esc(x)}</b>`).join(' ‹ ')} · ${AR(list.length)} طالب ${st.stage || st.grade || st.cls || st.q || st.miss ? '<button class="btn ghost sm" id="sbR">مسح التصفية</button>' : ''}</div>` : `<div class="sb-crumb">${AR(list.length)} طالب</div>`}
         <div id="sbL"></div>`;
       const row = (r, i) => `<tr><td>${AR(i + 1)}</td><td><b>${esc(r.s.full_name)}</b></td>${st.view === 'table' ? `<td>${esc(r.c.name || '—')}${!st.sec && (S.sections || []).length > 1 ? `<div class="sb-sec">${esc(secName(r.sec))}</div>` : ''}</td>` : ''}<td dir="ltr" class="small">${r.s.national_id ? esc(r.s.national_id) : '<span class="faint">—</span>'}</td><td>${esc(r.s.student_no || '')}</td><td class="small">${esc(r.s.guardian_name || '')} <span dir="ltr">${esc(r.s.guardian_phone || '')}</span></td><td class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost sm" data-ed="${r.s.id}">تعديل</button><button class="btn bad sm" data-off="${r.s.id}" title="إيقاف (لا يحذف سجله)">إيقاف</button>${S.me.is_owner && A.peopleRemove ? `<button class="btn ghost sm" data-prm="${r.s.id}" title="دمج طالب مكرر أو حذفه نهائياً">دمج/حذف</button>` : ''}</td></tr>`;
       const head = withCls => `<thead><tr><th>م</th><th>الطالب</th>${withCls ? '<th>الفصل</th>' : ''}<th>رقم الهوية</th><th>رقم الطالب</th><th>ولي الأمر</th><th></th></tr></thead>`;
@@ -89,11 +93,12 @@
       else L.innerHTML = groups().map(([c, G]) => `<section class="sb-grp"><header><h3>${esc(c.name || 'بلا فصل')}</h3><span class="small muted">${esc(secName(c.section_id))} · ${esc(stage(c))}</span><span class="pill">${AR(G.length)} طالب</span><button class="btn ghost sm" data-pc="${c.id || ''}">${A.I.print || ''} طباعة</button></header><div class="scroll"><table class="tbl">${head(false)}<tbody>${G.map(row).join('')}</tbody></table></div></section>`).join('');
       bind(el);
       // التصفية
-      $$('[data-f]', el).forEach(b => b.onclick = () => { const k = b.dataset.f, v = b.dataset.v; st[k] = st[k] === v && v ? '' : v; const order = ['sec', 'stage', 'grade', 'cls']; order.slice(order.indexOf(k) + 1).forEach(x => st[x] = ''); draw(); });
+      $$('[data-fs]', el).forEach(b => b.onchange = () => { const k = b.dataset.fs; st[k] = b.value; const order = ['sec', 'stage', 'grade', 'cls']; order.slice(order.indexOf(k) + 1).forEach(x => st[x] = ''); draw(); const n = $('#sbF-' + k, el); if (n) n.focus(); });
+      const MI = $('#sbMine', el); if (MI) MI.onclick = () => { Object.assign(st, { sec: S.sectionId || '', stage: '', grade: '', cls: '' }); draw(); };
       $$('[data-lv]', el).forEach(b => b.onclick = () => { st[b.dataset.lv] = b.dataset.v; draw(); });
       $$('[data-vw]', el).forEach(b => b.onclick = () => { st.view = b.dataset.vw; draw(); });
       let tq; $('#sbQ', el).oninput = e => { clearTimeout(tq); tq = setTimeout(() => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const n = $('#sbQ', el); n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) { } }, 250); };
-      const R2 = $('#sbR', el); if (R2) R2.onclick = () => { Object.assign(st, { sec: '', stage: '', grade: '', cls: '', q: '', miss: '' }); draw(); };
+      const R2 = $('#sbR', el); if (R2) R2.onclick = () => { Object.assign(st, { sec: own ? st.sec : (S.sectionId || ''), stage: '', grade: '', cls: '', q: '', miss: '' }); draw(); };
       const MX = $('#sbMx', el); if (MX) MX.onclick = () => { st.miss = ''; draw(); };
       // البطاقات التفاعلية
       $$('[data-k]', el).forEach(b => b.onclick = () => { const k = b.dataset.k;

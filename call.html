@@ -37,6 +37,11 @@ main{padding:22px}
 .call .mt{font-size:18px;color:#56657f;margin-top:6px}
 .call .go{margin-top:14px;width:100%;border:0;border-radius:18px;padding:16px;font-size:22px;font-weight:900;color:#fff;background:linear-gradient(180deg,#34a26a,#2E8B57);box-shadow:0 7px 0 -1px #1b5a37;cursor:pointer;min-height:64px}
 .call .go:active{transform:translateY(3px);box-shadow:0 3px 0 -1px #1b5a37}
+#gatB{background:linear-gradient(90deg,#2E8B57,#005499);color:#fff;font-weight:900;font-size:clamp(20px,2.6vw,30px);text-align:center;padding:10px 16px}
+body.gather .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+body.gather .call{padding:16px 18px}body.gather .call .nm{font-size:clamp(28px,3vw,40px);margin:8px 0}
+body.gather .call .cl{display:inline-block;background:var(--navy);color:#fff;border-radius:14px;padding:4px 18px;font-size:clamp(24px,2.8vw,36px)}
+body.gather .call .tl{display:none}
 .empty{display:grid;place-items:center;text-align:center;min-height:60vh;color:#BFD7EE}
 .empty b{font-size:64px;display:block}
 .empty p{font-size:26px;margin:8px 0 0}
@@ -116,15 +121,15 @@ main{padding:22px}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1796678690"></script>
+<script src="digits.js?v=0000000000"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1796678690"></script>
-<script src="brand.js?v=1796678690"></script>
-<script src="bellcore.js?v=1796678690"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="brand.js?v=0000000000"></script>
+<script src="bellcore.js?v=0000000000"></script>
 <script>
 (function () {
   'use strict';
@@ -230,7 +235,7 @@ main{padding:22px}
   const mmss = sec => { const h = Math.floor(sec / 3600), mi = Math.floor(sec % 3600 / 60), se = sec % 60; return AR((h ? h + ':' + String(mi).padStart(2, '0') : mi) + ':' + String(se).padStart(2, '0')); };
   function nowSec() { const d = riyadh(); let s = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds(); if (plan && plan.end > 1440 && s < plan.start * 60) s += 86400; return s; }
   function drawLesson(force) {
-    const box = $('lsn'), show = !!(opt.lesson && day && plan);
+    const box = $('lsn'), show = !!(opt.lesson && day && plan && !(D && D.gather));
     box.hidden = !show; $('wr').classList.toggle('two', show);
     if (!show) return;
     const now = nowSec(), L = plan.items || [], i = L.findIndex(x => now >= x.from * 60 && now < x.to * 60), cur = i >= 0 ? L[i] : null;
@@ -289,7 +294,7 @@ main{padding:22px}
   const headTxt = x => x.recalls ? '⚡ استعجال — ولي الأمر ينتظر' : x.kind === 'leave' ? 'استئذان معتمد — يخرج الآن' : 'نداء — ولي الأمر بانتظار ابنه';
   function showPop() {
     let p = $('pop'); const x = cur.find(c => !hid.has(key(c))), style = (D && D.cls && D.cls.alert) || 'full';
-    if (!x || style === 'off' || (D && D.cls && D.cls.on === false)) { if (p) p.remove(); return; }
+    if (!x || style === 'off' || (D && D.gather) || (D && D.cls && D.cls.on === false)) { if (p) p.remove(); return; }
     if (!p) { p = document.createElement('div'); p.id = 'pop'; p.setAttribute('role', 'alertdialog'); p.setAttribute('aria-live', 'assertive'); document.body.appendChild(p); }
     p.className = 'pop' + (style === 'bubble' ? ' bubble' : '');
     const sig = key(x) + '|' + cur.length + '|' + style + '|' + (x.gate || '');
@@ -326,6 +331,13 @@ main{padding:22px}
     if (calm || !pool.length) done(); else { const iv = setInterval(() => { if (!o.isConnected) return clearInterval(iv); if (Date.now() >= spinTill) { clearInterval(iv); return done(); } el.innerHTML = `<b>${esc(pool[k++ % pool.length])}</b>`; if (k % 3 === 0) play('soft'); }, 140); }
     setTimeout(() => o.remove(), 60000);
   }
+  function gatherBanner() {
+    const g = D && D.gather; let b = $('gatB');
+    document.body.classList.toggle('gather', !!g);
+    if (!g) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'gatB'; b.setAttribute('role', 'status'); document.querySelector('header').after(b); }
+    const t = '🚩 وقت التجمع — نداءات: ' + g.names; if (b.textContent !== t) b.textContent = t;
+  }
   const gateMsg = x => x.gate ? '، من ' + x.gate : '';
   async function load() {
     if (loading) return; loading = true; try { await load0(); } finally { loading = false; }
@@ -341,8 +353,10 @@ main{padding:22px}
     const c0 = D.locked ? D.classes[0] : D.classes.find(c => c.id === cls); $('ht').textContent = c0 ? c0.name : 'شاشة النداء';
     document.title = (c0 ? c0.name + ' — ' : '') + 'شاشة الفصل';
     if (classId() !== dayFor) loadDay();
-    const calls = D.calls || [], fresh = calls.filter(x => x.status === 'called' && !seen.has(key(x)));
-    const sig = JSON.stringify([calls, !!D.off]), same = m.dataset.sig === sig && !!m.firstElementChild;
+    gatherBanner();
+    const RANK = { called: 0, released: 1 }, calls = (D.calls || []).slice(), fresh = calls.filter(x => x.status === 'called' && !seen.has(key(x)));
+    if (D.gather) calls.sort((a, b) => (RANK[a.status] ?? 2) - (RANK[b.status] ?? 2) || new Date(a.at) - new Date(b.at));
+    const sig = JSON.stringify([calls, !!D.off, !!D.gather]), same = m.dataset.sig === sig && !!m.firstElementChild;
     if (!same) m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
         <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}
         <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
@@ -351,7 +365,7 @@ main{padding:22px}
       : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;
     m.dataset.sig = sig;
     m.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…'; try { await release(b.dataset.r); } catch (_) { m.dataset.sig = ''; } load(); });
-    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop(); extras(); drawFloat();
+    cur = calls.filter(x => x.status === 'called'); $('wr').classList.toggle('calling', !!cur.length); tickSince(); showPop(); extras(); drawLesson(false); drawFloat();
     if (NATIVE) { try { if (fresh.length) NATIVE.alert(); else if (!cur.length) NATIVE.calm(); } catch (_) { } }
     if (fresh.length) {
       fresh.forEach(x => { rpc('pickup_screen_ack', { p_token: token, p_id: x.id }).catch(() => { }); sysNote('🔔 ' + x.name, [x.class, x.gate ? 'الخروج من ' + x.gate : '', x.person ? 'المستلم: ' + x.person : ''].filter(Boolean).join(' · '), 'call-' + x.id); });
@@ -372,7 +386,12 @@ main{padding:22px}
   function drawFloat() {
     if (!fc) return; const g = fc.getContext('2d'), x = cur[0];
     g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (x) {
+    if (x && D && D.gather && cur.length > 1) { // التجمع: قائمة الأسماء مع فصولها
+      g.fillStyle = '#8C1D17'; g.fillRect(0, 0, 640, 360);
+      fit(g, '🚩 نداء التجمع (' + AR(cur.length) + ')', 34, 34, 600, '#FFE08A');
+      cur.slice(0, 4).forEach((c, i) => { const y = 74 + i * 66; g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(14, y, 612, 58); fit(g, c.name + '  —  ' + (c.class || ''), y + 30, 36, 590, '#fff'); });
+      if (cur.length > 4) fit(g, 'و ' + AR(cur.length - 4) + ' نداء آخر', 345, 22, 600, '#FFD7D4');
+    } else if (x) {
       g.fillStyle = Math.floor(Date.now() / 1000) % 2 ? '#B3261E' : '#8C1D17'; g.fillRect(0, 0, 640, 360);
       fit(g, x.recalls ? '⚡ استعجال' : x.kind === 'leave' ? '🟢 استئذان — يخرج الآن' : '🔔 نداء', 46, 40, 600, '#FFE08A');
       fit(g, x.name, 150, 78, 610, '#fff');

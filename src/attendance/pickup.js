@@ -74,7 +74,7 @@
 
   let tab = null, timer = null, seen = new Set();
   const fullStaff = () => !!(isOwner() || inStaff() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k))));
-  const TABS = () => [['today', 'لوحة البوابة'], ...(fullStaff() ? [['log', 'سجل أولياء الأمور']] : []), ...(isOwner() ? [['gset', 'البوابة والأدوار'], ['set', 'أولياء الأمور والشاشات'], ['scr', 'إعلان ومفاجأة']] : [])];
+  const TABS = () => [['today', 'لوحة البوابة'], ...(fullStaff() ? [['log', 'سجل أولياء الأمور']] : []), ...(isOwner() ? [['gset', 'البوابة والأدوار'], ['set', 'أولياء الأمور والشاشات'], ['gath', '🚩 التجمع'], ['scr', 'إعلان ومفاجأة']] : [])];
   let kit = null;
   V.pcall = async function (root) {
     if (!on()) { root.innerHTML = `<div class="card">${A.emptyBox('غير متاح لحسابك')}</div>`; return; }
@@ -89,6 +89,7 @@
     if (tab === 'today') return board(B, root);
     if (tab === 'log') return log(B);
     if (tab === 'gset') return gateSettings(B, root);
+    if (tab === 'gath') return isOwner() ? gatherTab(B) : null;
     if (tab === 'scr') return isOwner() ? screenExtras(B) : null;
     return settings(B, root);
   };
@@ -149,6 +150,7 @@
     if (!window.GateKit) { B.innerHTML = A.emptyBox('تعذّر تحميل اللوحة', 'حدّث الصفحة'); return; }
     B.innerHTML = '';
     const box = document.createElement('div'); B.appendChild(box);
+    if (isOwner()) gatherBar(B, box);
     kit = window.GateKit.mount(box, { key: (S.me.id || '').slice(0, 8), call: gcall, AR, toast: (m, k) => A.toast(m, k || 'ok'), printHtml: (t, sub, html) => A.printDoc(t, sub, html, true) });
   }
 
@@ -263,6 +265,82 @@
     $('#shStop', B).onclick = e => A.run(e.currentTarget, async () => { await savePickup({ show: { ...(cfgRaw().show || {}), until: new Date().toISOString() } }); $('#shR', B).textContent = ''; A.toast('أُوقف العرض', 'ok'); });
   }
 
+  const fwBase = () => () => { if (!document.getElementById('fwcss')) document.head.insertAdjacentHTML('beforeend', '<style id="fwcss">.fw-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.fw-path span{background:#e5f1fb;color:#082B5A;border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px}.fw-path i{font-style:normal;color:#005499}.fw-h{margin:12px 0 4px;color:#005499}.fw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fw-chips label{display:flex;gap:6px;align-items:center;min-height:44px;border:1px solid #b9cbe0;border-radius:12px;padding:0 10px;font-size:13px}#fwCls{min-height:44px;margin-top:6px}.pp-sec{border-top:1px solid #DCE7F3;padding-top:10px;margin-top:10px}.pp-sec>b{color:#082B5A}.pp-tree{display:grid;gap:8px;margin-top:8px;max-height:300px;overflow:auto}.pp-g{border:1px solid #DCE7F3;border-radius:12px;padding:8px;background:#F6F9FD}.pp-all{display:flex;gap:8px;align-items:center;min-height:36px}[hidden].pp-tree,#ppC[hidden],#ppNC[hidden]{display:none}</style>'); };
+  /* ---------- وضع التجمع آخر اليوم (settings.pickup.gather) ---------- */
+  const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const ryd = () => { const d = new Date(Date.now() + 3 * 3600e3), iso = d.toISOString(); return { d: iso.slice(0, 10), hm: iso.slice(11, 16), dw: d.getUTCDay() }; };
+  const gGroups = () => JSON.parse(JSON.stringify((cfgRaw().gather || {}).groups || []));
+  /* نفس منطق الدالة pickup_gather في القاعدة */
+  const gState = g => {
+    const t = ryd();
+    if (g.on === t.d) return 'manual';
+    if (g.auto && g.off !== t.d && g.from && (g.days || []).includes(t.dw) && t.hm >= g.from && t.hm < (g.to || '24:00')) return 'auto';
+    return '';
+  };
+  const gSave = L => savePickup({ gather: { ...(cfgRaw().gather || {}), groups: L } });
+  async function gToggle(id) {
+    const L = gGroups(), g = L.find(x => x.id === id); if (!g) return;
+    const t = ryd();
+    if (gState(g)) { g.on = ''; g.off = t.d; } else { if (!(g.classes || []).length) return A.toast('اختر فصول المجموعة أولاً', 'err'); g.on = t.d; g.off = ''; }
+    await gSave(L); A.toast(gState(g) ? 'اعتُمد التجمع — يظهر على الشاشات خلال ثوانٍ' : 'انتهى التجمع — عادت كل شاشة لفصلها', 'ok');
+  }
+  const gCss = () => { if (!document.getElementById('gacss')) document.head.insertAdjacentHTML('beforeend', '<style id="gacss">.ga-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ga-bar .btn,.ga-card .btn{min-height:48px}.ga-card{border:1px solid #DCE7F3;border-radius:16px;padding:14px;background:#fff;min-width:0}.ga-card.live{border:2px solid #2E8B57;background:#F2FAF5}.ga-card h3{margin:0;color:#082B5A;overflow-wrap:anywhere}.ga-card label.f{display:block;margin-top:8px}.ga-times{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ga-card .pp-tree{max-height:260px}</style>'); };
+  /* زر الاعتماد السريع أعلى لوحة البوابة */
+  function gatherBar(B, before) {
+    const L = (cfgRaw().gather || {}).groups || []; if (!L.length) return;
+    gCss();
+    const bar = document.createElement('div'); bar.className = 'ga-bar'; B.insertBefore(bar, before);
+    const draw = () => {
+      bar.innerHTML = (cfgRaw().gather.groups || []).map(g => `<button type="button" class="btn ${gState(g) ? 'ghost' : 'ok'}" data-gq="${esc(g.id)}">${gState(g) ? '⏹ إنهاء تجمع ' : '🚩 اعتماد تجمع '}${esc(g.name)}</button>`).join('');
+      $$('[data-gq]', bar).forEach(b => b.onclick = () => A.run(b, async () => { await gToggle(b.dataset.gq); draw(); }));
+    };
+    draw();
+  }
+  async function gatherTab(B) {
+    B.innerHTML = '<div class="spinner"></div>';
+    const CL = await loadClasses(); gCss();
+    const base = fwBase();
+    const draw = () => {
+      const L = gGroups();
+      B.innerHTML = `<div class="pc-note">وقت التجمع آخر اليوم: تعرض شاشات المجموعة نداءات <b>كل فصولها</b> مع اسم الفصل. شغّله بزر «اعتماد التجميع» (لليوم نفسه) أو تلقائياً بوقت تحدده، وبعد انتهائه تعود كل شاشة لفصلها.</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${SEC().map(s => `<button type="button" class="btn sm" data-gs="${s.id}">+ تجمع ${esc(s.name)}</button>`).join('')}<button type="button" class="btn ghost sm" data-gs="">+ مجموعة مخصصة (مرحلة أو فصول)</button></div>
+        <div class="pc-grid">${L.map((g, i) => { const st = gState(g); return `<div class="ga-card ${st ? 'live' : ''}" data-g="${i}">
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 class="grow">${esc(g.name)}</h3><span class="pill ${st ? 'st-approved' : 'st-returned'}">${st === 'manual' ? 'يعمل — باعتمادك' : st === 'auto' ? 'يعمل — بالوقت' : g.auto ? (g.off === ryd().d ? 'أُوقف لليوم' : 'تلقائي · ' + AR(esc(g.from || ''))) : 'متوقف'}</span></div>
+          <button type="button" class="btn ${st ? 'ghost' : 'ok'}" data-gt style="width:100%;margin-top:10px">${st ? '⏹ إنهاء التجمع' : '🚩 اعتماد التجميع الآن'}</button>
+          <label class="small f">اسم المجموعة (يظهر على الشاشة)<input class="in" data-gn maxlength="60" value="${esc(g.name)}"></label>
+          <label class="pc-opt" style="margin-top:8px"><input type="checkbox" data-ga ${g.auto ? 'checked' : ''}><span><b>تشغيل تلقائي بالوقت</b><div class="small muted">دون حاجة لضغط زر الاعتماد.</div></span></label>
+          <div data-gw ${g.auto ? '' : 'hidden'}><div class="ga-times"><label class="small">من الساعة<input class="in" type="time" data-gf value="${esc(g.from || '13:00')}"></label><label class="small">إلى (فارغ = آخر اليوم)<input class="in" type="time" data-go value="${esc(g.to || '')}"></label></div>
+            <div class="fw-chips" role="group" aria-label="أيام التشغيل">${DAYS.map((n, d) => `<label><input type="checkbox" data-gd value="${d}" ${(g.days || []).includes(d) ? 'checked' : ''}> ${n}</label>`).join('')}</div></div>
+          <details ${(g.classes || []).length ? '' : 'open'}><summary style="min-height:44px;line-height:44px;cursor:pointer"><b>الفصول:</b> <span class="small">${(g.classes || []).length ? esc(scopeText(g.classes, CL)) : 'لم تُحدَّد'}</span></summary>${classTree('ga' + i, g.classes || [], CL)}</details>
+          <button type="button" class="btn ghost sm" data-gsc style="margin-top:8px">${(g.screens || []).length ? 'تظهر على ' + AR(g.screens.length) + ' شاشة محددة' : 'تظهر على كل شاشات هذه الفصول'}</button>
+          <div class="row" style="gap:6px;margin-top:10px"><button type="button" class="btn ok" data-gv>حفظ</button><button type="button" class="btn ghost" data-gx>حذف</button></div></div>`; }).join('') || '<div class="small muted">لا مجموعات بعد — أضف مجموعة من الأزرار أعلاه.</div>'}</div>`;
+      base();
+      $$('[data-gs]', B).forEach(b => b.onclick = () => A.run(b, async () => {
+        const s = SEC().find(x => x.id === b.dataset.gs), M = gGroups();
+        M.push({ id: 'g' + Date.now().toString(36), name: s ? s.name : 'مجموعة تجمع', classes: s ? CL.filter(c => c.section_id === s.id).map(c => c.id) : [], screens: [], auto: false, from: '13:00', to: '', days: [0, 1, 2, 3, 4], on: '', off: '' });
+        await gSave(M); draw();
+      }));
+      $$('[data-g]', B).forEach(card => {
+        const i = +card.dataset.g, g = L[i];
+        bindTree(card);
+        const read = () => ({ ...g, name: $('[data-gn]', card).value.trim() || g.name, auto: $('[data-ga]', card).checked, from: $('[data-gf]', card).value || '13:00', to: $('[data-go]', card).value, days: $$('[data-gd]', card).filter(x => x.checked).map(x => +x.value), classes: $$('[data-tc]', card).filter(x => x.checked).map(x => x.value) });
+        const put = async () => {
+          const n = read();
+          if (n.auto && n.to && n.to <= n.from) { A.toast('وقت النهاية يجب أن يكون بعد البداية', 'err'); return false; }
+          if (n.auto && !n.days.length) { A.toast('اختر يوماً واحداً على الأقل', 'err'); return false; }
+          if (['auto', 'from', 'to'].some(k => (n[k] || '') !== (g[k] || '')) || String(n.days) !== String(g.days)) n.off = ''; // تغيير الوقت يلغي «أُوقف لليوم»
+          const M = gGroups(); M[i] = n; await gSave(M); return true;
+        };
+        $('[data-ga]', card).onchange = e => { $('[data-gw]', card).hidden = !e.target.checked; };
+        $('[data-gv]', card).onclick = e => A.run(e.currentTarget, async () => { if (await put()) { A.toast('حُفظت', 'ok'); draw(); } });
+        $('[data-gt]', card).onclick = e => A.run(e.currentTarget, async () => { if (await put()) { await gToggle(g.id); draw(); } });
+        $('[data-gsc]', card).onclick = () => chooser('الشاشات التي تعرض التجمع (بلا اختيار = شاشات فصوله)', classItems(CL), g.screens || [], v => { g.screens = v; put().then(ok => { if (ok) draw(); }).catch(e => A.toast(e.message, 'err')); });
+        $('[data-gx]', card).onclick = async () => { if (!(await A.confirmBox('حذف هذه المجموعة؟', 'حذف', true))) return; const M = gGroups(); M.splice(i, 1); try { await gSave(M); draw(); } catch (e) { A.toast(e.message, 'err'); } };
+      });
+    };
+    draw();
+  }
+
   async function gateSettings(B, root) {
     const c = cfg(), roles = JSON.parse(JSON.stringify(cfgRaw().roles || [])), tf = (S.school.settings || {}).tfeat || {};
     const staff = staffList(), CL = await loadClasses();
@@ -313,7 +391,7 @@
         <div class="pc-box" style="grid-column:1/-1"><h3>روابط الحراس <span class="small muted">(بلا حساب بريد — رابط خاص + رمز دخول)</span></h3><div id="gsG"><div class="spinner"></div></div><button class="btn sm" id="gsAdd">+ حارس جديد</button></div>
       </div>`;
     let needCls = [...(fw.need_classes || [])];
-    if (!document.getElementById('fwcss')) document.head.insertAdjacentHTML('beforeend', '<style id="fwcss">.fw-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.fw-path span{background:#e5f1fb;color:#082B5A;border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px}.fw-path i{font-style:normal;color:#005499}.fw-h{margin:12px 0 4px;color:#005499}.fw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fw-chips label{display:flex;gap:6px;align-items:center;min-height:44px;border:1px solid #b9cbe0;border-radius:12px;padding:0 10px;font-size:13px}#fwCls{min-height:44px;margin-top:6px}.pp-sec{border-top:1px solid #DCE7F3;padding-top:10px;margin-top:10px}.pp-sec>b{color:#082B5A}.pp-tree{display:grid;gap:8px;margin-top:8px;max-height:300px;overflow:auto}.pp-g{border:1px solid #DCE7F3;border-radius:12px;padding:8px;background:#F6F9FD}.pp-all{display:flex;gap:8px;align-items:center;min-height:36px}[hidden].pp-tree,#ppC[hidden],#ppNC[hidden]{display:none}</style>');
+    fwBase()();
     const path = () => {
       const on = id => $(id, B).checked;
       $('#fwPath', B).innerHTML = ['📝 طلب', on('#gsDirect') ? null : '✅ موافقة', '📣 نداء', on('#fwRel') ? '🚶 خرج' : null, '🤝 تسليم'].filter(Boolean).map(x => `<span>${x}</span>`).join('<i aria-hidden="true">←</i>');

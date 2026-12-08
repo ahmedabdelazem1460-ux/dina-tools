@@ -12,7 +12,7 @@
   const LSK = 'dina-print-style';
   const THEMES = [['classic', 'الكلاسيكي', 'ترويسة نيلية متدرجة وجداول بعناوين داكنة'], ['modern', 'العصري', 'خفيف وواسع بلمسات سماوية'], ['ink', 'الرسمي الموفّر للحبر', 'خطوط رفيعة دون تعبئة، مثالي للأبيض والأسود'], ['premium', 'المميز', 'أمواج دينا وأشرطة عناوين ونجمة الهوية'], ['booklet', 'كراسة دينا', 'منحنى أزرق في الرأس وعناوين كحلية وإطارات ناعمة (من كراسة الخطة)']];
   const ACC = [['#082B5A', 'نيلي'], ['#005499', 'أزرق'], ['#0E7FB0', 'سماوي'], ['#2E8B57', 'أخضر']];
-  const DEF = { theme: 'classic', accent: '#082B5A', font: 'm', density: 'n', land: null, wm: true, foot: true, hero: 'full', sig: false, fit: true };
+  const DEF = { theme: 'classic', accent: '#082B5A', font: 'm', density: 'n', land: null, wm: true, foot: true, hero: 'full', sig: false, fit: true, by: true, plat: true, date: true };
   const read = () => { let u = {}; try { u = JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (_) { } return Object.assign({}, DEF, ((S.school || {}).settings || {}).printStyle || {}, u); };
   const writeLS = o => { try { localStorage.setItem(LSK, JSON.stringify(o)); } catch (_) { } };
   A.printStyle = read;
@@ -170,10 +170,10 @@
     const o = st.o, dt = new Date().toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long', year: 'numeric' });
     const by = (S.me && S.me.full_name) || '', school = (S.school && S.school.name) || 'مدارس دينا العالمية';
     const logo = o.theme === 'ink' || o.theme === 'modern' || o.theme === 'booklet' ? 'assets/logo.svg' : 'assets/logo_white.svg';
-    const hero = `<div class="hero ${o.hero === 'slim' ? 'slim' : ''}">${o.theme === 'classic' ? '<span class="dots"></span>' : ''}${o.theme === 'premium' ? WAVES + STAR : ''}<div class="t"><h1>${esc(st.title)}</h1>${st.sub ? `<p>${esc(st.sub)}</p>` : ''}<div class="meta"><span>${esc(dt)}</span>${by ? `<span>أعدّه: ${esc(by)}</span>` : ''}<span>منصة دينا للتخطيط الدراسي</span></div></div><img src="${logo}" alt="مدارس دينا العالمية"></div>`;
+    const hero = `<div class="hero ${o.hero === 'slim' ? 'slim' : ''}">${o.theme === 'classic' ? '<span class="dots"></span>' : ''}${o.theme === 'premium' ? WAVES + STAR : ''}<div class="t"><h1>${esc(st.title)}</h1>${st.sub ? `<p>${esc(st.sub)}</p>` : ''}${o.date !== false || (o.by !== false && by) || o.plat !== false ? `<div class="meta">${o.date !== false ? `<span>${esc(dt)}</span>` : ''}${o.by !== false && by ? `<span>أعدّه: ${esc(by)}</span>` : ''}${o.plat !== false ? `<span>${esc((window.DinaBrand && DinaBrand.platformName && DinaBrand.platformName()) || 'منصة دينا للتخطيط الدراسي')}</span>` : ''}</div>` : ''}</div><img src="${logo}" alt="مدارس دينا العالمية"></div>`;
     const sum = st.summary.trim() ? `<div class="rs-sum"><b>الملخص التنفيذي</b>${esc(st.summary.trim())}</div>` : '';
     const body = st.secs.filter(s => s.on).map(s => `<section class="rs-s">${s.html}</section>`).join('');
-    const sig = o.sig ? `<div class="rs-sig"><div><b>المعدّ</b>${esc(by)}${st.mySig ? `<br><img src="${st.mySig}" alt="توقيع المعدّ">` : ''}</div><div><b>المدير الأكاديمي</b></div><div><b>مدير المدرسة</b></div></div>` : '';
+    const sig = o.sig ? `<div class="rs-sig"><div><b>المعدّ</b>${o.by !== false ? esc(by) : ''}${st.mySig ? `<br><img src="${st.mySig}" alt="توقيع المعدّ">` : ''}</div><div><b>المدير الأكاديمي</b></div><div><b>مدير المدرسة</b></div></div>` : '';
     const foot = o.foot ? `<div class="rs-foot"><span>${esc(school)}${(window.DinaBrand && DinaBrand.slogan()) ? ' · ' + DinaBrand.slogan() : ''}</span><span dir="ltr">${window.DinaBrand ? DinaBrand.contactLine() : 'Dinaaedu · 920035881'}</span></div>` : '';
     const base = location.href.replace(/[^/]*$/, '').split('#')[0];
     return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${base}"><title>${esc(st.title)}</title><style>${css(o)}</style></head>
@@ -207,11 +207,17 @@
   if (!document.getElementById('app59css')) { const s = document.createElement('style'); s.id = 'app59css'; s.textContent = UI; document.head.appendChild(s); }
   const thumb = { classic: 'linear-gradient(135deg,#082B5A,#005499)', modern: 'linear-gradient(90deg,#3AB1DB 6px,#fff 6px)', ink: 'linear-gradient(#fff,#fff)', premium: 'linear-gradient(120deg,#082B5A,#0E7FB0)', booklet: 'linear-gradient(135deg,#3AB1DB 0 25%,#005499 25% 50%,#082B5A 50% 70%,#fff 70%)' };
 
-  function studio(title, sub, bodyHtml, land) {
+  // تصدير جداول التقرير إلى Excel: دالة المستدعي إن وُجدت، وإلا كل الجداول الظاهرة في المعاينة (ورقة لكل جدول)
+  const tablesXlsx = (doc, name) => { if (!window.XLSX) return A.toast('مكتبة Excel غير محمّلة', 'err'); const T = [...doc.querySelectorAll('table')]; if (!T.length) return A.toast('لا جداول في هذا التقرير', 'warn');
+    const wb = XLSX.utils.book_new(), used = new Set(); T.forEach((t, i) => { let h = t.closest('section') && t.closest('section').querySelector('h2,h3,h4'); let n = String((h && h.textContent) || 'جدول ' + (i + 1)).replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 28) || 'جدول', b = n, k = 2; while (used.has(n)) n = b.slice(0, 25) + ' ' + k++; used.add(n);
+      const ws = XLSX.utils.table_to_sheet(t, { raw: false }); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, n); });
+    XLSX.writeFile(wb, String(name || 'تقرير').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 100) + '.xlsx'); };
+  function studio(title, sub, bodyHtml, land, extra) {
+    extra = extra || {};
     const o = read(); if (o.land == null) o.land = !!land; else if (land) o.land = true;
     const st = { o, title, sub: sub || '', summary: '', secs: sections(bodyHtml), mySig: null };
     const ov = document.createElement('div'); ov.className = 'rs-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'معاينة التقرير وتصميمه');
-    ov.innerHTML = `<div class="rs-box"><aside class="rs-pan" id="rsP"></aside><div class="rs-main"><div class="rs-bar"><button class="rs-x" id="rsX" aria-label="إغلاق">×</button><b id="rsT"></b><button class="btn ghost sm" id="rsPdf" title="اختر «حفظ بتنسيق PDF» في نافذة الطباعة">PDF</button><button class="btn sm" id="rsPr">${A.I.print || ''} طباعة</button></div><div id="rsH"></div><iframe class="rs-fr" id="rsF" title="معاينة التقرير"></iframe></div></div>`;
+    ov.innerHTML = `<div class="rs-box"><aside class="rs-pan" id="rsP"></aside><div class="rs-main"><div class="rs-bar"><button class="rs-x" id="rsX" aria-label="إغلاق">×</button><b id="rsT"></b><button class="btn ghost sm" id="rsXl" title="تصدير جداول التقرير إلى Excel">Excel</button><button class="btn ghost sm" id="rsPdf" title="اختر «حفظ بتنسيق PDF» في نافذة الطباعة">PDF</button><button class="btn sm" id="rsPr">${A.I.print || ''} طباعة</button></div><div id="rsH"></div><iframe class="rs-fr" id="rsF" title="معاينة التقرير"></iframe></div></div>`;
     document.body.appendChild(ov); document.documentElement.style.overflow = 'hidden';
     const F = ov.querySelector('#rsF'), P = ov.querySelector('#rsP');
     const close = () => { ov.remove(); document.documentElement.style.overflow = ''; window.removeEventListener('message', onMsg); document.removeEventListener('keydown', onKey); };
@@ -221,6 +227,7 @@
     ov.querySelector('#rsX').onclick = close;
     let tm; const render = () => { clearTimeout(tm); tm = setTimeout(() => { ov.querySelector('#rsT').textContent = st.title; F.srcdoc = build(st); }, 120); };
     const doPrint = () => { const w = F.contentWindow; try { w.focus(); w.print(); } catch (_) { } };
+    ov.querySelector('#rsXl').onclick = ev => { try { if (extra.xlsx) return A.run(ev.currentTarget, extra.xlsx); tablesXlsx(F.contentDocument, st.title); } catch (err) { A.toast(err.message || 'تعذّر التصدير', 'err'); } };
     ov.querySelector('#rsPr').onclick = doPrint; ov.querySelector('#rsPdf').onclick = () => { A.toast('اختر «حفظ بتنسيق PDF» من نافذة الطباعة', 'info'); doPrint(); };
     const seg = (k, opts) => `<div class="rs-seg" role="radiogroup">${opts.map(([v, l]) => `<button type="button" role="radio" data-k="${k}" data-v="${v}" aria-checked="${String(o[k]) === String(v)}" class="${String(o[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     function panel() {
@@ -231,7 +238,7 @@
         <h4>حجم الخط</h4>${seg('font', [['s', 'صغير'], ['m', 'متوسط'], ['l', 'كبير']])}
         <h4>الكثافة</h4>${seg('density', [['n', 'مريحة'], ['c', 'مضغوطة']])}
         <h4>الترويسة</h4>${seg('hero', [['full', 'كاملة'], ['slim', 'مختصرة']])}
-        <h4>العناصر</h4><label class="chk"><input type="checkbox" data-o="fit" ${o.fit ? 'checked' : ''}> ملاءمة الجداول العريضة للصفحة تلقائياً</label><label class="chk"><input type="checkbox" data-o="foot" ${o.foot ? 'checked' : ''}> التذييل</label><label class="chk"><input type="checkbox" data-o="wm" ${o.wm ? 'checked' : ''}> علامة دينا المائية</label><label class="chk"><input type="checkbox" data-o="sig" ${o.sig ? 'checked' : ''}> خانات التوقيع${st.mySig ? ' (مع توقيعي)' : ''}</label>
+        <h4>العناصر</h4><label class="chk"><input type="checkbox" data-o="fit" ${o.fit ? 'checked' : ''}> ملاءمة الجداول العريضة للصفحة تلقائياً</label><label class="chk"><input type="checkbox" data-o="foot" ${o.foot ? 'checked' : ''}> التذييل</label><label class="chk"><input type="checkbox" data-o="wm" ${o.wm ? 'checked' : ''}> علامة دينا المائية</label><label class="chk"><input type="checkbox" data-o="sig" ${o.sig ? 'checked' : ''}> خانات التوقيع${st.mySig ? ' (مع توقيعي)' : ''}</label><label class="chk"><input type="checkbox" data-o="by" ${o.by !== false ? 'checked' : ''}> اسم معدّ التقرير</label><label class="chk"><input type="checkbox" data-o="date" ${o.date !== false ? 'checked' : ''}> التاريخ في الترويسة</label><label class="chk"><input type="checkbox" data-o="plat" ${o.plat !== false ? 'checked' : ''}> اسم المنصة في الترويسة</label>
         <h4>العنوان</h4><input class="in" id="rsTi" value="${esc(st.title)}" aria-label="عنوان التقرير"><input class="in" id="rsSu" value="${esc(st.sub)}" style="margin-top:6px" aria-label="السطر الفرعي" placeholder="سطر فرعي">
         <h4>الملخص التنفيذي (اختياري)</h4><textarea class="in" id="rsSm" rows="3" placeholder="أبرز النتائج والتوصيات في سطور">${esc(st.summary)}</textarea>
         <h4>أقسام التقرير <span class="small muted">— أظهر وأخفِ ورتّب</span></h4><div class="rs-secs">${st.secs.map((s, i) => `<div class="rs-sec ${s.on ? '' : 'off'}"><input type="checkbox" data-sc="${i}" ${s.on ? 'checked' : ''} aria-label="إظهار ${esc(s.title)}"><span title="${esc(s.title)}">${esc(s.title)}</span><button type="button" data-up="${i}" ${i ? '' : 'disabled'} aria-label="تقديم">▲</button><button type="button" data-dn="${i}" ${i < st.secs.length - 1 ? '' : 'disabled'} aria-label="تأخير">▼</button></div>`).join('')}</div>
@@ -239,7 +246,7 @@
       P.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { o.theme = b.dataset.th; panel(); render(); });
       P.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { o.accent = b.dataset.ac; panel(); render(); });
       P.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; o[k] = v === 'true' ? true : v === 'false' ? false : v; panel(); render(); });
-      P.querySelectorAll('[data-o]').forEach(i => i.onchange = () => { o[i.dataset.o] = i.checked; render(); });
+      P.querySelectorAll('[data-o]').forEach(i => i.onchange = () => { o[i.dataset.o] = i.checked; if (['by', 'date', 'plat'].includes(i.dataset.o)) { let u = {}; try { u = JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (_) { } u[i.dataset.o] = i.checked; writeLS(u); } render(); }); // تُحفظ هذه الثلاثة تلقائياً
       P.querySelector('#rsTi').oninput = e => { st.title = e.target.value; render(); };
       P.querySelector('#rsSu').oninput = e => { st.sub = e.target.value; render(); };
       P.querySelector('#rsSm').oninput = e => { st.summary = e.target.value; render(); };

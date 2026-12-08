@@ -18,13 +18,16 @@
 .pa .b{display:flex;gap:8px;margin-top:10px}.pa button{font:inherit;border:0;border-radius:14px;min-height:46px;font-weight:900;cursor:pointer}
 .pa .go{flex:1;background:linear-gradient(180deg,#34a26a,#2E8B57);color:#fff;box-shadow:0 5px 0 -1px #1b5a37;font-size:17px}.pa .go:active{transform:translateY(2px)}
 .pa .lt{background:rgba(255,255,255,.16);color:#fff;padding:0 14px;font-size:13px}
+.pa .px{position:absolute;top:8px;inset-inline-end:8px;width:36px;height:36px;min-height:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;line-height:1;padding:0;z-index:2}.pa .px:hover{background:rgba(255,255,255,.3)}.pa .px:focus-visible,.pa-mini:focus-visible,.pa-all:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.pa .t{padding-inline-end:40px}
+.pa-all{pointer-events:auto;justify-self:start;font:inherit;font-weight:800;font-size:12.5px;border:0;border-radius:99px;padding:6px 14px;background:#082B5A;color:#fff;box-shadow:0 6px 16px -6px rgba(4,20,44,.7);cursor:pointer}
+.pa-mini{pointer-events:auto;justify-self:start;font:inherit;font-weight:900;border:0;border-radius:99px;padding:10px 18px;background:linear-gradient(160deg,#082B5A,#0a3a73);color:#fff;box-shadow:0 10px 24px -8px rgba(4,20,44,.8),0 0 0 3px rgba(186,223,147,.55);cursor:pointer}
 @keyframes paIn{from{transform:translateY(30px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 @keyframes paRing{0%{transform:scale(.97);opacity:.9}100%{transform:scale(1.06);opacity:0}}@keyframes paDing{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
 @media (prefers-reduced-motion:reduce){.pa,.pa::before,.pa .t i{animation:none}}
 `; document.head.appendChild(st); }
   const hm = d => new Date(d).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' });
   const TL = { recall: '🔁 أعيد النداء', called: '📣 نُودي', seen: '👁 ظهر على الشاشة', released: '🚶 خرج', late: '⏱ تأخر' };
-  let box = null, dismissed = {}, known = new Set(), busy = false;
+  let box = null, dismissed = {}, closed = {}, mini = false, known = new Set(), busy = false;
   const dow = () => new Date(Date.now() + 3 * 36e5).getUTCDay();
   const mineNow = x => { if (x.mine !== 'teach' || !S.tt || !A.curPeriod) return true; const cs = S.tt.slots.filter(s => s.class_id === x.class_id); if (!cs.length) return true; const p = A.curPeriod(x.class_id); return cs.some(s => s.teacher_id === S.me.id && s.day === dow() && s.period === p); };
   const chime = () => { if (A.ding) A.ding(); }; // قناة صوت واحدة تُفتح مع أول لمسة (notifications.js)
@@ -52,13 +55,17 @@
     if (!box) { box = document.createElement('div'); box.id = 'pcAlert'; box.setAttribute('aria-live', 'assertive'); document.body.appendChild(box); }
     const relAt = x => { const t = (x.trail || []).filter(q => q.st === 'released').pop(); return t ? new Date(t.at).getTime() : Date.now(); };
     const onBoard = location.hash.startsWith('#/pcall'); // اللوحة نفسها تعرض النداءات
-    const vis = L.filter(x => !onBoard && mineNow(x) && !(dismissed[x.id] > Date.now()) && (x.status !== 'released' || Date.now() - relAt(x) < 25000));
+    const vis = L.filter(x => !onBoard && mineNow(x) && !(dismissed[x.id] > Date.now()) && closed[x.id] !== (x.id + ':' + (x.recalls || 0)) && (x.status !== 'released' || Date.now() - relAt(x) < 25000));
     const key = x => x.id + ':' + (x.recalls || 0);
-    const fresh = vis.filter(x => x.status === 'called' && !known.has(key(x))); if (fresh.length) { fresh.forEach(x => delete dismissed[x.id]); chime(); if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); sysNote(fresh); } vis.forEach(x => known.add(key(x)));
-    box.innerHTML = vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
+    const fresh = vis.filter(x => x.status === 'called' && !known.has(key(x))); if (fresh.length) { mini = false; fresh.forEach(x => delete dismissed[x.id]); chime(); if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); sysNote(fresh); } vis.forEach(x => known.add(key(x)));
+    // زر ✕ لكل تنبيه (يختفي حتى إعادة النداء) + تصغير الكل إلى شارة صغيرة حتى لا يغطي عناصر الصفحة
+    if (mini && vis.length) { box.innerHTML = `<button type="button" class="pa-mini" id="paMini" aria-label="عرض التنبيهات">🔔 ${AR(vis.length)} ${vis.length === 1 ? 'تنبيه' : 'تنبيهات'} — عرض</button>`; box.querySelector('#paMini').onclick = () => { mini = false; draw(L); }; return; }
+    box.innerHTML = (vis.length ? `<button type="button" class="pa-all" id="paAll" title="تصغير التنبيهات إلى شارة صغيرة">▾ تصغير التنبيهات</button>` : '') + vis.slice(0, 3).map(x => `<div class="pa ${x.status === 'released' ? 'rel' : ''}" role="alert"><button type="button" class="px" data-px="${x.id}" aria-label="إغلاق التنبيه" title="إغلاق (يعود عند إعادة النداء)">✕</button><div class="t"><i aria-hidden="true">${x.status === 'released' ? '🚶' : '🔔'}</i>${x.status === 'released' ? 'خرج من الفصل — بانتظار التسليم' : 'نداء — ولي الأمر بانتظار ابنه'}</div>
       <div class="n">${esc(x.student)}</div><div class="c">${esc(x.class || '')}</div><div class="m">${x.gate ? '🚪 ' + esc(x.gate) + ' · ' : ''}${x.person ? 'المستلم: ' + esc(x.person) + ' · ' : ''}${esc(hm(x.at))}${x.recalls ? ' · 🔁 إعادة نداء' : ''}</div>
       <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span>${TL[t.st]} ${esc(hm(t.at))}${t.st === 'released' && t.name ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
       <div class="b">${x.status === 'called' && ((((S.school || {}).settings || {}).pickup || {}).stages || {}).release !== false ? `<button class="go" data-rl="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}<button class="lt" data-lt="${x.id}">${x.status === 'called' ? 'لاحقاً' : 'إخفاء'}</button>${A.soundReady && !A.soundReady() ? '<button class="lt" data-snd="1">🔊 تشغيل الصوت</button>' : ''}</div></div>`).join('');
+    box.querySelectorAll('[data-px]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.px); if (x) closed[x.id] = key(x); draw(L); });
+    const pall = box.querySelector('#paAll'); if (pall) pall.onclick = () => { mini = true; draw(L); };
     box.querySelectorAll('[data-snd]').forEach(b => b.onclick = () => { chime(); b.remove(); });
     box.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { dismissed[b.dataset.lt] = Date.now() + 60000; draw(L); });
     box.querySelectorAll('[data-rl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'جارٍ…';

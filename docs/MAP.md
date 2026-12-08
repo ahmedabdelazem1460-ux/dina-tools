@@ -38,7 +38,7 @@
 | 30 | `src/schedule/tt-engine.js` | — | 34 | محرك الجداول الموحّد DinaTT: قيود إلزامية وتفضيلية بمستوى ووزن، مشتركة ومتوازية، سعة القاعات، توليد جزئي، بدائل التعديل وأثره | — | — |
 | 31 | `src/schedule/distribution.js` | app15.js | 111 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan planSlotSwap planTermName planTermOf planTermsOn planViewTerm |
 | 32 | `omr.js` | — | 73 | محرك ورقة التظليل والقراءة الآلية | — | — |
-| 33 | `src/assess/paper-exams.js` | app16.js | 358 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | _ocrProg peScore |
+| 33 | `src/assess/paper-exams.js` | app16.js | 362 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | _ocrProg peScore |
 | 34 | `lijan3d.js` | — | 25 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
 | 35 | `src/assess/exam-plan-pro.js` | — | 43 | جدول الاختبارات النهائية (مادة من مواد المدرسة، منتقي صفوف، استثناء التقويم التكويني، ربط باختبار ورقي)، توزيع الملاحظين العادل مع استبعاد معلم المادة والاحتياط، كشوف الاستلام والتسليم وجدول لكل مرحلة ومجمّع — يخدم V.lijan بلا ترحيل | — | — |
 | 36 | `src/assess/committees-pro.js` | — | 125 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |
@@ -79,7 +79,7 @@
 | 71 | `src/attendance/parent-requests.js` | — | 15 | طلبات وشكاوى أولياء الأمور وتقييمهم للمعلمين وإحصاءات المراسلة V.preq (sql/121، family.html) | preq | — |
 | 72 | `gatekit.js` | — | 90 | لوحة البوابة المشتركة (المنصة وgate.html): بحث منبثق، QR، مؤقت وتأخر، استئذان، مفوضون، إحصاءات تفاعلية، دون اتصال — sql/134 | — | — |
 | 73 | `src/attendance/pickup.js` | — | 110 | النداء الآلي للاستئذان V.pcall: لوحة حية بالمراحل، السجل وExcel، الإعدادات (التفعيل لحسابات مختارة، موقع المدرسة من رابط خرائط جوجل، النطاق، الأدوار، شاشة call.html) — sql/106 | pcall | __pickDemo gateCall parseLatLng |
-| 74 | `src/attendance/pickup-alert.js` |  | 11 | تنبيه النداء المميز داخل المنصة للمعلم والمُسنَدين (sql/127) | — | pickupAlertPoll |
+| 74 | `src/attendance/pickup-alert.js` |  | 13 | تنبيه النداء المميز داخل المنصة للمعلم والمُسنَدين (sql/127) | — | pickupAlertPoll |
 | 75 | `src/assess/games.js` | app42.js | 21 | الألعاب التعليمية V.games (play.html) | games | — |
 | 76 | `src/assess/whiteboard-labs.js` | app43.js | 15 | السبورة التفاعلية والمعامل الافتراضية | labs wboard | — |
 | 77 | `src/core/teacher-ui.js` | app44.js | 17 | تخصيص صفحة المعلم (للمالك) V.tui | tui | TUI_BASIC tuiApply tuiWrapNav |
@@ -98,7 +98,7 @@
 | 90 | `src/supervision/forms.js` | app57.js | 71 | النماذج والاستمارات بالتوقيع الإلكتروني V.forms (مع tools/supervision.html) | forms | _forms formsLoadLib formsSigModal formsSlots formsTeacherSlot formsWithSig |
 | 91 | `src/supervision/delegated-sigs.js` | — | 15 | التواقيع المفوّضة للمالك A.dsig: توقيع مدير المدرسة (وغيره) نيابةً من حسابه في النماذج — اختيار عند التوقيع، زر داخل النموذج، توقيع جماعي، مكتبة في owner_vault | — | dsig |
 | 92 | `src/assess/ehomework.js` | app58.js | 4 | الواجب الإلكتروني برابط: أزرار ونافذة المشاركة QR | assess hwf | — |
-| 93 | `src/core/report-studio.js` | app59.js | 33 | استوديو التقارير A.printDoc بهوية المدرسة | — | printDoc printDocDirect printStyle |
+| 93 | `src/core/report-studio.js` | app59.js | 35 | استوديو التقارير A.printDoc بهوية المدرسة | — | printDoc printDocDirect printStyle |
 | 94 | `src/attendance/counseling.js` | app60.js | 94 | الإرشاد الطلابي: الإحالات والحالات والوكيل V.refer/V.counsel/V.deputy | counsel deputy refer | _counsel refData refDrill refLive refStats |
 | 95 | `src/attendance/behavior-admin.js` | — | 62 | متابعة السلوك للمالك V.bhadmin: غير المُحالة وإحالتها (فردي/جماعي)، تعديل السلوك المرصود بالخطأ بسجل تعديلات وصلاحيات يحددها المالك (behaviors_guard + settings.bhedit)، فتح أي حالة، وطلبات التوضيح لأي موظف V.clarify بمفتاح clarify (sql/107) | bhadmin clarify | _bhadmin |
 | 96 | `src/attendance/students-browser.js` | app61.js | 17 | إدارة الطلاب: قوائم وإحصاءات تفاعلية A.stuBrowser | — | stuBrowser |

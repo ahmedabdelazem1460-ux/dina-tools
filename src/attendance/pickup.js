@@ -636,12 +636,17 @@
       $('#clRows', B).innerHTML = CL.filter(c => !lsec || c.section_id === lsec).map(x => `<div class="cl-row"><div><b>${esc(x.name)}${(S.sections || []).length > 1 ? ` <span class="small muted">· ${esc(secShort(x.section_id))}</span>` : ''}</b><div class="small muted">${ct[x.id] ? 'الرابط جاهز' : 'لا رابط بعد'} · المسؤولون: ${AR((asg[x.id] || []).length)}${(asg[x.id] || []).length ? ' (' + esc((asg[x.id] || []).map(i => (staff.find(q => q.id === i) || {}).full_name || '').filter(Boolean).slice(0, 2).join('، ')) + ')' : ''}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${ct[x.id] ? `<a class="btn sm" href="${url(x.id)}" target="_blank" rel="noopener">فتح</a><button class="btn ghost sm" data-cc="${x.id}">نسخ الرابط</button>` : ''}<button class="btn ghost sm" data-cg="${x.id}">${ct[x.id] ? 'تجديد' : 'إنشاء رابط'}</button><button class="btn ghost sm" data-ca="${x.id}">المسؤولون</button></div></div>${ct[x.id] ? `<div class="qr" aria-hidden="true">${qr(base() + 'call.html?t=' + ct[x.id])}</div>` : '<span></span>'}</div>`).join('') || '<div class="small muted">لا فصول</div>';
       $$('[data-cc]', B).forEach(b => b.onclick = () => navigator.clipboard.writeText(url(b.dataset.cc)).then(() => A.toast('نُسخ رابط الفصل', 'ok')));
-      $$('[data-cg]', B).forEach(b => b.onclick = async () => { if (ct[b.dataset.cg] && !(await A.confirmBox('تجديد رابط هذا الفصل؟ يتوقف الرابط القديم بعد الحفظ.', 'تجديد'))) return; ct[b.dataset.cg] = gen(); rows(); A.toast('أُنشئ الرابط — احفظ الإعدادات لاعتماده', 'ok'); });
+      $$('[data-cg]', B).forEach(b => b.onclick = async () => { const id = b.dataset.cg, had = ct[id]; if (had && !(await A.confirmBox('تجديد رابط هذا الفصل؟ يتوقف الرابط القديم فوراً، وتحتاج شاشته إلى الرابط الجديد.', 'تجديد'))) return;
+        await A.run(b, async () => { const v = gen(); await saveCt({ [id]: v }); ct[id] = v; rows(); A.toast(had ? 'جُدّد رابط الفصل واعتُمد' : 'أُنشئ رابط الفصل واعتُمد — جاهز للفتح', 'ok'); }); });
       $$('[data-ca]', B).forEach(b => b.onclick = () => { const id = b.dataset.ca, k = CL.find(q => q.id === id) || {};
         chooser('مسؤولو ' + (k.name || '') + ' — يصلهم إشعار النداء', staffItems(staff), asg[id] || [], v => { asg[id] = v; rows(); }, k.section_id); });
     };
     rows();
-    $('#clAll', B).onclick = () => { CL.forEach(x => { if (!ct[x.id]) ct[x.id] = gen(); }); rows(); A.toast('أُنشئت الروابط — احفظ الإعدادات لاعتمادها', 'ok'); };
+    /** اعتماد روابط الفصول فوراً في القاعدة (دون انتظار «حفظ الإعدادات») — يدمج فوق الروابط المحفوظة ولا يمسّ غيرها */
+    const saveCt = async add => { await savePickup({ ctokens: Object.assign({}, cfgRaw().ctokens || {}, add) }); };
+    $('#clAll', B).onclick = e => A.run(e.currentTarget, async () => { const add = {}; CL.forEach(x => { if (!ct[x.id]) add[x.id] = gen(); });
+      if (!Object.keys(add).length) return A.toast('كل الفصول لها روابط بالفعل', 'ok');
+      await saveCt(add); Object.assign(ct, add); rows(); A.toast('أُنشئت روابط ' + AR(Object.keys(add).length) + ' فصل واعتُمدت', 'ok'); });
     $('#clPr', B).onclick = () => { const L = CL.filter(x => ct[x.id] && (!lsec || x.section_id === lsec)); if (!L.length) return A.toast('أنشئ الروابط أولاً', 'err'); A.printDoc('روابط شاشات النداء للفصول', 'افتح الرابط على شاشة الفصل ثم ثبّتها كتطبيق — لا تُشارك الرابط خارج المدرسة', `<table class="tbl"><thead><tr><th>الفصل</th><th>الرابط</th><th>QR</th></tr></thead><tbody>${L.map(x => `<tr><td><b>${esc(x.name)}</b></td><td dir="ltr" style="font-size:11px;word-break:break-all">${esc(url(x.id))}</td><td style="width:110px">${qr(url(x.id))}</td></tr>`).join('')}</tbody></table>`, false); };
     const mapLink = () => { const la = $('#ssLa', B).value.trim(), lo = $('#ssLo', B).value.trim(); $('#ssMap', B).href = la && lo ? `https://www.google.com/maps/search/?api=1&query=${la},${lo}` : '#'; };
     const scr = () => { const C = CL;

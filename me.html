@@ -49,15 +49,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .code{font-family:'Myriad Pro',monospace;letter-spacing:3px;text-transform:uppercase;text-align:center;font-size:22px;direction:ltr}
 .empty{text-align:center;color:var(--muted);padding:16px}
 </style>
-<script src="digits.js?v=1796747393"></script>
+<script src="digits.js?v=0000000000"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div><div class="t" id="ht">حسابي</div><div class="s" id="hs">مدارس دينا العالمية — بوابة الطالب</div></div></header>
 <main id="m"><div class="card">جارٍ التحميل…</div></main>
 <footer>مدارس دينا العالمية · Dinaaedu · 920035881</footer>
-<script src="config.js?v=1796747393"></script>
-<script src="perfsub.js?v=1"></script>
-<script src="brand.js?v=1796747393"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="perfsub.js?v=2"></script>
+<script src="brand.js?v=0000000000"></script>
 <script>
 (function () {
   const C = window.APP_CONFIG, m = document.getElementById('m');
@@ -100,8 +100,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
     if (tab === 'week') {
       const days = [...new Set((D.plan || []).map(e => e.day))].sort();
       B.innerHTML = `<div class="card"><div class="hi"><h2 style="margin:0">خطة الأسبوع ${D.week ? esc(D.week.word) : ''}</h2>${(D.weeks || []).length > 1 ? `<select id="wk" style="width:auto" aria-label="الأسبوع">${D.weeks.map(w => `<option value="${w.id}" ${D.week && D.week.id === w.id ? 'selected' : ''}>الأسبوع ${esc(w.word)}</option>`).join('')}</select>` : ''}</div>
-        ${days.length ? days.map(d => `<div class="day"><h3>${DAYS[d]}</h3>${D.plan.filter(e => e.day === d).map(e => `<div class="it"><b>${esc(e.subject || '')}</b>${e.topic ? `<div>${esc(e.topic)}</div>` : ''}${(e.homework || '').trim() ? `<div class="hw">الواجب: ${linkify(e.homework)}</div>` : ''}${e.perf && e.perf.text ? `<div class="pf">مهمة أدائية: ${esc(e.perf.text)}${e.perf.due ? ' — التسليم: ' + esc(e.perf.due) : ''}</div>` : ''}</div>`).join('')}</div>`).join('') : '<div class="empty">لم تُنشر خطة هذا الأسبوع بعد.</div>'}</div>`;
+        ${window.DinaPerf && DinaPerf.weekCard ? DinaPerf.weekCard(D.plan, { days: DAYS, submit: true }) : ''}
+        ${days.length ? days.map(d => `<div class="day"><h3>${DAYS[d]}</h3>${D.plan.filter(e => e.day === d).map(e => `<div class="it"><b>${esc(e.subject || '')}</b>${e.topic ? `<div>${esc(e.topic)}</div>` : ''}${(e.homework || '').trim() ? `<div class="hw">الواجب: ${linkify(e.homework)}</div>` : ''}${e.perf && e.perf.text && (!window.DinaPerf || !DinaPerf.perfFirst || DinaPerf.perfFirst(D.plan).has(e)) ? `<div class="pf">مهمة أدائية: ${esc(e.perf.text)}${e.perf.due ? ' — التسليم: ' + esc(e.perf.due) : ''}</div>` : ''}</div>`).join('')}</div>`).join('') : '<div class="empty">لم تُنشر خطة هذا الأسبوع بعد.</div>'}</div>`;
       const wk = document.getElementById('wk'); if (wk) wk.onchange = () => { week = wk.value; load(); };
+      if (window.DinaPerf) DinaPerf.bindClicks(B);
     } else if (tab === 'todo') {
       B.innerHTML = `<div class="card"><h2>اختباراتي وواجباتي</h2>${(D.quizzes || []).map(z => `<div class="qz"><div><b>${esc(z.title)}</b><div class="small muted">${esc(KQ[z.kind] || '')} · ${esc(z.subject || '')}${z.close ? ' · يُغلق ' + esc(new Date(z.close).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' })) : ''}</div></div>${+z.done ? '<span class="tag ok">أُنجز ✓</span>' : `<a class="btn" style="min-height:40px;padding:6px 14px" href="${base}student.html?q=${encodeURIComponent(z.code)}">ابدأ</a>`}</div>`).join('') || '<div class="empty">لا يوجد مطلوب حالياً 👏</div>'}</div>`;
     } else if (tab === 'res') {

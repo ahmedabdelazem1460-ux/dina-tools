@@ -244,17 +244,19 @@
     const today = Math.round((A.parseDate(A.isoDate(new Date())) - start) / 864e5);
     const E = S.entries.filter(e => e.subject_id && A.required(e) && (st.day === '' || e.day === +st.day) && (!st.teacher || e.teacher_id === st.teacher));
     const one = () => ({ req: 0, filled: 0, sent: 0, appr: 0, ret: 0, conf: 0, late: 0, done: 0, mod: 0, nd: 0, reqs: 0, rej: 0, perf: 0, perfP: 0, lang: 0 });
-    const T = {}, D = {}, tot = one(), late = [], pend = [];
-    E.forEach(e => {
+    const T = {}, D = {}, tot = one(), late = [], pend = [], pfSeen = new Set();
+    // المهمة الأدائية تُحسب مرة واحدة لكل فصل ومادة في الأسبوع مهما تكررت في الحصص
+    E.slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => {
       const g = [tot, T[e.teacher_id || '-'] = T[e.teacher_id || '-'] || one(), D[e.day] = D[e.day] || one()];
       const x = e.exec_status || 'pending', cr = e.change_requests || [];
       const pp = cr.filter(r => r.status !== 'rejected'), rj = cr.filter(r => r.status === 'rejected');
+      const pfK = e.perf_task && (e.perf_task.text || '').trim() ? [e.class_id, e.subject_id, e.perf_task.text.trim().replace(/\s+/g, ' ').toLowerCase()].join('|') : '', pfNew = !!pfK && !pfSeen.has(pfK); if (pfK) pfSeen.add(pfK);
       const lang = ['topic', 'homework', 'note', 'exec_note'].filter(f => A.langOf(e[f])).length + (e.perf_task && A.langOf(e.perf_task.text) ? 1 : 0);
       g.forEach(o => {
         o.req++; if (A.filled(e)) o.filled++; if (['submitted', 'approved'].includes(e.status)) o.sent++; if (e.status === 'approved') o.appr++; if (e.status === 'returned') o.ret++;
         if (x !== 'pending') o.conf++; else if (e.day < today) o.late++;
         if (x === 'done') o.done++; if (x === 'modified') o.mod++; if (x === 'not_done') o.nd++;
-        o.reqs += pp.length; o.rej += rj.length; if (e.perf_task && (e.perf_task.text || '').trim()) o.perf++; o.perfP += pp.filter(r => r.kind === 'perf').length; o.lang += lang;
+        o.reqs += pp.length; o.rej += rj.length; if (pfNew) o.perf++; o.perfP += pp.filter(r => r.kind === 'perf').length; o.lang += lang;
       });
       if (x === 'pending' && e.day < today) late.push(e);
       pp.forEach(r => pend.push({ e, r }));

@@ -72,7 +72,7 @@
   }
   function openSheet(taskId) {
     S.open = true; S.view = 'list'; S.msg = ''; S.err = ''; S.done = null;
-    if (taskId) { const t = (S.data.tasks || []).find(x => x.id === taskId); if (t) pick(t); }
+    if (taskId) { const t = findT(taskId); if (t) pick(t); }
     draw();
   }
   function close() { S.open = false; const o = document.getElementById('pfo'); if (o) o.remove(); if (S.btn) S.btn.focus(); }
@@ -166,8 +166,44 @@
   // ضغط عنصر المهمة داخل الخطة (data-pf=معرّف المهمة) يفتح نموذجها مباشرة
   function bindClicks(root) {
     (root || document).querySelectorAll('[data-pf]').forEach(el => { if (el._pf) return; el._pf = 1; el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'اضغط لتسليم المهمة';
-      const go = () => { if (S.data && (S.data.tasks || []).some(t => t.id === el.dataset.pf)) openSheet(el.dataset.pf); else openSheet(); };
+      const go = () => { if (!S.data) return; if (findT(el.dataset.pf)) openSheet(el.dataset.pf); else openSheet(); };
       el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   }
-  W.DinaPerf = { mount, unmount, open: openSheet, bindClicks };
+  const findT = id => id ? (S.data && S.data.tasks || []).find(t => t.id === id || (t.ids || []).includes(id)) : null;
+
+  // ===== المهمة الأدائية مرة واحدة: نفس المهمة لنفس المادة في الأسبوع (في أكثر من حصة) تُعرض مرة واحدة =====
+  const nk = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const hasPf = e => e && e.perf && String(e.perf.text || '').trim();
+  function perfGroups(E) {
+    const g = new Map();
+    (E || []).filter(hasPf).slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => {
+      const k = (e.subject || '') + '|' + nk(e.perf.text), o = g.get(k);
+      if (o) { o.n++; if (!o.days.includes(e.day)) o.days.push(e.day); if (!o.id && e.perf.id) o.id = e.perf.id; }
+      else g.set(k, { k, e, subject: e.subject || '', text: e.perf.text, due: e.perf.due || '', id: e.perf.id || '', n: 1, days: [e.day] });
+    });
+    return [...g.values()];
+  }
+  // الحصص التي تُعرض فيها المهمة داخل الخطة: أول حصة فقط لكل مهمة
+  function perfFirst(E) { const seen = new Set(), keep = new Set(); (E || []).filter(hasPf).slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => { const k = (e.subject || '') + '|' + nk(e.perf.text); if (!seen.has(k)) { seen.add(k); keep.add(e); } }); return keep; }
+  const wcss = `.pfw{position:relative;overflow:hidden;border-radius:18px;padding:14px 14px 10px;margin:0 0 14px;background:linear-gradient(135deg,#0B5E3A 0%,#2E8B57 55%,#4BA36E 100%);color:#fff;box-shadow:0 14px 30px -18px rgba(8,43,90,.75)}
+  .pfw::after{content:"";position:absolute;inset-inline-end:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(255,215,120,.45),rgba(255,215,120,0) 70%);pointer-events:none}
+  .pfw-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;margin:0 0 4px}.pfw-h .st{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#FFD778;color:#7A4E00;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 0 4px rgba(255,215,120,.25)}
+  .pfw-h .n{margin-inline-start:auto;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 12px;font-size:13px}
+  .pfw-s{font-size:12.5px;opacity:.9;margin:0 0 8px}
+  .pfw-i{display:block;width:100%;text-align:start;font:inherit;color:#0B3D24;background:#fff;border:0;border-radius:14px;padding:10px 12px;margin:0 0 8px;box-shadow:0 4px 12px -8px rgba(0,0,0,.4);line-height:1.7}
+  .pfw-i[data-pf]{cursor:pointer}.pfw-i[data-pf]:hover{background:#F4FBF6}.pfw-i:focus-visible{outline:3px solid #FFD778;outline-offset:2px}
+  .pfw-sj{display:inline-block;background:#082B5A;color:#fff;border-radius:999px;padding:1px 11px;font-size:12.5px;font-weight:800;margin-inline-end:6px}
+  .pfw-t{font-weight:800}.pfw-m{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:12px;color:#3F6B53}.pfw-m span{background:#E6F4EC;border-radius:999px;padding:1px 9px}.pfw-m .go{background:#FFF4DC;color:#8A5A12;font-weight:800}
+  @media print{.pfw{background:#fff!important;color:#0B3D24;border:2px solid #2E8B57;box-shadow:none}.pfw-h .n,.pfw-m .go{display:none}}
+  @media (prefers-reduced-motion:reduce){.pfw-i{transition:none}}`;
+  function weekCard(E, o) {
+    o = o || {}; const G = perfGroups(E); if (!G.length) return '';
+    if (!document.getElementById('pfwcss')) { const st = document.createElement('style'); st.id = 'pfwcss'; st.textContent = wcss; document.head.appendChild(st); }
+    const D = o.days || [];
+    return `<section class="pfw" aria-label="المهام الأدائية لهذا الأسبوع"><div class="pfw-h"><span class="st" aria-hidden="true">★</span><span>المهام الأدائية لهذا الأسبوع</span><span class="n">${AR(G.length)}</span></div>
+      <p class="pfw-s">مهمة واحدة لكل مادة مهما تكررت حصصها${o.submit ? ' · اضغط المهمة لتسليم العمل' : ''}.</p>
+      ${G.map(g => `<div class="pfw-i" ${o.submit ? `data-pf="${esc(g.id)}"` : ''}><span class="pfw-sj">${esc(g.subject)}</span><span class="pfw-t">${esc(g.text)}</span>
+        <div class="pfw-m">${g.due ? `<span>التسليم: ${esc(g.due)}</span>` : ''}${g.days.length && D.length ? `<span>${g.days.map(d => esc(D[d] || '')).filter(Boolean).join(' · ')}</span>` : ''}${o.submit ? '<span class="go">سلّم المهمة ←</span>' : ''}</div></div>`).join('')}</section>`;
+  }
+  W.DinaPerf = { mount, unmount, open: openSheet, bindClicks, perfGroups, perfFirst, weekCard };
 })();

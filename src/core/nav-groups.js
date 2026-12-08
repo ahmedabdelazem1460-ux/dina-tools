@@ -36,7 +36,7 @@
     { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['stumgmt', 's360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
     { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'xsch', 'pview'] },
     { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
-    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'staffwork', 'hr'] },
+    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'track', 'mytasks', 'staffwork', 'hr'] },
     { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }
   ];
   const TOP = ['home'];                       // تبقى بلا قسم أعلى القائمة

@@ -104,3 +104,7 @@
 - (135) الحارس المحصور بفصول لا يستلم من `gate_api` إلا طلاب وأقسام وفصول نطاقه.
 - (136) `gate_reports` (تأخر/ملاحظة من البوابة): لا وصول مباشر؛ عبر `gate_report(p_op,p_args,p_token,p_pin)`: cfg, add, list, done, del. المتابِع: صلاحية reports أو approve. `settings.pickup.rep`: on, cats[].
 - (137) `student_delegates.until` تفويض مؤقت؛ `gate_api student` يعيد recent (آخر ٣ مستلمين)؛ `settings.pickup.people`: quick[], rels[], save (من يسلّم يحفظ), phone_req.
+
+### 153 مركز المتابعة الذكية
+- `staff_tasks` (no تسلسلي، kind task|assign|kpi، priority normal|high|urgent، due_at، week_id، link{class_id,subject_id,url,label}، files[]، opts{sign,evidence,approve,asMsg}، status open|closed|cancelled) · `staff_task_people` (status new|seen|progress|done|approved|returned، progress، ack_at/ack_sig، reply، files، done_at، late_reason، review_note) · `staff_task_log`.
+- `track_mgr()` (المالك/`has_module('track')`/`schools.settings.track.mgr`)، `task_editor(task)`، RPC `task_act(p_id, seen|ack|progress|done|ask|extend, p_data)` للمُكلَّف فقط. `perf_key(jsonb)` لتوحيد نص المهمة الأدائية. `schools.settings.track` {w, earlyH, graceH, bonus, perfPer none|cs|teacher, perfN, actN, bands[3], mgr[], selfView, letterTitle, letterSig}.

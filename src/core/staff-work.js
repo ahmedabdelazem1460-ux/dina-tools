@@ -11,9 +11,9 @@
   if (A.NAV && !A.NAV.some(n => n[0] === 'staffwork')) { const i = A.NAV.findIndex(n => n[0] === 'activity'); A.NAV.splice(i < 0 ? A.NAV.length : i, 0, ['staffwork', 'متابعة الموظفين', () => own()]); }
   A.I.staffwork = A.I.staffwork || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="3"/><path d="M2 20v-1a6 6 0 0 1 10-4.5"/><path d="M14 20l2-5 2 3 2-6 2 8"/></svg>';
   // [مفتاح، الاسم، الوزن في المؤشر، الأيقونة]
-  const CAT = [['plan', 'حصص الخطة المُدخلة', 1, '📅'], ['exec', 'تنفيذ الحصص', 1, '✅'], ['prep', 'التحضير', 3, '📘'], ['patt', 'رصد حضور الحصص', 1, '🧾'], ['att', 'الحضور الصباحي', 1, '🌅'], ['beh', 'رصد السلوك', 1, '⭐'],
+  const CAT = [['plan', 'حصص الخطة (ليوم حصتها في أسبوعها)', 1, '📅'], ['exec', 'تنفيذ الحصص', 1, '✅'], ['prep', 'التحضير', 3, '📘'], ['patt', 'رصد حضور الحصص', 1, '🧾'], ['att', 'الحضور الصباحي', 1, '🌅'], ['beh', 'رصد السلوك', 1, '⭐'],
     ['quiz', 'اختبارات وواجبات', 4, '📝'], ['qbank', 'أسئلة البنك', 1, '❓'], ['res', 'مصادر وملفات', 2, '📎'], ['form', 'نماذج مُسلَّمة', 4, '📋'], ['visit', 'زيارات صفية', 5, '👁️'], ['cover', 'حصص انتظار غطّاها', 3, '🔁'],
-    ['counsel', 'إجراءات إرشادية', 3, '🤝'], ['preport', 'تقارير أولياء الأمور', 3, '👪'], ['clar', 'ردود التوضيح', 2, '💬'], ['duty', 'المناوبة', 2, '🛡️'], ['deck', 'عروض تقديمية', 3, '🖥️'], ['poll', 'أسئلة لحظية', 2, '⚡'], ['game', 'ألعاب تعليمية', 2, '🎮'], ['uform', 'نماذجي', 2, '🗂️'], ['msg', 'رسائل', 0.5, '✉️'], ['login', 'مرات الدخول', 0, '🔑'], ['hr', 'الحضور الوظيفي', 0, '🕘']];
+    ['counsel', 'إجراءات إرشادية', 3, '🤝'], ['preport', 'تقارير أولياء الأمور', 3, '👪'], ['clar', 'ردود التوضيح', 2, '💬'], ['duty', 'المناوبة', 2, '🛡️'], ['deck', 'عروض تقديمية', 3, '🖥️'], ['poll', 'أسئلة لحظية', 2, '⚡'], ['game', 'ألعاب تعليمية', 2, '🎮'], ['uform', 'نماذجي', 2, '🗂️'], ['task', 'مهام وتكاليف أُنجزت', 3, '🎯'], ['msg', 'رسائل', 0.5, '✉️'], ['login', 'مرات الدخول', 0, '🔑'], ['hr', 'الحضور الوظيفي', 0, '🕘']];
   const CM = Object.fromEntries(CAT.map(c => [c[0], c]));
   const HRS = { present: 'حاضر', late: 'متأخر', absent: 'غائب', leave: 'إجازة', excused: 'بعذر', early: 'انصراف مبكر' };
   const iso = d => A.isoDate(d), todayD = () => A.parseDate(new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10));
@@ -41,7 +41,7 @@
     const st = Object.assign({ r: 'week', f: '', t: '', q: '', sort: 'score', cats: null }, (() => { try { return JSON.parse(A.LS.get('sw_st') || '{}'); } catch (_) { return {}; } })());
     const save = () => A.LS.set('sw_st', JSON.stringify(st));
     const [from, to] = rangeOf(st.r, st.f, st.t);
-    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">متابعة الموظفين وأعمالهم</h2><p class="sub" style="margin:2px 0 0">ما أنجزه كل موظف في المنصة خلال الفترة — لك وحدك.</p></div>
+    root.innerHTML = `<div class="card"><div class="head"><div class="grow"><h2 style="margin:0">متابعة الموظفين وأعمالهم</h2><p class="sub" style="margin:2px 0 0">ما أنجزه كل موظف في المنصة خلال الفترة — لك وحدك. حصص الخطة تُحسب ليوم الحصة في أسبوعها (لا وقت إدخالها)، والمُدخلة مبكراً معلَّمة «⏩ مبكراً».</p></div>
         <div class="row" style="gap:6px"><button class="btn ghost sm" id="swPr">${I.print || ''} طباعة التقرير</button><button class="btn ghost sm" id="swX">Excel</button></div></div>
       <div class="sw-rg" role="group" aria-label="الفترة">${RANGES.map(([k, l]) => `<button type="button" data-r="${k}" class="${st.r === k ? 'on' : ''}" aria-pressed="${st.r === k}">${l}</button>`).join('')}
         <span class="sw-cu" ${st.r === 'custom' ? '' : 'hidden'}><label class="sr-only" for="swF">من</label><input class="in" type="date" id="swF" value="${from}"><span>←</span><label class="sr-only" for="swT">إلى</label><input class="in" type="date" id="swT" value="${to}"></span>

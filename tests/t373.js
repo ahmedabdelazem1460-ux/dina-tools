@@ -18,10 +18,16 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     gen.forEach((d, i) => fs.writeFileSync(OUT + `/s${i}.png`, Buffer.from(d.split(',')[1], 'base64')));
     const cnt = () => p.evaluate(async () => { const l = await (window.api || APP.api).list('paper_results', {}); return { n: l.length, pre: l.filter(r => r.prelim).length }; });
     await p.click('#peTabs [data-t="grade"]'); await p.waitForTimeout(1200);
-    ok((await p.$eval('#gsA', e => e.value)) === 'ready', w + ': الافتراضي حفظ الجاهزة تلقائياً');
+    ok((await p.$eval('#gsA', e => e.value)) === 'off', w + ': الافتراضي: المراجعة ثم اعتماد الكل');
     await p.setInputFiles('#gF', [OUT + '/s0.png', OUT + '/s1.png']); await p.waitForTimeout(8000);
+    const bt = await p.$eval('.om-bt', e => e.innerText.replace(/\s+/g, ' ')); ok(/إجمالي الطلاب/.test(bt) && /ناقص/.test(bt) && /غائب/.test(bt) && /جاهزة/.test(bt), w + ': ملخص التصحيح: ' + bt.slice(0, 160));
+    ok((await p.evaluate(async () => (await APP.api.list('paper_results', {})).length)) === 0, w + ': لا يُحفظ شيء قبل الاعتماد');
+    ok((await p.$$('.om-card')).length === 2, w + ': الأوراق الجاهزة ظاهرة في القائمة');
+    await p.click('[data-sf="miss"]'); await p.waitForTimeout(300); ok(!!(await p.$('#gMiss')), w + ': أسماء الناقصين تظهر بالنقر');
+    await p.screenshot({ path: OUT + `/sum-${w}.png`, fullPage: true });
+    await p.click('#gSave'); await p.waitForTimeout(2500);
+    const res = await p.evaluate(async () => (await APP.api.list('paper_results', {})).length); ok(res >= 2, w + ': «اعتماد وتصحيح الكل» رصد الدرجات (' + res + ')');
     await p.click('#peTabs [data-t="results"]'); await p.waitForTimeout(1500);
-    const res = await p.evaluate(async () => (await APP.api.list('paper_results', {})).length); ok(res >= 2, w + ': حُفظت الأوراق الجاهزة تلقائياً (' + res + ')');
     await p.click('#rRc'); await p.waitForTimeout(1500); const pv = () => p.$eval('#rpPv', e => e.innerText);
     let t = await pv(); ok(/المتوسط/.test(t) && /الوسيط/.test(t), w + ': المتوسط والوسيط أسفل الكشف');
     ok(/الحاضرون \d+ · الغائبون \d+/.test(t), w + ': إحصائية الحضور والغياب');

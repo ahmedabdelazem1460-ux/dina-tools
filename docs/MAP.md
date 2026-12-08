@@ -60,7 +60,7 @@
 | 52 | `src/attendance/period-attendance.js` | app30.js | 28 | حضور الحصص (معلم الحصة) | — | _paLive attEntryOf attLive attMissOn attPassed attPeriods attTimes curBreaks curPeriod myPeriodAtt takePeriod |
 | 53 | `src/plan/calendar.js` | app31.js | 12 | التقويم الدراسي المرن داخل الأسابيع | weeks | _calInfer _calPlan |
 | 54 | `src/core/trash.js` | app32.js | 6 | سلة المحذوفات V.trash | trash | confirmBox |
-| 55 | `src/schedule/standby.js` | app33.js | 71 | حصص الانتظار وتأمين الحصص V.standby | standby | sbCan |
+| 55 | `src/schedule/standby.js` | app33.js | 82 | حصص الانتظار وتأمين الحصص V.standby | standby | sbCan |
 | 56 | `src/schedule/daily-board.js` | app34.js | 28 | اللوحة اليومية V.board + رابط الشاشة board.html | board | — |
 | 57 | `src/plan/prep.js` | app35.js | 33 | تحضير الدروس V.prep | prep | prepEditor prepGen |
 | 58 | `src/assess/smart-bank.js` | app36.js | 28 | بنك الأسئلة الذكي: بلوم، كشف التكرار، توليد من نص | — | bankSmart bloomOf dupOf genFromText qGenText smartQuiz |

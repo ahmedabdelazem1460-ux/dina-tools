@@ -15979,6 +15979,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   const ruleOf = (cfg, t) => Object.assign({ mode: cfg.excl.includes(t) ? 'never' : 'normal', perDay: 0, perWeek: 0, days: [], periods: [], why: '' }, cfg.rules[t] || {});
   const blocked = (r, d, p) => r.mode === 'never' || (r.days || []).includes(d) || (r.periods || []).includes(p);
   const RMODE = { normal: 'عادي', limit: 'بحد خاص', last: 'عند الضرورة فقط', never: 'مستثنى' };
+  const EMW = ['استئذان أو خروج طارئ', 'ظرف صحي', 'اجتماع أو استدعاء', 'مهمة رسمية أو تكليف', 'فصل بلا معلم', 'أخرى'];
+  const emWhy = e => (e.why || 'طارئة') + (e.note ? ' — ' + e.note : '');
 
   let CACHE = null;
   async function load() {
@@ -16085,8 +16087,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- تأمين حصص اليوم ----------
   const ST = { draft: ['مسودة', 'st-empty'], pending: ['بانتظار الاعتماد', 'st-submitted'], approved: ['معتمد', 'st-approved'] };
   async function cover(B, C, sec, root) {
-    const cfg = cfgOf(sec); let day = A.LS.get('sb_day') || today(); let abs = null, empty = null, skip = null, DAYROW = null;
+    const cfg = cfgOf(sec); let day = A.LS.get('sb_day') || today(); let abs = null, empty = null, skip = null, extra = null, act = null, DAYROW = null;
     const ed = can('cover'), apv = can('approve');
+    // الحصص الطارئة: تحديد حصة بعينها (لفصل، أو لمعلم خرج/استُدعي) وتعيين بديل لها بنفس آلية التأمين المتبعة — مفتاح tfeat('sbem')
+    const emOn = ed && (own() || !!(A.tfeat && A.tfeat('sbem')));
+    const reset = () => { abs = null; empty = null; skip = null; extra = null; act = null; };
     const draw = async () => {
       const d = A.parseDate(day).getDay(), P = sec.periods || 7, wk0 = (() => { const x = A.parseDate(day); x.setDate(x.getDate() - x.getDay()); return A.isoDate(x); })();
       B.innerHTML = '<div class="spinner"></div>';
@@ -16098,15 +16103,22 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       if (!abs) { abs = new Set((A.LS.get('sb_abs_' + day) || '').split(',').filter(Boolean)); ex.forEach(x => { if (x.absent_teacher) abs.add(x.absent_teacher); }); hrAbs.forEach(x => abs.add(x.staff_id)); }
       if (!empty) empty = (DAYROW && DAYROW.empty) || [];
       if (!skip) skip = new Set((DAYROW && DAYROW.skip) || []);
+      if (!extra) extra = ((DAYROW && DAYROW.extra) || []).map(x => Object.assign({}, x));
+      const outAt = p => new Set(extra.filter(e => e.t && e.period === p).map(e => e.t));
       const isEmpty = (cid, p) => empty.some(e => e.class_id === cid && (!(e.periods || []).length || e.periods.includes(p)));
       const covN = {}, wkN = {}; hist.forEach(x => { if (x.sub_teacher) { covN[x.sub_teacher] = (covN[x.sub_teacher] || 0) + 1; if (x.day >= wk0 && x.day !== day) wkN[x.sub_teacher] = (wkN[x.sub_teacher] || 0) + 1; } });
       // من صار فارغاً لأن فصله خالٍ في هذه الحصة
       const freedAt = p => new Set(C.mine.filter(x => x.day === d && x.period === p && x.teacher_id && x.subject_id && isEmpty(x.class_id, p)).map(x => x.teacher_id));
-      const needsAll = C.mine.filter(x => x.day === d && x.subject_id && x.teacher_id && abs.has(x.teacher_id) && !isEmpty(x.class_id, x.period)).sort((a, b) => a.period - b.period || cName(a.class_id).localeCompare(cName(b.class_id), 'ar'));
+      const needMap = new Map(); C.mine.filter(x => x.day === d && x.subject_id && x.teacher_id && abs.has(x.teacher_id) && !isEmpty(x.class_id, x.period)).forEach(x => needMap.set(x.class_id + '|' + x.period, Object.assign({}, x, { fromAbs: true })));
+      // الحصص الطارئة تُضاف للحاجة: حصة فصل محددة، أو حصص معلم خرج في حصص محددة
+      extra.forEach(e => { const slots = e.class_id ? [C.mine.find(x => x.day === d && x.class_id === e.class_id && x.period === e.period && x.subject_id) || { day: d, period: e.period, class_id: e.class_id, teacher_id: e.t || null, subject_id: null }]
+          : C.mine.filter(x => x.day === d && x.period === e.period && x.teacher_id === e.t && x.subject_id);
+        slots.forEach(x => { if (isEmpty(x.class_id, x.period)) return; const k = x.class_id + '|' + x.period, o = needMap.get(k); if (o) o.em = o.em || e; else needMap.set(k, Object.assign({}, x, { em: e })); }); });
+      const needsAll = [...needMap.values()].sort((a, b) => a.period - b.period || cName(a.class_id).localeCompare(cName(b.class_id), 'ar'));
       const skipped = needsAll.filter(x => skip.has(x.class_id + '|' + x.period)), needs = needsAll.filter(x => !skip.has(x.class_id + '|' + x.period));
       const taken = {}, dayN = {};
       const okFor = (t, p) => { const r = ruleOf(cfg, t); if (blocked(r, d, p)) return false; const lim = r.perDay || cfg.coverDay || 99; if ((dayN[t] || 0) >= lim) return false; if (r.perWeek && (wkN[t] || 0) + (dayN[t] || 0) >= r.perWeek) return false; return true; };
-      const isFree = (t, p) => t && !abs.has(t) && (!C.busy.has(t + '|' + d + '|' + p) || freedAt(p).has(t));
+      const isFree = (t, p) => t && !abs.has(t) && !outAt(p).has(t) && (!C.busy.has(t + '|' + d + '|' + p) || freedAt(p).has(t));
       const pickFor = x => { const e = ex.find(y => y.class_id === x.class_id && y.period === x.period); const used = taken[x.period] = taken[x.period] || new Set();
         if (e && e.sub_teacher) { used.add(e.sub_teacher); dayN[e.sub_teacher] = (dayN[e.sub_teacher] || 0) + 1; return { t: e.sub_teacher, why: e.prio || e.kind }; }
         const free = t => isFree(t, x.period) && !used.has(t) && okFor(t, x.period);
@@ -16126,6 +16138,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         ${apv && status === 'pending' ? `<div class="notice warn" style="display:block;margin-bottom:8px">⏳ تأمين هذا اليوم بانتظار اعتمادك${DAYROW && DAYROW.prepared_by ? ` — أعدّه ${esc(pn(DAYROW.prepared_by))}` : ''}. راجع البدلاء ثم اضغط «اعتماد التأمين» أسفل الجدول.</div>` : ''}
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end"><div class="field" style="margin:0"><label for="cvD">اليوم</label><input class="in" type="date" id="cvD" value="${day}"></div><span class="small muted">${DAYS[d] || ''}</span>
           ${status ? `<span class="pill ${ST[status][1]}">${ST[status][0]}</span>` : ''}${DAYROW && DAYROW.approved_at ? `<span class="small muted">اعتمده ${esc(pn(DAYROW.approved_by))} · ${A.fmtDT(DAYROW.approved_at)}</span>` : ''}</div>
+        ${extra.length || emOn ? `<div class="sb-emg" role="region" aria-label="الحصص الطارئة"><div class="sb-emh"><b>🚨 الحصص الطارئة${extra.length ? ` (${AR(extra.length)})` : ''}</b><span class="small muted grow">حصة بعينها طرأ عليها ظرف (استئذان، اجتماع، تكليف…) — يُختار لها البديل بنفس آلية التأمين: معلم فصله خالٍ ← المنتظر ← التوزيع العادل.</span>${emOn ? '<button class="btn sm" id="cvEm">➕ تحديد حصة طارئة وتعيين بديل</button>' : ''}</div>
+          ${extra.length ? `<div class="sb-eml">${extra.slice().sort((a, b) => a.period - b.period).map(e => { const i = extra.indexOf(e); return `<span class="sb-emc"><b>${PER[e.period] || 'الحصة ' + AR(e.period + 1)}</b> · ${e.class_id ? esc(cName(e.class_id)) + (e.t ? ` (${esc(pn(e.t))})` : '') : esc(pn(e.t))} · ${esc(emWhy(e))}${ed && !locked ? `<button type="button" class="sb-x" data-emx="${i}" aria-label="حذف الحصة الطارئة" title="حذف">✕</button>` : ''}</span>`; }).join('')}</div>` : ''}</div>` : ''}
         ${hrAbs.length && !locked ? `<div class="notice info" style="display:block;margin-top:8px">حُدِّد ${A.cnt(hrAbs.length, 'غائب', 'غائبين')} تلقائياً من رصد الموارد البشرية، واقتُرح لكل حصة بديل — راجع ثم اعتمد.</div>` : ''}
         ${locked ? '' : `<div class="field" style="margin-top:8px"><label>المعلمون الغائبون</label><div class="sb-abs">${C.T.map(t => `<label class="chk ${abs.has(t) ? 'on' : ''}"><input type="checkbox" data-ab="${t}" ${abs.has(t) ? 'checked' : ''} ${ed ? '' : 'disabled'}> ${esc(pn(t))}</label>`).join('')}</div></div>
         <details class="dz-det sb-emp" ${empty.length ? 'open' : ''}><summary>فصول لم يحضر منها أحد (${AR(empty.length)}) — معلموها في تلك الحصص يُسند إليهم الانتظار ${cfg.prio === 'off' ? '' : 'بالأولوية'}</summary>
@@ -16134,14 +16148,16 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           <div class="sb-ecls">${allCls.map(c => { const e = empty.find(x => x.class_id === c.id); return `<div class="sb-ec ${e ? 'on' : ''}"><label class="chk"><input type="checkbox" data-ec="${c.id}" ${e ? 'checked' : ''} ${ed ? '' : 'disabled'}> ${esc(c.name)}</label>${e ? `<span class="sb-eps">${Array.from({ length: P }, (_, p) => `<button type="button" class="${!(e.periods || []).length || e.periods.includes(p) ? 'on' : ''}" data-ep="${c.id}|${p}" ${ed ? '' : 'disabled'} aria-label="الحصة ${AR(p + 1)}">${AR(p + 1)}</button>`).join('')}</span>` : ''}</div>`; }).join('')}</div></details>`}
         ${locked ? '' : rows.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>الحصة</th><th>الفصل</th><th>المادة</th><th>الغائب</th><th>البديل</th><th>الأساس</th><th></th>${ed ? '<th><span class="sr-only">حذف</span></th>' : ''}</tr></thead><tbody>${rows.map((r, i) => { const k = d + '|' + r.x.period, sb = cfg.roster[k] || [], fr = freedAt(r.x.period); const opts = C.T.filter(t => (isFree(t, r.x.period) && ruleOf(cfg, t).mode !== 'never') || t === r.sub);
           const w = WHY[r.why] || (r.sub ? ['يدوي', 'sb-wA'] : null);
-          return `<tr><td>${PER[r.x.period] || AR(r.x.period + 1)}</td><td><b>${esc(cName(r.x.class_id))}</b></td><td>${esc(A.subjName(r.x.subject_id))}</td><td class="small">${esc(pn(r.x.teacher_id))}</td><td>${locked || !ed ? `<b>${esc(r.sub ? pn(r.sub) : '—')}</b>` : `<select class="in" data-sub="${i}" aria-label="البديل — ${esc(cName(r.x.class_id))} الحصة ${AR(r.x.period + 1)}"><option value="">— بلا بديل —</option>${opts.map(t => { const rl = ruleOf(cfg, t); return `<option value="${t}" ${t === r.sub ? 'selected' : ''}>${esc(pn(t))}${fr.has(t) ? ' (فصله خالٍ)' : ''}${sb.includes(t) ? ` (منتظر ${AR(sb.indexOf(t) + 1)})` : ''}${rl.mode !== 'normal' ? ` · ${RMODE[rl.mode]}` : ''} · غطّى ${AR(covN[t] || 0)}</option>`; }).join('')}</select>`}</td><td>${w ? `<span class="sb-why ${w[1]}">${w[0]}</span>` : ''}</td><td>${r.saved ? (r.rec.sig_at ? '<span class="pill st-approved">وقّع ✓</span>' : '<span class="pill st-approved">محفوظ</span>') : '<span class="pill st-submitted">مقترح</span>'}</td>${ed ? `<td><button type="button" class="sb-rx" data-rx="${r.x.class_id}|${r.x.period}" aria-label="حذف هذه الحصة من التأمين — ${esc(cName(r.x.class_id))} الحصة ${AR(r.x.period + 1)}" title="حذف من التأمين">✕</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : `<p class="small muted" style="margin-top:8px">${abs.size ? 'لا حصص للغائبين تحتاج تأميناً في هذا اليوم.' : 'حدد المعلمين الغائبين لتظهر حصصهم والبديل المقترح لكل حصة.'}</p>`}
+          return `<tr><td>${PER[r.x.period] || AR(r.x.period + 1)}</td><td><b>${esc(cName(r.x.class_id))}</b>${r.x.em ? `<br><span class="sb-emb" title="${esc(emWhy(r.x.em))}">🚨 طارئة · ${esc(emWhy(r.x.em))}</span>` : ''}</td><td>${esc(r.x.subject_id ? A.subjName(r.x.subject_id) : '—')}</td><td class="small">${esc(r.x.teacher_id ? pn(r.x.teacher_id) : '—')}</td><td>${locked || !ed ? `<b>${esc(r.sub ? pn(r.sub) : '—')}</b>` : `<select class="in" data-sub="${i}" aria-label="البديل — ${esc(cName(r.x.class_id))} الحصة ${AR(r.x.period + 1)}"><option value="">— بلا بديل —</option>${opts.map(t => { const rl = ruleOf(cfg, t); return `<option value="${t}" ${t === r.sub ? 'selected' : ''}>${esc(pn(t))}${fr.has(t) ? ' (فصله خالٍ)' : ''}${sb.includes(t) ? ` (منتظر ${AR(sb.indexOf(t) + 1)})` : ''}${rl.mode !== 'normal' ? ` · ${RMODE[rl.mode]}` : ''} · غطّى ${AR(covN[t] || 0)}</option>`; }).join('')}</select>`}</td><td>${w ? `<span class="sb-why ${w[1]}">${w[0]}</span>` : ''}</td><td>${r.saved ? (r.rec.sig_at ? '<span class="pill st-approved">وقّع ✓</span>' : '<span class="pill st-approved">محفوظ</span>') : '<span class="pill st-submitted">مقترح</span>'}</td>${ed ? `<td><button type="button" class="sb-rx" data-rx="${r.x.class_id}|${r.x.period}" ${r.x.em && !r.x.fromAbs ? `data-rem="${extra.indexOf(r.x.em)}"` : ''} aria-label="حذف هذه الحصة من التأمين — ${esc(cName(r.x.class_id))} الحصة ${AR(r.x.period + 1)}" title="حذف من التأمين">✕</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : `<p class="small muted" style="margin-top:8px">${abs.size ? 'لا حصص للغائبين تحتاج تأميناً في هذا اليوم.' : 'حدد المعلمين الغائبين لتظهر حصصهم والبديل المقترح لكل حصة.'}</p>`}
         ${!locked && skipped.length ? `<p class="small muted" style="margin:6px 0">حُذفت ${A.cnt(skipped.length, 'حصة', 'حصص')} من التأمين: ${skipped.map(x => `${esc(cName(x.class_id))} (${AR(x.period + 1)})${ed ? ` <button type="button" class="linkbtn" data-ru="${x.class_id}|${x.period}">استعادة</button>` : ''}`).join(' · ')}</p>` : ''}
         <div class="acts" style="flex-wrap:wrap">${locked ? (apv ? '<button class="btn ghost" id="cvRe">إلغاء الاعتماد للتعديل</button>' : '') : `${ed && (rows.length || skipped.length) ? `<button class="btn ghost" id="cvSv">${apv ? 'حفظ' : 'حفظ كمسودة'}</button>` : ''}${ed && !apv && rows.length ? '<button class="btn" id="cvSend">حفظ وإرسال للاعتماد</button>' : ''}${apv && rows.length ? `<button class="btn ok" id="cvAp">${I.check} اعتماد التأمين</button>` : ''}`}
           ${(rows.length || ex.length) && can('print') ? `<button class="btn ghost" id="cvPr">${I.print || ''} طباعة النموذج</button><button class="btn ghost" id="cvX">Excel</button>` : ''}</div>
         <div id="cvForm"></div>`;
-      $('#cvD', B).onchange = e => { day = e.target.value; A.LS.set('sb_day', day); abs = null; empty = null; skip = null; draw(); };
-      $$('[data-gd]', B).forEach(b => b.onclick = () => { day = b.dataset.gd; A.LS.set('sb_day', day); abs = null; empty = null; skip = null; draw(); });
-      $$('[data-rx]', B).forEach(b => b.onclick = () => { skip.add(b.dataset.rx); draw(); });
+      $('#cvD', B).onchange = e => { day = e.target.value; A.LS.set('sb_day', day); reset(); draw(); };
+      $$('[data-gd]', B).forEach(b => b.onclick = () => { day = b.dataset.gd; A.LS.set('sb_day', day); reset(); draw(); });
+      $$('[data-rx]', B).forEach(b => b.onclick = () => { if (b.dataset.rem !== undefined) extra.splice(+b.dataset.rem, 1); else skip.add(b.dataset.rx); draw(); });
+      $$('[data-emx]', B).forEach(b => b.onclick = () => { extra.splice(+b.dataset.emx, 1); draw(); });
+      const emB = $('#cvEm', B); if (emB) emB.onclick = () => emDialog();
       $$('[data-ru]', B).forEach(b => b.onclick = () => { skip.delete(b.dataset.ru); draw(); });
       $$('[data-ab]', B).forEach(c => c.onchange = () => { c.checked ? abs.add(c.dataset.ab) : abs.delete(c.dataset.ab); A.LS.set('sb_abs_' + day, [...abs].join(',')); draw(); });
       $$('[data-ec]', B).forEach(c => c.onchange = () => { const id = c.dataset.ec; empty = empty.filter(e => e.class_id !== id); if (c.checked) empty.push({ class_id: id, periods: [] }); draw(); });
@@ -16154,11 +16170,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         out.forEach(o => { if (!empty.some(e => e.class_id === o.class_id)) empty.push(o); }); A.toast(`أُضيف ${AR(out.length)} فصل — راجعها`, 'ok'); draw(); });
       $$('[data-sub]', B).forEach(s => s.onchange = () => { const r = rows[+s.dataset.sub]; r.sub = s.value; r.why = s.value ? (freedAt(r.x.period).has(s.value) ? 'empty' : (cfg.roster[d + '|' + r.x.period] || []).includes(s.value) ? 'standby' : 'manual') : ''; });
       const persist = async st => {
-        const cl = rows.filter(r => r.sub).map(r => ({ school_id: S.school.id, section_id: sec.id, day, period: r.x.period, class_id: r.x.class_id, absent_teacher: r.x.teacher_id, sub_teacher: r.sub, subject_id: r.x.subject_id, kind: r.why === 'standby' ? 'standby' : 'auto', prio: r.why === 'empty' ? 'empty' : r.why === 'last' ? 'last' : r.why === 'manual' ? 'manual' : null }));
+        const cl = rows.filter(r => r.sub).map(r => ({ school_id: S.school.id, section_id: sec.id, day, period: r.x.period, class_id: r.x.class_id, absent_teacher: r.x.teacher_id, sub_teacher: r.sub, subject_id: r.x.subject_id, kind: r.why === 'standby' ? 'standby' : 'auto', note: r.x.em ? 'طارئة: ' + emWhy(r.x.em) : (r.rec && r.rec.note) || '', prio: r.why === 'empty' ? 'empty' : r.why === 'last' ? 'last' : r.why === 'manual' ? 'manual' : null }));
         // سجل اليوم أولاً: وجوده (غير معتمد) يؤجّل إشعار البدلاء حتى الاعتماد
         // المُعِد يبقى كما هو عند اعتماد المعتمد لعمل غيره
         const keepPrep = DAYROW && DAYROW.prepared_by && apv && DAYROW.prepared_by !== S.me.id;
-        const row = { section_id: sec.id, day, empty, skip: [...skip], status: st }; if (!keepPrep) Object.assign(row, { prepared_by: S.me.id, prepared_at: new Date().toISOString() });
+        const row = { section_id: sec.id, day, empty, skip: [...skip], extra, status: st }; if (!keepPrep) Object.assign(row, { prepared_by: S.me.id, prepared_at: new Date().toISOString() });
         if (DAYROW) await api.upd('standby_days', DAYROW.id, row); else await api.ins('standby_days', [Object.assign({ school_id: S.school.id }, row)]);
         if (cl.length) await api.ups('substitutions', cl, 'day,class_id,period');
         // ما حُفظ سابقاً ولم يعد مطلوباً (أُلغي غياب المعلم، صار الفصل خالياً، أو «بلا بديل»)
@@ -16169,14 +16185,60 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       // الإشعار للمعتمدين من القاعدة (sql/111a: sbd_notify) عند صيرورة اليوم «بانتظار الاعتماد»
       const sd = $('#cvSend', B); if (sd) sd.onclick = e => A.run(e.currentTarget, async () => { if (DAYROW && DAYROW.status === 'pending') await persist('draft'); await persist('pending');
         A.toast('أُرسل للاعتماد وأُشعر المعتمدون ✓', 'ok'); draw(); });
+      const approveDay = async () => { await persist(DAYROW ? DAYROW.status === 'approved' ? 'pending' : DAYROW.status : 'draft');
+        if (A.DEMO) { const r = (await api.list('standby_days', { section_id: sec.id, day }))[0]; await api.upd('standby_days', r.id, { status: 'approved', approved_by: S.me.id, approved_at: new Date().toISOString(), signs: await demoSigns(cfg) }); }
+        else await api.rpc('sb_approve', { p_section: sec.id, p_day: day, p_note: null }); };
       const ap = $('#cvAp', B); if (ap) ap.onclick = e => A.run(e.currentTarget, async () => { const miss = rows.filter(r => !r.sub).length;
         if (miss && !(await A.confirmBox(`${A.cnt(miss, 'حصة', 'حصص')} بلا بديل. اعتماد التأمين على هذا الحال؟`, 'اعتماد'))) return;
-        await persist(DAYROW ? DAYROW.status === 'approved' ? 'pending' : DAYROW.status : 'draft');
-        if (A.DEMO) { const r = (await api.list('standby_days', { section_id: sec.id, day }))[0]; await api.upd('standby_days', r.id, { status: 'approved', approved_by: S.me.id, approved_at: new Date().toISOString(), signs: await demoSigns(cfg) }); }
-        else await api.rpc('sb_approve', { p_section: sec.id, p_day: day, p_note: null });
+        await approveDay();
         A.toast('اعتُمد تأمين اليوم وأُشعر البدلاء ✓', 'ok'); await draw(); const f = $('#cvForm', B); if (f) f.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
       const re = $('#cvRe', B); if (re) re.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('إلغاء اعتماد تأمين هذا اليوم لتعديله؟ تُزال توقيعات الاعتماد وتُعاد عند الاعتماد مجدداً.', 'إلغاء الاعتماد', true))) return;
         if (A.DEMO) await api.upd('standby_days', DAYROW.id, { status: 'pending', signs: {}, approved_at: null, approved_by: null }); else await api.rpc('sb_reopen', { p_section: sec.id, p_day: day }); draw(); });
+      // نافذة الحصة الطارئة
+      function emDialog() {
+        const tch = C.T.slice(), lessonOf = (t, p) => C.mine.find(x => x.day === d && x.period === p && x.teacher_id === t && x.subject_id), slotOf = (c, p) => C.mine.find(x => x.day === d && x.class_id === c && x.period === p && x.subject_id);
+        let mode = A.LS.get('sb_emm') || 'cls', sel = new Set();
+        const m = A.modal(`<h3>🚨 حصة طارئة — ${DAYS[d] || ''} ${AR(A.dmy(A.parseDate(day)))}</h3>
+          <p class="small muted" style="margin:0 0 8px">حدّد الحصة التي طرأ عليها ظرف، ويُعيَّن لها البديل تلقائياً بآلية التأمين المتبعة (فصله خالٍ ← المنتظر ← الأقل تغطية مع القيود)، ويمكنك تغييره من الجدول.</p>
+          <div class="kpick" id="emM" role="group" aria-label="نوع الحصة الطارئة"><button type="button" data-m="cls">حصة لفصل محدد</button><button type="button" data-m="tch">معلم خرج أو استُدعي</button></div>
+          <div class="grid g2" style="margin-top:8px"><div class="field" id="emCw"><label for="emC">الفصل</label><select class="in" id="emC"><option value="">— اختر الفصل —</option>${allCls.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+            <div class="field" id="emTw"><label for="emT">المعلم</label><select class="in" id="emT"><option value="">— اختر المعلم —</option>${tch.map(t => `<option value="${t}">${esc(pn(t))}</option>`).join('')}</select></div>
+            <div class="field"><label for="emW">السبب</label><select class="in" id="emW">${EMW.map(w => `<option>${w}</option>`).join('')}</select></div>
+            <div class="field"><label for="emN">تفصيل (اختياري)</label><input class="in" id="emN" maxlength="80" placeholder="مثال: استدعاء ولي أمر"></div></div>
+          <div class="field"><label>الحصص</label><div class="sb-emp2" id="emP" role="group" aria-label="الحصص"></div><div class="small muted" id="emPv" style="margin-top:6px"></div></div>
+          ${locked ? `<div class="notice warn" style="display:block">تأمين هذا اليوم معتمد — ${apv ? 'سيُعاد فتحه لإضافة الحصة ثم يُعتمد.' : 'ستُضاف الحصة ويُرسل اليوم للاعتماد ويُشعَر المعتمدون.'}</div>` : ''}
+          ${apv ? `<label class="chk"><input type="checkbox" id="emAp" ${locked ? 'checked' : ''}> اعتماد التأمين فوراً وإشعار البديل</label>` : `<label class="chk"><input type="checkbox" id="emSd" checked> إرسال للاعتماد الآن</label>`}
+          <div class="acts"><button class="btn" id="emGo">إضافة وتعيين البديل</button></div>`, { cls: 'wide' });
+        const E = m.el, q = s => E.querySelector(s);
+        const paint = () => { E.querySelectorAll('#emM button').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-pressed', b.dataset.m === mode); });
+          q('#emCw').style.display = mode === 'cls' ? '' : 'none'; q('#emTw').style.display = mode === 'tch' ? '' : 'none'; const c = q('#emC').value, t = q('#emT').value;
+          q('#emP').innerHTML = Array.from({ length: P }, (_, p) => { const sl = mode === 'cls' ? (c && slotOf(c, p)) : (t && lessonOf(t, p)); const tip = sl ? `${A.subjName(sl.subject_id)} — ${mode === 'cls' ? pn(sl.teacher_id) : cName(sl.class_id)}` : (mode === 'tch' && t ? 'لا حصة له (يُستبعد من التأمين فيها)' : 'لا حصة مجدولة');
+            return `<button type="button" data-p="${p}" class="${sel.has(p) ? 'on' : ''} ${sl ? 'has' : ''}" aria-pressed="${sel.has(p)}" title="${esc(tip)}">${PER[p] || AR(p + 1)}</button>`; }).join('');
+          q('#emP').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = +b.dataset.p; sel.has(p) ? sel.delete(p) : sel.add(p); paint(); });
+          const L = [...sel].sort((a, b) => a - b).map(p => { const sl = mode === 'cls' ? (c && slotOf(c, p)) : (t && lessonOf(t, p)); if (mode === 'cls' && c && isEmpty(c, p)) return `• ${PER[p] || AR(p + 1)}: الفصل خالٍ — لا يحتاج تأميناً`; return `• ${PER[p] || AR(p + 1)}: ${sl ? esc(A.subjName(sl.subject_id)) + ' — ' + esc(mode === 'cls' ? pn(sl.teacher_id) : cName(sl.class_id)) : mode === 'tch' ? 'لا حصة له، ولن يُكلَّف فيها' : 'لا حصة مجدولة — يُعيَّن بديل للفصل'}`; });
+          q('#emPv').innerHTML = L.join('<br>'); };
+        q('#emM').querySelectorAll('button').forEach(b => b.onclick = () => { mode = b.dataset.m; A.LS.set('sb_emm', mode); paint(); });
+        q('#emC').onchange = paint; q('#emT').onchange = paint; paint();
+        q('#emGo').onclick = ev => A.run(ev.currentTarget, async () => {
+          const c = q('#emC').value, t = q('#emT').value, w = q('#emW').value, n = q('#emN').value.trim();
+          if (mode === 'cls' && !c) throw new Error('اختر الفصل'); if (mode === 'tch' && !t) throw new Error('اختر المعلم'); if (!sel.size) throw new Error('اختر حصة واحدة على الأقل');
+          let add = 0; [...sel].sort((a, b) => a - b).forEach(p => { const sl = mode === 'cls' ? slotOf(c, p) : null;
+            const it = mode === 'cls' ? { class_id: c, period: p, t: (sl && sl.teacher_id) || null } : { class_id: null, period: p, t };
+            if (extra.some(e => e.period === p && (e.class_id || null) === it.class_id && (e.t || null) === it.t)) return;
+            extra.push(Object.assign(it, { why: w, note: n, by: S.me.id, at: new Date().toISOString() })); add++; });
+          if (!add) throw new Error('هذه الحصص مضافة من قبل');
+          const now = apv ? q('#emAp').checked : q('#emSd').checked;
+          if (locked && apv) { if (A.DEMO) await api.upd('standby_days', DAYROW.id, { status: 'pending', signs: {}, approved_at: null, approved_by: null }); else await api.rpc('sb_reopen', { p_section: sec.id, p_day: day }); }
+          act = apv ? (now ? 'approve' : 'save') : (now || locked ? 'send' : 'save');
+          m.close(); await draw(); });
+      }
+      const runAct = async k => { const em = rows.filter(r => r.x.em), miss = em.filter(r => !r.sub);
+        const missAll = rows.filter(r => !r.sub);
+        if (k === 'approve' && missAll.length) { await persist('pending'); A.toast(`${A.cnt(missAll.length, 'حصة', 'حصص')} بلا بديل متاح — اختر البديل يدوياً ثم اعتمد`, 'warn'); return draw(); }
+        if (k === 'approve') await approveDay(); else await persist(k === 'send' ? 'pending' : DAYROW && DAYROW.status === 'pending' ? 'pending' : 'draft');
+        const who = [...new Set(em.filter(r => r.sub).map(r => pn(r.sub)))];
+        A.toast(`${k === 'approve' ? 'اعتُمدت الحصة الطارئة وأُشعر البديل' : k === 'send' ? 'أُرسلت الحصة الطارئة للاعتماد' : 'حُفظت الحصة الطارئة'}${who.length ? ' — البديل: ' + who.join('، ') : ''} ✓`, miss.length ? 'warn' : 'ok'); return draw(); };
+      if (act) { const k = act; act = null; return A.run(null, () => runAct(k)); }
       const ctx = { sec, cfg, day, d, P, DAYROW, C };
       const pr = $('#cvPr', B); if (pr) pr.onclick = e => A.run(e.currentTarget, async () => printForm(ctx, await formRows(ctx)));
       const xb = $('#cvX', B); if (xb) xb.onclick = e => A.run(e.currentTarget, async () => { const R = await formRows(ctx); xlsx(R.rows.map((r, i) => ({ 'م': i + 1, 'الحصة': r.period + 1, 'الفصل': cName(r.class_id), 'المادة': A.subjName(r.subject_id), 'المعلم الغائب': pn(r.absent_teacher), 'البديل': r.sub_teacher ? pn(r.sub_teacher) : '', 'التوقيع': r.sig_at ? 'وقّع ' + A.fmtDT(r.sig_at) : '' })), 'التأمين', `تأمين الحصص ${day} - ${sec.name}`); });
@@ -16195,7 +16257,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   function formHtml(ctx, R, print) {
     const f = ctx.cfg.form, signs = (R.dayRow && R.dayRow.status === 'approved' && R.dayRow.signs) || {};
     const sigCell = r => { if (f.tsig === 'paper') return ''; if (r.sig_at && R.sigs[r.id]) return `<img src="${R.sigs[r.id]}" alt="توقيع ${esc(pn(r.sub_teacher))}" style="max-height:34px;max-width:120px">`; if (r.sig_at) return '✓ وقّع'; return print ? '' : '<span class="small muted">لم يوقّع بعد</span>'; };
-    const tb = `<table class="${print ? '' : 'tbl sb-ft'}"><thead><tr><th>م</th><th>الحصة</th><th>الفصل</th><th>المادة</th><th>المعلم الغائب</th><th>المعلم البديل</th><th style="min-width:110px">توقيع المعلم</th></tr></thead><tbody>${R.rows.map((r, i) => `<tr><td>${AR(i + 1)}</td><td>${PER[r.period] || AR(r.period + 1)}</td><td><b>${esc(cName(r.class_id))}</b></td><td>${esc(A.subjName(r.subject_id))}</td><td>${esc(pn(r.absent_teacher))}</td><td><b>${esc(r.sub_teacher ? pn(r.sub_teacher) : '—')}</b></td><td style="height:40px">${sigCell(r)}</td></tr>`).join('') || `<tr><td colspan="7">لا حصص مؤمَّنة</td></tr>`}</tbody></table>`;
+    const tb = `<table class="${print ? '' : 'tbl sb-ft'}"><thead><tr><th>م</th><th>الحصة</th><th>الفصل</th><th>المادة</th><th>المعلم الغائب</th><th>المعلم البديل</th><th style="min-width:110px">توقيع المعلم</th></tr></thead><tbody>${R.rows.map((r, i) => `<tr><td>${AR(i + 1)}</td><td>${PER[r.period] || AR(r.period + 1)}</td><td><b>${esc(cName(r.class_id))}</b>${r.note ? `<br><small>${esc(r.note)}</small>` : ''}</td><td>${esc(r.subject_id ? A.subjName(r.subject_id) : '—')}</td><td>${esc(r.absent_teacher ? pn(r.absent_teacher) : '—')}</td><td><b>${esc(r.sub_teacher ? pn(r.sub_teacher) : '—')}</b></td><td style="height:40px">${sigCell(r)}</td></tr>`).join('') || `<tr><td colspan="7">لا حصص مؤمَّنة</td></tr>`}</tbody></table>`;
     const sg = (f.sigs || []).filter(s => s.title || s.name);
     const sigs = sg.length ? `<div class="rs-sig sb-sigs" style="display:grid;grid-template-columns:repeat(${Math.min(sg.length, 4)},1fr);gap:14px;margin-top:22px;break-inside:avoid">${sg.map(s => `<div style="text-align:center;border-top:1.5px solid #CFE0F2;padding-top:6px;min-height:80px"><b style="display:block">${esc(s.title)}</b><span>${esc(s.name)}</span><span style="height:46px;display:flex;align-items:center;justify-content:center">${signs[s.id] && signs[s.id].img ? `<img src="${signs[s.id].img}" alt="توقيع ${esc(s.title)}" style="max-height:44px;max-width:150px">` : (print ? '' : '<span class="small muted">التوقيع</span>')}</span></div>`).join('')}</div>` : '';
     const note = f.note ? `<p style="margin:8px 0 0">${esc(f.note)}</p>` : '';
@@ -16216,7 +16278,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     rows = rows.filter(r => r.notified_at || A.DEMO).sort((a, b) => b.day.localeCompare(a.day) || a.period - b.period);
     const body = `<p class="sub" style="margin:2px 0 10px">الحصص التي أُسندت إليك بعد اعتماد التأمين. وقّع أمام كل حصة بعد تغطيتها.</p>
       ${rows.length ? `<div class="sb-my">${rows.map(r => `<div class="sb-mc ${r.sig_at ? 'ok' : ''}"><div class="sb-md"><b>${esc(DAYS[A.parseDate(r.day).getDay()] || '')}</b><span>${AR(A.dmy(A.parseDate(r.day)))}</span><i>${PER[r.period] || 'الحصة ' + AR(r.period + 1)}</i></div>
-        <div class="sb-mb"><b>${esc(cName(r.class_id))}</b><span>${esc(A.subjName(r.subject_id))}</span><small>بدلاً من ${esc(pn(r.absent_teacher))}</small></div>
+        <div class="sb-mb"><b>${esc(cName(r.class_id))}</b><span>${esc(A.subjName(r.subject_id))}</span>${r.absent_teacher ? `<small>بدلاً من ${esc(pn(r.absent_teacher))}</small>` : ''}${r.note ? `<small class="sb-emb">🚨 ${esc(r.note.replace(/^طارئة: /, ''))}</small>` : ''}</div>
         <div class="sb-ms">${r.sig_at ? `<span class="pill st-approved">وقّعت ✓</span><small>${A.fmtDT(r.sig_at)}</small>` : `<button class="btn sm" data-sg="${r.id}">✍️ توقيع</button>`}</div></div>`).join('')}</div>` : `<div>${A.emptyBox('لا حصص انتظار مسندة إليك حالياً')}</div>`}`;
     root.innerHTML = page ? `<div class="card"><h2 style="margin:0">حصص الانتظار المسندة إليّ</h2>${body}</div>` : body;
     $$('[data-sg]', root).forEach(b => b.onclick = e => A.run(e.currentTarget, async () => {
@@ -16331,7 +16393,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   function css() {
     if (document.getElementById('sbp-css')) return;
     const s = document.createElement('style'); s.id = 'sbp-css';
-    s.textContent = `.sb-why{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.sb-wE{background:#E8F6EE;color:#1F6B43}.sb-wS{background:#E4EBF5;color:#082B5A}.sb-wA{background:#EEF6FB;color:#005499}.sb-wL{background:#FFF4E0;color:#8A5A00}
+    s.textContent = `.sb-emg{margin-top:10px;border:1.5px solid #F3C98B;background:#FFFAF1;border-radius:14px;padding:10px 12px}.sb-emh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sb-emh b{color:#8A4B00}.sb-eml{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sb-emc{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #F3C98B;border-radius:999px;padding:3px 6px 3px 12px;font-size:13px}.sb-emb{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:#FFF0DC;color:#8A4B00;font-size:12px;font-weight:700}.sb-emp2{display:flex;flex-wrap:wrap;gap:6px}.sb-emp2 button{min-width:44px;min-height:40px;border-radius:10px;border:1.5px solid #CFE0F2;background:#fff;color:#082B5A;font:inherit;cursor:pointer}.sb-emp2 button.has{border-color:#3AB1DB}.sb-emp2 button.on{background:#005499;border-color:#005499;color:#fff}.sb-emp2 button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.sb-why{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.sb-wE{background:#E8F6EE;color:#1F6B43}.sb-wS{background:#E4EBF5;color:#082B5A}.sb-wA{background:#EEF6FB;color:#005499}.sb-wL{background:#FFF4E0;color:#8A5A00}
       .sb-ecls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sb-ec{border:1px solid var(--border,#E4EBF5);border-radius:10px;padding:4px 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sb-ec.on{border-color:#2E8B57;background:#F3FBF6}
       .sb-eps{display:inline-flex;flex-wrap:wrap;gap:3px}.sb-eps button{min-width:28px;height:28px;border-radius:8px;border:1px solid #CFE0F2;background:#fff;color:#082B5A;font:inherit;font-size:12px;cursor:pointer}.sb-eps button.on{background:#082B5A;color:#fff;border-color:#082B5A}.sb-eps button:focus-visible{outline:3px solid #3AB1DB;outline-offset:1px}
       .sb-fh{margin:18px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sb-ft td{vertical-align:middle}.sb-sigs{margin-bottom:6px}
@@ -27092,6 +27154,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     ['clarify', 'طلبات التوضيح', 'صفحة «طلبات التوضيح»: يرى الموظف طلبات التوضيح الموجهة إليه من الإدارة ويرد عليها (تُفعَّل تلقائياً لمن يرسل له المالك طلباً إلا إن ألغى ذلك).', '❓', 'adm'],
     ['visits', 'الزيارات الصفية', 'صفحة «الزيارات الصفية» لمن مُنح «الزيارات» أو «الإشراف التربوي» (كالمدير والوكيل والمشرف): اختيار الفصل فتُحدَّد الحصة والمعلم والدرس من الجدول والخطة، وتقييم بالنموذج المختار وتوقيع المعلم.', '👁️', 'adm'],
     ['sbsign', 'حصص الانتظار المسندة إليّ والتوقيع', 'بند «حصص الانتظار» للمعلم: يرى الحصص التي أُسندت إليه بعد اعتماد تأمين اليوم، ويوقّع إلكترونياً أمام كل حصة فيظهر توقيعه في نموذج التأمين المعتمد.', '✍️', 'adm'],
+    ['sbem', 'الحصص الطارئة في تأمين الحصص', 'في «تأمين حصص اليوم» لمن لديه صلاحية إعداد التأمين: زر «تحديد حصة طارئة وتعيين بديل» لحصة بعينها (فصل أو معلم خرج/استُدعي) ويُختار البديل بنفس آلية التأمين ثم الاعتماد.', '🚨', 'adm'],
     ['support', 'الدعم الفني والبلاغات', 'صفحة يرسل منها الموظف بلاغاً بمشكلة أو اقتراح مع صورة للشاشة، ويتابع رد الدعم عليه.', '🛟', 'com'],
     ['s360', 'ملف الطالب الشامل', 'صفحة «ملف الطالب الشامل»: الحضور والتقييم والسلوك والإرشاد وولي الأمر لكل طالب في مكان واحد (المعلم يرى طلاب فصوله فقط، وفي حدود صلاحياته).', '🧑‍🎓', 'adm'],
     ['lijan', 'اللجان والمقاعد', 'صفحة «اللجان والمقاعد» لمن تمنحه «اللجان» من الصلاحيات: توزيع الطلاب على اللجان، الكروكي ثلاثي الأبعاد، الكشوف، ورابط أولياء الأمور.', '🏫', 'asm'],

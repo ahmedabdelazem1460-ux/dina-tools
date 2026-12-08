@@ -32,13 +32,13 @@
 | 24 | `src/plan/exam-tables.js` | — | 43 | جداول اختبارات الفترة الثانية V.xsch: جدول مميّز لكل صف يُخزَّن بنداً في parent_items (cat=xs، البيانات في opts.xs) ويظهر لأولياء الأمور — مفتاح/منحة pitems | xsch | xsAddSet xsData xsSets |
 | 25 | `src/core/resources-analysis-roles.js` | app10.js | 30 | المصادر (قديم)، تحليل النتائج، المسميات والصلاحيات V.roles وإظهار البنود features | analysis resources roles | fetchResources hasModule pickResource |
 | 26 | `src/attendance/attendance-behavior-supervision.js` | app11.js | 64 | الحضور والغياب والسلوك V.attendance + الإشراف التربوي V.supervision | attendance myreports stumgmt supervision | _attRefresh attWho |
-| 27 | `src/assess/assess.js` | app12.js | 106 | الاختبارات V.assess: المنهج، بنك الأسئلة، المواصفات، التكليفات الإلكترونية، النتائج — يصدّر A._assess | assess | _assess _liveRes assessMode canAssess |
+| 27 | `src/assess/assess.js` | app12.js | 107 | الاختبارات V.assess: المنهج، بنك الأسئلة، المواصفات، التكليفات الإلكترونية، النتائج — يصدّر A._assess | assess | _assess _liveRes assessMode canAssess canPaperAll |
 | 28 | `src/core/drive-folders.js` | app13.js | 5 | مجلدات Google Drive لكل معلم | roles | driveDialog |
 | 29 | `src/assess/records.js` | app14.js | 10 | سجل المتابعة (سجلات برو) داخل المنصة | records | — |
 | 30 | `src/schedule/tt-engine.js` | — | 34 | محرك الجداول الموحّد DinaTT: قيود إلزامية وتفضيلية بمستوى ووزن، مشتركة ومتوازية، سعة القاعات، توليد جزئي، بدائل التعديل وأثره | — | — |
 | 31 | `src/schedule/distribution.js` | app15.js | 111 | توزيع الحصص والجدول المرن V.plan | plan | _lastGen _planCap _planReload _planSave _planState _planTab canPlan planSlotSwap planTermName planTermOf planTermsOn planViewTerm |
 | 32 | `omr.js` | — | 73 | محرك ورقة التظليل والقراءة الآلية | — | — |
-| 33 | `src/assess/paper-exams.js` | app16.js | 367 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | _ocrProg peScore |
+| 33 | `src/assess/paper-exams.js` | app16.js | 371 | الاختبارات الورقية والتصحيح الآلي واللجان V.paper | paper | _ocrProg peScore |
 | 34 | `lijan3d.js` | — | 25 | محرك كروكي اللجان ثلاثي الأبعاد DinaLijan (مشترك مع lijan.html): خريطة المباني والأدوار، اللجنة من الداخل بالباب والسبورة والمقاعد، والمخطط العلوي للتحرير | — | — |
 | 35 | `src/assess/exam-plan-pro.js` | — | 43 | جدول الاختبارات النهائية (مادة من مواد المدرسة، منتقي صفوف، استثناء التقويم التكويني، ربط باختبار ورقي)، توزيع الملاحظين العادل مع استبعاد معلم المادة والاحتياط، كشوف الاستلام والتسليم وجدول لكل مرحلة ومجمّع — يخدم V.lijan بلا ترحيل | — | — |
 | 36 | `src/assess/committees-pro.js` | — | 125 | اللجان والمقاعد V.lijan: توزيعات متعددة مسودة/معتمد، كشاف الأعداد لكل لجنة من كل صف/فصل بمؤشرات المتبقي، طرق التوزيع والترقيم والتثبيت، كروكي ثلاثي الأبعاد بالباب والصورة، جدول الاختبارات، ١٠ تقارير وExcel، ورابط أولياء الأمور lijan.html — مفتاح lijan ومنحة lijan (sql/112) | lijan | lijanCan lijanOpen |

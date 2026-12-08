@@ -67,7 +67,7 @@
 | 59 | `src/schedule/duty.js` | app37.js | 111 | جداول الإشراف والمناوبة V.duty | duty | dutyAutoBoard dutyDay dutyName dutyNowBox dutySyncDue myDuty |
 | 60 | `src/schedule/teacher-now.js` | — | 21 | أين المعلم الآن V.tnow والحصص الخالية (A.tnow) + أيقونتان في اللوحة اليومية (مفتاح tnow) | board tnow | tnow |
 | 61 | `src/schedule/accountability.js` |  | 16 | نموذج المساءلة V.accountability وبطاقة المعلم | accountability | acctNew acctPrint myAcct |
-| 62 | `src/plan/prep-from-timetable.js` | app38.js | 26 | التحضير من الجدول | prep | myPrepBoard quickPrep |
+| 62 | `src/plan/prep-from-timetable.js` | app38.js | 27 | التحضير من الجدول | prep | myPrepBoard quickPrep |
 | 63 | `src/plan/perf-submissions.js` | — | 10 | تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html) | perfsub | — |
 | 64 | `src/plan/resources-store.js` | app39.js | 39 | المصادر: مخزن المدرسة V.resources | resources | lessonResources pickResource resVisible syncPrepRes |
 | 65 | `libkit.js` | — | 31 | المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html) | — | — |
@@ -87,7 +87,7 @@
 | 79 | `src/schedule/remote-template.js` | app46.js | 23 | قالب التعليم عن بعد | live | remoteOptimize remoteQuick remoteSettings |
 | 80 | `src/plan/homework-cell.js` | app47.js | 27 | خانة الواجب المخصصة في الخطة | reports | HW_QTYPES HW_TYPES hwBind hwBox repPrep |
 | 81 | `src/plan/homework-follow.js` | app48.js | 19 | متابعة الواجبات V.hwf | hwf | — |
-| 82 | `src/plan/approval-requests.js` | app49.js | 38 | طلبات الاعتماد والمهام الأدائية | dash reports | chgRow exExtras langHint langOf repAce |
+| 82 | `src/plan/approval-requests.js` | app49.js | 39 | طلبات الاعتماد والمهام الأدائية | dash reports | chgRow exExtras langHint langOf repAce |
 | 83 | `src/attendance/monitor-attendance.js` | app50.js | 54 | رصد الحضور لمراقب الدور | — | attAlerts attPicker attRecord attReports |
 | 84 | `src/attendance/live-attendance-board.js` | app51.js | 14 | لوحة الحضور اللحظية | — | _attFabBound _attFabEl attDash attMerge |
 | 85 | `src/core/ui-helpers.js` | app52.js | 14 | أدوات عرض مشتركة (تواريخ عربية…) | — | arDate arDateShort attChart attDrill |

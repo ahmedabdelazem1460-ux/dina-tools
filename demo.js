@@ -86,6 +86,7 @@
       classes: s => wait(pick('classes', c => c.section_id === s).sort((a, b) => a.sort - b.sort)),
       weeks: s => wait(pick('weeks', w => w.section_id === s).sort((a, b) => b.number - a.number)),
       entries: w => wait(pick('plan_entries', e => e.week_id === w)),
+      async requestPerf(id, t) { const e = find('plan_entries', id); e.perf_task = t && t.delete ? null : { type: t.type || '', text: String(t.text || '').trim(), due: t.due || '', ...(t.due_date ? { due_date: t.due_date } : {}) }; return wait(clone(e)); },
       async saveEntry(id, p) {
         const e = find('plan_entries', id); Object.assign(e, p, { updated_at: new Date().toISOString(), updated_by: meId });
         if (['empty', 'draft'].includes(e.status)) e.status = (e.topic || e.homework || e.note) ? 'draft' : 'empty';

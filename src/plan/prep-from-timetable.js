@@ -76,6 +76,8 @@
     const D = JSON.parse(JSON.stringify((x && x.data) || {})); D.resources = D.resources || []; D.files = D.files || []; D.quiz_ids = D.quiz_ids || [];
     const F = { lesson: x ? x.lesson : (e0.topic || '').trim(), unit: x ? x.unit : '', lesson_id: x ? x.lesson_id : null, objectives: D.objectives || '', homework: D.homework || (e0.homework || ''), perf: D.perf_task || ptxt(e0) || '', perfType: (e0.perf_task || {}).type || '', notes: D.notes || '' };
     F._hw = { homework: F.homework, hw: JSON.parse(JSON.stringify(D.hw || {})) };
+    // ما عُرض للمعلم عند الفتح (من الخطة إن لم يوجد تحضير): مسحه في النافذة يمسحه من الخطة أيضاً
+    const shown = { topic: F.lesson, homework: F.homework, perf: F.perf };
     let CUR = []; try { CUR = await api.list('curriculum', { school_id: S.school.id, subject_id: e0.subject_id, grade_key: gk(c0) }, { order: 'sort' }); } catch (_) { }
     const myQ = (P.quizzes || []).filter(z => z.subject_id === e0.subject_id && (!z.grade_key || z.grade_key === gk(c0)));
     const locked = ES.filter(e => e.status === 'approved');
@@ -136,13 +138,15 @@
           const hwFull = [F.homework.trim(), ...(ql ? qz.map(z => `${KQ[z.kind] || 'اختبار'}: ${base()}student.html?q=${z.code}`) : [])].filter(Boolean).join('\n');
           const same = (a, b) => String(a || '').trim() === String(b || '').trim();
           const fromPrep = (cur, prev) => !!String(prev || '').trim() && (same(cur, prev) || String(cur || '').trim().startsWith(String(prev).trim()));
+          // يُمسح من الخطة ما أضافه التحضير، أو ما عُرض في النافذة ثم مسحه المعلم
+          const clr = (cur, f) => fromPrep(cur, old[f]) || (!!String(shown[f] || '').trim() && same(cur, shown[f]));
           for (const e of ES) { if (e.status === 'approved') continue; const patch = {};
             const nt = F.lesson.trim(), ct = (e.topic || '').trim();
-            if (nt ? (ov || !ct || fromPrep(ct, old.topic)) && !same(ct, nt) : fromPrep(ct, old.topic)) patch.topic = nt;
+            if (nt ? (ov || !ct || clr(ct, 'topic')) && !same(ct, nt) : clr(ct, 'topic')) patch.topic = nt;
             const ch2 = (e.homework || '').trim();
-            if (hwFull ? (ov || !ch2 || fromPrep(ch2, old.homework)) && !same(ch2, hwFull) : fromPrep(ch2, old.homework)) patch.homework = hwFull;
+            if (hwFull ? (ov || !ch2 || clr(ch2, 'homework')) && !same(ch2, hwFull) : clr(ch2, 'homework')) patch.homework = hwFull;
             const np = F.perf.trim(), cp = ptxt(e) || '';
-            if (np ? (ov || !cp || fromPrep(cp, old.perf)) && !same(cp, np) : fromPrep(cp, old.perf)) patch.perf_task = np ? { ...(e.perf_task || {}), type: F.perfType || (e.perf_task || {}).type || '', text: np } : null;
+            if (np ? (ov || !cp || clr(cp, 'perf')) && !same(cp, np) : clr(cp, 'perf')) patch.perf_task = np ? { ...(e.perf_task || {}), type: F.perfType || (e.perf_task || {}).type || '', text: np } : null;
             if (!Object.keys(patch).length) continue; const r = await api.saveEntry(e.id, patch); Object.assign(e, r); n++; } }
         await loadP(true); return { saved, n };
       };

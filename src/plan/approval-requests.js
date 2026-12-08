@@ -70,7 +70,7 @@
   A.chgRow = e => {
     const out = pendingOf(e).map(r => r.kind === 'exec'
       ? `<div class="chg-pend">⏳ تعديل تنفيذ بانتظار الاعتماد: ${esc(({ done: 'نُفِّذت', modified: 'عُدِّلت ثم نُفِّذت', not_done: 'لم تُنفَّذ', pending: 'بلا تأكيد' })[r.payload && r.payload.status] || '')}</div>`
-      : r.kind === 'perf' ? `<div class="chg-pend">⏳ مهمة أدائية بانتظار الاعتماد: ${esc((r.payload || {}).text || '')}</div>` : '').join('');
+      : r.kind === 'perf' ? `<div class="chg-pend">⏳ ${(r.payload || {}).delete ? 'حذف المهمة الأدائية بانتظار الاعتماد' : 'مهمة أدائية بانتظار الاعتماد: ' + esc((r.payload || {}).text || '')}</div>` : '').join('');
     const rej = (e.change_requests || []).filter(r => r && r.status === 'rejected').slice(-1).map(r => `<div class="small" style="color:var(--warn);margin-top:4px">مرفوض: ${esc(r.note || 'بلا سبب')}</div>`).join('');
     return out + rej;
   };
@@ -81,7 +81,7 @@
     $$('.exrow', root).forEach(row => {
       const e = list.find(x => x.id === row.dataset.id); if (!e) return;
       const acts = row.querySelector('.acts'); if (!acts || acts.querySelector('[data-pf]')) return;
-      const b = document.createElement('button'); b.className = 'btn ghost sm'; b.dataset.pf = '1'; b.textContent = '+ مهمة أدائية';
+      const b = document.createElement('button'); b.className = 'btn ghost sm'; b.dataset.pf = '1'; b.textContent = e.perf_task && (e.perf_task.text || '').trim() ? '✎ المهمة الأدائية' : '+ مهمة أدائية';
       b.onclick = () => openPerf(e, root, opts);
       acts.appendChild(b);
     });
@@ -89,15 +89,24 @@
 
   function openPerf(e, root, opts) {
     const cards = A.PERF.map(([k, l]) => `<button type="button" class="pf-card" data-k="${k}" aria-pressed="false"><span class="pf-ic">${ICON[k] || ICON.general}</span><b>${esc(l)}</b></button>`).join('');
-    const m = A.modal(`<h3>مهمة أدائية أثناء الأسبوع</h3>
+    const cur = e.perf_task && (e.perf_task.text || '').trim() ? e.perf_task : null;
+    const m = A.modal(`<h3>${cur ? 'تعديل المهمة الأدائية أو حذفها' : 'مهمة أدائية أثناء الأسبوع'}</h3>
       <p class="small muted">${esc((A.cls(e.class_id) || {}).name || '')} · ${esc(A.subjName(e.subject_id))} · الحصة ${AR(e.period + 1)}. ${isPriv() ? 'ستُحفظ مباشرة في الخطة.' : 'تُرسل للاعتماد، وتظهر في الخطة فوراً بعلامة «بانتظار الاعتماد».'}</p>
       <div class="pf-grid" role="group" aria-label="أنواع المهام">${cards}</div>
       <div id="pfInfo" class="pf-info small">اختر نوع المهمة لترى شرحها وكيفية استخدامها.</div>
       <div class="field"><label for="pfT">نص المهمة</label><textarea class="in" id="pfT" rows="3" maxlength="600" placeholder="ماذا يُنفَّذ الطالب، وبأي معيار يُقيَّم"></textarea></div>
       <div class="field"><label for="pfD">موعد التسليم</label><input class="in" id="pfD" maxlength="200" placeholder="مثال: الخميس القادم"></div>
       <div class="field"><label for="pfDD">آخر موعد لتسليم الطلاب (تاريخ — اختياري)</label><input class="in" id="pfDD" type="date"></div>
-      <div class="acts"><button class="btn" id="pfGo">${isPriv() ? 'حفظ في الخطة' : 'إرسال للاعتماد'}</button></div>`);
-    let type = '';
+      <div class="acts"><button class="btn" id="pfGo">${isPriv() ? 'حفظ في الخطة' : 'إرسال للاعتماد'}</button>${cur ? `<button class="btn bad" id="pfDel">${isPriv() ? 'حذف المهمة من الخطة' : 'طلب حذف المهمة'}</button>` : ''}</div>`);
+    let type = cur ? (cur.type || 'general') : '';
+    if (cur) { m.el.querySelector('#pfT').value = cur.text || ''; m.el.querySelector('#pfD').value = cur.due || ''; m.el.querySelector('#pfDD').value = cur.due_date || ''; const c0 = m.el.querySelector(`.pf-card[data-k="${type}"]`); if (c0) c0.setAttribute('aria-pressed', 'true'); }
+    const del = m.el.querySelector('#pfDel'); if (del) del.onclick = ev => A.run(ev.currentTarget, async () => {
+      if (!await A.confirmBox('حذف المهمة الأدائية من هذه الحصة؟', 'حذف', true)) return;
+      const r = await api.requestPerf(e.id, { delete: true });
+      m.close(); await A.loadWeek();
+      A.toast(r && isPriv() ? 'حُذفت المهمة من الخطة' : 'أُرسل طلب الحذف للاعتماد', 'ok');
+      if (root && root.isConnected) V._exec(root, opts);
+    });
     m.el.querySelectorAll('.pf-card').forEach(c => c.onclick = () => {
       type = c.dataset.k;
       m.el.querySelectorAll('.pf-card').forEach(x => x.setAttribute('aria-pressed', x === c ? 'true' : 'false'));
@@ -125,7 +134,7 @@
     if (!items.length) return;
     const who = e => A.personName(e.teacher_id) || 'بلا معلم';
     const desc = ({ e, r }) => {
-      if (r.kind === 'perf') { const p = r.payload || {}; return `<b>مهمة أدائية:</b> ${esc(typeLabel(p.type) || 'مهمة')} — ${esc(p.text || '')}${p.due ? `<div class="faint small">التسليم: ${esc(p.due)}</div>` : ''}`; }
+      if (r.kind === 'perf') { const p = r.payload || {}; if (p.delete) return `<b>حذف المهمة الأدائية:</b> ${esc((e.perf_task || {}).text || '')}`; return `<b>مهمة أدائية:</b> ${esc(typeLabel(p.type) || 'مهمة')} — ${esc(p.text || '')}${p.due ? `<div class="faint small">التسليم: ${esc(p.due)}</div>` : ''}`; }
       const st = { done: 'نُفِّذت', modified: 'عُدِّلت ثم نُفِّذت', not_done: 'لم تُنفَّذ', pending: 'بلا تأكيد' };
       return `<b>تعديل تنفيذ:</b> من «${esc(st[(r.payload || {}).from] || '—')}» إلى «${esc(st[(r.payload || {}).status] || '—')}»${(r.payload || {}).note ? `<div class="small">السبب: ${esc(r.payload.note)}</div>` : ''}`;
     };

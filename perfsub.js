@@ -57,11 +57,11 @@
     const same = S.cfg && S.cfg.cls === cfg.cls && S.cfg.code === cfg.code && S.cfg.token === cfg.token, force = cfg.force;
     S.cfg = { ...cfg, force: false }; if (!document.getElementById('pfcss')) { const s = document.createElement('style'); s.id = 'pfcss'; s.textContent = css; document.head.appendChild(s); }
     if (!same) { S.data = null; S.open = false; S.view = 'list'; }
-    if (same && S.data && !force && Date.now() - (S.t || 0) < 60000) { drawBtn(); return; }
+    if (same && S.data && !force && Date.now() - (S.t || 0) < 60000) { drawBtn(); fillPrev(); return; }
     try { S.data = await rpc('perf_tasks_public', { p_token: cfg.token || null, p_class: cfg.cls || null, p_code: cfg.code || null }); } catch (_) { S.data = null; }
     S.t = Date.now();
     if (!S.data || !S.data.enabled) return unmount(true);
-    drawBtn();
+    drawBtn(); fillPrev();
   }
   function unmount(keep) { if (S.btn) { S.btn.remove(); S.btn = null; } const o = document.getElementById('pfo'); if (o) o.remove(); S.open = false; if (!keep) S.cfg = null; }
   function drawBtn() {
@@ -194,16 +194,38 @@
   .pfw-i[data-pf]{cursor:pointer}.pfw-i[data-pf]:hover{background:#F4FBF6}.pfw-i:focus-visible{outline:3px solid #FFD778;outline-offset:2px}
   .pfw-sj{display:inline-block;background:#082B5A;color:#fff;border-radius:999px;padding:1px 11px;font-size:12.5px;font-weight:800;margin-inline-end:6px}
   .pfw-t{font-weight:800}.pfw-m{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:12px;color:#3F6B53}.pfw-m span{background:#E6F4EC;border-radius:999px;padding:1px 9px}.pfw-m .go{background:#FFF4DC;color:#8A5A12;font-weight:800}
+  .pfw-i.old{opacity:.6;background:#F3F7F4}.pfw-i.old:hover,.pfw-i.old:focus-visible{opacity:1}
+  .pfw-wk{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;margin:10px 0 6px;opacity:.95}.pfw-wk::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.35)}
+  .pfw.past{background:linear-gradient(135deg,#5E7F6D 0%,#7FA08C 100%);opacity:.92}
+  .pfw-m .ex{background:#E4EBF5;color:#4D6A8F}.pfw-m .dn{background:#E6F4EC;color:#1F6B43;font-weight:800}
   @media print{.pfw{background:#fff!important;color:#0B3D24;border:2px solid #2E8B57;box-shadow:none}.pfw-h .n,.pfw-m .go{display:none}}
   @media (prefers-reduced-motion:reduce){.pfw-i{transition:none}}`;
+  const tOf = id => id ? (S.data && S.data.tasks || []).find(t => t.id === id || (t.ids || []).includes(id)) : null;
+  const meta = (t, o) => `${t.due ? `<span>التسليم: ${esc(t.due)}</span>` : ''}${t.deadline ? `<span>آخر موعد: ${dm(t.deadline)}</span>` : ''}${t.expired ? '<span class="ex">انتهى موعدها</span>' : ''}${+t.mine ? '<span class="dn">✓ سلّمت</span>' : ''}${o.submit ? `<span class="go">${t.expired ? 'سلّم متأخراً ←' : 'سلّم المهمة ←'}</span>` : ''}`;
+  // مهام الأسابيع السابقة: تظهر بلون خافت تحت بطاقة الأسبوع (من بيانات التسليم المحمّلة)
+  function fillPrev() {
+    document.querySelectorAll('.pfw-prev').forEach(h => {
+      const st = h.dataset.start || '', wk = h.dataset.wk || '', sub = h.dataset.sub === '1';
+      const L = (S.data && S.data.tasks || []).filter(t => t.week !== wk && (!st || !t.week_start || String(t.week_start) < st));
+      if (!L.length) { h.innerHTML = ''; return; }
+      const by = []; L.slice().sort((a, b) => String(b.week_start || '').localeCompare(String(a.week_start || ''))).forEach(t => { let g = by.find(x => x.w === t.week); if (!g) by.push(g = { w: t.week, L: [] }); g.L.push(t); });
+      h.innerHTML = `<section class="pfw past" aria-label="مهام الأسابيع السابقة"><div class="pfw-h"><span class="st" aria-hidden="true">★</span><span>مهام الأسابيع السابقة</span><span class="n">${AR(L.length)}</span></div><p class="pfw-s">مرتبطة بأسابيعها وتبقى متاحة للاطلاع${sub ? ' والتسليم المتأخر' : ''}.</p>
+        ${by.map(g => `<div class="pfw-wk">الأسبوع ${esc(g.w || '')}</div>${g.L.map(t => `<div class="pfw-i old" ${sub ? `data-pf="${esc(t.id)}"` : ''}><span class="pfw-sj">${esc(t.subject)}</span><span class="pfw-t">${esc(t.text)}</span><div class="pfw-m">${meta(t, { submit: sub })}</div></div>`).join('')}`).join('')}</section>`;
+      if (sub) bindClicks(h);
+    });
+    document.querySelectorAll('.pfw-i[data-cur]').forEach(el => { const t = tOf(el.dataset.cur); if (!t) return; el.classList.toggle('old', !!t.expired); const m = el.querySelector('.pfw-m'); if (m && !m.dataset.done) { m.dataset.done = 1; m.insertAdjacentHTML('beforeend', `${t.deadline ? `<span>آخر موعد: ${dm(t.deadline)}</span>` : ''}${t.expired ? '<span class="ex">انتهى موعدها</span>' : ''}${+t.mine ? '<span class="dn">✓ سلّمت</span>' : ''}`); } });
+  }
   function weekCard(E, o) {
-    o = o || {}; const G = perfGroups(E); if (!G.length) return '';
+    o = o || {}; const G = perfGroups(E);
+    const prev = `<div class="pfw-prev" data-wk="${esc(o.week || '')}" data-start="${esc(String(o.start || '').slice(0, 10))}" data-sub="${o.submit ? 1 : 0}"></div>`;
+    if (S.data) setTimeout(fillPrev, 0);
+    if (!G.length) return prev;
     if (!document.getElementById('pfwcss')) { const st = document.createElement('style'); st.id = 'pfwcss'; st.textContent = wcss; document.head.appendChild(st); }
     const D = o.days || [];
     return `<section class="pfw" aria-label="المهام الأدائية لهذا الأسبوع"><div class="pfw-h"><span class="st" aria-hidden="true">★</span><span>المهام الأدائية لهذا الأسبوع</span><span class="n">${AR(G.length)}</span></div>
       <p class="pfw-s">مهمة واحدة لكل مادة مهما تكررت حصصها${o.submit ? ' · اضغط المهمة لتسليم العمل' : ''}.</p>
-      ${G.map(g => `<div class="pfw-i" ${o.submit ? `data-pf="${esc(g.id)}"` : ''}><span class="pfw-sj">${esc(g.subject)}</span><span class="pfw-t">${esc(g.text)}</span>
-        <div class="pfw-m">${g.due ? `<span>التسليم: ${esc(g.due)}</span>` : ''}${g.days.length && D.length ? `<span>${g.days.map(d => esc(D[d] || '')).filter(Boolean).join(' · ')}</span>` : ''}${o.submit ? '<span class="go">سلّم المهمة ←</span>' : ''}</div></div>`).join('')}</section>`;
+      ${G.map(g => `<div class="pfw-i" ${o.submit ? `data-pf="${esc(g.id)}"` : ''} ${g.id ? `data-cur="${esc(g.id)}"` : ''}><span class="pfw-sj">${esc(g.subject)}</span><span class="pfw-t">${esc(g.text)}</span>
+        <div class="pfw-m">${g.due ? `<span>التسليم: ${esc(g.due)}</span>` : ''}${g.days.length && D.length ? `<span>${g.days.map(d => esc(D[d] || '')).filter(Boolean).join(' · ')}</span>` : ''}${o.submit ? '<span class="go">سلّم المهمة ←</span>' : ''}</div></div>`).join('')}</section>${prev}`;
   }
-  W.DinaPerf = { mount, unmount, open: openSheet, bindClicks, perfGroups, perfFirst, weekCard };
+  W.DinaPerf = { mount, unmount, open: openSheet, bindClicks, perfGroups, perfFirst, weekCard, fillPrev };
 })();

@@ -11,7 +11,7 @@
 | 3 | `api.js` | — | 18 | طبقة البيانات Supabase: list/ins/upd/ups/del/rpc/subscribe | — | — |
 | 4 | `demo.js` | — | 47 | وضع التجربة ?demo=1: نفس واجهة api في الذاكرة | — | — |
 | 5 | `bellcore.js` | — | 19 | نواة التوقيت الموحّدة DinaBell (المنصة + board.html) | — | — |
-| 6 | `src/core/core.js` | app.js | 107 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
+| 6 | `src/core/core.js` | app.js | 109 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
 | 7 | `src/core/order.js` | — | 2 | ترتيب منطقي موحّد للمراحل والصفوف والفصول والمواد: A.cmpCls / A.cmpSubj / A.cmpEntrySG (عرض فقط) | — | clsRank cmpCls cmpEntrySG cmpSubj gradeOrd stageIdx subjRank |
 | 8 | `src/core/pickers.js` | — | 18 | منتقيات الإدخال: A.classBuilder (صفوف وفصول) وA.listEditor (قوائم) بدل «سطر لكل بند» | — | classBuilder listEditor |
 | 9 | `src/plan/export-timetable-weeks-admin.js` | app2.js | 119 | التصدير، الجدول الدراسي، الأسابيع، الإدارة | admin export timetable weeks | _ttLoadRefresh _ttReqRefresh slotDialog verName verWhen |
@@ -87,7 +87,7 @@
 | 79 | `src/schedule/remote-template.js` | app46.js | 23 | قالب التعليم عن بعد | live | remoteOptimize remoteQuick remoteSettings |
 | 80 | `src/plan/homework-cell.js` | app47.js | 27 | خانة الواجب المخصصة في الخطة | reports | HW_QTYPES HW_TYPES hwBind hwBox repPrep |
 | 81 | `src/plan/homework-follow.js` | app48.js | 19 | متابعة الواجبات V.hwf | hwf | — |
-| 82 | `src/plan/approval-requests.js` | app49.js | 39 | طلبات الاعتماد والمهام الأدائية | dash reports | chgRow exExtras langHint langOf repAce |
+| 82 | `src/plan/approval-requests.js` | app49.js | 40 | طلبات الاعتماد والمهام الأدائية | dash reports | chgRow exExtras langHint langOf repAce |
 | 83 | `src/attendance/monitor-attendance.js` | app50.js | 54 | رصد الحضور لمراقب الدور | — | attAlerts attPicker attRecord attReports |
 | 84 | `src/attendance/live-attendance-board.js` | app51.js | 14 | لوحة الحضور اللحظية | — | _attFabBound _attFabEl attDash attMerge |
 | 85 | `src/core/ui-helpers.js` | app52.js | 14 | أدوات عرض مشتركة (تواريخ عربية…) | — | arDate arDateShort attChart attDrill |
@@ -125,7 +125,7 @@
 | 117 | `src/core/owner-text.js` | — | 1 | إخفاء عبارات المالك عن غيره: تنقية A.emptyBox و A.toast لغير المالك (A.ownerClean) | — | emptyBox ownerClean toast |
 | 118 | `src/core/search.js` | — | 20 | البحث الشامل لكل الحسابات (Ctrl+K) ضمن الصلاحيات | — | globalSearch |
 | 119 | `src/core/staff-work.js` | — | 20 | متابعة الموظفين وأعمالهم V.staffwork (للمالك) | staffwork | — |
-| 120 | `src/core/track.js` | — | 111 | مركز المتابعة الذكية V.track (مفتاح track، sql/153): مؤشر الالتزام الأسبوعي محسوب حسب الأسبوع المطلوب لا وقت الإدخال (المبكر يُحسب له)، المهام الأدائية مرة لكل فصل ومادة، تقارير مرنة وExcel، الرادار الذكي، المهام والتكاليف الرسمية (أولوية، موعد، مرفقات، إقرار بالتوقيع، شواهد، اعتماد/إعادة، توضيح ومساءلة، خطاب تكليف)، وجهة المعلم A.myTasks وV.mytasks | mytasks track | myTasks trackCompute |
+| 120 | `src/core/track.js` | — | 112 | مركز المتابعة الذكية V.track (مفتاح track، sql/153): مؤشر الالتزام الأسبوعي محسوب حسب الأسبوع المطلوب لا وقت الإدخال (المبكر يُحسب له)، المهام الأدائية مرة لكل فصل ومادة، تقارير مرنة وExcel، الرادار الذكي، المهام والتكاليف الرسمية (أولوية، موعد، مرفقات، إقرار بالتوقيع، شواهد، اعتماد/إعادة، توضيح ومساءلة، خطاب تكليف)، وجهة المعلم A.myTasks وV.mytasks | mytasks track | myTasks trackCompute |
 | 121 | `src/core/people-merge.js` | — | 15 | دمج الحسابات المكررة وحذف الموظفين/الطلاب بأمان (للمالك) A.peopleDups A.peopleRemove — sql/111b | — | peopleDups peopleRemove |
 | 122 | `src/core/school-setup.js` | — | 48 | المنتج متعدد المدارس: تطبيق هوية المدرسة DinaBrand بعد الدخول، «تجهيز المدرسة والهوية» V.setup للمالك (الهوية والشعارات والألوان والموقّعون، الأقسام، مولّد الفصول، استيراد المعلمين والطلاب من Excel/نور، الانطلاق)، و«المدارس والاشتراكات» V.schools لمدير المنصة (تجهيز مدرسة جديدة برابط تفعيل لمديرها) — sql/113 | setup | _scRoot isPlatformAdmin schoolsList schoolsRefresh |
 | 123 | `src/core/platform-console.js` | — | 41 | لوحة مالك المنصة V.schools (تغليف بتبويبات: نظرة عامة وتنبيهات، المدارس + الحالة والميزات ورابط تفعيل جديد، المستخدمون وآخر دخول، المشكلات: أخطاء تلقائية وبلاغات، تقارير الاستخدام)، تسجيل الأخطاء تلقائياً log_error، «الدعم الفني» V.support بمفتاح support، فرض إيقاف المدرسة وإخفاء أقسامها — sql/114 (للمنصة الأم فقط) | schools support | PC_TABS PC_VIEWS _scRoot pcDrill schoolCardActs |

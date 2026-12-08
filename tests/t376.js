@@ -38,8 +38,15 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
     await p.screenshot({ path: `/tmp/t376_kpi_${w}.png`, fullPage: true });
     await rows[0].click(); await p.waitForSelector('.modal .tk-card'); ok(/تسليم الخطة في موعدها/.test(await p.innerText('.modal')), `${w}: تفاصيل المعلم بالمكونات`);
     await p.screenshot({ path: `/tmp/t376_drill_${w}.png` }); await p.click('.modal .x');
+    ok((await p.$$('.tk-cs')).length === 7, `${w}: مؤشر خاص لكل مكوّن (٧)`);
+    await p.$eval('[data-comp="perf"]', x => x.click()); await p.waitForSelector('#tkCm'); ok(/مهام أدائية \(فريدة\)/.test(await p.innerText('#tkCm')), `${w}: تقرير المهام الأدائية الخاص`);
+    await p.screenshot({ path: `/tmp/t376_comp_${w}.png` }); await p.click('.modal .x');
+    await p.$eval('[data-comp="plan"]', x => x.click()); await p.waitForSelector('#tkCm');
+    const dl0 = await p.evaluate(() => { const d = document.querySelector('#tkCm details'); if (d) d.open = true; return d ? d.innerText : ''; });
+    ok(/لم يُسلَّم|مسودة|متأخر|قبل الموعد/.test(dl0) && !/\t—\s*$/.test(dl0), `${w}: وقت التسليم مكتوب للمتأخرة والناقصة`);
+    await p.screenshot({ path: `/tmp/t376_plan_${w}.png` }); await p.click('.modal .x');
     await p.click('[data-tab="rep"]'); await p.waitForSelector('#tkView');
-    for (const v of ['week', 'subject', 'detail', 'teacher']) { await p.selectOption('#tkView', v); await p.waitForTimeout(250); }
+    for (const v of ['week', 'subject', 'detail', 'c_perf', 'c_hw', 'c_exec', 'c_appr', 'c_tasks', 'c_act', 'teacher']) { await p.selectOption('#tkView', v); await p.waitForTimeout(250); }
     ok(!!(await p.$('#tkT table, #tkT p')), `${w}: التقارير المرنة بأربع طرق عرض`);
     if (w === 1440) { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.click('#tkX')]); ok(!!dl, 'تصدير Excel'); }
     // (٤) التكليف: إنشاء ← المعلم يقرّ ويوقّع وينجز ← الاعتماد

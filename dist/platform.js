@@ -18239,6 +18239,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 .ps-sub{border:1px solid #DCE7F3;border-radius:14px;padding:10px 12px;margin-bottom:8px;background:#fff}
 .ps-sub pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:6px 0 0}
 .ps-sub img{max-width:100%;max-height:260px;border-radius:10px;border:1px solid #D5E1F0;margin-top:6px;cursor:zoom-in}
+.ps-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 12px}.ps-k{border:1px solid #DCE7F3;border-radius:14px;background:linear-gradient(180deg,#fff,#F5F9FD);padding:10px 12px}.ps-k span{font-size:12.5px;color:#4D6A8F;display:block}.ps-k b{font-size:22px;color:#082B5A}.ps-k small{display:block;font-size:11.5px;color:#4D6A8F}
 .ps-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:#E4EBF5;color:#4D6A8F;margin-inline-start:6px}.ps-tag.w{background:#FFF4DC;color:#8A5A12}` ; document.head.appendChild(st); }
 
   V.perfsub = async function (root) {
@@ -18259,6 +18260,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           <label class="chk"><input type="checkbox" id="psImg" ${st.perfImages === false ? '' : 'checked'}> السماح بإرفاق صورة (تُصغَّر تلقائياً ≤ ٢٠٠ كيلوبايت)</label>
           <div class="field" style="max-width:260px"><label for="psKeep">حذف التسليمات تلقائياً بعد (يوماً)</label><input class="in" id="psKeep" type="number" min="14" max="365" value="${esc(String(st.perfKeepDays || 120))}"></div>
           <button class="btn sm" id="psSave">حفظ الإعدادات</button></details>` : ''}
+        ${(() => { const act = list.filter(t => !t.expired).length, none = list.filter(t => !(+t.n)).length, byT = {}; list.forEach(t => { const k = t.teacher || '—', o = byT[k] = byT[k] || { n: 0, sub: 0, none: 0 }; o.n++; o.sub += +t.n || 0; if (!(+t.n)) o.none++; });
+          const k = (l, v, s2) => `<div class="ps-k"><span>${l}</span><b>${v}</b>${s2 ? `<small>${s2}</small>` : ''}</div>`;
+          return `<div class="ps-ks" role="group" aria-label="مؤشرات المهام الأدائية">${k('المهام الأدائية', AR(list.length), 'مرة لكل فصل ومادة في الأسبوع')}${k('جارية', AR(act))}${k('منتهية', AR(list.length - act))}${k('إجمالي التسليمات', AR(total), list.length ? 'متوسط ' + AR(Math.round(total / list.length * 10) / 10) + ' لكل مهمة' : '')}${k('مهام بلا أي تسليم', AR(none), list.length ? AR(Math.round(none * 100 / list.length)) + '٪' : '')}</div>
+            ${Object.keys(byT).length > 1 ? `<details class="sec-box" style="margin:0 0 10px"><summary><b>حسب المعلم</b></summary><div class="scroll"><table class="tbl"><thead><tr><th>المعلم</th><th>المهام</th><th>التسليمات</th><th>بلا تسليم</th></tr></thead><tbody>${Object.entries(byT).sort((a, b) => b[1].n - a[1].n).map(([n, o]) => `<tr><th>${esc(n)}</th><td>${AR(o.n)}</td><td>${AR(o.sub)}</td><td>${AR(o.none)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`; })()}
         <div class="ps-chips" role="group" aria-label="تصفية المهام">${[['all', 'الكل'], ['act', 'جارية'], ['exp', 'منتهية']].map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${flt === k}">${n}</button>`).join('')}</div>
         ${L.length ? L.map(t => `<div class="ps-card ${t.expired ? 'ex' : ''}"><div style="min-width:0;flex:1 1 260px"><div class="small muted"><b>${esc(t.class)}</b> · ${esc(t.subject)} · الأسبوع ${esc(t.week)}${t.lessons > 1 ? ` · <span class="ps-tag">مهمة واحدة لـ ${AR(t.lessons)} حصص</span>` : ''}${(owner || t.teacher) && t.teacher ? ' · ' + esc(t.teacher) : ''}</div><div class="tx">${esc(t.text)}</div><div class="small muted">آخر موعد: ${dm(t.deadline)} ${t.expired ? '<span class="ps-tag">منتهية — ما زال التسليم متاحاً</span>' : '<span class="ps-tag" style="background:#E6F4EC;color:#1F6B43">جارية</span>'}</div></div><div style="text-align:center"><span class="ps-n">${AR(t.n)}</span><div class="small muted" style="margin:2px 0 6px">تسليم</div><button class="btn sm ${+t.n ? '' : 'ghost'}" data-e="${t.id}">عرض التسليمات</button></div></div>`).join('') : (A.emptyBox ? A.emptyBox('لا توجد مهام في هذا التصفية', 'تظهر هنا المهام التي كتبها المعلمون في الخطة الأسبوعية.') : '<p class="muted">لا توجد مهام</p>')}</div>`;
       $$('[data-f]', root).forEach(b => b.onclick = () => { flt = b.dataset.f; A.LS.set('ps_f', flt); draw(); });
@@ -31160,6 +31165,9 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 .tk-my h3{margin:0 0 6px;display:flex;align-items:center;gap:8px}
 .tk-sig{height:46px;border:1px solid #E4EBF5;border-radius:8px;background:#fff}
 .tk-score{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tk-cstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:0 0 14px}
+.tk-cs{font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:1px solid #DCE7F3;border-radius:14px;background:#fff;padding:10px 6px;cursor:pointer;color:#082B5A;min-height:44px}
+.tk-cs:hover{border-color:#3AB1DB;background:#F2F9FD}.tk-cs:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}.tk-cs span{font-weight:800;font-size:12.5px}.tk-cs small{color:#4D6A8F;font-size:11px}
 @media (max-width:560px){.tk-hero h2{font-size:18px}.tk-k b{font-size:20px}}
 @media (prefers-reduced-motion:reduce){.tk-k,.tk-card{transition:none}}`; document.head.appendChild(st); }
 
@@ -31177,12 +31185,12 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const byW = {}; E.forEach(e => (byW[e.week_id] = byW[e.week_id] || []).push(e));
     weeks.forEach(w => {
       const due = weekDue(w, c), ws = riy(w.start_date), we = ws + 7 * DAYms, passed = now > due, T = {};
-      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), lateList: [], missList: [], confList: [], perfList: [], tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
+      const one = id => T[id] = T[id] || { t: id, w, req: 0, sent: 0, early: 0, ontime: 0, late: 0, missing: 0, pending: 0, appr: 0, ret: 0, past: 0, conf: 0, lateConf: 0, hw: 0, perf: new Set(), cs: new Set(), csPerf: new Set(), lateList: [], missList: [], confList: [], perfList: [], noHw: [], retList: [], due, tDue: 0, tOn: 0, tLate: 0, tOver: 0, tOpen: 0, tList: [], act: 0, actN: {} };
       (byW[w.id] || []).slice().sort((a, b) => a.day - b.day || a.period - b.period).forEach(e => {
         if (!e.teacher_id || !isReq(e, w)) return; const o = one(e.teacher_id); o.req++;
         const cs = e.class_id + '|' + e.subject_id; o.cs.add(cs);
-        if ((e.homework || '').trim()) o.hw++;
-        if (e.status === 'approved') o.appr++; if (e.status === 'returned') o.ret++;
+        if ((e.homework || '').trim()) o.hw++; else o.noHw.push(e);
+        if (e.status === 'approved') o.appr++; if (e.status === 'returned') { o.ret++; o.retList.push(e); }
         if (sentSt(e)) { o.sent++; const at = e.submitted_at ? new Date(e.submitted_at).getTime() : null;
           if (at == null) o.ontime++; else if (at <= due - (+c.earlyH || 0) * H) o.early++; else if (at <= due) o.ontime++; else { o.late++; o.lateList.push(e); } }
         else if (passed) { o.missing++; o.missList.push(e); } else o.pending++;
@@ -31215,7 +31223,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   }
   A.trackCompute = compute;
 
-  const COLS = 'id,week_id,class_id,day,period,subject_id,teacher_id,topic,homework,status,exec_status,submitted_at,approved_at,perf_task';
+  const COLS = 'id,week_id,class_id,day,period,subject_id,teacher_id,topic,homework,note,status,exec_status,submitted_at,approved_at,updated_at,review_note,perf_task';
   async function loadData(weeks, withAct) {
     const ids = weeks.map(w => w.id);
     let E = [];
@@ -31286,7 +31294,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <div class="field"><label for="tkW1">إلى الأسبوع</label><select class="in" id="tkW1">${wOpt(weeks[weeks.length - 1].id)}</select></div>
         <div class="field"><label for="tkQ">بحث بالمعلم</label><input class="in" id="tkQ" value="${esc(st.q)}" placeholder="اسم المعلم"></div>
         <div class="field"><label for="tkBand">المستوى</label><select class="in" id="tkBand"><option value="">الكل</option>${['ممتاز', 'جيد جداً', 'جيد', 'يحتاج متابعة'].map(b => `<option ${st.band === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div>
-        ${rep ? `<div class="field"><label for="tkView">طريقة العرض</label><select class="in" id="tkView">${[['teacher', 'حسب المعلم'], ['week', 'حسب الأسبوع (تطور المعلم)'], ['subject', 'حسب المادة'], ['detail', 'تفصيلي: الحصص المتأخرة والناقصة']].map(([k, l]) => `<option value="${k}" ${st.view === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
+        ${rep ? `<div class="field"><label for="tkView">طريقة العرض</label><select class="in" id="tkView">${[['teacher', 'حسب المعلم'], ['week', 'حسب الأسبوع (تطور المعلم)'], ['subject', 'حسب المادة'], ['detail', 'تفصيلي: الحصص المتأخرة والناقصة']].concat(COMP.map(([k, l]) => ['c_' + k, 'تقرير خاص: ' + l])).map(([k, l]) => `<option value="${k}" ${st.view === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
         <div class="field"><div class="row" style="gap:6px"><button class="btn ghost sm" id="tkCur">الأسبوع الحالي</button><button class="btn ghost sm" id="tkPr">طباعة / PDF</button><button class="btn ghost sm" id="tkX">Excel</button></div></div></div>
       ${one ? `<p class="small muted" style="margin:-4px 0 10px">موعد تسليم خطة الأسبوع ${esc(one.word || AR(one.number))}: <b>${esc(fmt(new Date(due).toISOString()))}</b> — ${Date.now() > due ? 'انتهى الموعد: يُحسب ما لم يُسلَّم ناقصاً.' : 'لم ينتهِ بعد: لا يُحسب على أحد ما لم يُسلَّم، ومن سلّم مبكراً يُحسب له.'}</p>` : ''}
       <div class="tk-ks">
@@ -31297,6 +31305,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
         <button class="tk-k" data-k="perf"><span>المهام الأدائية (مرة لكل فصل ومادة)</span><b>${AR(tot('perf'))}</b><span>غطّت ${AR(tot('csPerf'))} من ${AR(tot('cs'))} فصل/مادة</span></button>
         <button class="tk-k ${tot('tOver') ? 'bad' : ''}" data-k="tasks"><span>تكاليف متأخرة</span><b>${AR(tot('tOver'))}</b><span>${AR(tot('tOn'))} في موعدها · ${AR(tot('tOpen'))} جارية</span></button>
       </div>
+      <div class="tk-cstrip" role="group" aria-label="مؤشر خاص لكل مكوّن">${COMP.map(([k, l, ic]) => { const a = compAvg(R, k); return `<button type="button" class="tk-cs" data-comp="${k}">${gauge(a, c)}<span>${ic} ${l}</span><small>${(+c.w[k] || 0) > 0 ? 'وزن ' + AR(c.w[k]) : 'للاطلاع'}</small></button>`; }).join('')}</div>
       ${radar}
       ${rep ? `<details class="sec-box" style="margin:0 0 10px"><summary><b>الأعمدة الظاهرة في التقرير</b></summary><div class="tk-cols">${COMP.map(([k, l]) => `<label class="chk"><input type="checkbox" data-col="${k}" ${st.cols.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></details>` : ''}
       <div id="tkT"></div></div>`;
@@ -31312,6 +31321,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const vw = $('#tkView', B); if (vw) vw.onchange = e => { st.view = e.target.value; save(); T.innerHTML = body(); bindRows(); };
     $$('[data-col]', B).forEach(x => x.onchange = () => { st.cols = $$('[data-col]', B).filter(y => y.checked).map(y => y.dataset.col); save(); T.innerHTML = body(); bindRows(); });
     $$('[data-k]', B).forEach(b => b.onclick = () => kDrill(b.dataset.k, R, rows, c));
+    $$('[data-comp]', B).forEach(b => b.onclick = () => compModal(b.dataset.comp, R, c, () => kpiTab(B, st, save, rep)));
     bindRadar(B, R, D, c, weeks, () => kpiTab(B, st, save, rep));
     const title = `مؤشر الالتزام الأسبوعي — ${weeks.length === 1 ? 'الأسبوع ' + (weeks[0].word || AR(weeks[0].number)) : 'من الأسبوع ' + (weeks[0].word || '') + ' إلى ' + (weeks[weeks.length - 1].word || '')}`;
     $('#tkPr', B).onclick = () => A.printDoc(title, `${esc((A.section && A.section().name) || '')} · محسوب حسب الأسبوع المطلوب لا وقت الإدخال`, `<h2>${esc(title)}</h2>${body().replace(/ data-tch="[^"]*"| tabindex="0"| role="button"/g, '')}`, true);
@@ -31329,6 +31339,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 
   function repBody(st, rows, R, c, weeks) {
     if (st.view === 'teacher') return teacherTable(rows, c, st.cols);
+    if (/^c_/.test(st.view)) { const ts = new Set(rows.map(r => r.t)); return compReport(st.view.slice(2), R.filter(o => ts.has(o.t)), c); }
     if (st.view === 'week') {
       const ts = rows.map(r => r.t);
       return `<div class="scroll"><table class="tbl tk-tbl"><thead><tr><th>المعلم</th>${weeks.map(w => `<th>الأسبوع ${esc(w.word || AR(w.number))}</th>`).join('')}<th>المتوسط</th></tr></thead><tbody>${ts.map(t => { const r = rows.find(x => x.t === t);
@@ -31346,10 +31357,62 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const L = [];
     R.filter(o => rows.some(r => r.t === o.t)).forEach(o => { o.missList.forEach(e => L.push([o, e, 'ناقصة بعد انتهاء الموعد', '#B42318'])); o.lateList.forEach(e => L.push([o, e, 'سُلّمت بعد الموعد', '#8A5A12'])); o.confList.forEach(e => L.push([o, e, 'لم يُؤكَّد تنفيذها', '#8A5A12'])); });
     if (!L.length) return '<p class="muted">لا توجد حصص متأخرة أو ناقصة في هذه الفترة. 👏</p>';
-    return `<div class="scroll"><table class="tbl tk-tbl"><thead><tr><th>المعلم</th><th>الأسبوع</th><th>الفصل</th><th>المادة</th><th>الحصة</th><th>الحالة</th><th>وقت التسليم</th></tr></thead><tbody>${L.map(([o, e, l, col]) => `<tr><th>${esc(nm(o.t))}</th><td>${esc(o.w.word || AR(o.w.number))}</td><td>${esc((A.cls(e.class_id) || {}).name || '')}</td><td>${esc(A.subjName(e.subject_id))}</td><td class="n">${A.DAYS[e.day]} ح${AR(e.period + 1)}</td><td style="color:${col};font-weight:800">${l}</td><td class="small">${e.submitted_at ? esc(fmt(e.submitted_at)) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<div class="scroll"><table class="tbl tk-tbl"><thead><tr><th>المعلم</th><th>الأسبوع</th><th>الفصل</th><th>المادة</th><th>الحصة</th><th>الحالة</th><th>موعد التسليم</th><th>وقت التسليم</th></tr></thead><tbody>${L.map(([o, e, l, col]) => `<tr><th>${esc(nm(o.t))}</th><td>${esc(o.w.word || AR(o.w.number))}</td><td>${esc((A.cls(e.class_id) || {}).name || '')}</td><td>${esc(A.subjName(e.subject_id))}</td><td class="n">${A.DAYS[e.day]} ح${AR(e.period + 1)}</td><td style="color:${col};font-weight:800">${l}</td><td class="small">${esc(fmt(new Date(o.due).toISOString()))}</td><td class="small">${delivered(e, o.due)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
-  function lessonRows(L) { return L.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>الأسبوع</th><th>الفصل</th><th>المادة</th><th>الحصة</th><th>الدرس</th><th>وقت التسليم</th></tr></thead><tbody>${L.map(([w, e]) => `<tr><td>${esc(w.word || AR(w.number))}</td><td>${esc((A.cls(e.class_id) || {}).name || '')}</td><td>${esc(A.subjName(e.subject_id))}</td><td class="n">${A.DAYS[e.day]} ح${AR(e.period + 1)}</td><td>${esc(e.topic || '')}</td><td class="small">${e.submitted_at ? esc(fmt(e.submitted_at)) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">لا شيء.</p>'; }
+  // وقت التسليم: الفعلي للمُرسل (ومقدار التأخر عن الموعد)، وللناقص آخر تعديل إن كتب شيئاً وإلا «لم يُسلَّم»
+  const hrs = ms => { const h = Math.round(Math.abs(ms) / H); return h < 24 ? AR(Math.max(1, h)) + ' ساعة' : AR(Math.round(h / 24)) + ' يوم'; };
+  function delivered(e, due) {
+    if (e.submitted_at) { const d = new Date(e.submitted_at).getTime() - (due || 0); return `${esc(fmt(e.submitted_at))}${due ? (d > 0 ? `<div style="color:#B42318;font-weight:800">متأخر ${hrs(d)}</div>` : `<div style="color:#1F6B43">قبل الموعد بـ ${hrs(d)}</div>`) : ''}`; }
+    const wrote = (e.topic || '').trim() || (e.homework || '').trim() || (e.note || '').trim();
+    return wrote && e.updated_at ? `<span style="color:#8A5A12;font-weight:800">لم يُرسل</span><div class="small">مسودة — آخر تعديل ${esc(fmt(e.updated_at))}</div>` : '<span style="color:#B42318;font-weight:800">لم يُسلَّم</span>';
+  }
+  const deliveredTxt = (e, due) => e.submitted_at ? fmt(e.submitted_at) + (due && new Date(e.submitted_at) > due ? ' (متأخر ' + hrs(new Date(e.submitted_at) - due) + ')' : '') : ((e.topic || e.homework || e.note) && e.updated_at ? 'مسودة لم تُرسل — آخر تعديل ' + fmt(e.updated_at) : 'لم يُسلَّم');
+  // ===== تقرير خاص لكل مكوّن بمؤشره وجدوله وتفاصيله =====
+  const cName = e => `${esc((A.cls(e.class_id) || {}).name || '')} · ${esc(A.subjName(e.subject_id))} · ${A.DAYS[e.day]} ح${AR(e.period + 1)}`;
+  function compAvg(R, k) { const L = R.map(o => o.s[k]).filter(x => x != null); return L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length) : null; }
+  function compReport(k, R, c) {
+    const sum = f => R.reduce((a, o) => a + (typeof f === 'function' ? f(o) : o[f]), 0), byT = {};
+    R.forEach(o => (byT[o.t] = byT[o.t] || []).push(o));
+    const T = Object.entries(byT).map(([t, L]) => ({ t, L, s: compAvg(L, k) })).sort((a, b) => (a.s == null) - (b.s == null) || (a.s || 0) - (b.s || 0));
+    const kp = (l, v, sub, cls) => `<div class="tk-k ${cls || ''}" style="cursor:default"><span>${l}</span><b>${v}</b><span>${sub || ''}</span></div>`;
+    const avg = compAvg(R, k), head = `<div class="tk-score" style="margin-bottom:10px">${gauge(avg, c)}<div><b>${esc(CN[k])}</b> ${bandHtml(avg, c)}<div class="small muted">${(+c.w[k] || 0) > 0 ? 'يدخل في مؤشر الالتزام بوزن ' + AR(c.w[k]) : 'للاطلاع (وزنه صفر في الإعدادات)'}${k === 'perf' && c.perfPer === 'none' ? ' — حدّد المطلوب أسبوعياً من الإعدادات ليُقاس' : ''}</div></div></div>`;
+    const row = (t, cells) => `<tr class="tk-row" data-tch="${t}" tabindex="0" role="button" style="cursor:pointer"><th>${esc(nm(t))}</th>${cells.map(x => `<td>${x}</td>`).join('')}</tr>`;
+    const tbl = (h, b) => `<div class="scroll"><table class="tbl tk-tbl"><thead><tr><th>المعلم</th>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${b}</tbody></table></div>`;
+    const det = (title, L, extra) => L.length ? `<details style="margin-top:10px"><summary><b>${title}</b> (${AR(L.length)})</summary><div class="scroll"><table class="tbl"><thead><tr><th>المعلم</th><th>الأسبوع</th><th>الحصة</th>${(extra || []).map(x => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${L.map(([o, e]) => `<tr><td>${esc(nm(o.t))}</td><td>${esc(o.w.word || AR(o.w.number))}</td><td>${cName(e)}</td>${(extra || []).map(x => `<td class="small">${x[1](o, e)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
+    const fl = f => R.flatMap(o => o[f].map(e => [o, e]));
+    if (k === 'plan') return head + `<div class="tk-ks">${kp('الحصص المطلوبة', AR(sum('req')))}${kp('مبكرة ⏩', AR(sum('early')), '', 'ok')}${kp('في الموعد', AR(sum('ontime')))}${kp('متأخرة', AR(sum('late')), '', sum('late') ? 'warn' : '')}${kp('ناقصة بعد الموعد', AR(sum('missing')), '', sum('missing') ? 'bad' : '')}${kp('لم يحن موعدها', AR(sum('pending')))}</div>`
+      + tbl(['المؤشر', 'الحصص', 'مبكرة', 'في الموعد', 'متأخرة', 'ناقصة', 'لم يحن موعدها'], T.map(x => row(x.t, [barHtml(x.s), AR(x.L.reduce((a, o) => a + o.req, 0)), AR(x.L.reduce((a, o) => a + o.early, 0)), AR(x.L.reduce((a, o) => a + o.ontime, 0)), AR(x.L.reduce((a, o) => a + o.late, 0)), AR(x.L.reduce((a, o) => a + o.missing, 0)), AR(x.L.reduce((a, o) => a + o.pending, 0))])).join(''))
+      + det('الحصص المتأخرة والناقصة', fl('lateList').concat(fl('missList')), [['موعد التسليم', o => esc(fmt(new Date(o.due).toISOString()))], ['وقت التسليم', (o, e) => delivered(e, o.due)]]);
+    if (k === 'exec') return head + `<div class="tk-ks">${kp('حصص مضى يومها', AR(sum('past')))}${kp('أُكِّد تنفيذها', AR(sum('conf')), '', 'ok')}${kp('بلا تأكيد', AR(sum('lateConf')), '', sum('lateConf') ? 'warn' : '')}</div>`
+      + tbl(['المؤشر', 'مضى يومها', 'مؤكَّدة', 'بلا تأكيد'], T.map(x => row(x.t, [barHtml(x.s), AR(x.L.reduce((a, o) => a + o.past, 0)), AR(x.L.reduce((a, o) => a + o.conf, 0)), AR(x.L.reduce((a, o) => a + o.lateConf, 0))])).join(''))
+      + det('حصص بلا تأكيد تنفيذ', fl('confList'), [['الدرس', (o, e) => esc(e.topic || '')]]);
+    if (k === 'perf') { const un = R.flatMap(o => [...o.cs].filter(x => !o.csPerf.has(x)).map(x => [o, x]));
+      return head + `<div class="tk-ks">${kp('مهام أدائية (فريدة)', AR(sum(o => o.perf.size)), 'مرة لكل فصل ومادة في الأسبوع', 'ok')}${kp('فصل/مادة مغطّاة', AR(sum(o => o.csPerf.size)) + ' / ' + AR(sum(o => o.cs.size)), pct(sum(o => o.csPerf.size), sum(o => o.cs.size)) + '٪')}${kp('فصل/مادة بلا مهمة', AR(un.length), '', un.length ? 'warn' : '')}</div>`
+        + tbl(['المؤشر', 'المهام', 'المغطّاة', 'بلا مهمة', 'التغطية'], T.map(x => { const a = x.L.reduce((p, o) => p + o.csPerf.size, 0), b = x.L.reduce((p, o) => p + o.cs.size, 0); return row(x.t, [barHtml(x.s), AR(x.L.reduce((p, o) => p + o.perf.size, 0)), AR(a), AR(b - a), barHtml(pct(a, b))]); }).join(''))
+        + det('المهام الأدائية', fl('perfList'), [['المهمة', (o, e) => esc(e.perf_task.text)], ['التسليم', (o, e) => esc(e.perf_task.due || '')]])
+        + (un.length ? `<details style="margin-top:10px"><summary><b>فصول ومواد بلا مهمة أدائية</b> (${AR(un.length)})</summary><div class="scroll"><table class="tbl"><thead><tr><th>المعلم</th><th>الأسبوع</th><th>الفصل</th><th>المادة</th></tr></thead><tbody>${un.map(([o, x]) => { const [cl, sb] = x.split('|'); return `<tr><td>${esc(nm(o.t))}</td><td>${esc(o.w.word || '')}</td><td>${esc((A.cls(cl) || {}).name || '')}</td><td>${esc(A.subjName(sb))}</td></tr>`; }).join('')}</tbody></table></div></details>` : ''); }
+    if (k === 'hw') return head + `<div class="tk-ks">${kp('الحصص', AR(sum('req')))}${kp('حصص بواجب', AR(sum('hw')), pct(sum('hw'), sum('req')) + '٪', 'ok')}${kp('حصص بلا واجب', AR(sum(o => o.noHw.length)))}</div>`
+      + tbl(['المؤشر', 'الحصص', 'بواجب', 'بلا واجب'], T.map(x => row(x.t, [barHtml(x.s), AR(x.L.reduce((a, o) => a + o.req, 0)), AR(x.L.reduce((a, o) => a + o.hw, 0)), AR(x.L.reduce((a, o) => a + o.noHw.length, 0))])).join(''))
+      + det('حصص بلا واجب', fl('noHw'), [['الدرس', (o, e) => esc(e.topic || '')]]);
+    if (k === 'appr') return head + `<div class="tk-ks">${kp('مرسلة', AR(sum('sent')))}${kp('معتمدة', AR(sum('appr')), pct(sum('appr'), sum('sent')) + '٪', 'ok')}${kp('مُعادة للتعديل', AR(sum('ret')), '', sum('ret') ? 'warn' : '')}</div>`
+      + tbl(['المؤشر', 'مرسلة', 'معتمدة', 'مُعادة'], T.map(x => row(x.t, [barHtml(x.s), AR(x.L.reduce((a, o) => a + o.sent, 0)), AR(x.L.reduce((a, o) => a + o.appr, 0)), AR(x.L.reduce((a, o) => a + o.ret, 0))])).join(''))
+      + det('الحصص المُعادة', fl('retList'), [['ملاحظة المراجعة', (o, e) => esc(e.review_note || '')]]);
+    if (k === 'tasks') { const L = R.flatMap(o => o.tList.map(p => [o, p]));
+      return head + `<div class="tk-ks">${kp('في موعدها', AR(sum('tOn')), '', 'ok')}${kp('أُنجزت متأخرة', AR(sum('tLate')), '', sum('tLate') ? 'warn' : '')}${kp('تجاوزت الموعد', AR(sum('tOver')), '', sum('tOver') ? 'bad' : '')}${kp('جارية', AR(sum('tOpen')))}</div>`
+        + tbl(['المؤشر', 'في موعدها', 'متأخرة', 'تجاوزت', 'جارية'], T.map(x => row(x.t, [barHtml(x.s), AR(x.L.reduce((a, o) => a + o.tOn, 0)), AR(x.L.reduce((a, o) => a + o.tLate, 0)), AR(x.L.reduce((a, o) => a + o.tOver, 0)), AR(x.L.reduce((a, o) => a + o.tOpen, 0))])).join(''))
+        + (L.length ? `<details style="margin-top:10px"><summary><b>التكاليف</b> (${AR(L.length)})</summary><div class="scroll"><table class="tbl"><thead><tr><th>المعلم</th><th>التكليف</th><th>الموعد</th><th>وقت الإنجاز</th></tr></thead><tbody>${L.map(([o, p]) => `<tr><td>${esc(nm(o.t))}</td><td>${esc(p._t.title)}</td><td class="small">${esc(fmt(p._t.due_at))}</td><td class="small">${p.done_at ? esc(fmt(p.done_at)) + (new Date(p.done_at) > new Date(p._t.due_at) ? `<div style="color:#B42318;font-weight:800">متأخر ${hrs(new Date(p.done_at) - new Date(p._t.due_at))}</div>` : '') : (Date.now() > new Date(p._t.due_at) ? `<span style="color:#B42318;font-weight:800">لم يُنجز — متأخر ${hrs(Date.now() - new Date(p._t.due_at))}</span>` : 'جارٍ')}</td></tr>`).join('')}</tbody></table></div></details>` : ''); }
+    // نشاط المنصة
+    const AN = { prep: 'التحضير', patt: 'حضور الحصص', att: 'الحضور الصباحي', beh: 'السلوك', quiz: 'اختبارات وواجبات إلكترونية', qbank: 'أسئلة البنك', res: 'مصادر', form: 'نماذج', visit: 'زيارات', cover: 'انتظار', counsel: 'إرشاد', preport: 'تقارير أولياء', clar: 'ردود توضيح', duty: 'مناوبة', deck: 'عروض', poll: 'أسئلة لحظية', game: 'ألعاب', uform: 'نماذجي', task: 'تكاليف' };
+    const keys = Object.keys(AN).filter(x => R.some(o => o.actN[x]));
+    return head + (keys.length ? tbl(['المؤشر'].concat(keys.map(x => AN[x])), T.map(x => row(x.t, [barHtml(x.s)].concat(keys.map(kk => AR(x.L.reduce((a, o) => a + (o.actN[kk] || 0), 0)))))).join('')) : '<p class="muted">لا نشاط مسجّل في هذه الفترة (يُحسب لحسابك فقط).</p>');
+  }
+  function compModal(k, R, c, after) {
+    const m = A.modal(`<h3 style="margin-top:0">${esc(CN[k])} — تقرير خاص</h3><div id="tkCm">${compReport(k, R, c)}</div><div class="row" style="gap:6px;margin-top:10px"><button class="btn ghost sm" id="tkCmP">طباعة / PDF</button></div>`, { cls: 'wide' });
+    $$('[data-tch]', m.el).forEach(r => r.onclick = () => { m.close(); teacherDrill(r.dataset.tch, R.filter(o => o.t === r.dataset.tch), cfg(), after); });
+    $('#tkCmP', m.el).onclick = () => A.printDoc('تقرير ' + CN[k], 'مؤشر خاص بالمكوّن — محسوب حسب الأسبوع المطلوب', compReport(k, R, c).replace(/<details/g, '<details open').replace(/ data-tch="[^"]*"| tabindex="0"| role="button"/g, ''), true);
+  }
+  function lessonRows(L) { return L.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>الأسبوع</th><th>الفصل</th><th>المادة</th><th>الحصة</th><th>الدرس</th><th>موعد التسليم</th><th>وقت التسليم</th></tr></thead><tbody>${L.map(([w, e, due]) => `<tr><td>${esc(w.word || AR(w.number))}</td><td>${esc((A.cls(e.class_id) || {}).name || '')}</td><td>${esc(A.subjName(e.subject_id))}</td><td class="n">${A.DAYS[e.day]} ح${AR(e.period + 1)}</td><td>${esc(e.topic || '')}</td><td class="small">${due ? esc(fmt(new Date(due).toISOString())) : '—'}</td><td class="small">${delivered(e, due)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">لا شيء.</p>'; }
 
   function teacherDrill(t, rows, c, after) {
     const m = A.modal(`<h3 style="margin-top:0">${esc(nm(t))} — تفاصيل الالتزام</h3>
@@ -31361,8 +31424,8 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
           tasks: `${AR(o.tOn)} في موعدها · ${AR(o.tLate)} متأخرة · ${AR(o.tOver)} تجاوزت الموعد · ${AR(o.tOpen)} جارية`, appr: `${AR(o.appr)} معتمدة من ${AR(o.sent)} مرسلة · ${AR(o.ret)} مُعادة`, hw: `${AR(o.hw)} حصة بواجب من ${AR(o.req)}`,
           act: Object.entries(o.actN).map(([k2, n]) => `${k2}: ${AR(n)}`).join(' · ') || '—' })[k]}</td></tr>`).join('')}</tbody></table></div>
         ${o.perfList.length ? `<details><summary>المهام الأدائية (${AR(o.perfList.length)})</summary><ul>${o.perfList.map(e => `<li>${esc((A.cls(e.class_id) || {}).name || '')} · ${esc(A.subjName(e.subject_id))}: ${esc(e.perf_task.text)}</li>`).join('')}</ul></details>` : ''}
-        ${o.missList.length || o.lateList.length ? `<details><summary>حصص ناقصة/متأخرة (${AR(o.missList.length + o.lateList.length)})</summary>${lessonRows(o.missList.concat(o.lateList).map(e => [o.w, e]))}</details>` : ''}
-        ${o.confList.length ? `<details><summary>حصص لم يُؤكَّد تنفيذها (${AR(o.confList.length)})</summary>${lessonRows(o.confList.map(e => [o.w, e]))}</details>` : ''}</div>`).join('')}
+        ${o.missList.length || o.lateList.length ? `<details><summary>حصص ناقصة/متأخرة (${AR(o.missList.length + o.lateList.length)})</summary>${lessonRows(o.missList.concat(o.lateList).map(e => [o.w, e, o.due]))}</details>` : ''}
+        ${o.confList.length ? `<details><summary>حصص لم يُؤكَّد تنفيذها (${AR(o.confList.length)})</summary>${lessonRows(o.confList.map(e => [o.w, e, o.due]))}</details>` : ''}</div>`).join('')}
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-a="task">🎯 تكليف</button><button class="btn ghost sm" data-a="remind">🔔 تذكير</button>${canClar() ? '<button class="btn ghost sm" data-a="clar">💬 طلب توضيح</button>' : ''}${canAcct() ? '<button class="btn ghost sm" data-a="acct">📄 مساءلة</button>' : ''}</div>`, { cls: 'wide' });
     const w0 = rows[rows.length - 1] && rows[rows.length - 1].w;
     const ctx = rows.map(o => `الأسبوع ${o.w.word || o.w.number}: المؤشر ${o.score == null ? '—' : o.score} — ناقصة ${o.missing}، متأخرة ${o.late}، تأكيد متأخر ${o.lateConf}`).join('\n');
@@ -31417,7 +31480,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     add('حسب المعلم', rows.map(r => Object.assign({ 'المعلم': r.name, 'المؤشر': r.score, 'المستوى': band(r.score, c)[0], 'سبّاق': r.early100 ? 'نعم' : '' }, Object.fromEntries(COMP.map(([k, l]) => [l + ' %', r.s[k]])), { 'الحصص': r.req, 'مبكرة': r.early, 'متأخرة': r.late, 'ناقصة': r.missing, 'لم يحن موعدها': r.pending, 'تأكيد متأخر': r.lateConf, 'مهام أدائية (فريدة)': r.perf, 'فصل/مادة مغطاة': r.csPerf + '/' + r.cs, 'تكاليف متأخرة': r.tOver })));
     add('حسب الأسبوع', R.map(o => Object.assign({ 'المعلم': nm(o.t), 'الأسبوع': o.w.word || o.w.number, 'المؤشر': o.score, 'المستوى': band(o.score, c)[0] }, Object.fromEntries(COMP.map(([k, l]) => [l + ' %', o.s[k]])), { 'الحصص': o.req, 'مبكرة': o.early, 'في الموعد': o.ontime, 'متأخرة': o.late, 'ناقصة': o.missing })));
     const L = []; R.forEach(o => { o.missList.forEach(e => L.push([o, e, 'ناقصة'])); o.lateList.forEach(e => L.push([o, e, 'متأخرة'])); o.confList.forEach(e => L.push([o, e, 'لم يُؤكَّد التنفيذ'])); });
-    add('تفصيلي', L.map(([o, e, s]) => ({ 'المعلم': nm(o.t), 'الأسبوع': o.w.word || o.w.number, 'الفصل': (A.cls(e.class_id) || {}).name || '', 'المادة': A.subjName(e.subject_id), 'اليوم': A.DAYS[e.day], 'الحصة': e.period + 1, 'الحالة': s, 'وقت التسليم': e.submitted_at ? fmt(e.submitted_at) : '' })));
+    add('تفصيلي', L.map(([o, e, s]) => ({ 'المعلم': nm(o.t), 'الأسبوع': o.w.word || o.w.number, 'الفصل': (A.cls(e.class_id) || {}).name || '', 'المادة': A.subjName(e.subject_id), 'اليوم': A.DAYS[e.day], 'الحصة': e.period + 1, 'الحالة': s, 'موعد التسليم': fmt(new Date(o.due).toISOString()), 'وقت التسليم': deliveredTxt(e, o.due) })));
     const P = []; R.forEach(o => o.perfList.forEach(e => P.push({ 'المعلم': nm(o.t), 'الأسبوع': o.w.word || o.w.number, 'الفصل': (A.cls(e.class_id) || {}).name || '', 'المادة': A.subjName(e.subject_id), 'المهمة': e.perf_task.text })));
     add('المهام الأدائية', P);
     XLSX.writeFile(wb, title.replace(/[\\/:*?"<>|]/g, '-') + '.xlsx');

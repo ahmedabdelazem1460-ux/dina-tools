@@ -15,8 +15,10 @@ const path = require('path'), ROOT = 'file://' + path.resolve(__dirname, '..') +
     await p.fill('#qpPt', ''); await p.screenshot({ path: `/tmp/t377_q_${w}.png` }); await p.$eval('#qpSv', x => x.click()); await p.waitForTimeout(1200);
     ok((await perfOf(ids[0])) === 'null', `${w}: مسح المهمة ثم الحفظ يحذفها من الخطة`);
     // (٢) تعديل من نافذة التحضير
+    await p.evaluate(async i => { const e = APP.S.entries.find(x => x.id === i); Object.assign(e, await APP.api.saveEntry(i, { status: 'draft' })); }, ids[1]);
     await openQ(ids[1]); await p.waitForSelector('#qpPt'); await p.fill('#qpPt', 'نموذج معدّل'); await p.$eval('#qpSv', x => x.click()); await p.waitForTimeout(1200);
     ok(/نموذج معدّل/.test(await perfOf(ids[1])), `${w}: تعديل المهمة يُحفظ في الخطة`);
+    ok((await p.evaluate(async i => (await APP.api.list('plan_entries', { id: i }))[0].status, ids[1])) === 'submitted', `${w}: الحفظ من نافذة التحضير يرسل الحصة (لا تبقى مسودة)`);
     // (٣) نافذة «المهمة الأدائية أثناء الأسبوع»: تعبئة مسبقة وحذف
     await p.evaluate(i => { const e = APP.S.entries.find(x => x.id === i); const d = document.createElement('div'); d.id = 'tx'; d.innerHTML = `<div class="exrow" data-id="${i}"><div class="acts"></div></div>`; document.body.appendChild(d); APP.exExtras(d, [e], {}, false); }, ids[2]);
     ok(/✎/.test(await p.innerText('#tx [data-pf]')), `${w}: الزر يصبح «✎ المهمة الأدائية» عند وجودها`);

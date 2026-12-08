@@ -18212,7 +18212,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
             if (hwFull ? (ov || !ch2 || clr(ch2, 'homework')) && !same(ch2, hwFull) : clr(ch2, 'homework')) patch.homework = hwFull;
             const np = F.perf.trim(), cp = ptxt(e) || '';
             if (np ? (ov || !cp || clr(cp, 'perf')) && !same(cp, np) : clr(cp, 'perf')) patch.perf_task = np ? { ...(e.perf_task || {}), type: F.perfType || (e.perf_task || {}).type || '', text: np } : null;
-            if (!Object.keys(patch).length) continue; const opf = ptxt(e) || ''; const r = await api.saveEntry(e.id, patch); Object.assign(e, r); n++;
+            if (!Object.keys(patch).length) continue;
+            // مثل محرر الخطة: الحصة التي فيها محتوى تُرسَل للمراجعة (لا تبقى «مسودة» لا يراها المراجع)
+            { const m2 = { ...e, ...patch }; patch.status = ((m2.topic || '').trim() || (m2.homework || '').trim() || (m2.note || '').trim() || (m2.perf_task && (m2.perf_task.text || '').trim())) ? 'submitted' : 'draft'; }
+            const opf = ptxt(e) || ''; const r = await api.saveEntry(e.id, patch); Object.assign(e, r); n++;
             if ('perf_task' in patch && opf.trim() && A.perfSync) n += await A.perfSync(e, opf, patch.perf_task); } }
         await loadP(true); return { saved, n };
       };

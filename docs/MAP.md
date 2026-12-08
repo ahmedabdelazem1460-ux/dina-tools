@@ -68,7 +68,7 @@
 | 60 | `src/schedule/teacher-now.js` | — | 21 | أين المعلم الآن V.tnow والحصص الخالية (A.tnow) + أيقونتان في اللوحة اليومية (مفتاح tnow) | board tnow | tnow |
 | 61 | `src/schedule/accountability.js` |  | 16 | نموذج المساءلة V.accountability وبطاقة المعلم | accountability | acctNew acctPrint myAcct |
 | 62 | `src/plan/prep-from-timetable.js` | app38.js | 27 | التحضير من الجدول | prep | myPrepBoard quickPrep |
-| 63 | `src/plan/perf-submissions.js` | — | 10 | تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html) | perfsub | — |
+| 63 | `src/plan/perf-submissions.js` | — | 12 | تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html) | perfsub | — |
 | 64 | `src/plan/resources-store.js` | app39.js | 39 | المصادر: مخزن المدرسة V.resources | resources | lessonResources pickResource resVisible syncPrepRes |
 | 65 | `libkit.js` | — | 31 | المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html) | — | — |
 | 66 | `src/plan/library.js` | — | 10 | صفحة المكتبة التفاعلية V.library: رابط الطلاب وإدارة المكتبة (مفتاح library، sql/147) | library | — |
@@ -125,7 +125,7 @@
 | 117 | `src/core/owner-text.js` | — | 1 | إخفاء عبارات المالك عن غيره: تنقية A.emptyBox و A.toast لغير المالك (A.ownerClean) | — | emptyBox ownerClean toast |
 | 118 | `src/core/search.js` | — | 20 | البحث الشامل لكل الحسابات (Ctrl+K) ضمن الصلاحيات | — | globalSearch |
 | 119 | `src/core/staff-work.js` | — | 20 | متابعة الموظفين وأعمالهم V.staffwork (للمالك) | staffwork | — |
-| 120 | `src/core/track.js` | — | 98 | مركز المتابعة الذكية V.track (مفتاح track، sql/153): مؤشر الالتزام الأسبوعي محسوب حسب الأسبوع المطلوب لا وقت الإدخال (المبكر يُحسب له)، المهام الأدائية مرة لكل فصل ومادة، تقارير مرنة وExcel، الرادار الذكي، المهام والتكاليف الرسمية (أولوية، موعد، مرفقات، إقرار بالتوقيع، شواهد، اعتماد/إعادة، توضيح ومساءلة، خطاب تكليف)، وجهة المعلم A.myTasks وV.mytasks | mytasks track | myTasks trackCompute |
+| 120 | `src/core/track.js` | — | 110 | مركز المتابعة الذكية V.track (مفتاح track، sql/153): مؤشر الالتزام الأسبوعي محسوب حسب الأسبوع المطلوب لا وقت الإدخال (المبكر يُحسب له)، المهام الأدائية مرة لكل فصل ومادة، تقارير مرنة وExcel، الرادار الذكي، المهام والتكاليف الرسمية (أولوية، موعد، مرفقات، إقرار بالتوقيع، شواهد، اعتماد/إعادة، توضيح ومساءلة، خطاب تكليف)، وجهة المعلم A.myTasks وV.mytasks | mytasks track | myTasks trackCompute |
 | 121 | `src/core/people-merge.js` | — | 15 | دمج الحسابات المكررة وحذف الموظفين/الطلاب بأمان (للمالك) A.peopleDups A.peopleRemove — sql/111b | — | peopleDups peopleRemove |
 | 122 | `src/core/school-setup.js` | — | 48 | المنتج متعدد المدارس: تطبيق هوية المدرسة DinaBrand بعد الدخول، «تجهيز المدرسة والهوية» V.setup للمالك (الهوية والشعارات والألوان والموقّعون، الأقسام، مولّد الفصول، استيراد المعلمين والطلاب من Excel/نور، الانطلاق)، و«المدارس والاشتراكات» V.schools لمدير المنصة (تجهيز مدرسة جديدة برابط تفعيل لمديرها) — sql/113 | setup | _scRoot isPlatformAdmin schoolsList schoolsRefresh |
 | 123 | `src/core/platform-console.js` | — | 41 | لوحة مالك المنصة V.schools (تغليف بتبويبات: نظرة عامة وتنبيهات، المدارس + الحالة والميزات ورابط تفعيل جديد، المستخدمون وآخر دخول، المشكلات: أخطاء تلقائية وبلاغات، تقارير الاستخدام)، تسجيل الأخطاء تلقائياً log_error، «الدعم الفني» V.support بمفتاح support، فرض إيقاف المدرسة وإخفاء أقسامها — sql/114 (للمنصة الأم فقط) | schools support | PC_TABS PC_VIEWS _scRoot pcDrill schoolCardActs |

@@ -91,19 +91,19 @@ main{max-width:1040px}.top-in{max-width:1040px}
 @media print{.ptw{box-shadow:none;border:0;overflow:visible}.ptbl{min-width:0}.hero{background:#fff!important;color:#082B5A}.hero h2{color:#082B5A}}
 html.lang-en body,html.lang-en input,html.lang-en select,html.lang-en textarea,html.lang-en button{font-family:'Myriad Pro','GE SS Two',Tahoma,sans-serif}
 </style>
-<script src="i18n_en.js?v=1796760158"></script>
-<script src="i18n.js?v=1796760158"></script>
-<script src="digits.js?v=1796760158"></script>
+<script src="i18n_en.js?v=0000000000"></script>
+<script src="i18n.js?v=0000000000"></script>
+<script src="digits.js?v=0000000000"></script>
 </head>
 <body>
 <header class="top"><div class="top-in"><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><h1>خطط أبنائي<small id="schName">مدارس دينا العالمية</small></h1></div></header>
 <main id="app"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></main>
 <footer>مدارس دينا العالمية · Dinaaedu · 920035881</footer>
-<script src="live.js?v=1796760158"></script>
-<script src="pitems.js?v=1796760158"></script>
-<script src="config.js?v=1796760158"></script>
-<script src="perfsub.js?v=3"></script>
-<script src="brand.js?v=1796760158"></script>
+<script src="live.js?v=0000000000"></script>
+<script src="pitems.js?v=0000000000"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="perfsub.js?v=4"></script>
+<script src="brand.js?v=0000000000"></script>
 <script>
 (function () {
   const C = window.APP_CONFIG, $ = s => document.querySelector(s), app = $('#app');
@@ -176,7 +176,7 @@ html.lang-en body,html.lang-en input,html.lang-en select,html.lang-en textarea,h
   function planTable(d, w, today, forDoc) {
     const E = d.entries, P = Math.max(1, ...E.map(e => e.period + 1)), hol = day => (w.holidays || []).find(h => h.day === day);
     const PF1 = window.DinaPerf && DinaPerf.perfFirst ? DinaPerf.perfFirst(E) : null;
-    const pfx = e => e.perf && !blank(e.perf.text) && (!PF1 || PF1.has(e)) ? `<div class="pf2" data-pf="${esc(e.perf.id || '')}">${esc(e.perf.text)}${blank(e.perf.due) ? '' : ' · التسليم: ' + esc(e.perf.due)}</div>` : '';
+    const pfx = e => e.perf && !blank(e.perf.text) && (!PF1 || PF1.has(e)) ? `<div class="pf2" data-pf="${esc(e.perf.id || '')}">${esc((window.DinaPerf && DinaPerf.clean ? DinaPerf.clean(e.perf.text) : e.perf.text))}${blank(e.perf.due) ? '' : ' · التسليم: ' + esc(e.perf.due)}</div>` : '';
     const cell = e => `<b>${esc(e.subject)}</b>${blank(e.topic) ? '' : `<div class="tp">${esc(e.topic)}</div>`}${blank(e.homework) ? '' : `<div class="hw2">${esc(e.homework)}</div>`}${blank(e.note) ? '' : `<div class="nt2">${esc(e.note)}</div>`}${pfx(e)}`;
     return `<table class="${forDoc ? '' : 'ptbl'}"><thead><tr><th scope="col">اليوم</th>${Array.from({ length: P }, (_, p) => `<th scope="col">${PER[p] || AR(p + 1)}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: d.class.days }, (_, i) => { const x = dateOf(w.start, i), h = hol(i); return `<tr class="${iso(x) === today && !forDoc ? 'today' : ''}"><th scope="row">${DAYS[i]}<small>${dmy(x)}</small></th>${h ? `<td colspan="${P}" class="holi">${esc(h.label || 'إجازة')}</td>` : Array.from({ length: P }, (_, p) => { const l = E.filter(e => e.day === i && e.period === p); return `<td>${l.map(cell).join('') || '<span class="faint">—</span>'}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
   }
@@ -187,7 +187,7 @@ html.lang-en body,html.lang-en input,html.lang-en select,html.lang-en textarea,h
     const notes = d.notes.filter(n => n.day == null);
     const notesHtml = notes.length ? `<h2>ملاحظات وتنبيهات</h2>${notes.map(n => `<p style="margin:4px 0">${n.title ? `<b>${esc(n.title)}:</b> ` : ''}${esc(n.body)}</p>`).join('')}` : '';
     if (st.view === 'day') { const i = st.day || 0, l = d.entries.filter(e => e.day === i).sort((a, b) => a.period - b.period), x = dateOf(w.start, i);
-      return { title: `خطة يوم ${DAYS[i]} — ${nm}`, sub: `${dmy(x)} · الأسبوع ${w.word}`, name: `خطة ${DAYS[i]} - ${nm}`, body: css + `<table class="hw"><thead><tr><th>الحصة</th><th>المادة</th><th>الدرس</th><th>الواجب</th><th>ملاحظة</th></tr></thead><tbody>${l.map(e => `<tr><td>${PER[e.period] || AR(e.period + 1)}</td><td class="k">${esc(e.subject)}</td><td>${blank(e.topic) ? '' : esc(e.topic)}</td><td>${blank(e.homework) ? '' : esc(e.homework)}</td><td>${blank(e.note) ? '' : esc(e.note)}${e.perf && !blank(e.perf.text) && (!window.DinaPerf || !DinaPerf.perfFirst || DinaPerf.perfFirst(d.entries).has(e)) ? (blank(e.note) ? '' : '<br>') + 'مهمة أدائية: ' + esc(e.perf.text) + (blank(e.perf.due) ? '' : ' (التسليم: ' + esc(e.perf.due) + ')') : ''}</td></tr>`).join('') || '<tr><td colspan="5">لم تُنشر خطة هذا اليوم</td></tr>'}</tbody></table>${d.notes.filter(n => n.day === i).map(n => `<p>${n.title ? `<b>${esc(n.title)}:</b> ` : ''}${esc(n.body)}</p>`).join('')}` }; }
+      return { title: `خطة يوم ${DAYS[i]} — ${nm}`, sub: `${dmy(x)} · الأسبوع ${w.word}`, name: `خطة ${DAYS[i]} - ${nm}`, body: css + `<table class="hw"><thead><tr><th>الحصة</th><th>المادة</th><th>الدرس</th><th>الواجب</th><th>ملاحظة</th></tr></thead><tbody>${l.map(e => `<tr><td>${PER[e.period] || AR(e.period + 1)}</td><td class="k">${esc(e.subject)}</td><td>${blank(e.topic) ? '' : esc(e.topic)}</td><td>${blank(e.homework) ? '' : esc(e.homework)}</td><td>${blank(e.note) ? '' : esc(e.note)}${e.perf && !blank(e.perf.text) && (!window.DinaPerf || !DinaPerf.perfFirst || DinaPerf.perfFirst(d.entries).has(e)) ? (blank(e.note) ? '' : '<br>') + 'مهمة أدائية: ' + esc((window.DinaPerf && DinaPerf.clean ? DinaPerf.clean(e.perf.text) : e.perf.text)) + (blank(e.perf.due) ? '' : ' (التسليم: ' + esc(e.perf.due) + ')') : ''}</td></tr>`).join('') || '<tr><td colspan="5">لم تُنشر خطة هذا اليوم</td></tr>'}</tbody></table>${d.notes.filter(n => n.day === i).map(n => `<p>${n.title ? `<b>${esc(n.title)}:</b> ` : ''}${esc(n.body)}</p>`).join('')}` }; }
     if (st.view === 'hw') { const l = d.entries.filter(e => !blank(e.homework)).sort((a, b) => a.day - b.day || a.period - b.period);
       return { title: `واجبات الأسبوع ${w.word} — ${nm}`, sub: `${dmy(start)} : ${dmy(end)}`, name: `واجبات الأسبوع ${w.word} - ${nm}`, body: css + `<table class="hw"><thead><tr><th>اليوم</th><th>المادة</th><th>الواجب</th></tr></thead><tbody>${l.map(e => `<tr><td>${DAYS[e.day]} ${dmy(dateOf(w.start, e.day))}</td><td class="k">${esc(e.subject)}</td><td>${esc(e.homework)}</td></tr>`).join('') || '<tr><td colspan="3">لا توجد واجبات منشورة</td></tr>'}</tbody></table>` }; }
     return { title: `الخطة الأسبوعية — ${nm}`, sub: `الأسبوع ${w.word} · ${dmy(start)} : ${dmy(end)}`, name: `الخطة الأسبوعية ${w.word} - ${nm}`, body: css + planTable(d, w, '', true) + notesHtml };
@@ -217,7 +217,7 @@ html.lang-en body,html.lang-en input,html.lang-en select,html.lang-en textarea,h
       const E = d.entries, N = d.notes;
       const PF1 = window.DinaPerf && DinaPerf.perfFirst ? DinaPerf.perfFirst(E) : null, pfOk = e => !PF1 || PF1.has(e);
       if (st.view !== 'hw' && window.DinaPerf && DinaPerf.weekCard) body += DinaPerf.weekCard(E, { days: DAYS, submit: true, week: w.word, start: w.start });
-      const lesson = e => `<div class="ls"><div class="pn">${AR(e.period + 1)}<span>${PER[e.period] || ''}</span></div><div><div class="sj">${esc(e.subject)}</div>${blank(e.topic) ? '' : `<div class="tp">${esc(e.topic)}</div>`}${blank(e.homework) ? '' : `<div class="hw">${esc(e.homework)}</div>`}${blank(e.note) ? '' : `<div class="nt">${esc(e.note)}</div>`}${e.perf && !blank(e.perf.text) && pfOk(e) ? `<div class="pf" data-pf="${esc(e.perf.id || '')}">${esc(e.perf.text)}${blank(e.perf.due) ? '' : ' · التسليم: ' + esc(e.perf.due)}</div>` : ''}</div></div>`;
+      const lesson = e => `<div class="ls"><div class="pn">${AR(e.period + 1)}<span>${PER[e.period] || ''}</span></div><div><div class="sj">${esc(e.subject)}</div>${blank(e.topic) ? '' : `<div class="tp">${esc(e.topic)}</div>`}${blank(e.homework) ? '' : `<div class="hw">${esc(e.homework)}</div>`}${blank(e.note) ? '' : `<div class="nt">${esc(e.note)}</div>`}${e.perf && !blank(e.perf.text) && pfOk(e) ? `<div class="pf" data-pf="${esc(e.perf.id || '')}">${esc((window.DinaPerf && DinaPerf.clean ? DinaPerf.clean(e.perf.text) : e.perf.text))}${blank(e.perf.due) ? '' : ' · التسليم: ' + esc(e.perf.due)}</div>` : ''}</div></div>`;
       const dayNotes = day => N.filter(n => n.day === day).map(n => `<div class="notice">${n.title ? `<b>${esc(n.title)}</b><br>` : ''}${esc(n.body)}</div>`).join('');
       const dayBlock = day => { const h = hol(day); const l = E.filter(e => e.day === day); return h ? `<div class="notice warn">${esc(h.label || 'إجازة')}</div>` : (l.length ? l.map(lesson).join('') : `<div class="card">${emptyBox('لم تُنشر خطة هذا اليوم بعد', 'تظهر الحصص بعد اعتمادها من المدرسة.')}</div>`) + dayNotes(day); };
       if (st.view === 'day') {

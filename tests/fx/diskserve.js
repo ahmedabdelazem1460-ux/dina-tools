@@ -1,0 +1,6 @@
+// تشغيل أي اختبار بلا خادم: node -r ./fx/diskserve.js t70.js — يقدّم ملفات المشروع لعنوان localhost:8766 من القرص
+const fs = require('fs'), path = require('path'), pw = require('playwright');
+const ROOT = path.join(__dirname, '..', '..'); const T = { js: 'application/javascript', html: 'text/html', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', json: 'application/json', webmanifest: 'application/json', woff2: 'font/woff2', otf: 'font/otf', ttf: 'font/ttf', pdf: 'application/pdf', xlsx: 'application/octet-stream', docx: 'application/octet-stream' };
+const hook = ctx => ctx.route('http://localhost:8766/**', r => { const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' }); return r.fulfill({ status: 200, contentType: T[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) }); }).then(() => ctx);
+const L = pw.chromium.launch.bind(pw.chromium);
+pw.chromium.launch = async (...a) => { const b = await L(...a); const nc = b.newContext.bind(b), np = b.newPage.bind(b); b.newContext = async (...x) => hook(await nc(...x)); b.newPage = async (...x) => { const c = await b.newContext(...x); return c.newPage(); }; return b; };

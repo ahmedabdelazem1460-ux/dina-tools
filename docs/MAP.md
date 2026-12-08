@@ -11,7 +11,7 @@
 | 3 | `api.js` | — | 18 | طبقة البيانات Supabase: list/ins/upd/ups/del/rpc/subscribe | — | — |
 | 4 | `demo.js` | — | 47 | وضع التجربة ?demo=1: نفس واجهة api في الذاكرة | — | — |
 | 5 | `bellcore.js` | — | 19 | نواة التوقيت الموحّدة DinaBell (المنصة + board.html) | — | — |
-| 6 | `src/core/core.js` | app.js | 106 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
+| 6 | `src/core/core.js` | app.js | 107 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
 | 7 | `src/core/order.js` | — | 2 | ترتيب منطقي موحّد للمراحل والصفوف والفصول والمواد: A.cmpCls / A.cmpSubj / A.cmpEntrySG (عرض فقط) | — | clsRank cmpCls cmpEntrySG cmpSubj gradeOrd stageIdx subjRank |
 | 8 | `src/core/pickers.js` | — | 18 | منتقيات الإدخال: A.classBuilder (صفوف وفصول) وA.listEditor (قوائم) بدل «سطر لكل بند» | — | classBuilder listEditor |
 | 9 | `src/plan/export-timetable-weeks-admin.js` | app2.js | 119 | التصدير، الجدول الدراسي، الأسابيع، الإدارة | admin export timetable weeks | _ttLoadRefresh _ttReqRefresh slotDialog verName verWhen |

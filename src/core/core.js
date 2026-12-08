@@ -251,11 +251,13 @@
   }
   async function loadWeek() {
     if (!S.weekId) { S.entries = []; S.notes = []; return; }
-    const [e, n, x] = await Promise.all([api.entries(S.weekId), api.notes(S.weekId), api.extraPages(S.weekId).catch(() => [])]);
+    // كل الطلبات معاً لا واحداً بعد الآخر (فتح أسرع)
+    const dP = (async () => { try { return api.delegations ? await api.delegations(S.sectionId) : []; } catch (_) { return []; } })();
+    const tP = (async () => { try { const vs = await api.list('timetable_versions', { section_id: S.sectionId, status: 'approved' }); return vs.length ? { v: vs[0].id, slots: (await api.list('timetable_slots', { version_id: vs[0].id })).filter(x => x.subject_id) } : null; } catch (_) { return null; } })();
+    const [e, n, x, dl, tt] = await Promise.all([api.entries(S.weekId), api.notes(S.weekId), api.extraPages(S.weekId).catch(() => []), dP, tP]);
     S.allEntries = e; S.notes = n; S.extraPages = x;
     if ((S.stage && S.stage !== 'all') || stageLim()) { const ids = new Set(S.classes.map(c => c.id)); S.entries = e.filter(x => ids.has(x.class_id) || x.teacher_id === (S.me || {}).id); } else S.entries = e;
-    try { S.delegs = api.delegations ? await api.delegations(S.sectionId) : []; } catch (_) { S.delegs = []; }
-    try { const vs = await api.list('timetable_versions', { section_id: S.sectionId, status: 'approved' }); S.tt = vs.length ? { v: vs[0].id, slots: (await api.list('timetable_slots', { version_id: vs[0].id })).filter(x => x.subject_id) } : null; } catch (_) { S.tt = null; }
+    S.delegs = dl; S.tt = tt;
     if (window.APP_AFTER_WEEK) { try { await window.APP_AFTER_WEEK(); } catch (_) {} }
   }
   async function refreshPeople() { const [st, me, su] = await Promise.all([api.reloadStaff(), api.reloadMemberships(), api.reloadSubjects()]); S.staff = st; S.memberships = me; S.subjects = su; }

@@ -27,6 +27,7 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     await p.screenshot({ path: OUT + `/sum-${w}.png`, fullPage: true });
     await p.click('#gSave'); await p.waitForTimeout(2500);
     const res = await p.evaluate(async () => (await APP.api.list('paper_results', {})).length); ok(res >= 2, w + ': «اعتماد وتصحيح الكل» رصد الدرجات (' + res + ')');
+    { const sd = await p.$('[data-k="res"]'); if (sd) await sd.click(); await p.waitForTimeout(800); } // نافذة «تم حفظ التصحيح» (t381)
     await p.click('#peTabs [data-t="results"]'); await p.waitForTimeout(1500);
     await p.click('#rRc'); await p.waitForTimeout(1500); const pv = () => p.$eval('#rpPv', e => e.innerText);
     let t = await pv(); ok(/المتوسط/.test(t) && /الوسيط/.test(t), w + ': المتوسط والوسيط أسفل الكشف');

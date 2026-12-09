@@ -53,7 +53,7 @@ const W = [375, 768, 1440];
   ok('dupFound', dupIdx);
   // نجعل المكررة بلا طالب لتُستبعد
   if (dupIdx >= 0) { const sel = await p.$$('.om-card [data-ps]'); await sel[dupIdx].selectOption(''); await p.waitForTimeout(400); }
-  await p.click('#gSave'); await p.waitForTimeout(1800);
+  await p.click('#gSave'); await p.waitForTimeout(1800); { const sd = await p.$('[data-k="res"]'); if (sd) { await sd.click(); await p.waitForTimeout(600); } }
   ok('tabAfterSave', await p.$eval('#peTabs .on', x => x.dataset.t));
   const res = await p.evaluate(async id => (await APP.api.list('paper_results', { exam_id: id })).map(r => ({ n: r.student_name, m: r.model, s: r.score, mx: r.max_score, ab: r.absent, img: (r.sheet_img || '').length })), ex.id);
   ok('saved', res);

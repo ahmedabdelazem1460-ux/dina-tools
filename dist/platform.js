@@ -10040,7 +10040,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
   // ---------- التصحيح: المسح، الإدخال اليدوي، استيراد Excel ----------
   // ---------- حفظ الأوراق: استبدال بتأكيد، تصحيح أولي غير معتمد، سجل التعديلات ----------
-  const GS_D = { auto: 'off', dup: 'ask', missAbs: false }; // الافتراضي: لا يُحفظ شيء قبل الاعتماد — تُراجع الأوراق التي تحتاج مراجعة فقط ثم «اعتماد وتصحيح الكل»
+  const GS_D = { auto: 'off', dup: 'ask', missAbs: false, fx: 'ask' }; // الافتراضي: لا يُحفظ شيء قبل الاعتماد — تُراجع الأوراق التي تحتاج مراجعة فقط ثم «اعتماد وتصحيح الكل»
   const gsGet = () => { let o = {}; try { o = JSON.parse(A.LS.get('pp_gs') || '{}'); } catch (_) {} if ((o.v || 0) < 2) delete o.auto; return { ...GS_D, ...o }; }, gsSet = o => A.LS.set('pp_gs', JSON.stringify({ ...gsGet(), ...o, v: 2 }));
   const sheetRow = (e, p, prev) => { const [score, mx] = p.absent ? [0, scoreOf(e, p.model, [])[1]] : scoreOf(e, p.model, p.ans);
     const row = { exam_id: e.id, student_id: p.stu.id, skey: p.stu.id, student_name: p.stu.full_name, class_id: p.stu.class_id, model: p.model, answers: p.absent ? [] : p.ans, marks: null, score, max_score: mx, absent: !!p.absent, sheet_img: p.img || (prev && prev.sheet_img) || null, updated_at: new Date().toISOString() };
@@ -10075,10 +10075,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           if (!out) throw new Error('أُلغي الاستبدال'); cdel('re:' + e.id); A.toast(out.saved ? 'استُبدلت نتيجة الورقة' : 'لم يُستبدل شيء', 'ok'); after && after(); } });
     }); }; inp.click(); }
   async function tGrade(box, e, root) {
-    const [R, res0] = await Promise.all([roster(e), resOf(e)]), qs = QS(e); let res = res0;
+    const [R, res0, ALLS] = await Promise.all([roster(e), resOf(e), allStu()]), qs = QS(e); let res = res0;
+    const NIDX = new Map(); ALLS.forEach(x => { const d = nz(nidOf(x)); if (d && !NIDX.has(d)) NIDX.set(d, x); }); const inR = new Set(R.map(x => x.id));
     const bySk = Object.fromEntries(res.map(r => [r.skey, r]));
-    box.innerHTML = `<div id="gNt" style="margin-top:12px"></div><div class="grid g2" style="align-items:start;margin-top:12px"><div class="sec-box"><b>تصحيح آلي من الأوراق الممسوحة</b><p class="small muted" style="margin:4px 0 8px">ارفع ملف PDF من الماسح أو صوراً (أو مجلداً كاملاً). يُتعرَّف على الطالب ونموذجه تلقائياً، ثم تراجع قبل الحفظ.</p>
-        <div class="row" id="gSet" style="gap:10px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><label class="small">الإضافة التلقائية بعد القراءة <select class="in" id="gsA" style="width:auto"><option value="off">أراجع ما يحتاج ثم أعتمد الكل (موصى به)</option><option value="ready">حفظ الجاهزة تلقائياً فور القراءة</option><option value="all">حفظ الكل (ما يحتاج مراجعة يُحفظ أولياً)</option></select></label><label class="small">إن وُجدت نتيجة سابقة للطالب <select class="in" id="gsD" style="width:auto"><option value="ask">اسألني قبل الاستبدال</option><option value="replace">استبدل مباشرة</option><option value="skip">تخطَّ المكرر</option></select></label></div>
+    box.innerHTML = `<div id="gSv" style="margin-top:12px"></div><div id="gNt" style="margin-top:12px"></div><div class="grid g2" style="align-items:start;margin-top:12px"><div class="sec-box"><b>تصحيح آلي من الأوراق الممسوحة</b><p class="small muted" style="margin:4px 0 8px">ارفع ملف PDF من الماسح أو صوراً (أو مجلداً كاملاً). يُتعرَّف على الطالب ونموذجه تلقائياً، ثم تراجع قبل الحفظ.</p>
+        <div class="row" id="gSet" style="gap:10px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><label class="small">الإضافة التلقائية بعد القراءة <select class="in" id="gsA" style="width:auto"><option value="off">أراجع ما يحتاج ثم أعتمد الكل (موصى به)</option><option value="ready">حفظ الجاهزة تلقائياً فور القراءة</option><option value="all">حفظ الكل (ما يحتاج مراجعة يُحفظ أولياً)</option></select></label><label class="small">إن وُجدت نتيجة سابقة للطالب <select class="in" id="gsD" style="width:auto"><option value="ask">اسألني قبل الاستبدال</option><option value="replace">استبدل مباشرة</option><option value="skip">تخطَّ المكرر</option></select></label><label class="small">أوراق تخص اختباراً آخر <select class="in" id="gsF" style="width:auto"><option value="ask">أظهر رسالة واسألني</option><option value="auto">افتح الاختبار المطابق تلقائياً</option></select></label></div>
         <label class="drop" id="gDrop" tabindex="0"><input type="file" id="gF" accept="application/pdf,image/*" multiple hidden><span>اسحب الملفات هنا أو <u>اختر ملفات</u></span><small>PDF أو صور (JPG/PNG)</small></label>
         <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm">اختيار مجلد<input type="file" id="gD" webkitdirectory multiple hidden></label><button class="btn sky sm" id="gCam">📷 المسح بكاميرا الجوال</button></div><p class="small muted" style="margin:6px 0 0">القراءة تتحمل الميل والدوران والظلال وصور الجوال، وتُعرض كل ورقة مصححة للمراجعة قبل الحفظ.</p><div id="gOut" style="margin-top:10px"></div></div>
       <div class="sec-box"><b>استيراد نتائج جاهزة (Excel)</b><p class="small muted" style="margin:4px 0 8px">لاختبار صُحّح خارج المنصة أو نتائج من نظام آخر: عمود للاسم، وعمود للفصل (اختياري)، ثم عمود لكل سؤال — إما إجابة الطالب بالحرف (أ ب ج د / A B C D / ص خ / T F) أو درجته في السؤال. سطر باسم «المفتاح» أو KEY يُعتمد مفتاحاً للنموذج A.</p>
@@ -10087,7 +10088,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         <hr style="border:0;border-top:1px dashed var(--border);margin:12px 0"><b>إدخال يدوي / غياب</b><p class="small muted" style="margin:4px 0 8px">اكتب الإجابات بالترتيب مفصولة بمسافات (مثل: أ ب ص خ هـ) واكتب «-» للفارغ، أو علّم الطالب غائباً.</p>
         <div class="scroll" style="max-height:380px"><table class="tbl"><thead><tr><th>الطالب</th><th>نموذج</th><th>الإجابات</th><th>غائب</th><th>الدرجة</th></tr></thead><tbody>${R.map(s => { const r = bySk[s.id]; return `<tr data-s="${s.id}"><td><b>${esc(s.full_name)}</b><div class="small muted">${esc(clsName(s.class_id))}</div></td><td><select class="in" data-m style="width:70px">${e.models.map(m => `<option ${r && r.model === m.name ? 'selected' : ''}>${m.name}</option>`).join('')}</select></td><td><input class="in" data-a dir="${isEn(e) ? 'ltr' : 'rtl'}" style="min-width:180px" value="${r && !r.marks ? esc(ansText(e, r.answers)) : ''}" ${r && r.marks ? 'placeholder="درجات مستوردة"' : ''}></td><td><input type="checkbox" data-ab ${r && r.absent ? 'checked' : ''} aria-label="غائب"></td><td class="small">${r ? (r.absent ? 'غائب' : AR(r.score) + ' / ' + AR(r.max_score)) : '—'}</td></tr>`; }).join('') || `<tr><td colspan="5">${A.emptyBox('لا يوجد طلاب في قاعدة البيانات لهذه الفصول', 'استخدم الاستيراد أو المسح مع الأوراق الاحتياطية.')}</td></tr>`}</tbody></table></div>
         ${R.length ? '<button class="btn sm" id="gSaveM" style="margin-top:8px">حفظ الإدخال اليدوي</button>' : ''}</div></div>`;
-    const out = $('#gOut', box), pending = [], seen = new Set();
+    const out = $('#gOut', box), pending = PENDS.get(e.id) || [], seen = new Set(); PENDS.set(e.id, pending);
     // قراءة صفحة واحدة ← عنصر مراجعة: الطالب، النموذج، الإجابات، الغياب، الأسئلة غير المؤكدة، والورقة مقوَّمة
     const ingest = (cv, label, bcIn, opt) => { const r = DinaOMR.readCanvas(cv, Object.assign({ spec: specOf(e) }, opt || {}));
       if (!r.ok) return { label, error: r.error, img: DinaOMR.thumb(cv, 360), cv, noCorners: !!r.noCorners, guess: r.guess || null };
@@ -10095,17 +10096,53 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       // الزوايا المحددة يدوياً حاسمة (لا تُرفض بفحص الدوائر إلا إذا لم تطابق الورقة إطلاقاً)؛ أما القراءة الآلية بثقة منخفضة فلا تُقبل إلا إذا طابقت الدوائر المطبوعة مواضعها
       if (r.manual ? rd.ring < 0.3 : ((r.weak || r.soft) && rd.ring < 0.55)) return { label, error: r.manual ? 'الزوايا المحددة لا تطابق الورقة — أعد تحديد مراكز العلامات الأربع بالترتيب' : 'تعذّر تحديد حدود الورقة بدقة (علامات الزوايا غير واضحة) — جرّب «تحديد الزوايا» يدوياً', img: DinaOMR.thumb(cv, 360), cv, noCorners: true, guess: gs() };
       const ans = rd.ans, M = matchStudent(R, r, bcIn || null), model = (e.models[r.id.model] || e.models[0]).name;
-      return { label, stu: M.stu, how: M.how, conflict: M.conflict, digits: M.digits, why: M.why, model, ans, absent: !!r.absent, unsure: rd.unsure.map((u, q) => u ? q : -1).filter(q => q >= 0), soft: !!r.soft, weak: !!r.weak && rd.ring < 0.9, manual: !!r.manual, ring: rd.ring,
+      // ورقة طالب من خارج هذا الاختبار (رقم هويته لطالب في فصل آخر): لا تُربط بالترتيب أبداً
+      const ow = M.digits && M.how !== 'رقم الهوية' ? NIDX.get(nz(M.digits)) : null, fx = ow && !inR.has(ow.id) && !(e.class_ids || []).includes(ow.class_id) ? ow : null;
+      if (fx) { M.stu = null; M.how = ''; M.conflict = false; M.why = `هذه الورقة للطالب «${fx.full_name}» من ${clsName(fx.class_id) || 'فصل آخر'} — ليس من طلاب هذا الاختبار`; }
+      const idmis = !fx && !!M.digits && M.how === 'ترتيب الورقة';
+      return { label, stu: M.stu, how: M.how, conflict: M.conflict, digits: M.digits, why: M.why, model, foreign: fx ? { id: fx.id, name: fx.full_name, cls: fx.class_id } : null, idmis, cv: fx ? cv : undefined, ans, absent: !!r.absent, unsure: rd.unsure.map((u, q) => u ? q : -1).filter(q => q >= 0), soft: !!r.soft, weak: !!r.weak && rd.ring < 0.9, manual: !!r.manual, ring: rd.ring,
         img: DinaOMR.rectify(cv, r, 700).toDataURL('image/jpeg', 0.62), sig: r.soft ? 's' + Math.random() : r.id.idx + '|' + r.id.model + '|' + (r.barcode || '') }; };
-    const handle = async files => {
-      out.innerHTML = '<div class="spinner"></div>'; let n = 0;
+    const handle = async (files, pre) => {
+      out.innerHTML = '<div class="spinner"></div>'; let n = 0; const b0 = pending.length;
+      for (const pg of (pre || [])) { n++; out.innerHTML = `<div class="om-prog"><b>يقرأ الورقة ${AR(n)}…</b><div class="tt-bar"><i style="width:${Math.min(98, n * 3)}%"></i></div></div>`; await new Promise(r => setTimeout(r, 10)); pending.push(ingest(pg.cv, pg.label)); }
       for (const f of files) { if (!/pdf|image/i.test(f.type) && !/\.(pdf|jpe?g|png|webp|heic)$/i.test(f.name)) continue; let pages = []; try { pages = await DinaOMR.fileToCanvases(f); } catch (err) { pending.push({ label: f.name, error: err.message }); continue; }
         for (const pg of pages) { n++; out.innerHTML = `<div class="om-prog"><b>يقرأ الورقة ${AR(n)}…</b><div class="tt-bar"><i style="width:${Math.min(98, n * 3)}%"></i></div></div>`; await new Promise(r => setTimeout(r, 10));
           let it = ingest(pg.cv, pg.label);
           if (it.ans && (!it.stu) && window.BarcodeDetector) { try { const det = new BarcodeDetector({ formats: ['code_39'] }); const f2 = await det.detect(pg.cv); const bc = (f2[0] || {}).rawValue; if (bc) it = ingest(pg.cv, pg.label, bc); } catch (_) {} }
           pending.push(it); } }
+      drawPending(); if (await foreignCheck(pending.slice(b0), !!pre)) return;
       await autoSave(); drawPending();
     };
+    // ===== أوراق لا تخص هذا الاختبار: رسالة فورية + فتح الاختبار المطابق (يدوياً أو تلقائياً) =====
+    const foreignCheck = async (batch, fromCarry) => { const fx = batch.filter(p => p.ans && p.foreign && !p.rv); if (!fx.length) return false;
+      const cls = [...new Set(fx.map(p => p.foreign.cls))]; let exs = [];
+      try { exs = (await api.list('paper_exams', { school_id: S.school.id }, { order: 'created_at', desc: true })).filter(x => x.id !== e.id && canSee(x) && (x.class_ids || []).some(c => cls.includes(c))); } catch (_) {}
+      const sc = x => fx.filter(p => (x.class_ids || []).includes(p.foreign.cls)).length * 100 + (x.subject_id === e.subject_id ? 10 : 0) + (x.kind === e.kind ? 3 : 0) + (x.exam_date && x.exam_date === e.exam_date ? 2 : 0);
+      exs.sort((a, b) => sc(b) - sc(a)); const best = exs[0] || null, g = gsGet(), allF = fx.length === batch.filter(p => p.ans).length;
+      if (best && g.fx === 'auto' && !fromCarry) { moveTo(best, fx, true); return true; }
+      return foreignDlg(fx, exs, allF); };
+    const clsList = ids => [...new Set(ids)].map(c => clsName(c) || 'فصل آخر').join('، ');
+    const moveTo = (x, fx, auto) => { CARRY = { to: x.id, from: e.title, fromCls: clsList(e.class_ids || []), auto: !!auto, pages: fx.map(p => ({ cv: p.cv, label: p.label })) };
+      fx.forEach(p => { const k = pending.indexOf(p); if (k >= 0) pending.splice(k, 1); }); PEND.set(e.id, pending.filter(p => p.ans && p.stu).length);
+      st = { view: 'exam', exam: x, tab: 'grade' }; ctxF.c = ''; ctxF.m = ''; V.paper(root); };
+    const foreignDlg = (fx, exs, allF) => new Promise(done => { const cls = fx.map(p => p.foreign.cls);
+      const m = A.modal(`<h3 style="padding-inline-end:36px;color:#b42318">⚠ ${allF ? 'الأوراق المرفوعة لا تخص هذا الاختبار' : 'بعض الأوراق لا تخص هذا الاختبار'}</h3>
+        <div class="pe-fx" role="alert"><p style="margin:0 0 6px">${allF ? 'كل الأوراق' : `<b>${AR(fx.length)}</b> ورقة`}${allF ? ` (${AR(fx.length)})` : ''} لطلاب من <b>${esc(clsList(cls))}</b>، والاختبار المفتوح «<b>${esc(e.title)}</b>» لطلاب <b>${esc(clsList(e.class_ids || []))}</b>.</p>
+        <p class="small muted" style="margin:0">لم تُربط هذه الأوراق بأي طالب هنا، ولن تُحفظ في هذا الاختبار.</p></div>
+        ${exs.length ? `<div class="field" style="margin-top:10px"><label for="fxE">الاختبار المطابق لهذه الأوراق</label><select class="in" id="fxE">${exs.map((x, i) => `<option value="${i}">${esc(x.title)} — ${esc(A.subjName(x.subject_id) || '')} · ${esc(clsList(x.class_ids || []))}${x.exam_date ? ' · ' + AR(x.exam_date) : ''}</option>`).join('')}</select></div>
+          <label class="chk small" style="margin-top:6px"><input type="checkbox" id="fxA" ${gsGet().fx === 'auto' ? 'checked' : ''}> في المرات القادمة افتح الاختبار المطابق تلقائياً دون سؤال</label>`
+        : `<div class="pe-fx" style="margin-top:10px;background:#f4f7fb;border-color:#c9d6e6"><b>لا يوجد اختبار ورقي لـ${esc(clsList(cls))} بعد.</b><div class="small muted">أنشئ اختباراً لهذه الفصول من «كل الاختبارات» (أو انسخ هذا الاختبار لها)، ثم ارفع الأوراق فيه.</div></div>`}
+        <div class="acts" style="flex-wrap:wrap">${allF ? '' : '<button class="btn ghost" data-c="keep">إبقاؤها هنا للمراجعة</button>'}<button class="btn ghost" data-c="drop">إزالتها من القائمة</button><div class="grow"></div>${exs.length ? `<button class="btn ok" data-c="go">فتح الاختبار المطابق وتصحيحها فيه</button>` : ''}</div>`, { cls: 'wide', onClose: () => finish('keep') });
+      let fin = false; const finish = c => { if (fin) return; fin = true; done(c === 'go'); };
+      m.el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const c = b.dataset.c; const a = m.el.querySelector('#fxA'); if (a) gsSet({ fx: a.checked ? 'auto' : 'ask' });
+        if (c === 'go') { const x = exs[+m.el.querySelector('#fxE').value] || exs[0]; finish('go'); m.close(); moveTo(x, fx, false); return; }
+        if (c === 'drop') { fx.forEach(p => { const k = pending.indexOf(p); if (k >= 0) pending.splice(k, 1); }); A.toast(`أُزيلت ${AR(fx.length)} ورقة لا تخص هذا الاختبار`, 'ok'); }
+        finish(c); m.close(); drawPending(); }); });
+    // شريط واضح بالمحفوظ: الحفظ والتقرير والحذف
+    const savedBar = () => { const hs = $('#gSv', box); if (!hs) return; const n = (res || []).length, pre = (res || []).filter(r => r.prelim).length;
+      hs.innerHTML = n ? `<div class="pe-sv" role="region" aria-label="النتائج المحفوظة"><div class="pe-sv-i"><span class="pe-sv-ok" aria-hidden="true">✓</span><div><b>محفوظ في المنصة: ${AR(n)} نتيجة</b><div class="small muted">${pre ? AR(pre) + ' منها تصحيح أولي ينتظر الاعتماد · ' : ''}${esc(clsList(e.class_ids || []))}</div></div></div>
+        <div class="pe-sv-b"><button class="btn sm" data-sv="res">عرض النتائج</button><button class="btn sky sm" data-sv="rep">📊 التقرير وكشف الدرجات</button>${canDel() ? '<button class="btn bad sm" data-sv="del">🗑 حذف النتائج</button>' : ''}</div></div>` : '';
+      $$('[data-sv]', hs).forEach(b => b.onclick = () => { const k = b.dataset.sv; if (k === 'res') { st.tab = 'results'; examView(root); } else if (k === 'rep') reportCenter(e); else delResDlg(e, async () => { res = await resOf(e); savedBar(); if (notes) notes.draw(); drawPending(); }); }); };
     const autoSave = async () => { const g = gsGet(); if (g.auto === 'off') return; const cnt = new Map(); pending.forEach(p => { if (p.ans && p.stu) cnt.set(p.stu.id, (cnt.get(p.stu.id) || 0) + 1); });
       const L = pending.filter(p => p.ans && p.stu && cnt.get(p.stu.id) === 1 && (g.auto === 'all' || !needs(p))); if (!L.length) return;
       L.forEach(p => { p.prelim = needs(p); }); let r; try { r = await commitSheets(e, L, { dup: g.dup }); } catch (err) { A.toast('تعذّرت الإضافة التلقائية: ' + err.message, 'err'); return; } if (!r) return;
@@ -10113,12 +10150,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       res = await resOf(e); A.toast(`أُضيفت تلقائياً ${AR(r.saved)} ورقة${r.replaced ? ' (استُبدل ' + AR(r.replaced) + ')' : ''}${L.some(p => p.prelim) ? ' — بعضها تصحيح أولي غير معتمد' : ''}`, 'ok'); if (notes) notes.draw(); };
     const usq = p => (p.unsure || []).filter(q => !VD(e, q)), mq = p => (p.ans || []).map((x, q) => x === -2 && !VD(e, q) ? q : -1).filter(q => q >= 0); // الأسئلة خارج المفتاح لا تُحتسب مشكوكاً فيها
     const keyFor = it => (e.models.find(m => m.name === it.model) || e.models[0] || { answers: [] }).answers;
-    const flags = it => { if (!it.ans) return ['err']; const f = []; if (!it.stu) f.push('nostu'); if (it.conflict) f.push('conf');
+    const flags = it => { if (!it.ans) return ['err']; const f = []; if (it.foreign && !it.stu) f.push('foreign'); else if (!it.stu) f.push('nostu'); if (it.conflict) f.push('conf'); if (it.idmis && !it.rv) f.push('idmis');
       if (it.stu && pending.filter(p => p.ans && p.stu && p.stu.id === it.stu.id).length > 1) f.push('dup');
       if (it.stu && bySk[it.stu.id]) f.push('old'); if (it.soft && !it.rv) f.push('noid'); if (it.weak && !it.rv) f.push('weak'); if (!it.absent && !it.rv && mq(it).length) f.push('multi'); if (!it.absent && !it.rv && usq(it).length) f.push('unsure'); if (it.absent) f.push('abs'); return f; };
-    const FL = { err: ['تعذّرت القراءة', 'bad'], nostu: ['حدّد الطالب', 'bad'], conf: ['تعارض في هوية الطالب', 'bad'], dup: ['ورقة مكررة للطالب', 'bad'], old: ['سبق تصحيحها (ستُستبدل)', 'warn'], multi: ['تظليل متعدد', 'warn'], unsure: ['أسئلة غير مؤكدة', 'warn'], abs: ['غائب', 'warn'], noid: ['النموذج غير محدد — اختره', 'bad'], weak: ['هوية الورقة بثقة منخفضة — تحقق', 'warn'] };
-    const revN = it => { if (!it.ans) return 0; const f = flags(it); return f.filter(x => ['nostu', 'conf', 'dup', 'noid', 'weak'].includes(x)).length + (f.includes('multi') ? mq(it).length : 0) + (f.includes('unsure') ? usq(it).length : 0); };
-    const needs = it => flags(it).some(f => ['err', 'nostu', 'conf', 'dup', 'multi', 'unsure', 'noid', 'weak'].includes(f));
+    const FL = { foreign: ['ليست من طلاب هذا الاختبار', 'bad'], idmis: ['رقم الهوية لا يطابق — رُبطت بالترتيب، تحقق', 'warn'], err: ['تعذّرت القراءة', 'bad'], nostu: ['حدّد الطالب', 'bad'], conf: ['تعارض في هوية الطالب', 'bad'], dup: ['ورقة مكررة للطالب', 'bad'], old: ['سبق تصحيحها (ستُستبدل)', 'warn'], multi: ['تظليل متعدد', 'warn'], unsure: ['أسئلة غير مؤكدة', 'warn'], abs: ['غائب', 'warn'], noid: ['النموذج غير محدد — اختره', 'bad'], weak: ['هوية الورقة بثقة منخفضة — تحقق', 'warn'] };
+    const revN = it => { if (!it.ans) return 0; const f = flags(it); return f.filter(x => ['nostu', 'foreign', 'idmis', 'conf', 'dup', 'noid', 'weak'].includes(x)).length + (f.includes('multi') ? mq(it).length : 0) + (f.includes('unsure') ? usq(it).length : 0); };
+    const needs = it => flags(it).some(f => ['err', 'nostu', 'foreign', 'idmis', 'conf', 'dup', 'multi', 'unsure', 'noid', 'weak'].includes(f));
     // معالجة الأوراق المتعذّرة: إعادة القراءة بإعدادات مختلفة، ثم تحديد زوايا الورقة بالنقر
     const VARS = [{ tw: 1100 }, { tw: 1400, kb: 0.8 }, { tw: 1800, kb: 0.66 }, { tw: 2200, kb: 0.85 }, { tw: 1300, kb: 0.58 }, { tw: 1000, kb: 0.9 }];
     const retry = async (i, btn) => { const p = pending[i]; if (!p || !p.cv) return; if (btn) { btn.disabled = true; btn.textContent = '… جارٍ المحاولة'; }
@@ -10160,7 +10197,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const pIds = new Set(ok.filter(p => p.stu).map(p => p.stu.id)), svd = new Set((res || []).map(r => r.skey)), miss = R.filter(s => !pIds.has(s.id) && !svd.has(s.id)), prevN = R.filter(s => !pIds.has(s.id) && svd.has(s.id)).length;
       const absN = ok.filter(p => p.absent).length, rvd = ok.filter(p => p.rv).length, gsx = gsGet(), apN = ok.filter(p => p.stu).length + (gsx.missAbs ? miss.length : 0), pct = R.length ? Math.min(100, Math.round(100 * pIds.size / R.length)) : 0;
       const tile = (k, c, n, l, t) => k ? `<button type="button" class="${c} ${(k === 'miss' ? showMiss : pf === k) ? 'on' : ''}" data-sf="${k}" aria-pressed="${k === 'miss' ? showMiss : pf === k}" title="${t || 'عرض: ' + l}"><b>${AR(n)}</b><span>${l}</span></button>` : `<div class="${c}"><b>${AR(n)}</b><span>${l}</span></div>`;
-      out.innerHTML = `<div class="om-bt" role="region" aria-label="ملخص التصحيح"><div class="row" style="justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px"><b>ملخص التصحيح</b><span class="small muted" role="status">${gsx.auto === 'off' ? 'لم يُحفظ شيء بعد — راجع ما يحتاج مراجعة فقط ثم اعتمد ليُصحَّح الكل' : 'الحفظ التلقائي مفعّل'}</span></div>
+      const fxL = pending.filter(p => p.ans && p.foreign && !p.stu);
+      out.innerHTML = (fxL.length ? `<div class="pe-fx" role="alert" style="margin-bottom:8px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b style="color:#b42318">⚠ ${AR(fxL.length)} ورقة لطلاب من ${esc(clsList(fxL.map(p => p.foreign.cls)))} — ليست من طلاب هذا الاختبار</b><span class="grow"></span><button class="btn sm" id="gFx">ماذا أفعل بها؟</button></div></div>` : '') + `<div class="om-bt" role="region" aria-label="ملخص التصحيح"><div class="row" style="justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px"><b>ملخص التصحيح</b><span class="small muted" role="status">${gsx.auto === 'off' ? 'لم يُحفظ شيء بعد — راجع ما يحتاج مراجعة فقط ثم اعتمد ليُصحَّح الكل' : 'الحفظ التلقائي مفعّل'}</span></div>
         <div class="om-sum">${[tile('', '', R.length, 'إجمالي الطلاب'), tile('all', '', pending.length, 'ورقة مرفوعة'), tile('ok', 'ok', ok.length - rv, 'جاهزة'), tile('rev', 'warn', rv, rv ? 'تحتاج مراجعة · ' + AR(rvN) + ' أمر' : 'تحتاج مراجعة', 'عرض: تحتاج مراجعة' + (rv ? ' — ' + AR(rvN) + ' أمراً' : '')), tile('abs', 'warn', absN, 'غائب'), tile('miss', 'bad', miss.length, 'ناقص (بلا ورقة)', 'عرض أسماء من لم تُرفع أوراقهم'), tile('bad', 'bad', bad, 'تعذّرت')].join('')}${prevN ? tile('', 'ok', prevN, 'محفوظة سابقاً') : ''}</div>
         <div class="om-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="small muted">قُرئت أوراق ${AR(pIds.size)} من ${AR(R.length)} طالباً${rvd ? ' · روجعت ' + AR(rvd) : ''}${rv ? ' · <b style="color:#b54708">متبقٍ للمراجعة ' + AR(rv) + '</b>' : ok.length ? ' · <b style="color:#2E8B57">لا شيء يحتاج مراجعة — جاهز للاعتماد</b>' : ''}</div>
         ${showMiss && miss.length ? `<div class="om-miss" id="gMiss"><b class="small">لم تُرفع أوراقهم (${AR(miss.length)}):</b> ${miss.map(s => `<span class="pill">${esc(s.full_name)} <span class="muted">— ${esc(clsName(s.class_id))}</span></span>`).join(' ')}</div>` : ''}
@@ -10185,7 +10223,8 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (fg === 'nostu' || fg === 'conf' || fg === 'dup') { const sel = $(`[data-ps="${i}"]`, out); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); } return; }
         if (fg === 'noid') { const sel = $(`[data-pm="${i}"]`, out); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); } return; }
         if (pending[i] && pending[i].ans) openAt(i, { focus: fg === 'multi' ? 'multi' : 'unsure' }); });
-      $$('[data-ps]', out).forEach(s => s.onchange = () => { pending[+s.dataset.ps].stu = R.find(x => x.id === s.value) || null; pending[+s.dataset.ps].how = 'يدوي'; drawPending(); });
+      $$('[data-ps]', out).forEach(s => s.onchange = () => { const p0 = pending[+s.dataset.ps]; p0.stu = R.find(x => x.id === s.value) || null; p0.how = 'يدوي'; if (p0.stu) { p0.foreign = null; p0.idmis = false; } drawPending(); });
+      const gfx = $('#gFx', out); if (gfx) gfx.onclick = () => foreignCheck(pending.filter(p => p.ans && p.foreign && !p.stu), true);
       $$('[data-rm]', out).forEach(b => b.onclick = () => { pending.splice(+b.dataset.rm, 1); drawPending(); });
       // المراجعة: التنقل بين الأوراق التي تحتاج مراجعة فقط (الأوراق بلا ملاحظات لا تظهر)، ثم تُحفظ الورقة تلقائياً بعد مراجعتها
       const openAt = (i, ox) => { ox = ox || {}; const cur = pending[i]; if (!cur) return; const rev = ox.rev !== undefined ? ox.rev : (pf === 'rev' || needs(cur));
@@ -10204,16 +10243,20 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         if (dupIds.size) throw new Error(`يوجد أكثر من ورقة للطالب نفسه (${AR(dupIds.size)}) — راجعها أولاً`);
         if (!L.length) throw new Error('حدّد الطالب لكل ورقة');
         L.forEach(p => { p.prelim = !!pre && needs(p); });
-        const r = await commitSheets(e, L); if (!r) return;
-        A.toast(`حُفظت ${AR(r.saved)} نتيجة${r.replaced ? ' (استُبدل ' + AR(r.replaced) + ')' : ''}${r.skipped ? ' · تُخطّي ' + AR(r.skipped) : ''}${L.some(p => p.prelim) ? ' — الأولية غير معتمدة حتى تعتمدها' : ''}`, 'ok'); st.tab = 'results'; examView(root);
+        const r = await commitSheets(e, L); if (!r) return; const sk = r.keys || new Set();
+        for (let k = pending.length - 1; k >= 0; k--) if (pending[k].stu && sk.has(pending[k].stu.id) && L.includes(pending[k])) pending.splice(k, 1); PEND.set(e.id, pending.filter(p => p.ans && p.stu).length);
+        A.toast(`حُفظت ${AR(r.saved)} نتيجة${r.replaced ? ' (استُبدل ' + AR(r.replaced) + ')' : ''}${r.skipped ? ' · تُخطّي ' + AR(r.skipped) : ''}${L.some(p => p.prelim) ? ' — الأولية غير معتمدة حتى تعتمدها' : ''}`, 'ok'); st.tab = 'results'; examView(root); savedDlg(e, r, L.some(p => p.prelim), root);
       });
       const sv = $('#gSave', out); if (sv) sv.onclick = save(false, false, true); const svB = $('#gSaveB', out); if (svB) svB.onclick = save(false, false, true); const gr = $('#gGoRev', out); if (gr) gr.onclick = () => { const i = pending.findIndex(p => p.ans && needs(p)); if (i >= 0) openAt(i, { rev: true }); }; const ma = $('#gMA', out); if (ma) ma.onchange = () => { gsSet({ missAbs: ma.checked }); drawPending(); }; const so = $('#gSaveOk', out); if (so) so.onclick = save(true); const sp = $('#gSaveP', out); if (sp) sp.onclick = save(false, true);
       openAtRef = openAt; if (notes) notes.draw();
     };
     notes.draw();
     const cam = $('#gCam', box); if (cam) cam.onclick = () => camScan(e, ingest, it => { if (seen.has(it.sig)) return false; seen.add(it.sig); pending.push(it); return true; }, () => drawPending());
-    { const g = gsGet(); $('#gsA', box).value = g.auto; $('#gsD', box).value = g.dup; $('#gsA', box).onchange = ev => gsSet({ auto: ev.target.value }); $('#gsD', box).onchange = ev => gsSet({ dup: ev.target.value }); }
-    $('#gF', box).onchange = ev => handle([...ev.target.files]); $('#gD', box).onchange = ev => handle([...ev.target.files]);
+    { const g = gsGet(); $('#gsA', box).value = g.auto; $('#gsD', box).value = g.dup; $('#gsA', box).onchange = ev => gsSet({ auto: ev.target.value }); $('#gsD', box).onchange = ev => gsSet({ dup: ev.target.value }); $('#gsF', box).value = g.fx; $('#gsF', box).onchange = ev => gsSet({ fx: ev.target.value }); }
+    savedBar(); if (pending.length) drawPending();
+    if (CARRY && CARRY.to === e.id) { const c = CARRY; CARRY = null; const mI = A.modal(`<h3 style="padding-inline-end:36px">${c.auto ? 'انتقلت تلقائياً إلى الاختبار المطابق' : 'فُتح الاختبار المطابق'}</h3><div class="pe-fx" role="status" style="background:#eef7f1;border-color:#9fd2b3"><p style="margin:0">الأوراق المرفوعة (${AR(c.pages.length)}) لطلاب <b>${esc(clsList(e.class_ids || []))}</b>، ولا تخص «${esc(c.from)}» (${esc(c.fromCls)}).</p><p style="margin:6px 0 0">تُصحَّح الآن في «<b>${esc(e.title)}</b>» — راجعها ثم اعتمدها.</p></div>${c.auto ? '<p class="small muted" style="margin:8px 0 0">يمكنك إيقاف الانتقال التلقائي من إعداد «أوراق تخص اختباراً آخر» أعلى منطقة الرفع.</p>' : ''}<div class="acts"><button class="btn ok" data-x>حسناً</button></div>`, {}); const mx = mI.el.querySelector('[data-x]'); mx.onclick = mI.close; setTimeout(() => mx.focus(), 50);
+      handle([], c.pages); }
+    $('#gF', box).onchange = ev => { const fl = [...ev.target.files]; ev.target.value = ''; handle(fl); }; $('#gD', box).onchange = ev => { const fl = [...ev.target.files]; ev.target.value = ''; handle(fl); }; // تفريغ الحقل ليُقبل رفع الملفات نفسها مرة أخرى
     const dz = $('#gDrop', box); dz.onclick = () => $('#gF', box).click(); dz.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); $('#gF', box).click(); } };
     dz.ondragover = ev => { ev.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = ev => { ev.preventDefault(); dz.classList.remove('over'); handle([...ev.dataTransfer.files]); };
     const sm = $('#gSaveM', box); if (sm) sm.onclick = ev => A.run(ev.currentTarget, async () => {
@@ -10508,7 +10551,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // ---------- النتائج ----------
   async function tResults(box, e, root) {
     const all = await loadRes(e), Z = analyze(e, all), tot = e.weights.reduce((a, w, i) => a + W(e, i), 0);
-    box.innerHTML = filterUI(e) + `<div class="grid g4"><div class="kpi navy"><div class="k">أوراق الاختبار</div><div class="v">${AR(all.length)}</div><div class="d">غائب: ${AR(all.length - Z.pres.length)}</div></div>
+    box.innerHTML = (all.length ? `<div class="pe-sv" role="region" aria-label="إجراءات النتائج" style="margin:12px 0 0"><div class="pe-sv-i"><span class="pe-sv-ok" aria-hidden="true">✓</span><div><b>النتائج محفوظة في المنصة (${AR(all.length)})</b><div class="small muted">تُحفظ تلقائياً عند الاعتماد وعند كل تعديل — لا تحتاج زر حفظ آخر</div></div></div><div class="pe-sv-b"><button class="btn sky sm" id="rRc2">📊 التقرير وكشف الدرجات</button><button class="btn ghost sm" id="rMore">تصحيح أوراق أخرى</button>${canDel() ? '<button class="btn bad sm" id="rDel">🗑 حذف النتائج</button>' : ''}</div></div>` : '') + filterUI(e) + `<div class="grid g4"><div class="kpi navy"><div class="k">أوراق الاختبار</div><div class="v">${AR(all.length)}</div><div class="d">غائب: ${AR(all.length - Z.pres.length)}</div></div>
         <div class="kpi"><div class="k">متوسط الدرجات</div><div class="v">${AR(Z.avg)}<small>٪</small></div><div class="d">${AR(Math.round(Z.avg * tot) / 100)} من ${AR(tot)} · الوسيط ${AR(Z.med)}٪</div></div>
         <div class="kpi"><div class="k">نسبة النجاح</div><div class="v" style="color:var(--ok)">${AR(pct(Z.pass, Z.pres.length))}<small>٪</small></div><div class="d">${AR(Z.pass)} من ${AR(Z.pres.length)}</div></div>
         <div class="kpi"><div class="k">الأعلى / الأدنى</div><div class="v" style="font-size:22px">${AR(Z.mx)}٪ / ${AR(Z.mn)}٪</div><div class="d">الانحراف المعياري ${AR(Z.sd)}</div></div></div>
@@ -10522,7 +10565,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const cv = histCanvas(Z.bins); cv.style.cssText = 'width:100%;height:auto'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'توزيع الدرجات بفئات عشرية'); $('#rH', box).appendChild(cv);
     $('#rPng', box).onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `توزيع الدرجات - ${e.title}.png`; a.click(); };
     $('#rX', box).onclick = () => exportXlsx(e, all, Z);
-    $('#rRc', box).onclick = () => reportCenter(e); const rrv = $('#rRv', box); if (rrv) rrv.onclick = () => reviewReport(e);
+    $('#rRc', box).onclick = () => reportCenter(e); { const a1 = $('#rRc2', box); if (a1) a1.onclick = () => reportCenter(e); const a2 = $('#rMore', box); if (a2) a2.onclick = () => { st.tab = 'grade'; examView(root); }; const a3 = $('#rDel', box); if (a3) a3.onclick = () => delResDlg(e, () => tResults(box, e, root)); } const rrv = $('#rRv', box); if (rrv) rrv.onclick = () => reviewReport(e);
     const R0 = await roster(e);
     $$('[data-ap]', box).forEach(b => b.onclick = ev => A.run(ev.currentTarget, async () => { { const r0 = all.find(y => y.id === b.dataset.ap); await stampRv(e, r0, mergeItems([{ k: 'prelim' }], reviewItems(e, { ans: r0.answers })), 'approved'); } cdel('re:' + e.id); A.toast('اعتُمدت النتيجة', 'ok'); tResults(box, e, root); }));
     const apa = $('#rApAll', box); if (apa) apa.onclick = ev => A.run(ev.currentTarget, async () => { const L = all.filter(r => r.prelim); if (!(await A.confirmBox(`اعتماد <b>${AR(L.length)}</b> نتيجة أولية وإدخالها في التحليل والتقارير؟`, 'اعتماد'))) return; for (const r of L) await stampRv(e, r, mergeItems([{ k: 'prelim' }], reviewItems(e, { ans: r.answers })), 'approved'); cdel('re:' + e.id); A.toast('اعتُمدت كل النتائج الأولية', 'ok'); tResults(box, e, root); });
@@ -10770,6 +10813,25 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     stats: ['avg', 'med'], absStat: 1, prelim: 0 };
   const RP_ST = { avg: 'المتوسط', med: 'الوسيط', max: 'الأعلى', min: 'الأدنى', sd: 'الانحراف المعياري', pass: 'الناجحون (٥٠٪ فأكثر)', n: 'عدد الحاضرين' };
   const PEND = new Map(); // أوراق مصححة في الشاشة لم تُحفظ بعد (لكل اختبار) — للتنبيه في التقارير
+  (function () { if (document.getElementById('pe-fx-css')) return; const s2 = document.createElement('style'); s2.id = 'pe-fx-css'; s2.textContent = `.pe-fx{border:1.5px solid #f1a9a0;background:#fff4f2;border-radius:12px;padding:10px 12px}.pe-sv{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:1.5px solid #9fd2b3;background:linear-gradient(180deg,#f3fbf6,#e8f6ee);border-radius:14px;padding:10px 12px;box-shadow:0 3px 0 #cfe9da}.pe-sv-i{display:flex;gap:10px;align-items:center;min-width:0}.pe-sv-ok{flex:none;width:34px;height:34px;border-radius:50%;background:#2E8B57;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}.pe-sv-b{display:flex;gap:6px;flex-wrap:wrap}@media (max-width:560px){.pe-sv-b{width:100%}.pe-sv-b .btn{flex:1 1 140px}}`; document.head.appendChild(s2); })();
+  const PENDS = new Map(); let CARRY = null; // قائمة الأوراق المعلقة لكل اختبار (لا تضيع بالتنقل) + أوراق منقولة إلى الاختبار المطابق
+  const allStu = () => cget('as:' + S.school.id, () => api.list('students', { school_id: S.school.id }, { select: 'id,full_name,class_id,national_id,student_no' })).catch(() => []);
+  // حذف نتائج التصحيح (المالك): الكل أو فصل محدد
+  async function delResDlg(e, after) { if (!canDel()) return; const all = await resOf(e); if (!all.length) return A.toast('لا توجد نتائج محفوظة', 'warn');
+    const by = {}; all.forEach(r => { by[r.class_id || ''] = (by[r.class_id || ''] || 0) + 1; });
+    const m = A.modal(`<h3 style="padding-inline-end:36px">🗑 حذف نتائج «${esc(e.title)}»</h3><p class="small muted">تُحذف الدرجات المرصودة وصور الأوراق المصححة. نموذج الإجابة والاختبار يبقيان، ويمكنك رفع الأوراق وتصحيحها من جديد.</p>
+      <div class="field"><label for="drS">ما يُحذف</label><select class="in" id="drS"><option value="">كل النتائج (${AR(all.length)})</option>${Object.keys(by).map(c => `<option value="${c}">${esc(clsName(c) || 'بلا فصل')} (${AR(by[c])})</option>`).join('')}${all.some(r => r.prelim) ? `<option value="__pre">التصحيح الأولي غير المعتمد فقط (${AR(all.filter(r => r.prelim).length)})</option>` : ''}</select></div>
+      <div class="acts"><button class="btn ghost" data-x>إلغاء</button><button class="btn bad" id="drGo">حذف</button></div>`, {});
+    m.el.querySelector('[data-x]').onclick = m.close;
+    m.el.querySelector('#drGo').onclick = ev => A.run(ev.currentTarget, async () => { const v = m.el.querySelector('#drS').value, L = all.filter(r => v === '' ? true : v === '__pre' ? r.prelim : (r.class_id || '') === v);
+      if (!(await A.confirmBox(`حذف <b>${AR(L.length)}</b> نتيجة نهائياً؟`, 'حذف', true))) return; for (const r of L) await api.del('paper_results', r.id);
+      await logRows(e, L.map(r => ({ skey: r.skey, student_name: r.student_name, old_score: r.score, new_score: null, old_max: r.max_score, new_max: null })), 'حذف النتيجة').catch(() => {});
+      cdel('re:' + e.id); GEN++; m.close(); A.toast(`حُذفت ${AR(L.length)} نتيجة`, 'ok'); if (after) after(); }); }
+  // نافذة بعد الحفظ: ما حُفظ + التقرير + الحذف + المتابعة
+  function savedDlg(e, r, pre, root) { const m = A.modal(`<h3 style="padding-inline-end:36px;color:#2E8B57">✓ تم حفظ التصحيح</h3>
+      <div class="pe-fx" role="status" style="background:#eef7f1;border-color:#9fd2b3"><b>حُفظت ${AR(r.saved)} نتيجة في «${esc(e.title)}»</b>${r.replaced ? `<div class="small">استُبدل ${AR(r.replaced)} نتيجة سابقة</div>` : ''}${r.skipped ? `<div class="small">تُخطّي ${AR(r.skipped)}</div>` : ''}${pre ? '<div class="small" style="color:#b54708">بعضها تصحيح أولي لا يدخل التقارير حتى تعتمده من «النتائج».</div>' : ''}</div>
+      <div class="pe-sv-b" style="margin-top:12px;justify-content:stretch"><button class="btn sky" data-k="rep">📊 التقرير وكشف الدرجات</button><button class="btn" data-k="res">عرض النتائج</button><button class="btn ghost" data-k="more">تصحيح أوراق أخرى</button>${canDel() ? '<button class="btn bad" data-k="del">🗑 حذف النتائج</button>' : ''}</div>`, {});
+    m.el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; m.close(); if (k === 'rep') reportCenter(e); else if (k === 'more') { st.tab = 'grade'; examView(root); } else if (k === 'del') delResDlg(e, () => { st.tab = 'results'; examView(root); }); }); }
   const RP_TYPES = { scores: 'كشف الدرجات', items: 'تحليل البنود', stats: 'الإحصاءات والملخص', full: 'التقرير الشامل' };
   const RP_COLS = { seq: 'م', name: 'اسم الطالب', cls: 'الفصل', nid: 'رقم الهوية', model: 'النموذج', score: 'الدرجة', max: 'من', pct: 'النسبة %', level: 'المستوى', status: 'الحضور', rank: 'الترتيب', parts: 'درجات الأقسام', qmarks: 'درجة كل سؤال', notes: 'ملاحظات', sign: 'التوقيع' };
   const RP_ICOLS = { q: 'السؤال', type: 'النوع', w: 'الدرجة', key: 'الإجابة الصحيحة', dist: 'توزيع الإجابات %', blank: 'فارغ %', multi: 'متعدد %', p: 'الصعوبة', pc: 'نسبة الصحة %', d: 'التمييز', pb: 'الارتباط', grade: 'الحكم', cls: 'الصحة بحسب الفصل', note: 'الملاحظات', rec: 'التوصية' };

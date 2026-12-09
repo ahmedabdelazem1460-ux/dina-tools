@@ -28,7 +28,7 @@ const BASE = process.env.BASE || 'file://' + path.resolve(__dirname, '..') + '/'
     ok((await p.$$('.om-card.warn')).length === 0, w + ': بعد الاعتماد لا بطاقة «تحتاج مراجعة»');
     const tile2 = await p.$eval('[data-sf="rev"]', e => e.innerText.replace(/\s+/g, ' ')); ok(/٠/.test(tile2) && !/أمر/.test(tile2), w + ': العدّاد صفر بعد الاعتماد — ' + tile2);
     ok(!/تظليل متعدد/.test(await p.$eval('#gNt', e => e.innerText).catch(() => '')), w + ': لا ملاحظة «تظليل متعدد» بعد الاعتماد');
-    await p.click('#gSave'); await p.waitForTimeout(2500);
+    await p.click('#gSave'); await p.waitForTimeout(2500); { const sd = await p.$('[data-k="res"]'); if (sd) { await sd.click(); await p.waitForTimeout(600); } }
     const db = await p.evaluate(async () => { const a = window.api || APP.api; const r = await a.list('paper_results', {}); let l = []; try { l = await a.list('paper_review_log', {}); } catch (_) {} return { n: r.length, rv: r.filter(x => x.reviewed_at).length, pre: r.filter(x => x.prelim).length, log: l.length, items: l[0] && l[0].n_items }; });
     ok(db.n === 3 && db.pre === 0 && db.rv === 1, w + ': حُفظت ٣ نتائج والمعتمدة واحدة بختم المراجعة ' + JSON.stringify(db)); ok(db.log === 1 && db.items === 1, w + ': سجل المراجعات سُجّل فيه أمر واحد');
     await p.click('#peTabs [data-t="results"]'); await p.waitForTimeout(1500);

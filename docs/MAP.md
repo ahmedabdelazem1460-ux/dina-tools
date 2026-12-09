@@ -64,7 +64,7 @@
 | 56 | `src/schedule/daily-board.js` | app34.js | 28 | اللوحة اليومية V.board + رابط الشاشة board.html | board | — |
 | 57 | `src/plan/prep.js` | app35.js | 33 | تحضير الدروس V.prep | prep | prepEditor prepGen |
 | 58 | `src/assess/smart-bank.js` | app36.js | 28 | بنك الأسئلة الذكي: بلوم، كشف التكرار، توليد من نص | — | bankSmart bloomOf dupOf genFromText qGenText smartQuiz |
-| 59 | `src/schedule/duty.js` | app37.js | 111 | جداول الإشراف والمناوبة V.duty | duty | dutyAutoBoard dutyDay dutyName dutyNowBox dutySyncDue myDuty |
+| 59 | `src/schedule/duty.js` | app37.js | 138 | جداول الإشراف والمناوبة V.duty | duty | dutyAutoBoard dutyDay dutyName dutyNowBox dutySyncDue myDuty |
 | 60 | `src/schedule/teacher-now.js` | — | 21 | أين المعلم الآن V.tnow والحصص الخالية (A.tnow) + أيقونتان في اللوحة اليومية (مفتاح tnow) | board tnow | tnow |
 | 61 | `src/schedule/accountability.js` |  | 32 | نموذج المساءلة V.accountability وبطاقة المعلم | accountability | acctAnswer acctLead acctNew acctPopup acctPrint myAcct nfHooks |
 | 62 | `src/plan/prep-from-timetable.js` | app38.js | 27 | التحضير من الجدول | prep | myPrepBoard quickPrep |

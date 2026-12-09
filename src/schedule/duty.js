@@ -51,7 +51,36 @@
     duty: 'الحضور قبل بداية الفترة بخمس دقائق، والتواجد عند الموقع حتى نهايتها.\nاستقبال الطلاب ومتابعة دخولهم إلى الطابور / انصرافهم مع أولياء أمورهم فقط.\nعدم مغادرة الموقع قبل خروج آخر طالب، وتسليم المتأخرين للمسؤول.\nتسجيل الملاحظات في المنصة («أنا في موقعي») وإبلاغ الإدارة بالطوارئ.'
   };
   const SMART_DEF = { byLoad: true, prefFree: true, heavy: 6, avoidHeavy: true, spread: true, reserveFree: true };
-  const cfgOf = sec => { const c = Object.assign({ slots: [], roster: {}, excl: [], perDay: 1, maxWeek: 0, gen: null, people: {}, places: [], notes: {}, map: null, exp: {}, smart: {}, guests: [], dated: {}, off: {}, show: {}, drange: null, track: {} }, JSON.parse(JSON.stringify(sec.duty || {}))); c.track = Object.assign({ on: false, grace: 5, remind: 3, notifyLate: true, notifyRemind: true, notifyMiss: true, notify: [] }, c.track); c.smart = Object.assign({}, SMART_DEF, c.smart); c.notes = Object.assign({}, NOTES_DEF, c.notes); c.exp = Object.assign({ title: 'جدول الإشراف والمناوبة', time: true, notes: true, map: true, sign: true, by: 'slot' }, c.exp); c.slots.forEach(x => { x.places = x.places || [{ n: '', need: 1 }]; x.days = Array.isArray(x.days) ? x.days : null; x.cat = x.cat || catDef(x.kind); x.reserve = +x.reserve || 0; }); Object.keys(G).forEach(k => delete G[k]); (c.guests = c.guests || []).forEach(g => { G[g.id] = g; }); return c; };
+  // نطاق المعلمين: هذا القسم أو دمج أقسام (أهلي/عالمي…)؛ أقسام «never» (البنات افتراضياً) لا يدخل معلموها أبداً
+  const POOL_DEF = { mode: 'sec', secs: [], never: null, noF: true, assign: {}, cross: true, fairX: true };
+  // الاعتماد: التوزيع مسودة لا تظهر لأحد حتى يُعتمد (pub = النسخة المعتمدة الظاهرة)
+  const APPR_DEF = { on: true, who: 'managers' };
+  const normSlot = x => { x.places = x.places || [{ n: '', need: 1 }]; x.days = Array.isArray(x.days) ? x.days : null; x.cat = x.cat || catDef(x.kind); x.reserve = +x.reserve || 0; return x; };
+  const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
+  const snap = c => JSON.parse(JSON.stringify({ slots: c.slots || [], roster: c.roster || {}, dated: c.dated || {}, off: c.off || {}, drange: c.drange || null }));
+  const cfgOf = (sec, noG) => { const raw = sec.duty || {}, c = Object.assign({ slots: [], roster: {}, excl: [], perDay: 1, maxWeek: 0, gen: null, people: {}, places: [], notes: {}, map: null, exp: {}, smart: {}, guests: [], dated: {}, off: {}, show: {}, drange: null, track: {}, rules: [], exTitles: [] }, JSON.parse(JSON.stringify(raw))); c.track = Object.assign({ on: false, grace: 5, remind: 3, notifyLate: true, notifyRemind: true, notifyMiss: true, notify: [] }, c.track); c.smart = Object.assign({}, SMART_DEF, c.smart); c.notes = Object.assign({}, NOTES_DEF, c.notes); c.exp = Object.assign({ title: 'جدول الإشراف والمناوبة', time: true, notes: true, map: true, sign: true, by: 'slot' }, c.exp); c.slots.forEach(normSlot);
+    c.pool = Object.assign({}, POOL_DEF, c.pool); c.pool.assign = c.pool.assign || {}; c.pool.secs = c.pool.secs || []; c.rules = c.rules || []; c.exTitles = c.exTitles || [];
+    // جدول قائم قبل ميزة الاعتماد: يُعدّ معتمداً كما هو فلا يختفي شيء من الظاهر
+    if (!raw.appr) { c.appr = Object.assign({}, APPR_DEF); if (!c.pub && c.slots.length) c.pub = Object.assign(snap(c), { at: c.gen || null, by: null, auto: true }); } else c.appr = Object.assign({}, APPR_DEF, c.appr);
+    if (!noG) { Object.keys(G).forEach(k => delete G[k]); (c.guests = c.guests || []).forEach(g => { G[g.id] = g; }); } return c; };
+  const liveOf = c => { if (!c.appr || !c.appr.on) return c; const p = c.pub; if (!p) return Object.assign({}, c, { slots: [], roster: {}, dated: {}, off: {} }); return Object.assign({}, c, { slots: JSON.parse(JSON.stringify(p.slots || [])).map(normSlot), roster: p.roster || {}, dated: p.dated || {}, off: p.off || {}, drange: p.drange || c.drange }); };
+  const cfgLive = sec => liveOf(cfgOf(sec));
+  const isDraft = c => !!(c.appr.on && (!c.pub ? (c.slots.length || Object.keys(c.roster).length) : stable(snap(c)) !== stable(snap(c.pub))));
+  const canAppr = c => !!(S.me && (S.me.is_owner || (c.appr.who === 'managers' && can())));
+  // الأقسام
+  const allSecs = () => S.sections || [];
+  const isGirls = s => /بنات/.test((s.name || '') + ' ' + (s.short_name || ''));
+  const neverOf = cfg => Array.isArray(cfg.pool.never) ? cfg.pool.never : allSecs().filter(isGirls).map(s => s.id);
+  const okSecs = cfg => allSecs().filter(s => !neverOf(cfg).includes(s.id));
+  const selfNever = (sec, cfg) => neverOf(cfg).includes(sec.id);
+  const poolSecs = (sec, cfg) => selfNever(sec, cfg) ? [sec.id] : cfg.pool.mode === 'merge' ? [...new Set([sec.id, ...cfg.pool.secs.filter(id => okSecs(cfg).some(s => s.id === id))])] : [sec.id];
+  const secNm = id => { const s = allSecs().find(x => x.id === id); return s ? (s.short_name || s.name) : '—'; };
+  // قواعد الاستثناء حسب النصاب (تُطبَّق على المعلمين لا على الأسماء الخارجية)
+  const RACT = [['excl', 'استثناء كامل'], ['cap', 'حد أسبوعي'], ['perDay', 'حد يومي'], ['sup', 'إشراف فقط'], ['duty', 'مناوبة فقط'], ['prio2', 'أولوية أعلى'], ['prio0', 'أولوية أقل']];
+  const ruleOf = (cfg, C, t) => { const o = {}; if (G[t]) return o; const n = (C.load || {})[t] || 0; (cfg.rules || []).forEach(r => { if (r.off) return; const lo = +r.from || 0, hi = r.to === '' || r.to == null ? 999 : +r.to; if (n < lo || n > hi) return; const v = Math.max(0, +r.val || 0);
+    if (r.act === 'excl') o.excl = 1; else if (r.act === 'cap') o.cap = o.cap ? Math.min(o.cap, v) : v; else if (r.act === 'perDay') o.perDay = o.perDay ? Math.min(o.perDay, v || 1) : (v || 1); else if (r.act === 'sup' || r.act === 'duty') o.cats = [r.act]; else if (r.act === 'prio2') o.prio = 2; else if (r.act === 'prio0') o.prio = 0; }); return o; };
+  const stf = t => (S.staff || []).find(x => x.id === t);
+  const titleOut = (cfg, t) => { const x = stf(t); return !!(x && x.title && cfg.exTitles.includes(String(x.title).trim())); };
   const pOf = (cfg, t) => Object.assign({ days: null, cats: ['sup', 'duty'], max: 0, prio: 1 }, (cfg.people || {})[t] || {});
   const rkey = (sl, d) => sl.id + '|' + d + '|r';
   const daysOf = sec => Array.from({ length: sec.days || 5 }, (_, i) => i);
@@ -69,31 +98,51 @@
   // ---------- المنسوبون والأنصبة ----------
   let CACHE = null;
   async function load(sec) {
-    if (CACHE && CACHE.sec === sec.id && Date.now() - CACHE.at < 120000) return CACHE;
-    const vers = await api.list('timetable_versions', { status: 'approved' }).catch(() => []);
+    const cfg = cfgOf(sec, true), sig = stable([cfg.pool, allSecs().map(s => s.id + ':' + stable((s.duty || {}).pub || (s.duty || {}).roster || {}).length)]);
+    if (CACHE && CACHE.sec === sec.id && CACHE.sig === sig && Date.now() - CACHE.at < 120000) return CACHE;
+    const own = selfNever(sec, cfg), never = new Set(neverOf(cfg).filter(id => id !== sec.id));
+    // النصاب والانشغال من جداول الأقسام المسموحة فقط (جداول قسم البنات لا تدخل في توزيع البنين)
+    const vers = (await api.list('timetable_versions', { status: 'approved' }).catch(() => [])).filter(v => own ? v.section_id === sec.id : !never.has(v.section_id));
     const slots = vers.length ? await api.list('timetable_slots', { version_id: vers.map(v => v.id) }).catch(() => []) : [];
-    const loadN = {}; slots.forEach(x => { if (x.teacher_id && x.subject_id) loadN[x.teacher_id] = (loadN[x.teacher_id] || 0) + 1; });
+    const vSec = Object.fromEntries(vers.map(v => [v.id, v.section_id])), bySec = {};
+    const loadN = {}; slots.forEach(x => { if (x.teacher_id && x.subject_id) { loadN[x.teacher_id] = (loadN[x.teacher_id] || 0) + 1; bySec[x.teacher_id + '|' + vSec[x.version_id]] = 1; } });
     const busy = new Set(slots.filter(x => x.teacher_id && x.subject_id).map(x => x.teacher_id + '|' + x.day + '|' + x.period));
-    const mem = new Set((S.memberships || []).filter(m => m.section_id === sec.id).map(m => m.staff_id));
-    const T = (S.staff || []).filter(x => x.active !== false && !x.is_owner && (mem.has(x.id) || loadN[x.id])).map(x => x.id).sort((a, b) => pn(a).localeCompare(pn(b), 'ar'));
+    const memOf = t => (S.memberships || []).filter(m => m.staff_id === t).map(m => m.section_id);
+    // انتماء المعلم لقسم: إسناد صريح من الإعدادات، وإلا عضويته أو حصصه في جدول القسم
+    const inSec = (t, sid) => { const a = cfg.pool.assign[t]; return Array.isArray(a) ? a.includes(sid) : (memOf(t).includes(sid) || !!bySec[t + '|' + sid]); };
+    const fem = x => !own && cfg.pool.noF && x.gender === 'f';
+    const base = (S.staff || []).filter(x => x.active !== false && !x.is_owner && !fem(x));
+    const P = poolSecs(sec, cfg), OK = own ? [sec.id] : okSecs(cfg).map(s => s.id), byName = (a, b) => pn(a).localeCompare(pn(b), 'ar');
+    // من ينتمي فقط لأقسام مستبعدة (البنات) لا يظهر أبداً إلا بإسناد صريح
+    const T = base.filter(x => P.some(sid => inSec(x.id, sid))).map(x => x.id).sort(byName);
+    const all = base.filter(x => OK.some(sid => inSec(x.id, sid)) || Array.isArray(cfg.pool.assign[x.id])).map(x => x.id).sort(byName);
     const dayLoad = {}; slots.forEach(x => { if (x.teacher_id && x.subject_id) dayLoad[x.teacher_id + '|' + x.day] = (dayLoad[x.teacher_id + '|' + x.day] || 0) + 1; });
-    CACHE = { sec: sec.id, at: Date.now(), load: loadN, busy, T, dayLoad }; return CACHE;
+    // التكليفات المعتمدة في الأقسام الأخرى المسموحة (لمنع التعارض واحتسابها في العدالة)
+    const ext = [], extCnt = {};
+    if (!own) OK.filter(id => id !== sec.id).forEach(id => { const s2 = allSecs().find(x => x.id === id); if (!s2 || !s2.duty) return; const c2 = liveOf(cfgOf(s2, true));
+      c2.slots.filter(sl => !sl.dated).forEach(sl => slotDays(sl, s2).forEach(d => { const tm = dayT(sl, s2, d); sl.places.forEach((pl, pi) => (c2.roster[key(sl, d, pi)] || []).filter(Boolean).forEach(t => { ext.push({ t, d, tm, sec: id, n: sl.name }); extCnt[t] = (extCnt[t] || 0) + 1; })); })); });
+    CACHE = { sec: sec.id, sig, at: Date.now(), load: loadN, busy, T, all, dayLoad, ext, extCnt, inSec, P, OK }; return CACHE;
   }
+  const extHit = (C, t, d, tm) => (C.ext || []).find(e => e.t === t && e.d === d && overlap(e.tm, tm));
   const overlap = (a, b) => a && b && a.from < b.to && b.from < a.to;
 
   // سبب عدم أهلية شخص لخانة (أو '' إن كان مؤهلاً) — يُستخدم في التوزيع والقوائم اليدوية
   function why(cfg, sec, C, t, sl, d) {
     if (cfg.excl.includes(t)) return 'مستثنى';
+    if (titleOut(cfg, t)) return 'مستثنى بالوظيفة';
+    const r = ruleOf(cfg, C, t); if (r.excl) return 'مستثنى بقاعدة النصاب';
+    if (r.cats && !r.cats.includes(sl.cat)) return 'لا يُكلَّف ' + CATS[sl.cat] + ' (قاعدة النصاب)';
     const p = pOf(cfg, t);
     if (p.days && p.days.length && !p.days.includes(d)) return 'غير متاح هذا اليوم';
     if (!p.cats.includes(sl.cat)) return 'لا يُكلَّف ' + CATS[sl.cat];
     if (sl.kind === 'period' && C.busy.has(t + '|' + d + '|' + sl.ref)) return 'لديه حصة';
+    if (cfg.pool.cross && !sl.dated) { const e = extHit(C, t, d, dayT(sl, sec, d)); if (e) return 'مكلَّف في ' + secNm(e.sec) + ' بالوقت نفسه'; }
     return '';
   }
   // درجة ملاءمة (الأقل أفضل) — تعتمد على جدول المعلم الفعلي
   function score(cfg, sec, C, t, sl, d, st) {
-    const sm = cfg.smart, P = sec.periods || 7, p = pOf(cfg, t); let v = (st.cnt[t] || 0) * 10;
-    if (p.prio === 0) v += 6; if (p.prio === 2) v -= 4;
+    const sm = cfg.smart, P = sec.periods || 7, p = pOf(cfg, t), rp = ruleOf(cfg, C, t).prio, pr = p.prio !== 1 ? p.prio : rp != null ? rp : 1; let v = (st.cnt[t] || 0) * 10;
+    if (pr === 0) v += 6; if (pr === 2) v -= 4;
     if (sm.byLoad) v += (C.load[t] || 0) * 0.35;
     const b = per => C.busy.has(t + '|' + d + '|' + per);
     if (sm.prefFree) {
@@ -106,19 +155,20 @@
     return v + Math.random() * 0.6;
   }
   function generate(cfg, sec, C) {
-    const R = {}, st = { cnt: {}, dayCnt: {}, same: {} }, miss = [];
+    const R = {}, st = { cnt: cfg.pool.fairX ? Object.assign({}, C.extCnt || {}) : {}, dayCnt: {}, same: {} }, miss = [];
     const times = Object.fromEntries(cfg.slots.map(sl => [sl.id, slotTime(sl, sec)]));
-    const takenAt = {};
+    const takenAt = {}; if (cfg.pool.cross) (C.ext || []).forEach(e => { if (e.tm) (takenAt[e.t + '|' + e.d] = takenAt[e.t + '|' + e.d] || []).push(e.tm); (st.dayCnt[e.t + '|' + e.d] = (st.dayCnt[e.t + '|' + e.d] || 0) + 1); });
     const order = [];
     daysOf(sec).forEach(d => cfg.slots.forEach(sl => { if (sl.dated || !slotDays(sl, sec).includes(d)) return; sl.places.forEach((pl, pi) => { for (let k = 0; k < needOf(pl, d); k++) order.push({ sl, d, pi, k }); }); }));
     // الأصعب أولاً: الخانات التي مؤهلوها أقل
     const elig0 = o => C.T.filter(t => !why(cfg, sec, C, t, o.sl, o.d)).length;
     order.forEach(o => o.e = elig0(o)); order.sort((a, b) => a.e - b.e || a.d - b.d);
-    const cap = t => { const p = pOf(cfg, t); return +p.max || +cfg.maxWeek || 0; };
+    const cap = t => { const p = pOf(cfg, t), a = [+p.max || +cfg.maxWeek || 0, ruleOf(cfg, C, t).cap || 0].filter(Boolean); return a.length ? Math.min(...a) : 0; };
+    const pdOf = t => ruleOf(cfg, C, t).perDay || +cfg.perDay || 1;
     const free = (t, d, tm) => !(takenAt[t + '|' + d] || []).some(r => overlap(r, tm));
     order.forEach(({ sl, d, pi }) => {
       const kk = key(sl, d, pi); R[kk] = R[kk] || []; const tm = times[sl.id];
-      const ok = t => !R[kk].includes(t) && !why(cfg, sec, C, t, sl, d) && (st.dayCnt[t + '|' + d] || 0) < (+cfg.perDay || 1) && (!cap(t) || (st.cnt[t] || 0) < cap(t)) && free(t, d, tm);
+      const ok = t => !R[kk].includes(t) && !why(cfg, sec, C, t, sl, d) && (st.dayCnt[t + '|' + d] || 0) < pdOf(t) && (!cap(t) || (st.cnt[t] || 0) < cap(t)) && free(t, d, tm);
       const c = C.T.filter(ok).map(t => [t, score(cfg, sec, C, t, sl, d, st)]).sort((a, b) => a[1] - b[1]);
       if (!c.length) { miss.push(`${DAYS[d]} · ${sl.name} · ${sl.places[pi].n || 'موقع'}`); return; }
       const t = c[0][0]; R[kk].push(t); st.cnt[t] = (st.cnt[t] || 0) + 1; st.dayCnt[t + '|' + d] = (st.dayCnt[t + '|' + d] || 0) + 1; st.same[t + '|' + sl.id] = (st.same[t + '|' + sl.id] || 0) + 1; (takenAt[t + '|' + d] = takenAt[t + '|' + d] || []).push(tm);
@@ -129,11 +179,28 @@
     return { roster: R, miss };
   }
   const saveCfg = async (sec, cfg) => { const r = await api.rpc('save_duty', { p_section: sec.id, p_duty: cfg }); sec.duty = r || cfg; return sec.duty; };
+  // ---------- المسودة والاعتماد ----------
+  const fmtD = iso => { try { return A.fmtDT ? A.fmtDT(iso) : new Date(iso).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }); } catch (_) { return ''; } };
+  async function approve(sec, cfg) {
+    if (!canAppr(cfg)) throw new Error('الاعتماد غير متاح لحسابك');
+    cfg.pub = Object.assign(snap(cfg), { at: new Date().toISOString(), by: S.me.id }); await saveCfg(sec, cfg);
+    A.LS.set('dudue_' + sec.id + '_' + today(), ''); A.dutySyncDue(sec); if (cfg.show.board) publishBoard(sec, today()).catch(() => { });
+  }
+  function apprBar(B, sec, cfg, redo) {
+    if (!cfg.appr.on) return; const dr = isDraft(cfg), p = cfg.pub, el = document.createElement('div');
+    el.className = 'du-ap ' + (dr ? 'dr' : 'ok');
+    el.innerHTML = dr ? `<div><b>📝 مسودة غير معتمدة</b><br><span class="small">${p ? 'التعديلات الحالية لا تظهر لأحد؛ المعلمون والشاشة والمتابعة يرون النسخة المعتمدة السابقة حتى تعتمد.' : 'التوزيع لا يظهر لأي أحد (المعلمين، الشاشة، المتابعة) حتى يُعتمد.'}</span></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">${canAppr(cfg) ? `<button class="btn ok sm" data-ap="go">✓ اعتماد ونشر</button>` : '<span class="small muted">بانتظار الاعتماد</span>'}${p ? '<button class="btn ghost sm" data-ap="back">تجاهل التعديلات والعودة للمعتمد</button>' : ''}</div>`
+      : `<div><b>✓ معتمد ومنشور</b> <span class="small muted">${p && p.at ? '— ' + esc(fmtD(p.at)) : ''}${p && p.by ? ' · ' + esc(pn(p.by)) : ''}</span><br><span class="small muted">أي تعديل جديد يصبح مسودة ولا يظهر إلا بعد اعتماده.</span></div>`;
+    B.insertBefore(el, B.firstChild);
+    const go = $('[data-ap=go]', el); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('اعتماد التوزيع الحالي ونشره؟ سيظهر للمعلمين (حسب إعدادات الظهور) وعلى الشاشة والمتابعة اللحظية.', 'اعتماد ونشر'))) return; await approve(sec, cfg); A.toast('اعتُمد ونُشر', 'ok'); redo(); });
+    const bk = $('[data-ap=back]', el); if (bk) bk.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('تجاهل كل التعديلات غير المعتمدة والعودة إلى النسخة المعتمدة؟', 'تجاهل', true))) return; Object.assign(cfg, JSON.parse(JSON.stringify(snap(cfg.pub)))); cfg.slots.forEach(normSlot); await saveCfg(sec, cfg); A.toast('عادت النسخة المعتمدة', 'ok'); redo(); });
+  }
   const ERR = m => ({ 'no permission': 'ليست لديك صلاحية — المالك أو صلاحية الجداول أو الإشراف أو الحضور', 'future day': 'لا يمكن التسجيل ليوم قادم' })[m] || m;
 
   // تكليفات يوم معيّن (مرتّبة بالوقت)
   function dayList(sec, iso, cfg, noOff) {
-    cfg = cfg || cfgOf(sec); const d = dowOf(iso), out = []; if (!noOff && cfg.off && cfg.off[iso]) return out;
+    cfg = cfg || cfgLive(sec); const d = dowOf(iso), out = []; if (!noOff && cfg.off && cfg.off[iso]) return out;
     cfg.slots.forEach(sl => { if (!slotDays(sl, sec).includes(d)) return; const tm = slotTime(sl, sec, iso); if (sl.dated) { sl.places.forEach((pl, pi) => (cfg.dated[iso + '|' + sl.id + '|' + pi] || []).filter(Boolean).forEach(t => out.push({ sl, pl, pi, t, tm }))); return; } sl.places.forEach((pl, pi) => (cfg.roster[key(sl, d, pi)] || []).filter(Boolean).forEach(t => out.push({ sl, pl, pi, t, tm }))); });
     return out.sort((a, b) => ((a.tm || {}).from || 0) - ((b.tm || {}).from || 0));
   }
@@ -157,6 +224,32 @@
   const PL_DEF = ['البوابة الرئيسية', 'الساحة', 'الساحة والطابور', 'الممرات', 'الدور الأول', 'الدور الثاني', 'المقصف', 'دورات المياه', 'الملعب', 'المصلى', 'منطقة انتظار الطلاب', 'مواقف الحافلات', 'المكتبة'];
   const placesAll = cfg => [...new Set([...(cfg.places || []).map(x => x.n || x), ...PL_DEF, ...cfg.slots.flatMap(sl => sl.places.map(p => p.n))].filter(Boolean))];
 
+  // ---------- النسخ من قسم آخر (توزيع الأهلي والعالمي متقارب) ----------
+  function copyDialog(sec, cfg, after) {
+    const src = allSecs().filter(s => s.id !== sec.id && s.duty && (s.duty.slots || []).length);
+    if (!src.length) return A.toast('لا يوجد قسم آخر فيه إعدادات إشراف ومناوبة للنسخ منه', 'err');
+    const O = [['slots', 'الفترات والمواقع والأعداد والأيام', true], ['smart', 'الإعدادات الذكية وقواعد الاستثناء والحدود', true], ['notes', 'التعليمات والكروكي وقائمة الأماكن وإعدادات الطباعة', true], ['roster', 'التوزيع الأسبوعي (الأسماء)', false], ['dated', 'المناوبة بالتواريخ (الأسماء والإجازات والنطاق)', false]];
+    const m = A.modal(`<h3>نسخ من قسم آخر إلى ${esc(sec.name)}</h3>
+      <div class="grid g2"><div class="field"><label for="cpS">القسم المصدر</label><select class="in" id="cpS">${src.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field"><label for="cpV">النسخة</label><select class="in" id="cpV"><option value="pub">المعتمدة</option><option value="draft">آخر تعديل (المسودة)</option></select></div></div>
+      <div class="du-sm">${O.map(([k, n, on]) => `<label class="du-op chk"><input type="checkbox" data-cp="${k}" ${on ? 'checked' : ''}><span><b>${n}</b></span></label>`).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">الأسماء المنسوخة التي لا تنتمي لهذا القسم تظهر «خارج القائمة» ويمكن استبدالها، والنتيجة تُحفظ ${cfg.appr.on ? '<b>مسودة</b> لا تظهر لأحد حتى تعتمدها' : 'مباشرة'}. نسخ الأسماء يتطلب نسخ الفترات.</p>
+      <div class="acts"><button class="btn ok" id="cpGo">نسخ</button></div>`, { cls: 'wide' });
+    const q = s => m.el.querySelector(s);
+    q('#cpGo').onclick = e => A.run(e.currentTarget, async () => {
+      const s2 = src.find(x => x.id === q('#cpS').value), c0 = cfgOf(s2, true), c2 = q('#cpV').value === 'pub' && c0.pub ? liveOf(c0) : c0, on = k => q(`[data-cp=${k}]`).checked, cl = v => JSON.parse(JSON.stringify(v));
+      if ((on('roster') || on('dated')) && !on('slots')) throw new Error('نسخ الأسماء يتطلب نسخ الفترات');
+      if (on('slots')) { cfg.slots = cl(c2.slots); cfg.roster = {}; }
+      if (on('smart')) Object.assign(cfg, cl({ smart: c2.smart, perDay: c2.perDay, maxWeek: c2.maxWeek, rules: c2.rules, exTitles: c2.exTitles }));
+      if (on('notes')) Object.assign(cfg, cl({ notes: c2.notes, map: c2.map, places: c2.places, exp: Object.assign({}, c2.exp, { sub: '' }) }));
+      const bad = new Set(neverOf(cfg).includes(s2.id) && !selfNever(sec, cfg) ? Object.values(c2.roster).flat() : []);
+      if (on('roster')) cfg.roster = Object.fromEntries(Object.entries(cl(c2.roster)).map(([k, l]) => [k, (l || []).map(t => bad.has(t) ? null : t)]));
+      if (on('dated')) Object.assign(cfg, cl({ dated: c2.dated, off: c2.off, drange: c2.drange }));
+      cfg.guests = [...(cfg.guests || []), ...cl((c2.guests || []).filter(g => !(cfg.guests || []).some(x => x.id === g.id)))];
+      await saveCfg(sec, cfg); m.close && m.close(); A.toast('نُسخ من ' + s2.name + (cfg.appr.on ? ' — راجع ثم اعتمد' : ''), 'ok'); after();
+    });
+  }
+
   // ---------- الفترات والأماكن ----------
   function tSetup(B, sec, C, root) {
     const cfg = cfgOf(sec); const { s, P } = bellCtx(sec);
@@ -178,7 +271,7 @@
           <div class="row small" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span class="muted">الأيام:</span>${daysOf(sec).map(d => `<label class="chk"><input type="checkbox" data-dy="${i}|${d}" ${slotDays(sl, sec).includes(d) ? 'checked' : ''}> ${DAYS[d]}</label>`).join('')}</div>
           <div style="margin-top:6px">${sl.places.map((pl, j) => `<div class="row" style="gap:6px;margin-top:4px;flex-wrap:nowrap"><input class="in" data-pl="${i}|${j}|n" value="${esc(pl.n)}" placeholder="الموقع" list="duPlL"><label class="small" style="white-space:nowrap">العدد <input class="in" type="number" min="1" max="8" data-pl="${i}|${j}|need" value="${+pl.need || 1}" style="width:60px"></label><button class="btn ghost sm" data-prm="${i}|${j}" aria-label="حذف الموقع">×</button></div>`).join('')}
             ${ndB(sec, sl, i)}<button class="btn ghost sm" data-pa="${i}" style="margin-top:6px">${I.plus || '+'} موقع</button></div></div>`; }).join('')}</div>
-        <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost" id="duAdd">${I.plus || '+'} فترة</button><button class="btn ok" id="duSv">حفظ</button></div>
+        <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost" id="duAdd">${I.plus || '+'} فترة</button><button class="btn ok" id="duSv">حفظ</button><button class="btn ghost" id="duCp">نسخ الإعدادات والتوزيع من قسم آخر</button></div>
         <datalist id="duPlL">${placesAll(cfg).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
         <p class="small muted" style="margin-top:8px">الإعدادات الذكية وتوفر المعلمين وقائمة الأماكن والتعليمات في تبويب «المعلمون والإعدادات الذكية».</p>`;
       const dd = $('#duDef', B); if (dd) dd.onclick = () => { cfg.slots = defaults(sec); draw(); };
@@ -191,16 +284,37 @@
       $$('[data-prm]', B).forEach(b => b.onclick = () => { const [i, j] = b.dataset.prm.split('|').map(Number); dropPlace(cfg, cfg.slots[i], j); if (!cfg.slots[i].places.length) cfg.slots[i].places.push({ n: '', need: 1 }); draw(); });
       $$('[data-rm]', B).forEach(b => b.onclick = async () => { if (!(await A.confirmBox('حذف هذه الفترة وتكليفاتها؟', 'حذف', true))) return; const sl = cfg.slots.splice(+b.dataset.rm, 1)[0]; Object.keys(cfg.roster).forEach(k => k.startsWith(sl.id + '|') && delete cfg.roster[k]); draw(); });
       $('#duAdd', B).onclick = () => { cfg.slots.push({ id: uid(), name: 'فترة إشراف', kind: 'custom', cat: 'sup', reserve: 0, from: '07:00', to: '07:20', places: [{ n: '', need: 1 }] }); draw(); };
-      $('#duSv', B).onclick = e => A.run(e.currentTarget, async () => { if (cfg.slots.some(sl => !sl.name.trim())) throw new Error('اكتب اسم كل فترة'); await saveCfg(sec, cfg); A.toast('حُفظت الفترات — انتقل إلى «الجدول الأسبوعي» للتوزيع', 'ok'); });
+      $('#duSv', B).onclick = e => A.run(e.currentTarget, async () => { if (cfg.slots.some(sl => !sl.name.trim())) throw new Error('اكتب اسم كل فترة'); await saveCfg(sec, cfg); A.toast(cfg.appr.on ? 'حُفظت الفترات كمسودة — وزّع ثم اعتمد من «الإشراف الأسبوعي»' : 'حُفظت الفترات — انتقل إلى «الجدول الأسبوعي» للتوزيع', 'ok'); draw(); });
+      $('#duCp', B).onclick = () => copyDialog(sec, cfg, () => V.duty(root));
+      apprBar(B, sec, cfg, draw);
     };
     draw();
   }
 
   // ---------- المعلمون والإعدادات الذكية ----------
   function tSmart(B, sec, C, root) {
-    const cfg = cfgOf(sec), days = daysOf(sec), sm = cfg.smart;
+    const cfg = cfgOf(sec), days = daysOf(sec), sm = cfg.smart, own = selfNever(sec, cfg), assign0 = stable(cfg.pool.assign);
+    const OKs = () => own ? [sec] : okSecs(cfg), others = () => okSecs(cfg).filter(s => s.id !== sec.id);
+    const secsOf = t => OKs().filter(s => C.inSec ? (Array.isArray(cfg.pool.assign[t]) ? cfg.pool.assign[t].includes(s.id) : C.inSec(t, s.id)) : s.id === sec.id).map(s => s.id);
+    const titles = [...new Set((C.all || C.T).map(t => ((stf(t) || {}).title || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+    const inRule = r => (C.all || C.T).filter(t => { const n = C.load[t] || 0, lo = +r.from || 0, hi = r.to === '' || r.to == null ? 999 : +r.to; return n >= lo && n <= hi; }).length;
+    const tag = t => { const r = ruleOf(cfg, C, t), o = []; if (titleOut(cfg, t)) o.push('مستثنى بالوظيفة'); if (r.excl) o.push('مستثنى بقاعدة'); if (r.cap) o.push('حد ' + AR(r.cap) + '/أسبوع'); if (r.perDay) o.push('حد ' + AR(r.perDay) + '/يوم'); if (r.cats) o.push(CATS[r.cats[0]] + ' فقط'); if (r.prio === 2) o.push('أولوية أعلى'); if (r.prio === 0) o.push('أولوية أقل'); if ((C.extCnt || {})[t]) o.push('له ' + AR(C.extCnt[t]) + ' في قسم آخر'); return o.length ? `<div class="small" style="color:#7A5200">${o.map(esc).join(' · ')}</div>` : ''; };
+    const poolH = () => `<details class="dz-det" open><summary><b>نطاق المعلمين والأقسام</b> <span class="small muted">— من يدخل توزيع ${esc(sec.name)}: ${AR(C.T.length)} معلم</span></summary>
+        ${own ? `<p class="small" style="margin:8px 0">هذا القسم مستقل: التوزيع على معلمي هذا القسم فقط، ولا يدخل معلموه في توزيع الأقسام الأخرى.</p>` : `
+        <div class="du-sm" style="margin-top:8px"><label class="du-op chk"><input type="radio" name="duPM" value="sec" ${cfg.pool.mode !== 'merge' ? 'checked' : ''}><span><b>معلمو هذا القسم فقط</b><br><span class="small muted">من أُسند لهذا القسم (أو له عضوية/حصص فيه).</span></span></label>
+          <div class="du-op"><label class="chk"><input type="radio" name="duPM" value="merge" ${cfg.pool.mode === 'merge' ? 'checked' : ''}> <b>دمج معلمي أقسام أخرى</b></label><div class="small" style="margin-top:4px">${others().map(s => `<label class="chk" style="margin-inline-end:10px"><input type="checkbox" data-ps="${s.id}" ${cfg.pool.secs.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('') || '<span class="muted">لا توجد أقسام أخرى مسموحة</span>'}</div></div></div>
+        <div class="du-sm">${[['noF', 'استبعاد المعلمات دائماً', 'لا تدخل أي معلمة في التوزيع حتى لو أُسندت خطأً.'], ['cross', 'منع التعارض مع الأقسام الأخرى', 'المعلم المكلَّف في قسم آخر في الوقت نفسه لا يُكلَّف هنا، ويُحترم الحد اليومي بين القسمين.'], ['fairX', 'العدالة بين الأقسام', 'تُحتسب تكليفات المعلم المعتمدة في القسم الآخر عند التوزيع العادل وعند الحد الأسبوعي.']].map(([k, n, d]) => `<label class="du-op chk"><input type="checkbox" data-po="${k}" ${cfg.pool[k] ? 'checked' : ''}><span><b>${n}</b><br><span class="small muted">${d}</span></span></label>`).join('')}</div>
+        <div class="small" style="margin-top:8px"><b>أقسام لا يدخل معلموها أي توزيع:</b> ${allSecs().filter(s => s.id !== sec.id).map(s => `<label class="chk" style="margin-inline-end:10px"><input type="checkbox" data-nv="${s.id}" ${neverOf(cfg).includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('') || '—'} <span class="muted">(قسم البنات مستبعد افتراضياً)</span></div>`}
+        <b class="small" style="display:block;margin-top:10px">إسناد المعلمين للأقسام</b><span class="small muted">حدّد قسم كل معلم أو اجعله في القسمين؛ الإسناد مشترك بين الأقسام ويُحفظ فيها كلها.</span>
+        <div class="scroll" style="max-height:340px;margin-top:6px"><table class="tbl"><thead><tr><th>المعلم</th><th>النصاب</th>${OKs().map(s => `<th>${esc(s.short_name || s.name)}</th>`).join('')}<th>في هذا التوزيع</th></tr></thead><tbody>${(C.all || C.T).filter(t => !G[t]).map(t => { const ss = secsOf(t), inP = poolSecs(sec, cfg).some(id => ss.includes(id)); return `<tr class="${inP ? '' : 'faint'}"><td style="text-align:start"><b>${esc(pn(t))}</b>${(stf(t) || {}).title ? `<div class="small muted">${esc(stf(t).title)}</div>` : ''}</td><td>${AR(C.load[t] || 0)}</td>${OKs().map(s => `<td><input type="checkbox" data-as="${t}|${s.id}" ${ss.includes(s.id) ? 'checked' : ''} aria-label="${esc(pn(t) + ' — ' + s.name)}"></td>`).join('')}<td>${inP ? '✓' : '—'}</td></tr>`; }).join('') || `<tr><td colspan="${OKs().length + 3}" class="muted small">لا يوجد معلمون</td></tr>`}</tbody></table></div>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${OKs().length > 1 ? `<button class="btn ghost sm" id="duAsB">جعل الجميع في كل الأقسام</button><button class="btn ghost sm" id="duAsR">العودة للإسناد التلقائي (العضوية والجدول)</button>` : ''}</div></details>`;
+    const rulesH = () => `<details class="dz-det" open style="margin-top:10px"><summary><b>الاستثناءات الذكية</b> <span class="small muted">— حسب النصاب والوظيفة، تُطبَّق في كل توزيع وفي القوائم اليدوية</span></summary>
+        <div style="margin-top:8px">${cfg.rules.map((r, i) => `<div class="row du-rl" style="gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center"><label class="chk"><input type="checkbox" data-rl="${i}|on" ${r.off ? '' : 'checked'} aria-label="تفعيل القاعدة"></label><span class="small">إذا كان النصاب من</span><input class="in" type="number" min="0" max="40" data-rl="${i}|from" value="${esc(r.from ?? 0)}" style="width:64px" aria-label="من"><span class="small">إلى</span><input class="in" type="number" min="0" max="40" data-rl="${i}|to" value="${esc(r.to ?? '')}" placeholder="∞" style="width:64px" aria-label="إلى"><span class="small">حصة ←</span><select class="in" data-rl="${i}|act" style="width:auto" aria-label="الإجراء">${RACT.map(([k, n]) => `<option value="${k}" ${r.act === k ? 'selected' : ''}>${n}</option>`).join('')}</select>${r.act === 'cap' || r.act === 'perDay' ? `<input class="in" type="number" min="0" max="20" data-rl="${i}|val" value="${esc(r.val ?? 1)}" style="width:60px" aria-label="العدد">` : ''}<span class="pill st-empty">يشمل ${AR(inRule(r))}</span><button class="btn ghost sm" data-rx="${i}" aria-label="حذف القاعدة">×</button></div>`).join('') || '<p class="small muted" style="margin:0">لا قواعد بعد — أضف قاعدة أو اختر جاهزة.</p>'}
+          <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="duRA">${I.plus || '+'} قاعدة</button><span class="small muted">جاهزة:</span><button class="btn ghost sm" data-rp="22||excl">نصاب ٢٢ فأكثر: استثناء</button><button class="btn ghost sm" data-rp="18|21|cap|1">١٨–٢١: تكليف واحد أسبوعياً</button><button class="btn ghost sm" data-rp="0|12|prio2">١٢ فأقل: أولوية أعلى</button></div>
+          ${titles.length ? `<div class="small" style="margin-top:10px"><b>استثناء حسب الوظيفة/المسمى:</b> ${titles.map(x => `<label class="chk" style="margin-inline-end:10px"><input type="checkbox" data-tt="${esc(x)}" ${cfg.exTitles.includes(x) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>` : ''}
+          <p class="small muted" style="margin:6px 0 0">الترتيب: الاستثناء الفردي في الجدول أدناه ← الوظيفة ← القواعد. الحد الأقل هو المطبَّق، والأولوية الفردية تتقدم على القاعدة.</p></div></details>`;
     const draw = () => {
-      B.innerHTML = `<details class="dz-det" open><summary><b>الإعدادات الذكية للتوزيع</b></summary>
+      B.innerHTML = `${poolH()}${rulesH()}<details class="dz-det" style="margin-top:10px" open><summary><b>الإعدادات الذكية للتوزيع</b></summary>
           <div class="grid g3" style="margin-top:8px"><div class="field"><label for="duPD">أقصى تكليف للشخص في اليوم</label><input class="in" type="number" min="1" max="5" id="duPD" value="${+cfg.perDay || 1}"></div>
             <div class="field"><label for="duMW">أقصى تكليف في الأسبوع (٠ = بلا حد)</label><input class="in" type="number" min="0" max="30" id="duMW" value="${+cfg.maxWeek || 0}"></div>
             <div class="field"><label for="duHv">اليوم المزدحم = حصص المعلم في اليوم ≥</label><input class="in" type="number" min="3" max="9" id="duHv" value="${+sm.heavy || 6}"></div></div>
@@ -208,7 +322,7 @@
 
         <details class="dz-det" open style="margin-top:10px"><summary><b>المعلمون: التوفر والتصنيف</b> <span class="small muted">— ${AR(C.T.filter(t => !cfg.excl.includes(t)).length)} مشارك من ${AR(C.T.length)}</span></summary>
           <div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="btn ghost sm" id="duPA">تفعيل الكل</button><button class="btn ghost sm" id="duPN">استثناء من نصابه ≥ <input class="in" type="number" id="duPNv" value="22" min="1" max="40" style="width:56px;display:inline-block"></button></div>
-          <div class="scroll"><table class="tbl du-pp"><thead><tr><th>مشارك</th><th>المعلم</th><th>النصاب</th>${days.map(d => `<th>${DAYS[d]}</th>`).join('')}<th>إشراف</th><th>مناوبة</th><th>حد أسبوعي</th><th>الأولوية</th></tr></thead><tbody>${C.T.map(t => { const p = pOf(cfg, t), off = cfg.excl.includes(t); return `<tr class="${off ? 'faint' : ''}"><td><input type="checkbox" data-in="${t}" ${off ? '' : 'checked'} aria-label="مشارك"></td><td style="text-align:start"><b>${esc(pn(t))}</b></td><td>${AR(C.load[t] || 0)}</td>${days.map(d => { const n = C.dayLoad[t + '|' + d] || 0; return `<td><label class="du-dy ${n >= sm.heavy ? 'hv' : ''}" title="${AR(n)} حصة"><input type="checkbox" data-pd="${t}|${d}" ${!p.days || p.days.includes(d) ? 'checked' : ''}> <span class="small">${AR(n)}</span></label></td>`; }).join('')}
+          <div class="scroll"><table class="tbl du-pp"><thead><tr><th>مشارك</th><th>المعلم</th><th>النصاب</th>${days.map(d => `<th>${DAYS[d]}</th>`).join('')}<th>إشراف</th><th>مناوبة</th><th>حد أسبوعي</th><th>الأولوية</th></tr></thead><tbody>${C.T.map(t => { const p = pOf(cfg, t), off = cfg.excl.includes(t); return `<tr class="${off ? 'faint' : ''}"><td><input type="checkbox" data-in="${t}" ${off ? '' : 'checked'} aria-label="مشارك"></td><td style="text-align:start"><b>${esc(pn(t))}</b>${tag(t)}</td><td>${AR(C.load[t] || 0)}</td>${days.map(d => { const n = C.dayLoad[t + '|' + d] || 0; return `<td><label class="du-dy ${n >= sm.heavy ? 'hv' : ''}" title="${AR(n)} حصة"><input type="checkbox" data-pd="${t}|${d}" ${!p.days || p.days.includes(d) ? 'checked' : ''}> <span class="small">${AR(n)}</span></label></td>`; }).join('')}
             <td><input type="checkbox" data-pc="${t}|sup" ${p.cats.includes('sup') ? 'checked' : ''} aria-label="إشراف"></td><td><input type="checkbox" data-pc="${t}|duty" ${p.cats.includes('duty') ? 'checked' : ''} aria-label="مناوبة"></td>
             <td><input class="in" type="number" min="0" max="20" data-pm="${t}" value="${+p.max || 0}" style="width:56px" aria-label="حد أسبوعي"></td><td><select class="in" data-pr="${t}" style="width:auto" aria-label="الأولوية"><option value="0" ${p.prio === 0 ? 'selected' : ''}>أقل</option><option value="1" ${p.prio === 1 ? 'selected' : ''}>عادية</option><option value="2" ${p.prio === 2 ? 'selected' : ''}>أعلى</option></select></td></tr>`; }).join('') || `<tr><td colspan="${days.length + 7}" class="muted small">لا يوجد منسوبون مرتبطون بالقسم</td></tr>`}</tbody></table></div>
           <p class="small muted">الرقم تحت كل يوم = عدد حصص المعلم فيه من الجدول المعتمد (الأحمر يوم مزدحم). ألغِ اليوم إن لم يكن المعلم متاحاً فيه. الحد الأسبوعي ٠ = يتبع الحد العام.</p></details>
@@ -226,6 +340,18 @@
 
         <div class="row" style="gap:6px;margin-top:12px"><button class="btn ok" id="duSv2">حفظ الإعدادات</button><button class="btn ghost" id="duGo2">حفظ وإعادة التوزيع الذكي</button></div>`;
       const P = t => (cfg.people[t] = Object.assign(pOf(cfg, t), cfg.people[t] || {}));
+      $$('[name=duPM]', B).forEach(c => c.onchange = () => { cfg.pool.mode = c.value; });
+      $$('[data-ps]', B).forEach(c => c.onchange = () => { cfg.pool.secs = cfg.pool.secs.filter(x => x !== c.dataset.ps); if (c.checked) { cfg.pool.secs.push(c.dataset.ps); cfg.pool.mode = 'merge'; const r = $('[name=duPM][value=merge]', B); if (r) r.checked = true; } });
+      $$('[data-po]', B).forEach(c => c.onchange = () => { cfg.pool[c.dataset.po] = c.checked; });
+      $$('[data-nv]', B).forEach(c => c.onchange = () => { const l = neverOf(cfg).filter(x => x !== c.dataset.nv); if (c.checked) l.push(c.dataset.nv); cfg.pool.never = l; cfg.pool.secs = cfg.pool.secs.filter(x => !l.includes(x)); draw(); });
+      $$('[data-as]', B).forEach(c => c.onchange = () => { const [t, sid] = c.dataset.as.split('|'); const l = secsOf(t).filter(x => x !== sid); if (c.checked) l.push(sid); cfg.pool.assign[t] = l; });
+      const ab = $('#duAsB', B); if (ab) ab.onclick = () => { (C.all || C.T).filter(t => !G[t]).forEach(t => { cfg.pool.assign[t] = OKs().map(s => s.id); }); draw(); };
+      const ar = $('#duAsR', B); if (ar) ar.onclick = () => { cfg.pool.assign = {}; draw(); };
+      $$('[data-rl]', B).forEach(c => c.onchange = () => { const [i, f] = c.dataset.rl.split('|'), r = cfg.rules[+i]; if (f === 'on') r.off = !c.checked; else r[f] = f === 'act' ? c.value : c.value === '' ? '' : Math.max(0, +c.value || 0); draw(); });
+      $$('[data-rx]', B).forEach(b => b.onclick = () => { cfg.rules.splice(+b.dataset.rx, 1); draw(); });
+      $('#duRA', B).onclick = () => { cfg.rules.push({ id: uid(), from: 0, to: '', act: 'cap', val: 1 }); draw(); };
+      $$('[data-rp]', B).forEach(b => b.onclick = () => { const [f, t, a, v] = b.dataset.rp.split('|'); cfg.rules.push({ id: uid(), from: +f, to: t === '' ? '' : +t, act: a, val: v ? +v : 1 }); draw(); });
+      $$('[data-tt]', B).forEach(c => c.onchange = () => { cfg.exTitles = cfg.exTitles.filter(x => x !== c.dataset.tt); if (c.checked) cfg.exTitles.push(c.dataset.tt); });
       $$('[data-sm]', B).forEach(c => c.onchange = () => { sm[c.dataset.sm] = c.checked; });
       $$('[data-in]', B).forEach(c => c.onchange = () => { const t = c.dataset.in; cfg.excl = cfg.excl.filter(x => x !== t); if (!c.checked) cfg.excl.push(t); c.closest('tr').classList.toggle('faint', !c.checked); });
       $$('[data-pd]', B).forEach(c => c.onchange = () => { const [t, d] = c.dataset.pd.split('|'); const p = P(t); let l = p.days || days.slice(); l = l.filter(x => x !== +d); if (c.checked) l.push(+d); p.days = l.length === days.length ? null : l.sort(); });
@@ -244,9 +370,11 @@
       $('#duMF', B).onchange = e => A.run(null, async () => { const f = e.target.files[0]; if (!f) return; if (f.size > 6e6) throw new Error('الصورة أكبر من ٦ ميجابايت'); const url = await api.uploadAsset(f); cfg.map = Object.assign({}, cfg.map || {}, { url, name: $('#duMN', B).value }); draw(); A.toast('رُفعت الصورة — اضغط «حفظ الإعدادات»', 'ok'); });
       const md = $('#duMD', B); if (md) md.onclick = () => A.sketchEditor && A.sketchEditor((cfg.map || {}).shapes, placesAll(cfg), async (file, shapes) => { const url = await api.uploadAsset(file); cfg.map = Object.assign({}, cfg.map || {}, { url, shapes, name: $('#duMN', B).value }); await saveCfg(sec, cfg); draw(); A.toast('حُفظ الكروكي', 'ok'); });
       const mx = $('#duMX', B); if (mx) mx.onclick = () => { cfg.map = Object.assign({}, cfg.map, { url: '' }); draw(); };
+      // الإسناد للأقسام مشترك: يُحفظ في كل الأقسام المسموحة
+      const saveAll = async () => { await saveCfg(sec, cfg); if (stable(cfg.pool.assign) === assign0) return; const fail = []; for (const s2 of okSecs(cfg).filter(s => s.id !== sec.id)) { try { const d2 = JSON.parse(JSON.stringify(s2.duty || {})); d2.pool = Object.assign({}, d2.pool || {}, { assign: cfg.pool.assign }); const r = await api.rpc('save_duty', { p_section: s2.id, p_duty: d2 }); s2.duty = r || d2; } catch (_) { fail.push(s2.name); } } CACHE = null; if (fail.length) A.toast('حُفظ هنا، وتعذّر تحديث الإسناد في: ' + fail.join('، '), 'err'); };
       const read = () => { cfg.perDay = Math.max(1, +$('#duPD', B).value || 1); cfg.maxWeek = Math.max(0, +$('#duMW', B).value || 0); sm.heavy = Math.max(3, +$('#duHv', B).value || 6); cfg.places = cfg.places.filter(x => (x.n || x || '').trim()); };
-      $('#duSv2', B).onclick = e => A.run(e.currentTarget, async () => { read(); await saveCfg(sec, cfg); A.toast('حُفظت الإعدادات', 'ok'); });
-      $('#duGo2', B).onclick = e => A.run(e.currentTarget, async () => { read(); if (!cfg.slots.length) throw new Error('أضف الفترات أولاً'); if (Object.keys(cfg.roster).length && !(await A.confirmBox('حفظ الإعدادات وإعادة توزيع الجدول بالكامل؟ التعديلات اليدوية تُستبدل.', 'توزيع'))) return; const r = generate(cfg, sec, C); cfg.roster = r.roster; cfg.gen = new Date().toISOString(); await saveCfg(sec, cfg); A.toast(r.miss.length ? `بقيت ${AR(r.miss.length)} خانة بلا مؤهل — وسّع التوفر أو الحدود` : 'وُزّع توزيعاً ذكياً عادلاً بلا تعارض', r.miss.length ? 'err' : 'ok'); A.LS.set('du_t', 'roster'); V.duty(root); });
+      $('#duSv2', B).onclick = e => A.run(e.currentTarget, async () => { read(); await saveAll(); A.toast('حُفظت الإعدادات', 'ok'); V.duty(root); });
+      $('#duGo2', B).onclick = e => A.run(e.currentTarget, async () => { read(); if (!cfg.slots.length) throw new Error('أضف الفترات أولاً'); if (Object.keys(cfg.roster).length && !(await A.confirmBox('حفظ الإعدادات وإعادة توزيع الجدول بالكامل؟ التعديلات اليدوية تُستبدل.' + (cfg.appr.on ? ' (النتيجة مسودة حتى تعتمدها)' : ''), 'توزيع'))) return; await saveAll(); CACHE = null; C = withGuests(await load(sec), cfg); const r = generate(cfg, sec, C); cfg.roster = r.roster; cfg.gen = new Date().toISOString(); await saveCfg(sec, cfg); A.toast(r.miss.length ? `بقيت ${AR(r.miss.length)} خانة بلا مؤهل — وسّع التوفر أو الحدود` : 'وُزّع توزيعاً ذكياً عادلاً بلا تعارض', r.miss.length ? 'err' : 'ok'); A.LS.set('du_t', 'roster'); V.duty(root); });
     };
     draw();
   }
@@ -262,7 +390,7 @@
       <div class="row" style="gap:12px;flex-wrap:wrap">${[['time', 'عمود التوقيت'], ['res', 'الاحتياط'], ['notes', 'التعليمات'], ['map', 'الكروكي'], ['sign', 'خانات التوقيع والاعتماد']].map(([k, n]) => `<label class="chk"><input type="checkbox" data-eo="${k}" ${ex[k] !== false ? 'checked' : ''}> ${n}</label>`).join('')}</div>
       <div class="field"><label for="exSg">أسماء التوقيع (سطر لكل اسم)</label><textarea class="in" id="exSg" rows="2">${esc(ex.signs || 'وكيل شؤون الطلاب\nقائد المدرسة')}</textarea></div>
       <div class="acts"><button class="btn ghost" id="exX">Excel</button><button class="btn ok" id="exP">${I.print || ''} طباعة / PDF</button></div>`, { cls: 'wide' });
-    const q = s => m.el.querySelector(s); if (scope0) q('#exS').value = scope0;
+    const q = s => m.el.querySelector(s); if (scope0) q('#exS').value = scope0; if (isDraft(cfg)) m.el.querySelector('h3').insertAdjacentHTML('afterend', '<div class="notice warn" style="display:block">هذا التصدير من <b>المسودة غير المعتمدة</b>.</div>');
     const read = () => { ex.title = q('#exT').value.trim() || 'جدول الإشراف والمناوبة'; ex.sub = q('#exSub').value; ex.by = q('#exB').value; ex.signs = q('#exSg').value; $$('[data-eo]', m.el).forEach(c => ex[c.dataset.eo] = c.checked); saveCfg(sec, cfg).catch(() => { }); return q('#exS').value; };
     const slotsOf = sc => cfg.slots.filter(sl => sc === 'all' || sc === 'sep' || sl.cat === sc);
     const names = l => (l || []).filter(Boolean).map(t => esc(pn(t))).join('<br>') || '—';
@@ -296,6 +424,7 @@
       <div class="pal-k" style="margin-bottom:10px"><div class="k ${unfilled ? 'warn' : 'ok'}"><b>${AR(unfilled)}</b>خانة غير مسندة</div><div class="k ${clashes.size ? 'bad' : 'ok'}"><b>${AR(clashes.size / 2)}</b>تعارض</div><div class="k info"><b>${vals.length ? AR(Math.min(...vals)) + ' – ' + AR(Math.max(...vals)) : '—'}</b>أقل وأعلى تكليف للشخص</div><div class="k"><b>${AR(vals.length)}</b>مشارك</div></div>
       <div class="scroll"><table class="tbl du-g"><thead><tr><th>الفترة / الموقع</th><th>التوقيت</th>${days.map(d => `<th>${DAYS[d]}</th>`).join('')}</tr></thead><tbody>${cats.map(c => `<tr class="du-cat"><th colspan="${days.length + 2}">${CATS[c]}</th></tr>` + cfg.slots.filter(sl => sl.cat === c && !sl.dated).map(sl => sl.places.map((pl, pi) => `<tr class="du-c${slI(sl)}"><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">${esc(pl.n || '—')}</div></th><td class="small" style="white-space:nowrap">${range(slotTime(sl, sec), sec)}${spHTML(sl, sec)}</td>${days.map(d => !slotDays(sl, sec).includes(d) ? '<td class="faint">—</td>' : `<td>${cell(key(sl, d, pi), needOf(pl, d), sl, d)}</td>`).join('')}</tr>`).join('') + (sl.reserve ? `<tr class="du-res du-c${slI(sl)}"><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">احتياط</div></th><td></td>${days.map(d => !slotDays(sl, sec).includes(d) ? '<td class="faint">—</td>' : `<td>${cell(rkey(sl, d), sl.reserve, sl, d, 'res')}</td>`).join('')}</tr>` : '')).join('')).join('')}</tbody></table></div>
       <p class="small muted">الرقم بجانب الاسم = عدد تكليفاته في الأسبوع، والأسماء المعطّلة غير مؤهلة لتلك الخانة مع السبب. التعديل اليدوي يُحفظ فوراً.</p>`;
+    apprBar(B, sec, cfg, () => tRoster(B, sec, C, root));
     { const iss = analyzeWeekly(cfg, sec, C, cnt), ib = document.createElement('div'); ib.innerHTML = renderIssues(iss, 'الأسبوعي (الفسحات)'); const sc = B.querySelector('.scroll'); if (sc) B.insertBefore(ib, sc); bindIssues(ib, iss, cfg, sec, () => tRoster(B, sec, C, root)); }
     $$('[data-rm]', B).forEach(b => b.onclick = () => A.run(null, async () => { const p = b.dataset.rm.split('|'), ex = p.pop() === '1', k = +p.pop(), kk = p.join('|'), a = cfg.roster[kk] || []; if (ex) a.splice(k, 1); else a[k] = null; cfg.roster[kk] = a; await saveCfg(sec, cfg); A.toast(ex ? 'حُذفت الخانة' : 'أُزيل المعلم من الموقع', 'ok'); tRoster(B, sec, C, root); }));
     $$('[data-ad]', B).forEach(b => b.onclick = () => A.run(null, async () => { const kk = b.dataset.ad; cfg.roster[kk] = cfg.roster[kk] || []; const need = (() => { const q = kk.split('|'), sl = cfg.slots.find(x => x.id === q[0]), pl = sl && sl.places[+q[2]]; return pl ? needOf(pl, +q[1]) : 1; })(); while (cfg.roster[kk].length < need) cfg.roster[kk].push(null); cfg.roster[kk].push(null); await saveCfg(sec, cfg); tRoster(B, sec, C, root); }));
@@ -313,7 +442,7 @@
     let day = A.LS.get('du_day') || today(); if (day > today()) day = today();
     const draw = async () => {
       if (!document.body.contains(B)) { clearInterval(liveT); return; }
-      const cfg = cfgOf(sec), L = dayList(sec, day, cfg);
+      const cfg = cfgLive(sec), L = dayList(sec, day, cfg);
       const logs = await api.list('duty_log', { section_id: sec.id, day }).catch(() => []);
       const lg = (x) => logs.find(r => r.slot === x.sl.id && r.place === String(x.pi) && r.staff_id === x.t);
       const live = L.filter(x => stOf(x.tm, day) === 'now'), started = L.filter(x => ['now', 'done'].includes(stOf(x.tm, day)));
@@ -340,7 +469,7 @@
 
   // ---------- العدالة والالتزام ----------
   async function tStats(B, sec, C) {
-    const cfg = cfgOf(sec), cnt = {}, mins = {};
+    const cfg = cfgLive(sec), cnt = {}, mins = {};
     daysOf(sec).forEach(d => dayList(sec, isoForDow(d), cfg).forEach(x => { cnt[x.t] = (cnt[x.t] || 0) + 1; mins[x.t] = (mins[x.t] || 0) + (x.tm ? x.tm.to - x.tm.from : 0); }));
     let from = A.LS.get('du_sf') || A.isoDate(new Date(A.parseDate(today()).getTime() - 30 * 864e5)), to = today();
     const draw = async () => {
@@ -366,6 +495,7 @@
   // التعارضات والاقتراحات، البديل المنظَّم عند الغياب، التحكم في الظهور، والطباعة الموحّدة
   // ======================================================================
   if (!document.getElementById('du2css')) { const st = document.createElement('style'); st.id = 'du2css'; st.textContent = `
+.du-ap{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-radius:12px;padding:10px 12px;margin-bottom:10px;border:1px solid}.du-ap.dr{background:#FFF6E0;border-color:#E9C46A;color:#5C4300}.du-ap.ok{background:#EAF6EE;border-color:#A8D5B5;color:#1E5E39}
 .du-sw{display:flex;align-items:center;gap:2px;margin-bottom:3px}.du-sw .du-s{flex:1;min-width:0}.du-x,.du-ad{border:1px solid #D3DCE8;background:#fff;color:#5A6B82;border-radius:7px;min-width:22px;min-height:22px;padding:0 4px;cursor:pointer;font-size:11px;line-height:1}.du-sw .du-s{padding-inline:6px;font-size:12px}.du-x:hover{background:#FDECEC;color:#B3261E;border-color:#F0B8B4}.du-ad{width:100%;margin-top:1px;color:#005499}.du-ad:hover{background:#EAF3FB}.du-g tr.du-c0>th:first-child{border-inline-start:5px solid #3AB1DB;background:#E3F2FA}.du-g tr.du-c1>th:first-child{border-inline-start:5px solid #E0A526;background:#FFF1D6}.du-g tr.du-c2>th:first-child{border-inline-start:5px solid #2E8B57;background:#E8F5EC}.du-g tr.du-c3>th:first-child{border-inline-start:5px solid #8A5CC2;background:#F1E8F8}.du-g tr.du-c0>td{background:#F5FBFE}.du-g tr.du-c1>td{background:#FFFAEE}.du-g tr.du-c2>td{background:#F3FAF5}.du-g tr.du-c3>td{background:#F8F3FC}.du-iss{margin:0 0 10px;border:1.5px solid #F3D9A4;background:#FFFBF0;border-radius:14px;padding:8px 12px}.du-iss.ok{border-color:#BFE3CC;background:#F4FBF6}
 .du-iss ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}.du-iss li{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;border-bottom:1px dashed #E8D9B5;padding-bottom:6px}
 .du-iss li.bad b.t{color:#B03A2E}.du-iss li.warn b.t{color:#9A6A00}
@@ -454,7 +584,7 @@
         ${sls.map(sl => sl.places.map((pl, pi) => `<tr><th style="text-align:start"><b>${esc(sl.name)}</b><div class="small">${esc(pl.n || '—')}</div></th>${days.map(d => { const iso = o.days[d]; if (!iso || !inRange(cfg, iso) || !slotDays(sl, sec).includes(d)) return '<td class="faint">—</td>'; return cfg.off[iso] ? `<td class="du-offc">${esc(cfg.off[iso])}</td>` : `<td>${cellH(iso, sl, pl, pi, d)}</td>`; }).join('')}</tr>`).join('')).join('')}
         </tbody></table></div></details>`).join('')}
       <p class="small muted">الرقم الإجمالي لتكليفات كل شخص في تبويب «الأسماء والاستبدال». أي تعديل يُحفظ فوراً ويظهر التعارض مباشرة أعلى الصفحة.</p>`;
-    bindIssues($('#dtIss', B), iss, cfg, sec, redo);
+    bindIssues($('#dtIss', B), iss, cfg, sec, redo); apprBar(B, sec, cfg, redo);
     $$('[data-dk]', B).forEach(s => s.onchange = () => A.run(null, async () => { const p = s.dataset.dk.split('|'), k = +p.pop(), kk = p.join('|'); cfg.dated[kk] = cfg.dated[kk] || []; cfg.dated[kk][k] = s.value || null; await saveCfg(sec, cfg); redo(); }));
     $$('[data-off]', B).forEach(i => i.onchange = () => A.run(null, async () => { const v = i.value.trim(); if (v) cfg.off[i.dataset.off] = v; else delete cfg.off[i.dataset.off]; await saveCfg(sec, cfg); redo(); }));
     $('#dtR', B).onclick = e => A.run(e.currentTarget, async () => { const f = $('#dtF', B).value, t = $('#dtT', B).value; if (!f || !t || t < f) throw new Error('حدّد تاريخ بداية ونهاية صحيحين'); cfg.drange = { from: f, to: t }; await saveCfg(sec, cfg); redo(); });
@@ -547,11 +677,11 @@
     const top = subPool(cfg, sec, C, iso, x, logs).filter(p => !p.why).slice(0, 3);
     return top.length ? `<div class="du-ia small" style="margin-top:4px;flex-wrap:wrap"><span class="muted">بدلاء مقترحون (بضغطة):</span>${top.map(p => `<button class="btn sm" data-ck="${id}|swap|${p.t}">${p.res ? '★ ' : ''}${esc(pn(p.t))}</button>`).join('')}</div>` : '<div class="small muted" style="margin-top:4px">لا يوجد بديل متاح — راجع «الإشراف الأسبوعي».</div>';
   }
-  const covBox = (el, cov, sec) => { if (!cov.length) return; const box = el.querySelector('.du-me'); if (!box) return; const cf = cfgOf(sec); box.insertAdjacentHTML('beforeend', cov.map(r => { const sl = cf.slots.find(s => s.id === r.slot), pl = sl && sl.places[+r.place]; return `<div class="small" style="margin-top:6px;border-top:1px dashed #D5E1F0;padding-top:6px">🔄 أنت <b>بديل</b> اليوم${sl ? ' في ' + esc(sl.name) + (pl && pl.n ? ' — ' + esc(pl.n) : '') : ''} عن <b>${esc(pn(r.staff_id))}</b></div>`; }).join('')); };
+  const covBox = (el, cov, sec) => { if (!cov.length) return; const box = el.querySelector('.du-me'); if (!box) return; const cf = cfgLive(sec); box.insertAdjacentHTML('beforeend', cov.map(r => { const sl = cf.slots.find(s => s.id === r.slot), pl = sl && sl.places[+r.place]; return `<div class="small" style="margin-top:6px;border-top:1px dashed #D5E1F0;padding-top:6px">🔄 أنت <b>بديل</b> اليوم${sl ? ' في ' + esc(sl.name) + (pl && pl.n ? ' — ' + esc(pl.n) : '') : ''} عن <b>${esc(pn(r.staff_id))}</b></div>`; }).join('')); };
 
   // ---------- النشر على اللوحة اليومية ----------
   A.dutyAutoBoard = (sec, day, D) => {
-    const cf = cfgOf(sec); if (!cf.show.board || D.dutyAuto === false) return false; D.duty = D.duty || []; if (D.duty.length && !D.dutyAuto) return false;
+    const cf = cfgLive(sec); if (!cf.show.board || D.dutyAuto === false) return false; D.duty = D.duty || []; if (D.duty.length && !D.dutyAuto) return false;
     const L = dayList(sec, day, cf), f = m => A.bell.fmt(m, A.bell.activeSched(A.bell.bellOf(sec), day));
     const nd = L.map(x => ({ place: `${x.sl.name}${x.pl.n ? ' — ' + x.pl.n : ''}${x.tm ? ` (${f(x.tm.from)} – ${f(x.tm.to)})` : ''}`, staff: x.t, name: pn(x.t) }));
     if (JSON.stringify(nd) === JSON.stringify(D.duty) && D.dutyAuto) return false; D.duty = nd; D.dutyAuto = true; return true;
@@ -572,6 +702,9 @@
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><span class="small">صفحة المعلم (تنبيه «عندك إشراف أو مناوبة اليوم» + البديل): <b>${tfTxt}</b></span>
           <select class="in" id="ctTf" style="width:auto" aria-label="ظهور صفحة المعلم"><option value="off" ${tf !== true ? 'selected' : ''}>مخفي</option><option value="all" ${tf === true ? 'selected' : ''}>ظاهر للجميع</option></select><span class="small muted">ولمعلمين محددين: «إدارة النظام ← تخصيص صفحة المعلم».</span></div>
         <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost" id="ctPub">نشر مناوبة اليوم على الشاشة الآن</button></div>` : '<p class="small muted" style="margin:6px 0 0">التحكم في الظهور من حساب المالك.</p>'}</div>
+${own ? `<div class="sec-box" style="margin-top:10px"><b>الاعتماد قبل الظهور (المسودة)</b><p class="small muted" style="margin:4px 0 8px">عند التفعيل يكون كل توزيع أو تعديل مسودة لا تظهر للمعلمين ولا على الشاشة ولا في المتابعة اللحظية حتى يُعتمد، وتبقى النسخة المعتمدة السابقة ظاهرة إلى ذلك الحين.</p>
+        <label class="du-op chk"><input type="checkbox" id="apOn" ${cfg.appr.on ? 'checked' : ''}><span><b>تفعيل الاعتماد</b><br><span class="small muted">الحالة الآن: ${!cfg.appr.on ? 'كل تعديل يظهر فوراً' : isDraft(cfg) ? 'توجد مسودة بانتظار الاعتماد' : cfg.pub ? 'معتمد ومنشور' : 'لا يوجد توزيع معتمد'}.</span></span></label>
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><label class="small" for="apWho">صلاحية الاعتماد</label><select class="in" id="apWho" style="width:auto"><option value="owner" ${cfg.appr.who === 'owner' ? 'selected' : ''}>حسابي فقط</option><option value="managers" ${cfg.appr.who !== 'owner' ? 'selected' : ''}>كل من يدير الإشراف والمناوبة</option></select>${cfg.appr.on && isDraft(cfg) ? '<button class="btn ok sm" id="apGo">✓ اعتماد ونشر المسودة الآن</button>' : ''}</div></div>` : ''}
 ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد والالتزام (وقت التسجيل والتأخر والإشعارات)</b><p class="small muted" style="margin:4px 0 8px">يسجّل المعلم تواجده من صفحته فيُحفظ الوقت بدقة وتُحسب دقائق التأخر عن موعد الإشراف أو المناوبة، ويصله إشعار، وتصل الإدارة إشعارات التأخر وعدم التسجيل، ثم يُعدّ المسؤول نموذج مساءلة.</p>
         <label class="du-op chk"><input type="checkbox" id="trOn" ${cfg.track.on ? 'checked' : ''}><span><b>تفعيل التتبع</b><br><span class="small muted">يشمل كل فترات الإشراف والمناوبة المعرّفة (أي فترة جديدة تُضاف تدخل تلقائياً).</span></span></label>
         <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:8px"><label class="small">مهلة السماح (دقائق) <input type="number" class="in" id="trGr" min="0" max="60" value="${cfg.track.grace}" style="width:90px"></label><label class="small">تذكير قبل الموعد بـ (دقائق، 0 = بلا) <input type="number" class="in" id="trRm" min="0" max="60" value="${cfg.track.remind}" style="width:90px"></label></div>
@@ -585,6 +718,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
     const ts = $('#trSave', B); if (ts) ts.onclick = e => A.run(e.currentTarget, async () => { cfg.track = { on: $('#trOn', B).checked, grace: Math.max(0, +$('#trGr', B).value || 0), remind: Math.max(0, +$('#trRm', B).value || 0), notifyRemind: $('[data-tk=notifyRemind]', B).checked, notifyLate: $('[data-tk=notifyLate]', B).checked, notifyMiss: $('[data-tk=notifyMiss]', B).checked, notify: [...$('#trNt', B).selectedOptions].map(o => o.value) }; await saveCfg(sec, cfg); A.LS.set('dudue_' + sec.id + '_' + today(), ''); A.toast(cfg.track.on ? 'حُفظ وفُعّل التتبع' : 'حُفظ (التتبع مُعطّل)', 'ok'); redo(); });
     const pb = $('#ctPub', B); if (pb) pb.onclick = e => A.run(e.currentTarget, async () => { if (!cfg.show.board) throw new Error('فعّل «اللوحة اليومية وشاشة المدرسة» أولاً'); const r = await publishBoard(sec, today()); A.toast(r ? 'نُشرت مناوبة اليوم على الشاشة' : 'لا تغيير (أو أن اللوحة فيها قائمة يدوية)', 'ok'); });
     $$('[data-ex]', B).forEach(b => b.onclick = () => exportDialog(sec, cfg, b.dataset.ex));
+    const ao = $('#apOn', B); if (ao) ao.onchange = () => A.run(null, async () => { cfg.appr.on = ao.checked; if (ao.checked && !cfg.pub && cfg.slots.length && await A.confirmBox('هل التوزيع الحالي معتمد ويبقى ظاهراً؟ (اختر «إلغاء» لجعله مسودة لا تظهر حتى تعتمدها)', 'نعم، يبقى ظاهراً')) cfg.pub = Object.assign(snap(cfg), { at: new Date().toISOString(), by: S.me.id }); await saveCfg(sec, cfg); A.toast(ao.checked ? 'فُعّل الاعتماد' : 'أُلغي الاعتماد — كل تعديل يظهر فوراً', 'ok'); redo(); });
+    const aw = $('#apWho', B); if (aw) aw.onchange = () => A.run(null, async () => { cfg.appr.who = aw.value; await saveCfg(sec, cfg); A.toast('حُفظ', 'ok'); });
+    const ag = $('#apGo', B); if (ag) ag.onclick = e => A.run(e.currentTarget, async () => { await approve(sec, cfg); A.toast('اعتُمد ونُشر', 'ok'); redo(); });
+    apprBar(B, sec, cfg, redo);
   }
 
 
@@ -593,7 +730,7 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const hm = m => AR(String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
   A.dutySyncDue = async function (sec) {
     try {
-      sec = sec || A.section(); if (!sec) return; const cfg = cfgOf(sec); if (!cfg.track.on) return; const day = today(), k = 'dudue_' + sec.id + '_' + day;
+      sec = sec || A.section(); if (!sec) return; const cfg = cfgLive(sec); if (!cfg.track.on) return; const day = today(), k = 'dudue_' + sec.id + '_' + day;
       const rows = dayList(sec, day, cfg).filter(x => x.t && x.tm).map(x => ({ slot: x.sl.id, place: String(x.pi), staff: x.t, label: x.sl.name + (x.pl && x.pl.n ? ' · ' + x.pl.n : ''), cat: x.sl.cat, from: x.tm.from, to: x.tm.to }));
       const sig = 'v' + rows.length + ':' + rows.map(r => r.slot + r.staff.slice(0, 4) + r.from + '-' + r.to).join(',');
       if (!rows.length || A.LS.get(k) === sig) return; await api.rpc('duty_due_sync', { p_section: sec.id, p_day: day, p_rows: rows }); A.LS.set(k, sig);

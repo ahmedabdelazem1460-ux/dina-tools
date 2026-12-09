@@ -16,6 +16,7 @@
     form_done: ['اكتمال عمل', 'اكتمال تعبئة وتوقيع الجميع على نموذج'],
     standby: ['حصص الانتظار', 'تكليفك بحصة انتظار'],
     pickup: ['النداء والاستئذان', 'طلبات النداء والاستئذان وتسليم الطلاب'],
+    acct: ['المساءلات', 'نماذج المساءلة والإفادات والقرارات'],
     system: ['تنبيهات العمل', 'التقارير والتكليفات والتذكيرات وإحالات الطلاب'],
   };
   A.NOTIF_KINDS = KINDS;
@@ -172,6 +173,7 @@
     const show = due.filter(n => !shownSet().has(n.id)).slice(0, 3);
     if (show.some(n => n.kind === 'pickup')) { A.ding(); if (navigator.vibrate) navigator.vibrate([300, 120, 300]); }
     show.forEach(n => { remember(n.id); if (document.hidden) osNotify(n); else { inPage(n); if (permOK() && n.kind !== 'message') osNotify(n); } });
+    if (show.length && !initial) (A.nfHooks || []).forEach(h => { try { h(show); } catch (_) { } });
     badge();
   }
 

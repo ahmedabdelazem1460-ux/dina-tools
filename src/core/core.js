@@ -33,7 +33,9 @@
   const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const dmy = d => `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
   const weekDates = (w, n = 5) => { const s = parseDate(w.start_date); return Array.from({ length: n }, (_, i) => { const d = new Date(s); d.setDate(s.getDate() + i); return dmy(d); }); };
-  const fmtDT = s => { if (!s) return '—'; const d = new Date(s); return RTLD(AR(`${d.getDate()}/${d.getMonth() + 1}`)) + AR(` — ${d.toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}`); };
+  // منسّق الوقت يُنشأ مرة واحدة (إنشاؤه مع كل استدعاء كان من أثقل أعمال فتح الصفحات)
+  let TF = null; const tfmt = d => { try { TF = TF || new Intl.DateTimeFormat('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }); return TF.format(d); } catch (_) { return d.toLocaleTimeString(); } };
+  const fmtDT = s => { if (!s) return '—'; const d = new Date(s); if (isNaN(d)) return '—'; return RTLD(AR(`${d.getDate()}/${d.getMonth() + 1}`)) + AR(` — ${tfmt(d)}`); };
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const norm = s => String(s ?? '').replace(/[_ـ]/g, ' ').replace(/\s+/g, ' ').trim();
   const normKey = s => norm(s).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').replace(/ ال/g, ' ').toLowerCase();
@@ -286,7 +288,7 @@
   // ---------- الإطار ----------
   const NAV = [
     ['home', 'الرئيسية', () => true],
-    ['my', 'خطتي', () => S.entries.some(e => e.teacher_id === S.me.id || (S.delegs || []).some(d => d.to_teacher === S.me.id)) || ((myMem() || {}).role === 'teacher' && !((myMem() || {}).extra || {}).coord)],
+    ['my', 'خطتي', () => (S.delegs || []).some(d => d.to_teacher === S.me.id) || S.entries.some(e => e.teacher_id === S.me.id) || ((myMem() || {}).role === 'teacher' && !((myMem() || {}).extra || {}).coord)],
     ['dash', 'لوحة المتابعة', () => anyPerm('review', 'export', 'structure', 'users') || viewOK('progress')],
     ['classes', 'خطط الفصول', () => anyPerm('review', 'export', 'structure', 'users', 'timetable_edit', 'exec_confirm') || viewOK('plans')],
     ['export', 'التصدير', () => perm('export')],
@@ -345,7 +347,14 @@
   const FEAT_DEF = { assess: 'all', records: 'all', resources: 'all', analysis: 'granted', attendance: 'granted', supervision: 'granted' };
   const featMode = k => ((((S.school || {}).settings || {}).features || {})[k]) || FEAT_DEF[k];
   const featGate = k => { if (!(k in FEAT_DEF) || !S.me || S.me.is_owner) return true; if (k === 'assess' && window.APP && ((window.APP.canEhw && window.APP.canEhw()) || (window.APP.canPaperAll && window.APP.canPaperAll()))) return true; const m = featMode(k); if (m === 'off') return false; if (m === 'granted' && FEAT_DEF[k] === 'all') return !!(APP.hasModule && APP.hasModule(k)); return true; };
-  const navOK = n => n[2]() && featGate(n[0]) && (n[0] !== 'myreports' || featGate('supervision'));
+  // ظهور عناصر القائمة يُحسب مرة واحدة في كل دورة عرض (كانت تُعاد مئات المرات عند فتح كل صفحة) — تُلغى الذاكرة فوراً بعد الدورة أو عند تغيّر الحساب/القسم/الأسبوع
+  const navRaw = n => n[2]() && featGate(n[0]) && (n[0] !== 'myreports' || featGate('supervision'));
+  let navC = null, navSig = '';
+  const navOK = n => {
+    const sig = (S.me && S.me.id) + '|' + (S.realMe ? 1 : 0) + '|' + S.sectionId + '|' + S.weekId + '|' + (S.entries || []).length + '|' + (S.school && S.school.id);
+    if (!navC || sig !== navSig) { navC = new Map(); navSig = sig; setTimeout(() => { navC = null; }, 0); }
+    let v = navC.get(n); if (v === undefined) { v = !!navRaw(n); navC.set(n, v); } return v;
+  };
   function renderNav() {
     const myCount = S.entries.filter(e => e.teacher_id === S.me.id && required(e) && !filled(e)).length;
     const items = NAV.filter(navOK);

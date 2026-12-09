@@ -11,7 +11,7 @@
 | 3 | `api.js` | — | 18 | طبقة البيانات Supabase: list/ins/upd/ups/del/rpc/subscribe | — | — |
 | 4 | `demo.js` | — | 47 | وضع التجربة ?demo=1: نفس واجهة api في الذاكرة | — | — |
 | 5 | `bellcore.js` | — | 19 | نواة التوقيت الموحّدة DinaBell (المنصة + board.html) | — | — |
-| 6 | `src/core/core.js` | app.js | 110 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
+| 6 | `src/core/core.js` | app.js | 111 | الأساس: الحالة S، الدخول، التنقل NAV/route، «خطتي» V.my، لوحة المتابعة V.dash، المساعدات A.* | — | — |
 | 7 | `src/core/order.js` | — | 2 | ترتيب منطقي موحّد للمراحل والصفوف والفصول والمواد: A.cmpCls / A.cmpSubj / A.cmpEntrySG (عرض فقط) | — | clsRank cmpCls cmpEntrySG cmpSubj gradeOrd stageIdx subjRank |
 | 8 | `src/core/pickers.js` | — | 18 | منتقيات الإدخال: A.classBuilder (صفوف وفصول) وA.listEditor (قوائم) بدل «سطر لكل بند» | — | classBuilder listEditor |
 | 9 | `src/plan/export-timetable-weeks-admin.js` | app2.js | 119 | التصدير، الجدول الدراسي، الأسابيع، الإدارة | admin export timetable weeks | _ttLoadRefresh _ttReqRefresh slotDialog verName verWhen |
@@ -66,7 +66,7 @@
 | 58 | `src/assess/smart-bank.js` | app36.js | 28 | بنك الأسئلة الذكي: بلوم، كشف التكرار، توليد من نص | — | bankSmart bloomOf dupOf genFromText qGenText smartQuiz |
 | 59 | `src/schedule/duty.js` | app37.js | 111 | جداول الإشراف والمناوبة V.duty | duty | dutyAutoBoard dutyDay dutyName dutyNowBox dutySyncDue myDuty |
 | 60 | `src/schedule/teacher-now.js` | — | 21 | أين المعلم الآن V.tnow والحصص الخالية (A.tnow) + أيقونتان في اللوحة اليومية (مفتاح tnow) | board tnow | tnow |
-| 61 | `src/schedule/accountability.js` |  | 26 | نموذج المساءلة V.accountability وبطاقة المعلم | accountability | acctNew acctPrint myAcct |
+| 61 | `src/schedule/accountability.js` |  | 32 | نموذج المساءلة V.accountability وبطاقة المعلم | accountability | acctAnswer acctLead acctNew acctPopup acctPrint myAcct nfHooks |
 | 62 | `src/plan/prep-from-timetable.js` | app38.js | 27 | التحضير من الجدول | prep | myPrepBoard quickPrep |
 | 63 | `src/plan/perf-submissions.js` | — | 12 | تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html) | perfsub | — |
 | 64 | `src/plan/resources-store.js` | app39.js | 39 | المصادر: مخزن المدرسة V.resources | resources | lessonResources pickResource resVisible syncPrepRes |

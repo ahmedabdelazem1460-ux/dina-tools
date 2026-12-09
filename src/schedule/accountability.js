@@ -8,14 +8,21 @@
   const KINDS = [['verbal', 'تنبيه شفهي'], ['written', 'تنبيه خطي'], ['notice', 'لفت نظر']];
   const DAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const today = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
-  const mgr = () => !!(S.me && (S.me.is_owner || A.perm('structure') || (A.hasModule && (A.hasModule('supervision') || A.hasModule('attendance')))));
+  // متابعو المساءلات (المدير الأكاديمي ومدير المدرسة…): يحددهم المالك في «النموذج الأساسي» — schools.settings.acct.leads
+  const leads = () => { const l = (((S.school || {}).settings || {}).acct || {}).leads; return Array.isArray(l) ? l : []; };
+  const lead = () => !!(S.me && leads().includes(S.me.id));
+  A.acctLead = lead;
+  const mgr = () => !!(S.me && (S.me.is_owner || lead() || A.perm('structure') || (A.hasModule && (A.hasModule('supervision') || A.hasModule('attendance')))));
+  const canPage = () => mgr() && (!A.tfeat || S.me.is_owner || lead() || A.tfeat('acct'));
   A.I.accountability = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
-  if (A.NAV && !A.NAV.some(n => n[0] === 'accountability')) { const i = A.NAV.findIndex(n => n[0] === 'duty'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['accountability', 'نماذج المساءلة', () => mgr() && (!A.tfeat || S.me.is_owner || A.tfeat('acct'))]); }
+  if (A.NAV && !A.NAV.some(n => n[0] === 'accountability')) { const i = A.NAV.findIndex(n => n[0] === 'duty'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['accountability', 'المساءلات', () => canPage()]); }
   if (!document.getElementById('acctcss')) { const st = document.createElement('style'); st.id = 'acctcss'; st.textContent = `
 .ac-card{border:1.5px solid #DCE7F3;border-radius:14px;background:#fff;padding:12px 14px;margin-bottom:10px}.ac-card.mine{border-color:#E2B24A;background:#FFFBF0}
 .ac-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.ac-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .ac-chk{display:inline-flex;gap:6px;align-items:center;margin-inline-end:14px}
 .ac-sec{border:1.5px solid #DCE7F3;border-radius:14px;padding:8px 12px 12px;margin:10px 0}.ac-sec legend{font-weight:800;color:#082B5A;padding:0 6px}.ac-sg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ac-leads{max-height:220px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px}.ac-leads label{padding:3px 6px;border-radius:8px}.ac-leads label:hover{background:#F2F8FD}
+.ac-pop{text-align:center}.ac-pop .ic{font-size:44px;line-height:1}.ac-pop h3{color:#082B5A;margin:6px 0}.ac-new{display:inline-block;background:#C0392B;color:#fff;border-radius:999px;font-size:11px;padding:1px 8px;margin-inline-start:6px}
 .ac-form{line-height:1.8}.ac-mine{border:2px solid #E2B24A;background:#FFFBF0;border-radius:12px;padding:10px 12px}.ac-it{display:flex;gap:6px;margin-bottom:6px}.ac-it input{flex:1}
 `; document.head.appendChild(st); }
   const dayName = iso => iso ? DAY[A.parseDate(iso).getDay()] : '';
@@ -76,7 +83,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
         <div class="ac-k"><div class="field"><label for="acP">اسم مدير المدرسة</label><input class="in" id="acP" value="${esc(pr.name || '')}"></div><div class="field"><label for="acPr2">الصفة</label><input class="in" id="acPr2" value="${esc(pr.role || '')}"></div></div>
         <div class="field"><label for="acOp">القرار</label><textarea class="in" id="acOp" rows="3">${esc(a.principal_opinion)}</textarea></div>
         <div class="ac-sg"><button class="btn ghost sm" id="acPS">✍️ ${pr.sig ? 'تغيير التوقيع' : 'توقيع مدير المدرسة'}</button><span id="acPSv">${pr.sig ? sigImg(pr.sig, 40) : ''}</span>${pr.sig ? '<button class="btn ghost sm" id="acPSx">إزالة</button>' : ''}</div></fieldset>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="acSave">حفظ</button>${a.id && a.status === 'draft' ? '<button class="btn ok" id="acSend">حفظ وإرسال للمعلم</button>' : ''}${a.id && a.status !== 'decided' ? '<button class="btn warn" id="acDec">اعتماد القرار النهائي (إغلاق)</button>' : ''}${a.id && a.status === 'decided' ? '<button class="btn ghost" id="acReo">إعادة فتح للتعديل</button>' : ''}<button class="btn ghost" id="acPr">طباعة / معاينة النموذج</button>${a.id ? '<button class="btn ghost" id="acDel" style="color:var(--bad)">حذف</button>' : ''}</div>`, { cls: 'wide' });
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${!a.id || a.status === 'draft' ? '<button class="btn ok" id="acSend">📤 إرسال للمعلم فوراً</button><button class="btn ghost" id="acSave">حفظ كمسودة</button>' : '<button class="btn" id="acSave">حفظ</button>'}${a.id && a.status !== 'decided' ? '<button class="btn warn" id="acDec">اعتماد القرار النهائي (إغلاق)</button>' : ''}${a.id && a.status === 'decided' ? '<button class="btn ghost" id="acReo">إعادة فتح للتعديل</button>' : ''}<button class="btn ghost" id="acPr">طباعة / معاينة النموذج</button>${a.id ? '<button class="btn ghost" id="acDel" style="color:var(--bad)">حذف</button>' : ''}</div>`, { cls: 'wide' });
     const root = m.el;
     const get = () => {
       const row = { staff_id: $('#acT', root).value, incident_date: $('#acD', root).value || null, t_nid: $('#acN', root).value.trim(), t_spec: $('#acS', root).value.trim(), stage: $('#acG', root).value.trim(), reporter_name: $('#acR', root).value.trim(), reporter_role: $('#acRo', root).value.trim(),
@@ -96,57 +103,105 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     $('#acAdd', root).onclick = () => { const d = document.createElement('div'); d.className = 'ac-it'; d.innerHTML = '<input class="in"><button class="btn ghost sm" data-rmi>✕</button>'; $('#acI', root).appendChild(d); d.querySelector('input').focus(); };
     root.addEventListener('click', e => { const b = e.target.closest('[data-rmi]'); if (b && $$('#acI .ac-it', root).length > 1) b.parentNode.remove(); });
     $('#acSave', root).onclick = e => A.run(e.currentTarget, async () => { await save(); A.toast('حُفظ', 'ok'); done(); });
-    const sd = $('#acSend', root); if (sd) sd.onclick = e => A.run(e.currentTarget, async () => { const id = await save(); if (api.demo) await api.upd('accountability', id, { status: 'sent' }); else await api.rpc('acct_send', { p_id: id }); A.toast('أُرسل للمعلم ووصله إشعار', 'ok'); done(); });
+    const sd = $('#acSend', root); if (sd) sd.onclick = e => A.run(e.currentTarget, async () => { const id = await save(); if (api.demo) await api.upd('accountability', id, { status: 'sent' }); else await api.rpc('acct_send', { p_id: id }); A.toast('أُرسلت المساءلة — تظهر للمعلم فوراً في حسابه وتصله إشعاراً', 'ok'); done(); });
     const dc = $('#acDec', root); if (dc) dc.onclick = e => A.run(e.currentTarget, async () => { const row = get(); if (!row.principal_opinion) throw new Error('اكتب القرار النهائي لمدير المدرسة'); await save(); await api.upd('accountability', a.id, { status: 'decided', decided_at: nowI(), decided_by: S.me.id }); A.toast('اعتُمد القرار النهائي', 'ok'); done(); });
     const ro2 = $('#acReo', root); if (ro2) ro2.onclick = e => A.run(e.currentTarget, async () => { await api.upd('accountability', a.id, { status: a.statement ? 'answered' : 'sent' }); A.toast('أُعيد فتح النموذج', 'ok'); done(); });
     $('#acPr', root).onclick = () => printForm(Object.assign({}, a, get()));
     const dl = $('#acDel', root); if (dl) dl.onclick = async () => { if (await A.confirmBox('حذف نموذج المساءلة نهائياً؟', 'حذف', true)) { await api.del('accountability', a.id); done(); } };
   }
 
+  // قائمة اختيار المتابعين: المحددون سابقاً، وإلا المالك ومن يطابق اسمه المدير الأكاديمي/مدير المدرسة في النموذج الأساسي
+  function leadPick() {
+    const D = DEFS(), cur = leads(), nk = v => (A.normKey ? A.normKey(v || '') : (v || '')).replace(/^(أ|ا)\s*\.?\s*/, '');
+    const names = [D.principal_name, D.academic_name].map(nk).filter(Boolean);
+    return (S.staff || []).filter(x => x.active !== false).map(x => { const n = x.full_name || A.personName(x.id);
+      return { id: x.id, n, on: cur.length ? cur.includes(x.id) : (x.is_owner || names.some(k => k && nk(n).includes(k))) }; })
+      .sort((a, b) => (b.on - a.on) || a.n.localeCompare(b.n, 'ar'));
+  }
   // إعداد النموذج الأساسي (للمالك): أسماء الموقّعين وصفاتهم ونص التمهيد
   function baseDialog(after) {
     const D = DEFS(), m = A.modal(`<h3 style="margin-top:0">⚙️ النموذج الأساسي للمساءلة</h3><p class="small muted">تُعبّأ هذه القيم تلقائياً في كل نموذج جديد، ويمكن تعديلها داخل أي نموذج.</p>
       <div class="ac-k"><div class="field"><label for="bdAn">اسم المدير الأكاديمي</label><input class="in" id="bdAn" value="${esc(D.academic_name)}"></div><div class="field"><label for="bdAr">صفته</label><input class="in" id="bdAr" value="${esc(D.academic_role)}"></div>
       <div class="field"><label for="bdPn">اسم مدير المدرسة</label><input class="in" id="bdPn" value="${esc(D.principal_name)}"></div><div class="field"><label for="bdPr">صفته</label><input class="in" id="bdPr" value="${esc(D.principal_role)}"></div></div>
-      <div class="field"><label for="bdI">نص التمهيد لموضوع المساءلة</label><textarea class="in" id="bdI" rows="3">${esc(D.intro)}</textarea></div><button class="btn" id="bdGo">حفظ النموذج الأساسي</button>`);
-    $('#bdGo', m.el).onclick = e => A.run(e.currentTarget, async () => { const acct = { academic_name: $('#bdAn', m.el).value.trim(), academic_role: $('#bdAr', m.el).value.trim() || 'المدير الأكاديمي', principal_name: $('#bdPn', m.el).value.trim(), principal_role: $('#bdPr', m.el).value.trim() || 'مدير المدرسة', intro: $('#bdI', m.el).value.trim() || DEFS().intro };
+      <div class="field"><label for="bdI">نص التمهيد لموضوع المساءلة</label><textarea class="in" id="bdI" rows="3">${esc(D.intro)}</textarea></div>
+      <fieldset class="ac-sec"><legend>متابعو المساءلات</legend><p class="small muted" style="margin:0 0 6px">يظهر لهم بند «المساءلات» موحّداً بكل نماذج المدرسة، وتصلهم الإشعارات فوراً عند إرسال أي مساءلة وعند إفادة المعلم وعند اعتماد القرار (مثل المدير الأكاديمي ومدير المدرسة).</p>
+        <input class="in" id="bdLq" placeholder="ابحث باسم الموظف…" style="margin-bottom:6px"><div id="bdL" class="ac-leads">${leadPick().map(x => `<label class="ac-chk" data-n="${esc(A.normKey ? A.normKey(x.n) : x.n)}"><input type="checkbox" value="${x.id}" ${x.on ? 'checked' : ''}>${esc(x.n)}</label>`).join('')}</div></fieldset>
+      <button class="btn" id="bdGo">حفظ النموذج الأساسي</button>`);
+    $('#bdLq', m.el).oninput = e => { const q = A.normKey ? A.normKey(e.target.value) : e.target.value; $$('#bdL label', m.el).forEach(l => { l.style.display = !q || l.dataset.n.includes(q) ? '' : 'none'; }); };
+    $('#bdGo', m.el).onclick = e => A.run(e.currentTarget, async () => { const acct = { academic_name: $('#bdAn', m.el).value.trim(), academic_role: $('#bdAr', m.el).value.trim() || 'المدير الأكاديمي', principal_name: $('#bdPn', m.el).value.trim(), principal_role: $('#bdPr', m.el).value.trim() || 'مدير المدرسة', intro: $('#bdI', m.el).value.trim() || DEFS().intro, leads: $$('#bdL input:checked', m.el).map(i => i.value) };
       const settings = { ...(S.school.settings || {}), acct }; const r = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r && r.settings) || settings; A.toast('حُفظ النموذج الأساسي', 'ok'); m.close(); after && after(); });
   }
 
-  // ---- الصفحة ----
+  // ---- الصفحة (بند موحّد لكل مساءلات المدرسة: المالك ومتابعو المساءلات ومن يملك الصلاحية) ----
   V.accountability = async function (root) {
-    if (!mgr() || (A.tfeat && !S.me.is_owner && !A.tfeat('acct'))) { root.innerHTML = ''; location.hash = '#/home'; return; }
-    const f = A.LS.get('ac_f') || '';
+    if (!canPage()) { root.innerHTML = ''; location.hash = '#/home'; return; }
+    const f = A.LS.get('ac_f') || '', ft = A.LS.get('ac_t') || '';
     const all = await api.list('accountability', { school_id: S.school.id }, { order: 'created_at', desc: true }).catch(() => []);
-    const L = all.filter(x => !f || x.status === f);
-    root.innerHTML = `<div class="card"><div class="ac-row"><h2 style="margin:0">نماذج المساءلة</h2><span class="row" style="gap:6px">${own() ? '<button class="btn ghost sm" id="acBase">⚙️ النموذج الأساسي</button>' : ''}<button class="btn" id="acN2">＋ مساءلة جديدة</button></span></div>
-      <p class="small muted" style="margin:6px 0 10px">تُعدّ المساءلة عن التأخر أو عدم تسجيل الالتزام بالإشراف والمناوبة أو أي تقصير آخر، وتُرسل للمعلم ليفيد ويوقّع، ثم يُسجَّل الإجراء ورأي المدير.</p>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${[['', 'الكل'], ...Object.entries(ST).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<button class="btn ${f === k ? '' : 'ghost'} sm" data-f="${k}">${t} (${AR(k ? all.filter(x => x.status === k).length : all.length)})</button>`).join('')}</div>
-      ${L.map(x => `<div class="ac-card"><div class="ac-row"><span><b>${esc(A.personName(x.staff_id))}</b> · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${esc(x.subject)}</span></span><span><span class="pill ${ST[x.status][1]}">${ST[x.status][0]}</span> <button class="btn ghost sm" data-o="${x.id}">فتح</button></span></div></div>`).join('') || A.emptyBox('لا توجد نماذج', 'ابدأ بـ «مساءلة جديدة» أو من تقرير «العدالة والالتزام» في الإشراف والمناوبة.')}</div>`;
+    const L = all.filter(x => (!f || x.status === f) && (!ft || x.staff_id === ft));
+    const tids = [...new Set(all.map(x => x.staff_id))].sort((a, b) => A.personName(a).localeCompare(A.personName(b), 'ar'));
+    const fresh = x => x.status === 'answered' && Date.now() - new Date(x.statement_at || x.updated_at || 0) < 2 * 864e5;
+    root.innerHTML = `<div class="card"><div class="ac-row"><h2 style="margin:0">المساءلات</h2><span class="row" style="gap:6px">${own() ? '<button class="btn ghost sm" id="acBase">⚙️ النموذج الأساسي والمتابعون</button>' : ''}<button class="btn" id="acN2">＋ مساءلة جديدة</button></span></div>
+      <p class="small muted" style="margin:6px 0 10px">كل مساءلات المدرسة في مكان واحد. تظهر للمعلم فور إرسالها في نافذة مباشرة بحسابه وتصله إشعاراً، وتصلك إفادته فوراً.</p>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center">${[['', 'الكل'], ...Object.entries(ST).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<button class="btn ${f === k ? '' : 'ghost'} sm" data-f="${k}">${t} (${AR(k ? all.filter(x => x.status === k).length : all.length)})</button>`).join('')}
+        ${tids.length > 1 ? `<label class="sr-only" for="acFt">المعلم</label><select class="in" id="acFt" style="width:auto;min-width:180px"><option value="">كل المعلمين</option>${tids.map(id => `<option value="${id}" ${id === ft ? 'selected' : ''}>${esc(A.personName(id))} (${AR(all.filter(x => x.staff_id === id).length)})</option>`).join('')}</select>` : ''}</div>
+      <div id="acList">${L.map(x => `<div class="ac-card"><div class="ac-row"><span><b>${esc(A.personName(x.staff_id))}</b>${fresh(x) ? '<span class="ac-new">إفادة جديدة</span>' : ''} · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${esc(x.subject)}</span>${x.created_by ? `<br><span class="small muted">أعدّها: ${esc(x.reporter_name || A.personName(x.created_by))}</span>` : ''}</span><span><span class="pill ${ST[x.status][1]}">${ST[x.status][0]}</span> <button class="btn ghost sm" data-o="${x.id}">فتح</button></span></div></div>`).join('') || A.emptyBox('لا توجد نماذج', 'ابدأ بـ «مساءلة جديدة» أو من مركز المتابعة أو تقرير «العدالة والالتزام».')}</div></div>`;
     $('#acN2', root).onclick = () => A.acctNew({ _after: () => V.accountability(root) });
     const bb = $('#acBase', root); if (bb) bb.onclick = () => baseDialog(() => V.accountability(root));
     $$('[data-f]', root).forEach(b => b.onclick = () => { A.LS.set('ac_f', b.dataset.f); V.accountability(root); });
+    const st = $('#acFt', root); if (st) st.onchange = () => { A.LS.set('ac_t', st.value); V.accountability(root); };
     $$('[data-o]', root).forEach(b => b.onclick = () => editor(all.find(x => x.id === b.dataset.o), () => V.accountability(root)));
   };
 
-  // ---- بطاقة المعلم ----
+  // ---- المعلم: الإفادة والتوقيع (النموذج كاملاً للقراءة، ولا يُفتح له إلا خانة إفادته وتوقيعه) ----
+  A.acctAnswer = function (x, after) {
+    const open = x.status === 'sent' || x.status === 'answered';
+    let sig = x.t_sig || null;
+    const tBox = open ? `<div class="ac-mine"><label for="acSt" style="font-weight:800">إفادتك</label><textarea class="in" id="acSt" rows="5" style="width:100%">${esc(x.statement)}</textarea>
+      <div class="ac-sg" style="margin-top:6px"><button class="btn ghost sm" id="acSg" type="button">✍️ ${sig ? 'تغيير توقيعي' : 'إضافة توقيعي'}</button><span id="acSgv">${sig ? sigImg(sig, 40) : ''}</span></div>
+      <label class="ac-chk" style="margin-top:6px"><input type="checkbox" id="acOk"> أقرّ بصحة إفادتي وأوقّع إلكترونياً</label><div class="row" style="margin-top:8px"><button class="btn ok" id="acGo">إرسال الإفادة</button></div></div>` : null;
+    const m = A.modal(`<div class="ac-form">${formHtml(x, tBox ? { teacherBox: tBox } : {})}</div>`, { cls: 'wide' });
+    const r = m.el, sgb = $('#acSg', r); if (sgb) sgb.onclick = async () => { const img = await mySig(); if (img) { sig = img; $('#acSgv', r).innerHTML = sigImg(img, 40); } };
+    const go = $('#acGo', r); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!$('#acOk', r).checked) throw new Error('أكّد الإقرار والتوقيع'); const t = $('#acSt', r).value.trim(); if (!t) throw new Error('اكتب إفادتك');
+      if (!sig) { sig = await mySig(); if (!sig) throw new Error('أضف توقيعك'); }
+      if (api.demo) await api.upd('accountability', x.id, { statement: t, statement_at: new Date().toISOString(), signed: true, t_sig: sig, status: 'answered' });
+      else { try { await api.rpc('acct_answer', { p_id: x.id, p_statement: t, p_sig: sig }); } catch (er) { if (/function|schema cache|acct_answer/i.test(er.message || '')) await api.rpc('acct_answer', { p_id: x.id, p_statement: t }); else throw er; } }
+      A.toast('أُرسلت إفادتك', 'ok'); m.close(); after && after(); });
+    return m;
+  };
+  const mine = async () => (await api.list('accountability', { staff_id: S.me.id }, { order: 'created_at', desc: true }).catch(() => [])).filter(x => x.status !== 'draft');
+
+  // ---- بطاقة المعلم في صفحته (تظهر متى وُجّهت إليه مساءلة) ----
   A.myAcct = async function (el) {
-    if (!el || !S.me) return; if (A.tfeat && !A.tfeat('acct')) { el.innerHTML = ''; return; }
-    const L = (await api.list('accountability', { staff_id: S.me.id }, { order: 'created_at', desc: true }).catch(() => [])).filter(x => x.status !== 'draft' && x.status !== 'decided' || (x.status === 'decided' && Date.now() - new Date(x.decided_at || x.created_at) < 30 * 864e5));
+    if (!el || !S.me) return;
+    const L = (await mine()).filter(x => x.status !== 'decided' || Date.now() - new Date(x.decided_at || x.created_at) < 30 * 864e5);
     if (!L.length) { el.innerHTML = ''; return; }
     el.innerHTML = L.map(x => `<div class="ac-card mine"><div class="ac-row"><span><b>نموذج مساءلة</b> · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${(x.items || []).map(esc).join(' — ')}</span></span><span><span class="pill ${ST[x.status][1]}">${ST[x.status][0]}</span> <button class="btn ${x.status === 'sent' ? 'warn' : 'ghost'} sm" data-a="${x.id}">${x.status === 'sent' ? 'كتابة الإفادة والتوقيع' : 'عرض'}</button></span></div></div>`).join('');
-    $$('[data-a]', el).forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.a), open = x.status === 'sent' || x.status === 'answered';
-      // المعلم يرى النموذج كاملاً للقراءة فقط، ولا يُفتح له إلا خانة إفادته وتوقيعه
-      let sig = x.t_sig || null;
-      const tBox = open ? `<div class="ac-mine"><label for="acSt" style="font-weight:800">إفادتك</label><textarea class="in" id="acSt" rows="5" style="width:100%">${esc(x.statement)}</textarea>
-        <div class="ac-sg" style="margin-top:6px"><button class="btn ghost sm" id="acSg" type="button">✍️ ${sig ? 'تغيير توقيعي' : 'إضافة توقيعي'}</button><span id="acSgv">${sig ? sigImg(sig, 40) : ''}</span></div>
-        <label class="ac-chk" style="margin-top:6px"><input type="checkbox" id="acOk"> أقرّ بصحة إفادتي وأوقّع إلكترونياً</label><div class="row" style="margin-top:8px"><button class="btn ok" id="acGo">إرسال الإفادة</button></div></div>` : null;
-      const m = A.modal(`<div class="ac-form">${formHtml(x, tBox ? { teacherBox: tBox } : {})}</div>`, { cls: 'wide' });
-      const r = m.el, sgb = $('#acSg', r); if (sgb) sgb.onclick = async () => { const img = await mySig(); if (img) { sig = img; $('#acSgv', r).innerHTML = sigImg(img, 40); } };
-      const go = $('#acGo', r); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!$('#acOk', r).checked) throw new Error('أكّد الإقرار والتوقيع'); const t = $('#acSt', r).value.trim(); if (!t) throw new Error('اكتب إفادتك');
-        if (!sig) { sig = await mySig(); if (!sig) throw new Error('أضف توقيعك'); }
-        if (api.demo) await api.upd('accountability', x.id, { statement: t, statement_at: new Date().toISOString(), signed: true, t_sig: sig, status: 'answered' });
-        else { try { await api.rpc('acct_answer', { p_id: x.id, p_statement: t, p_sig: sig }); } catch (er) { if (/function|schema cache|acct_answer/i.test(er.message || '')) await api.rpc('acct_answer', { p_id: x.id, p_statement: t }); else throw er; } }
-        A.toast('أُرسلت إفادتك', 'ok'); m.close(); A.myAcct(el); }); });
+    $$('[data-a]', el).forEach(b => b.onclick = () => A.acctAnswer(L.find(y => y.id === b.dataset.a), () => A.myAcct(el)));
   };
+
+  // ---- النافذة المباشرة: تظهر للمعلم فور وصول المساءلة (عند الدخول، ومع الإشعار الفوري، وعند العودة للصفحة) ----
+  let popOpen = false, popAt = 0;
+  const snoozed = id => { const t = +(sessionStorage.getItem('acpop_' + id) || 0); return t && Date.now() - t < 10 * 6e4; };
+  A.acctPopup = async function (force) {
+    if (!S.me || S.realMe || popOpen || (!force && Date.now() - popAt < 4000)) return; popAt = Date.now();
+    const P = (await mine()).filter(x => x.status === 'sent' && (force || !snoozed(x.id))); if (!P.length || popOpen) return;
+    const x = P[0]; popOpen = true;
+    const m = A.modal(`<div class="ac-pop" role="alertdialog" aria-labelledby="acPh"><div class="ic" aria-hidden="true">📋</div><h3 id="acPh">لديك نموذج مساءلة بانتظار إفادتك${P.length > 1 ? ` (${AR(P.length)})` : ''}</h3>
+      <p style="margin:4px 0">${esc(x.subject || 'مساءلة')}${x.incident_date ? ' · ' + A.dmy(A.parseDate(x.incident_date)) : ''}</p>
+      <p class="small muted">من: ${esc(x.reporter_name || A.personName(x.created_by) || '')}</p>
+      <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn warn" id="acPgo">كتابة الإفادة والتوقيع الآن</button><button class="btn ghost" id="acPl">لاحقاً</button></div></div>`, { sticky: true, noFocus: true, onClose: () => { popOpen = false; try { sessionStorage.setItem('acpop_' + x.id, Date.now()); } catch (_) { } } });
+    $('#acPl', m.el).onclick = () => m.close();
+    $('#acPgo', m.el).onclick = () => { m.close(); A.acctAnswer(x, () => { const c = document.getElementById('myAc'); if (c) A.myAcct(c); setTimeout(() => A.acctPopup(), 600); }); };
+    setTimeout(() => { const b = $('#acPgo', m.el); if (b) b.focus(); }, 50);
+  };
+  // الإشعار الفوري من نوع «acct»: للمعلم نافذة مباشرة، ولمتابعي المساءلات تحديث البند إن كان مفتوحاً
+  (A.nfHooks = A.nfHooks || []).push(list => {
+    if (!list.some(n => n.kind === 'acct')) return;
+    A.acctPopup(true);
+    if (/^#\/accountability/.test(location.hash) && !document.querySelector('.ovl')) { const r = document.getElementById('main'); if (r && V.accountability) V.accountability(r); }
+  });
+  let lastMe = null;
+  const prevAfter = window.APP_AFTER_SHELL;
+  window.APP_AFTER_SHELL = function () { if (prevAfter) prevAfter.apply(this, arguments); if (S.me && lastMe !== S.me.id) { lastMe = S.me.id; setTimeout(() => A.acctPopup(), 1500); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) A.acctPopup(); });
 })();

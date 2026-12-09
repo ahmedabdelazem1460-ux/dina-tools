@@ -69,7 +69,8 @@
     if (Array.isArray(c.order)) gs.sort((a, b) => { const i = c.order.indexOf(a.k), j = c.order.indexOf(b.k); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
     return gs.filter(g => !hid.includes(g.k));
   }
-  const visibleNav = () => (A.NAV || []).filter(n => { try { return A.navOK(n); } catch (_) { return false; } });
+  // يستثني «إدارة النظام» نفسه: ظهوره يعتمد على هذه القائمة، وكان حسابه يستدعي نفسه بلا نهاية حتى يمتلئ المكدس (أثقل ما في فتح المنصة)
+  const visibleNav = () => (A.NAV || []).filter(n => { if (n[0] === 'sysadmin') return false; try { return A.navOK(n); } catch (_) { return false; } });
   const hubVisible = () => { const ok = visibleNav().map(n => n[0]); return HUB.filter(h => ok.includes(h[0])); };
   const hubOn = () => hubVisible().length >= 2;
 

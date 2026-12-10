@@ -24,6 +24,8 @@
     try { if (localStorage.getItem('dwp_db') !== 'dina') db = 'core'; } catch (e) { db = 'core'; }
   }
   window.APP_CONFIG = { supabaseUrl: DBS[db].supabaseUrl, supabaseKey: DBS[db].supabaseKey, db: db };
+  // فتح أسرع: يبدأ الاتصال بقاعدة البيانات (DNS + TLS) أثناء تنزيل الحزمة بدل انتظار أول طلب
+  try { var pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = DBS[db].supabaseUrl; pc.crossOrigin = 'anonymous'; document.head.appendChild(pc); } catch (e) {}
   // هوية المنصة الأم قبل الدخول (شاشة الدخول وما قبل تحميل المدرسة) — بعد الدخول تُطبَّق هوية المدرسة نفسها
   // هوية مدارسيرا (المنصة الأم) — شاشة الدخول وتطبيق الجوال، والافتراضي لأي مدرسة لم تضبط هويتها بعد
   var MADA = { name: 'مدارسيرا', short: 'مدارسيرا', nameEn: 'Madarisera', shortEn: 'Madarisera', app: 'مدارسيرا', platform: 'مدارسيرا — منصة إدارة المدارس',

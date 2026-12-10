@@ -308,9 +308,10 @@
     await classes();
     const st = A.LS.get('pv_st') || {}; let sec = st.sec && S.sections.some(s => s.id === st.sec) ? st.sec : S.sectionId, cid = st.cls, dev = st.dev || 'phone';
     const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'parents.html?t=' + encodeURIComponent(L.token);
+    const pubOf = c => (A.parentUrl ? A.parentUrl(L.token, c) : base + (c ? '&c=' + c : ''));
     const DEV = { phone: ['جوال', 400], tab: ['لوحي', 780], desk: ['حاسوب', 1240], full: ['ملء العرض', 0] };
     const paint = () => { const list = (CLS || []).filter(c => c.section_id === sec); if (!list.some(c => c.id === cid)) cid = (list[0] || {}).id; A.LS.set('pv_st', { sec, cls: cid, dev });
-      const url = base + (cid ? '&c=' + cid : '') + '&pv=1', pub = base + (cid ? '&c=' + cid : '');
+      const url = base + (cid ? '&c=' + cid : '') + '&pv=1', pub = pubOf(cid);
       B.innerHTML = `<div class="card" style="margin-bottom:12px"><div class="pim-bar" style="margin:0">${S.sections.length > 1 ? `<select class="in" id="vS" aria-label="القسم">${S.sections.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <select class="in" id="vC" aria-label="الفصل">${list.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
         <div class="pim-tabs" role="group" aria-label="مقاس الجهاز" style="margin:0">${Object.entries(DEV).map(([k, [n]]) => `<button type="button" data-dv="${k}" aria-pressed="${dev === k}">${n}</button>`).join('')}</div>

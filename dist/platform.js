@@ -4536,6 +4536,12 @@ ${S.me.full_name}`;
     $$('[data-pl]', root).forEach(b => b.onclick = () => A.run(b, () => doPull(S.weeks.find(w => w.id === b.dataset.pl), b)));
   };
 
+  // ---- رابط أولياء الأمور: مختصر (/p/<الرمز>[/<الفصل>]) على نطاق المنصة، والطويل على GitHub Pages والتجربة المحلية (لا تدعم التحويل)
+  A.parentUrl = function (token, cls, long) {
+    const h = location.hostname, base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    if (long || !token || /github\.io$|^localhost$|^127\.|^\[/.test(h) || base !== location.origin + '/') return base + 'parents.html?t=' + encodeURIComponent(token || '') + (cls ? '&c=' + encodeURIComponent(cls) : '');
+    return location.origin + '/p/' + encodeURIComponent(token) + (cls ? '/' + encodeURIComponent(cls) : '');
+  };
   // ---- لوحة المطوّر: إعداد سكربت المزامنة (المالك فقط)
   const dev0 = V.dev;
   V.dev = function (root) {
@@ -4549,12 +4555,12 @@ ${S.me.full_name}`;
     box.innerHTML = '<div class="spinner"></div>';
     let L; try { L = (await api.parentLinks())[0]; } catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
     if (!L) { box.innerHTML = '<p class="small muted">لا يوجد رابط لأولياء الأمور.</p>'; return; }
-    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'parents.html?t=' + L.token;
+    const url = A.parentUrl(L.token), longUrl = A.parentUrl(L.token, null, true);
     box.innerHTML = `<div class="head"><div class="grow"><h3 style="margin:0">بوابة أولياء الأمور</h3><p class="sub" style="margin:2px 0 0">رابط واحد ثابت لكل أولياء الأمور: يختارون صف كل ابن (أكثر من ابن)، ويرون خطة اليوم أو الأسبوع أو الواجبات. يظهر <b>المعتمد فقط</b>، ودون أسماء المعلمين.</p></div>
       <span class="pill ${L.active ? 'st-approved' : 'st-returned'}">${L.active ? 'الرابط مفعّل' : 'الرابط متوقف'}</span></div>
-      <div class="row"><input class="in" dir="ltr" readonly value="${esc(url)}" style="flex:1;min-width:240px" aria-label="رابط أولياء الأمور"><button class="btn" id="plC">نسخ الرابط</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">فتح</a></div>
+      <div class="row"><input class="in" dir="ltr" readonly value="${esc(url)}" style="flex:1;min-width:240px" aria-label="رابط أولياء الأمور"><button class="btn" id="plC">نسخ الرابط</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">فتح</a></div>${url !== longUrl ? `<p class="small muted" style="margin:6px 0 0">رابط مختصر يسهل إرساله. الرابط الكامل القديم يبقى يعمل أيضاً: <span dir="ltr" style="word-break:break-all">${esc(longUrl)}</span></p>` : ''}
       <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="plT">${L.active ? 'إيقاف الرابط مؤقتاً' : 'تفعيل الرابط'}</button><button class="btn bad sm" id="plR">تجديد الرابط (يُبطل القديم)</button>
-        <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent('أولياء الأمور الكرام، يمكنكم متابعة الخطة الأسبوعية والواجبات اليومية لأبنائكم عبر الرابط:\n' + url + '\nاختر صف ابنك مرة واحدة، ويمكن إضافة أكثر من ابن.\nمدارس دينا العالمية')}" target="_blank" rel="noopener">رسالة واتساب جاهزة</a></div>`;
+        <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent('أولياء الأمور الكرام، يمكنكم متابعة الخطة الأسبوعية والواجبات اليومية لأبنائكم عبر الرابط:\n' + url + '\nاختر صف ابنك مرة واحدة، ويمكن إضافة أكثر من ابن.\n' + ((S.school && S.school.name) || 'مدارس دينا العالمية'))}" target="_blank" rel="noopener">رسالة واتساب جاهزة</a></div>`;
     $('#plC', box).onclick = async () => { try { await navigator.clipboard.writeText(url); A.toast('نُسخ رابط أولياء الأمور', 'ok'); } catch (_) { A.toast(url); } };
     $('#plT', box).onclick = e => A.run(e.currentTarget, async () => { await api.updateParentLink(L.id, { active: !L.active }); drawParents(box); A.toast(L.active ? 'أُوقف الرابط' : 'فُعّل الرابط', 'ok'); });
     $('#plR', box).onclick = e => A.run(e.currentTarget, async () => {
@@ -5984,9 +5990,10 @@ tr.z1 td{background:${c2}}tr.z2 td{background:${c3}}tr.ab td{background:${c4}}tr
     await classes();
     const st = A.LS.get('pv_st') || {}; let sec = st.sec && S.sections.some(s => s.id === st.sec) ? st.sec : S.sectionId, cid = st.cls, dev = st.dev || 'phone';
     const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'parents.html?t=' + encodeURIComponent(L.token);
+    const pubOf = c => (A.parentUrl ? A.parentUrl(L.token, c) : base + (c ? '&c=' + c : ''));
     const DEV = { phone: ['جوال', 400], tab: ['لوحي', 780], desk: ['حاسوب', 1240], full: ['ملء العرض', 0] };
     const paint = () => { const list = (CLS || []).filter(c => c.section_id === sec); if (!list.some(c => c.id === cid)) cid = (list[0] || {}).id; A.LS.set('pv_st', { sec, cls: cid, dev });
-      const url = base + (cid ? '&c=' + cid : '') + '&pv=1', pub = base + (cid ? '&c=' + cid : '');
+      const url = base + (cid ? '&c=' + cid : '') + '&pv=1', pub = pubOf(cid);
       B.innerHTML = `<div class="card" style="margin-bottom:12px"><div class="pim-bar" style="margin:0">${S.sections.length > 1 ? `<select class="in" id="vS" aria-label="القسم">${S.sections.map(s => `<option value="${s.id}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <select class="in" id="vC" aria-label="الفصل">${list.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
         <div class="pim-tabs" role="group" aria-label="مقاس الجهاز" style="margin:0">${Object.entries(DEV).map(([k, [n]]) => `<button type="button" data-dv="${k}" aria-pressed="${dev === k}">${n}</button>`).join('')}</div>
@@ -6941,7 +6948,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const secNm = esc((S.sections.find(x => x.id === S.sectionId) || {}).name || ''), inSec = STU.filter(x => x.section_id === S.sectionId).length;
       const cnt = $('#stN'); if (cnt) cnt.innerHTML = `<b>${AR(inSec)}</b> طالب في «${secNm}»${S.sections.length > 1 ? ` · ${AR(STU.length)} في كل الأقسام` : ''} · الإضافة والاستيراد إلى القسم المختار أعلى الصفحة فقط.`;
       box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0"><b>كل قسم على حدة:</b> الاستيراد والإضافة إلى «${secNm}» فقط — الصفوف التي فصولها في قسم آخر تُترك مع ذكر السبب، ويظهر لك قبل الاعتماد كل جديد وكل تعديل (القديم ← الجديد). لاستيراد قسم آخر اختره من القائمة العلوية.<br>استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
-        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}${S.me.is_owner && A.stuTransfer ? '<button class="btn ghost" id="stMv">⇄ نقل طلاب بين الفصول والأقسام</button>' : ''}</div>
+        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv,.pdf" hidden title="Excel أو ملف نور PDF"> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}${S.me.is_owner && A.stuTransfer ? '<button class="btn ghost" id="stMv">⇄ نقل طلاب بين الفصول والأقسام</button>' : ''}</div>
         <div id="stBr"></div>`;
       const sDup = $('#stDup', box); if (sDup) sDup.onclick = () => A.peopleDups('student', async () => { await loadStudents(true); draw(); });
       const sMv = $('#stMv', box); if (sMv) sMv.onclick = () => A.stuTransfer(STU, async () => { await loadStudents(true); draw(); });
@@ -26085,12 +26092,80 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   .si-bar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:6px 0}`;
   if (!document.getElementById('stimpcss')) { const s = document.createElement('style'); s.id = 'stimpcss'; s.textContent = css; document.head.appendChild(s); }
 
+  // ===== ملف نور PDF (نصي): جدول من مواضع الكلمات ← مطابقة الأعمدة بمراجعة قبل المعاينة =====
+  const isPdf = f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
+  const AR_RUN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]+/g;
+  // بعض ملفات PDF تُخرج الحروف العربية بترتيب العرض (معكوسة): نعكس الكلمات العربية فقط ونترك الأرقام كما هي
+  const flip = t => String(t).split(/(\s+)/).reverse().map(w => w.replace(AR_RUN, r => [...r].reverse().join(''))).join('');
+  const looksFlipped = strs => { let a = 0, b = 0; strs.forEach(t => String(t).split(/\s+/).forEach(w => { if (/^ال/.test(w)) a++; if (/لا$/.test(w) && w.length > 3) b++; })); return b > a; };
+  const ROLES = [['', 'تجاهل'], ['name', 'اسم الطالب'], ['nid', 'رقم الهوية'], ['no', 'رقم الطالب'], ['cls', 'الفصل'], ['grade', 'الصف'], ['gname', 'ولي الأمر'], ['phone', 'جوال ولي الأمر']];
+  const guessRole = h => { const n = norm(h); if (!n) return ''; const has = (...w) => w.some(x => n.includes(norm(x)));
+    if (has('ولي')) return has('جوال', 'هاتف', 'رقم') ? 'phone' : 'gname'; if (has('جوال', 'هاتف')) return 'phone';
+    if (has('اسم')) return 'name'; if (has('هوية', 'سجل', 'اقامة', 'إقامة')) return 'nid'; if (has('فصل', 'شعبة')) return 'cls'; if (has('صف')) return 'grade'; if (has('رقم الطالب', 'اكاديمي', 'أكاديمي')) return 'no'; return ''; };
+  A.stuPdfTable = async function (file) {
+    if (!A.ingest || !A.ingest.load) throw new Error('قارئ الملفات غير متاح في هذه الصفحة');
+    const doc = await A.ingest.load(file, 1);
+    const pages = doc.pages || []; if (!pages.some(p => p.items.length)) throw new Error('الملف مصوّر (صور بلا نص). صدّر القائمة من نور بصيغة Excel أو PDF نصي ثم أعد المحاولة.');
+    let cols = null, head = []; const out = [];
+    pages.forEach(pg => {
+      const it = pg.items.slice().sort((a, b) => a.y - b.y), lines = [];
+      it.forEach(x => { const L = lines[lines.length - 1]; if (L && Math.abs(L.y - x.y) <= 4) { L.items.push(x); L.y = (L.y + x.y) / 2; } else lines.push({ y: x.y, items: [x] }); });
+      lines.forEach(L => L.items.sort((a, b) => b.x - a.x));
+      const hi = lines.findIndex(L => L.items.some(x => /اسم/.test(x.str) || /اسم/.test(flip(x.str))));
+      let ctx = '';
+      if (hi >= 0) {
+        ctx = lines.slice(0, hi).map(L => L.items.map(x => x.str).join(' ')).join(' ');
+        const H = []; lines[hi].items.forEach(x => { const last = H[H.length - 1]; if (last && last.x0 - x.x < 14) { last.str = last.str + ' ' + x.str; last.x0 = x.x; } else H.push({ x: x.x, x0: x.x, str: x.str }); });
+        cols = H.map(h => (h.x + h.x0) / 2); head = H.map(h => h.str.trim());
+      }
+      if (!cols) return;
+      lines.slice(hi >= 0 ? hi + 1 : 0).forEach(L => { const cells = cols.map(() => []);
+        L.items.forEach(x => { let k = 0, d = Infinity; cols.forEach((c, i) => { const dd = Math.abs(c - x.x); if (dd < d) { d = dd; k = i; } }); cells[k].push(x.str); });
+        const vals = cells.map(c => c.join(' ').replace(/\s+/g, ' ').trim()); if (vals.filter(Boolean).length >= 2) out.push({ vals, page: pg.n, ctx }); });
+    });
+    if (!cols || !out.length) throw new Error('لم أجد في الملف جدولاً فيه عمود «اسم الطالب». تأكد أنه قائمة طلاب من نور.');
+    return { head, rows: out, pages: pages.length };
+  };
+  async function pdfRows(file, here) {
+    const T = await A.stuPdfTable(file);
+    let rev = looksFlipped(T.rows.slice(0, 40).map(r => r.vals.join(' ')).concat(T.head));
+    const tx = t => rev ? flip(t) : t;
+    const roles = T.head.map(h => guessRole(tx(h))); let defCls = '';
+    const ctxCls = ctx => { const c = tx(ctx); const g = (c.match(/الصف\s*[:：]?\s*(.+?)(?=\s+(?:الفصل|الشعبة)|$)/) || [])[1], f = (c.match(/(?:الفصل|الشعبة)\s*[:：]?\s*(\S+)/) || [])[1]; return [g, f].filter(Boolean).join(' ').trim(); };
+    const build = () => T.rows.map((r, i) => { const o = {}; roles.forEach((k, j) => { if (k) o[k] = ((o[k] ? o[k] + ' ' : '') + tx(r.vals[j] || '')).trim(); });
+      const cls = defCls ? (here.find(c => c.id === defCls) || {}).name : ([o.grade, o.cls].filter(Boolean).join(' ').trim() || '');
+      return { r: { 'الاسم': (o.name || '').replace(/\s+/g, ' '), 'الفصل': cls, 'رقم الهوية': o.nid || '', 'رقم الطالب': o.no || '', 'اسم ولي الأمر': o.gname || '', 'جوال ولي الأمر': o.phone || '' }, sheet: defCls ? '' : (ctxCls(r.ctx) || ('PDF ص ' + r.page)), line: i + 1 }; })
+      .filter(x => x.r['الاسم'] && !/^[\d\s٠-٩]+$/.test(x.r['الاسم']));
+    return await new Promise(res => {
+      let done = false; const fin = v => { if (done) return; done = true; res(v); };
+      const m = A.modal('<div id="pdB"></div>', { cls: 'wide', sticky: true, onClose: () => fin(null) }), B = m.el.querySelector('#pdB');
+      const draw = () => { const L = build();
+        B.innerHTML = `<h3>استيراد من ملف PDF (نور)</h3>
+          <p class="small muted" style="margin:0 0 8px">وجدتُ ${A.cnt(T.rows.length, 'صفاً', 'صفوف')} في ${A.cnt(T.pages, 'صفحة', 'صفحات')}. حدّد معنى كل عمود، ثم تابع إلى المعاينة. لا يُحفظ شيء قبل الاعتماد.</p>
+          <div class="si-bar"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pdRev" ${rev ? 'checked' : ''}> عكس اتجاه الحروف (إذا ظهرت الأسماء مقلوبة)</label><span style="flex:1"></span>
+            <div class="field" style="margin:0;min-width:240px"><label for="pdC" class="small">الفصل</label><select class="in" id="pdC"><option value="">من الملف (عمود الصف/الفصل أو رأس الصفحة)</option>${here.map(c => `<option value="${c.id}" ${defCls === c.id ? 'selected' : ''}>كل الطلاب إلى: ${esc(c.name)}</option>`).join('')}</select></div></div>
+          <div class="scroll" style="max-height:46vh"><table class="tbl"><thead><tr>${T.head.map((h, j) => `<th style="min-width:120px"><div class="small faint">${esc(tx(h))}</div><select class="in" data-rl="${j}" aria-label="معنى العمود ${esc(tx(h))}">${ROLES.map(([k, l]) => `<option value="${k}" ${roles[j] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></th>`).join('')}</tr></thead>
+            <tbody>${T.rows.slice(0, 8).map(r => `<tr>${r.vals.map(v => `<td class="small">${esc(tx(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+          <p class="small" style="margin:8px 0 0">${roles.includes('name') ? `الطلاب المقروءون: <b>${AR(L.length)}</b>${L[0] ? ` · أولهم: ${esc(L[0].r['الاسم'])}${L[0].r['الفصل'] ? ' — ' + esc(L[0].r['الفصل']) : (L[0].sheet ? ' — ' + esc(L[0].sheet) : '')}` : ''}` : '<span style="color:#b42318">اختر عمود «اسم الطالب» أولاً</span>'}</p>
+          <div class="acts"><button class="btn ghost" id="pdNo">إلغاء</button><button class="btn" id="pdGo" ${roles.includes('name') && L.length ? '' : 'disabled'}>متابعة إلى المعاينة</button></div>`;
+        B.querySelector('#pdRev').onchange = e => { rev = e.target.checked; draw(); };
+        B.querySelector('#pdC').onchange = e => { defCls = e.target.value; draw(); };
+        $$('[data-rl]', B).forEach(sel => sel.onchange = () => { roles[+sel.dataset.rl] = sel.value; draw(); });
+        B.querySelector('#pdNo').onclick = () => { m.close(); fin(null); };
+        B.querySelector('#pdGo').onclick = () => { const rows = build(); fin({ rows, pages: T.pages }); m.close(); };
+      };
+      draw();
+    });
+  }
+
   // o: { STU: كل طلاب المدرسة النشطين، allCls: كل فصول المدرسة، done: بعد الاعتماد }
   A.stuImport = async function (file, o) {
     const sec = S.sectionId, allCls = o.allCls || [], STU = o.STU || [];
     const here = allCls.filter(c => c.section_id === sec && c.active !== false), other = allCls.filter(c => c.section_id !== sec && c.active !== false);
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    const rows = []; wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '' }).forEach((r, i) => rows.push({ r, sheet: sn, line: i + 2 })));
+    let rows = [], srcN = '';
+    if (isPdf(file)) { const got = await pdfRows(file, here); if (!got) return; rows = got.rows; srcN = A.cnt(got.pages, 'صفحة', 'صفحات'); }
+    else { const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '' }).forEach((r, i) => rows.push({ r, sheet: sn, line: i + 2 }))); srcN = A.cnt(wb.SheetNames.length, 'ورقة', 'أوراق'); }
     const match = (list, name, sheet) => { for (const f of [norm, short]) for (const v of [name, sheet]) { if (!String(v || '').trim()) continue; const L = list.filter(c => f(c.name) === f(v)); if (L.length) return L[0]; } return null; };
     const cName = id => (allCls.find(c => c.id === id) || {}).name || '—';
     const seen = new Set(), items = [];
@@ -26132,7 +26207,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       const byC = new Map(); items.filter(x => x.c).forEach(x => byC.set(x.c.id, (byC.get(x.c.id) || 0) + 1));
       const nNew = cnt('new'), nUpd = cnt('upd');
       B.innerHTML = `<h3>${applied ? 'نتيجة الاستيراد' : 'معاينة الاستيراد'}</h3>
-        <div class="si-to">⬇ الاستيراد إلى: <b>${esc(secName(sec))}</b> فقط <span style="opacity:.85">· ${esc(file.name)} · ${A.cnt(wb.SheetNames.length, 'ورقة', 'أوراق')} · ${A.cnt(items.length, 'صف', 'صفوف')}</span></div>
+        <div class="si-to">⬇ الاستيراد إلى: <b>${esc(secName(sec))}</b> فقط <span style="opacity:.85">· ${esc(file.name)} · ${srcN} · ${A.cnt(items.length, 'صف', 'صفوف')}</span></div>
         <div class="si-k" role="tablist" aria-label="حالة الصفوف">
           ${[['new', 'جديد', 'si-n'], ['upd', 'تحديث بيانات', ''], ['same', 'بلا تغيير', ''], ['skip', 'متروك (لن يُستورد)', 'si-x'], ['warn', 'تنبيهات', 'si-w'], ['all', 'كل الصفوف', '']].map(([k, l, c]) => `<button type="button" role="tab" aria-selected="${tab === k}" data-t="${k}" class="${c} ${tab === k ? 'on' : ''}"><b>${AR(cnt(k))}</b><span>${l}</span></button>`).join('')}</div>
         <div class="si-bar"><div class="field" style="margin:0;min-width:200px"><label for="siC" class="small">الفصل</label><select class="in" id="siC"><option value="">كل فصول «${esc(secName(sec))}»</option>${[...byC.entries()].map(([id, n]) => `<option value="${id}" ${fc === id ? 'selected' : ''}>${esc(cName(id))} — ${AR(n)}</option>`).join('')}</select></div><span style="flex:1"></span><button class="btn ghost sm" id="siX">${(A.I && A.I.down) || ''} تقرير Excel</button></div>

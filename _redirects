@@ -1,0 +1,3 @@
+# Short parent links (Cloudflare static assets): /p/<token> and /p/<token>/<class>
+/p/:t/:c /parents.html?t=:t&c=:c 302
+/p/:t /parents.html?t=:t 302

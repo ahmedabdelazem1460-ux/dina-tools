@@ -138,6 +138,12 @@
     $$('[data-pl]', root).forEach(b => b.onclick = () => A.run(b, () => doPull(S.weeks.find(w => w.id === b.dataset.pl), b)));
   };
 
+  // ---- رابط أولياء الأمور: مختصر (/p/<الرمز>[/<الفصل>]) على نطاق المنصة، والطويل على GitHub Pages والتجربة المحلية (لا تدعم التحويل)
+  A.parentUrl = function (token, cls, long) {
+    const h = location.hostname, base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    if (long || !token || /github\.io$|^localhost$|^127\.|^\[/.test(h) || base !== location.origin + '/') return base + 'parents.html?t=' + encodeURIComponent(token || '') + (cls ? '&c=' + encodeURIComponent(cls) : '');
+    return location.origin + '/p/' + encodeURIComponent(token) + (cls ? '/' + encodeURIComponent(cls) : '');
+  };
   // ---- لوحة المطوّر: إعداد سكربت المزامنة (المالك فقط)
   const dev0 = V.dev;
   V.dev = function (root) {
@@ -151,12 +157,12 @@
     box.innerHTML = '<div class="spinner"></div>';
     let L; try { L = (await api.parentLinks())[0]; } catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
     if (!L) { box.innerHTML = '<p class="small muted">لا يوجد رابط لأولياء الأمور.</p>'; return; }
-    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'parents.html?t=' + L.token;
+    const url = A.parentUrl(L.token), longUrl = A.parentUrl(L.token, null, true);
     box.innerHTML = `<div class="head"><div class="grow"><h3 style="margin:0">بوابة أولياء الأمور</h3><p class="sub" style="margin:2px 0 0">رابط واحد ثابت لكل أولياء الأمور: يختارون صف كل ابن (أكثر من ابن)، ويرون خطة اليوم أو الأسبوع أو الواجبات. يظهر <b>المعتمد فقط</b>، ودون أسماء المعلمين.</p></div>
       <span class="pill ${L.active ? 'st-approved' : 'st-returned'}">${L.active ? 'الرابط مفعّل' : 'الرابط متوقف'}</span></div>
-      <div class="row"><input class="in" dir="ltr" readonly value="${esc(url)}" style="flex:1;min-width:240px" aria-label="رابط أولياء الأمور"><button class="btn" id="plC">نسخ الرابط</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">فتح</a></div>
+      <div class="row"><input class="in" dir="ltr" readonly value="${esc(url)}" style="flex:1;min-width:240px" aria-label="رابط أولياء الأمور"><button class="btn" id="plC">نسخ الرابط</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">فتح</a></div>${url !== longUrl ? `<p class="small muted" style="margin:6px 0 0">رابط مختصر يسهل إرساله. الرابط الكامل القديم يبقى يعمل أيضاً: <span dir="ltr" style="word-break:break-all">${esc(longUrl)}</span></p>` : ''}
       <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="plT">${L.active ? 'إيقاف الرابط مؤقتاً' : 'تفعيل الرابط'}</button><button class="btn bad sm" id="plR">تجديد الرابط (يُبطل القديم)</button>
-        <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent('أولياء الأمور الكرام، يمكنكم متابعة الخطة الأسبوعية والواجبات اليومية لأبنائكم عبر الرابط:\n' + url + '\nاختر صف ابنك مرة واحدة، ويمكن إضافة أكثر من ابن.\nمدارس دينا العالمية')}" target="_blank" rel="noopener">رسالة واتساب جاهزة</a></div>`;
+        <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent('أولياء الأمور الكرام، يمكنكم متابعة الخطة الأسبوعية والواجبات اليومية لأبنائكم عبر الرابط:\n' + url + '\nاختر صف ابنك مرة واحدة، ويمكن إضافة أكثر من ابن.\n' + ((S.school && S.school.name) || 'مدارس دينا العالمية'))}" target="_blank" rel="noopener">رسالة واتساب جاهزة</a></div>`;
     $('#plC', box).onclick = async () => { try { await navigator.clipboard.writeText(url); A.toast('نُسخ رابط أولياء الأمور', 'ok'); } catch (_) { A.toast(url); } };
     $('#plT', box).onclick = e => A.run(e.currentTarget, async () => { await api.updateParentLink(L.id, { active: !L.active }); drawParents(box); A.toast(L.active ? 'أُوقف الرابط' : 'فُعّل الرابط', 'ok'); });
     $('#plR', box).onclick = e => A.run(e.currentTarget, async () => {

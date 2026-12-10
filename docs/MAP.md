@@ -22,7 +22,7 @@
 | 14 | `lang.js` | — | 25 | التدقيق اللغوي للخطة | — | — |
 | 15 | `src/core/messages-sync.js` | app5.js | 27 | الرسائل الداخلية، الإسناد، التصفح كموظف، المزامنة اللحظية | — | EX _exRe assignDialog compose exPill inbox viewAs |
 | 16 | `src/core/reports-archive-staff.js` | app6.js | 55 | التقارير، الأرشيف، استيراد الموظفين، هوية كل قسم | archive reports | printDoc |
-| 17 | `src/plan/sheets-sync.js` | app7.js | 20 | مزامنة Google Sheets | classes dash dev weeks | _dashReq pullFromSheet syncLabel |
+| 17 | `src/plan/sheets-sync.js` | app7.js | 21 | مزامنة Google Sheets | classes dash dev weeks | _dashReq parentUrl pullFromSheet syncLabel |
 | 18 | `src/core/sidebar-appearance.js` | app8.js | 23 | القائمة الجانبية، المظهر، من يعمل الآن | — | canPresence uiSettings |
 | 19 | `src/core/notifications.js` | — | 47 | الإشعارات: الجرس، إذن الجهاز، التنبيهات العامة والمجدولة، التفضيلات وتحكم المالك، مركز الإشعارات V.notify، التثبيت كتطبيق | notify | NOTIF_KINDS appDialog ding notice noticeMsgBox notifIssue notifMarkRead notifPanel pushSync soundReady tfeat |
 | 20 | `src/plan/parent-posts.js` | app9.js | 16 | إعلانات أولياء الأمور | posts | POST_KINDS shrinkPosts |
@@ -104,7 +104,7 @@
 | 96 | `src/attendance/counseling.js` | app60.js | 94 | الإرشاد الطلابي: الإحالات والحالات والوكيل V.refer/V.counsel/V.deputy | counsel deputy refer | _counsel refData refDrill refLive refStats |
 | 97 | `src/attendance/behavior-admin.js` | — | 62 | متابعة السلوك للمالك V.bhadmin: غير المُحالة وإحالتها (فردي/جماعي)، تعديل السلوك المرصود بالخطأ بسجل تعديلات وصلاحيات يحددها المالك (behaviors_guard + settings.bhedit)، فتح أي حالة، وطلبات التوضيح لأي موظف V.clarify بمفتاح clarify (sql/107) | bhadmin clarify | _bhadmin |
 | 98 | `src/attendance/students-browser.js` | app61.js | 18 | إدارة الطلاب: قوائم وإحصاءات تفاعلية A.stuBrowser | — | stuBrowser |
-| 99 | `src/attendance/students-import.js` | — | 13 | استيراد الطلاب إلى القسم المختار فقط بمعاينة تفاعلية A.stuImport | — | stuImport |
+| 99 | `src/attendance/students-import.js` | — | 22 | استيراد الطلاب إلى القسم المختار فقط بمعاينة تفاعلية A.stuImport | — | stuBestClass stuImport stuPdfTable |
 | 100 | `src/attendance/student-transfer.js` | — | 5 | نقل الطلاب بين الفصول والأقسام A.stuTransfer (للمالك) | — | stuTransfer |
 | 101 | `src/assess/school-bank.js` | app62.js | 32 | بنك أسئلة المدرسة V.qbank + إتاحة الواجب الإلكتروني + واجهات الطالب + تصدير Excel | qbank | QTHEMES canAssess canAssessFull canEhw canHw ehwCfg ehwOnly qExport themePick |
 | 102 | `src/assess/bank-booklet.js` | — | 27 | كراسة التدريب PDF من بنك الأسئلة A.bankBooklet: غلاف بهوية المدرسة، ثلاثة أنماط (تدريب/اختبار تجريبي/مراجعة بالحل)، تقسيم آلي لصفحات A4، مفتاح الإجابة وورقة إجابة، QR، طباعة/حفظ PDF وتنزيل مباشر | — | bankBooklet |

@@ -215,7 +215,7 @@
   function softPrompt() {
     if (S.realMe || !A.tfeat('notif') || !('Notification' in window) || Notification.permission !== 'default' || A.LS.get(isStandalone() ? 'nf_soft_app' : 'nf_soft') || $('#nfSoft')) return;
     const d = document.createElement('div'); d.id = 'nfSoft'; d.className = 'nf-toastpush'; d.style.cursor = 'default'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'تفعيل الإشعارات');
-    d.innerHTML = `${ICO.bell}<div class="grow"><b>هل تريد تفعيل إشعارات المنصة؟</b><span>تصلك النماذج المطلوبة وحصص الانتظار والتنبيهات فور صدورها.</span><div class="row" style="gap:6px;margin-top:8px"><button class="btn sky sm" id="nfSY">تفعيل</button><button class="btn ghost sm" id="nfSN" style="color:#fff;border-color:rgba(255,255,255,.4)">لاحقاً</button></div></div>`;
+    d.innerHTML = `${ICO.bell}<div class="grow"><b>هل تريد تفعيل إشعارات المنصة؟</b><span>تصلك النماذج المطلوبة وحصص الانتظار والتنبيهات فور صدورها.</span><div class="row" style="gap:6px;margin-top:8px"><button class="btn sky sm" id="nfSY">تفعيل</button><button class="btn ghost sm" id="nfSN" style="color:#fff;background:transparent;border-color:rgba(255,255,255,.55)">لاحقاً</button></div></div>`;
     document.body.appendChild(d);
     d.querySelector('#nfSY').onclick = async () => { d.remove(); A.LS.set(isStandalone() ? 'nf_soft_app' : 'nf_soft', 1); A.ding(); await askPerm(); };
     d.querySelector('#nfSN').onclick = () => { d.remove(); A.LS.set(isStandalone() ? 'nf_soft_app' : 'nf_soft', 1); };

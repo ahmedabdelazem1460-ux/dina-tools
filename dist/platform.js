@@ -2424,21 +2424,20 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     const sa = secs().find(x => x.id === a), sb = secs().find(x => x.id === b); return gender(sa) === gender(sb); };
 
   // واجهة اختيار النطاق داخل نافذة الموظف (تُستخدم في «المعلمون والصلاحيات») وفي هذه الصفحة
-  A.secScopeHTML = (id, pre, sc0) => { const sc = sc0 === undefined ? A.secScopeOf(id) : sc0, list = secs(); pre = pre || 'sx';
-    return `<div class="sx-box" data-sx="${esc(id)}"><b>نطاق الرؤية بين الأقسام</b>
-      <div class="sx-opts" role="radiogroup" aria-label="نطاق الرؤية">${[['own', 'أقسامه فقط', 'قسمه وما يُجمَّع معه في «تجميع الأقسام»'], ['some', 'أقسام إضافية محددة', 'يرى معها الأقسام التي تختارها'], ['all', 'كل الأقسام', 'مثل المدير الأكاديمي العام']].map(([v, l, d]) =>
-        `<label class="sx-opt"><input type="radio" name="${pre}_${esc(id)}" value="${v}" ${(sc === 'all' ? 'all' : sc === 'own' ? 'own' : 'some') === v ? 'checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
-      <div class="sx-secs" ${Array.isArray(sc) ? '' : 'hidden'}>${list.map(s => `<label class="chk"><input type="checkbox" data-sxs="${s.id}" ${Array.isArray(sc) && sc.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div></div>`; };
-  A.secScopeWire = box => { $$('.sx-box', box).forEach(b => { const sync = () => { const v = (b.querySelector('input[type=radio]:checked') || {}).value; b.querySelector('.sx-secs').hidden = v !== 'some'; }; $$('input[type=radio]', b).forEach(r => r.onchange = sync); sync(); }); };
+  A.secScopeHTML = (id, pre, sc0) => { const sc = sc0 === undefined ? A.secScopeOf(id) : sc0, list = secs(), v = sc === 'all' ? 'all' : sc === 'own' ? 'own' : 'some';
+    return `<div class="sx-box" data-sx="${esc(id)}"><label class="sx-l" for="${pre || 'sx'}_${esc(id)}">نطاق الرؤية بين الأقسام</label>
+      <select class="in sx-sel" id="${pre || 'sx'}_${esc(id)}" data-sxm>${[['own', 'أقسامه فقط (وما يُجمَّع معها)'], ['some', 'أقسامه + أقسام محددة'], ['all', 'كل الأقسام']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="sx-secs" ${v === 'some' ? '' : 'hidden'}>${list.map(s => `<label class="chk"><input type="checkbox" data-sxs="${s.id}" ${Array.isArray(sc) && sc.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div></div>`; };
+  A.secScopeWire = box => { $$('.sx-box', box).forEach(b => { const sel = b.querySelector('[data-sxm]'), sync = () => { b.querySelector('.sx-secs').hidden = sel.value !== 'some'; }; sel.addEventListener('change', sync); sync(); }); };
   // يقرأ الاختيارات ويعيد settings جديدة (لا يحفظ)
   A.secScopeRead = (box, settings) => { const st = { ...settings }, xsec = new Set(st.xsec || []), xscope = { ...(st.xscope || {}) };
-    $$('.sx-box', box).forEach(b => { const id = b.dataset.sx, v = (b.querySelector('input[type=radio]:checked') || {}).value || 'own';
+    $$('.sx-box', box).forEach(b => { const id = b.dataset.sx, v = (b.querySelector('[data-sxm]') || {}).value || 'own';
       xsec.delete(id); delete xscope[id];
       if (v === 'all') xsec.add(id); else if (v === 'some') { const l = $$('[data-sxs]:checked', b).map(i => i.dataset.sxs); if (!l.length) throw new Error('اختر قسماً واحداً على الأقل في «أقسام إضافية محددة»'); xscope[id] = l; } });
     st.xsec = [...xsec]; st.xscope = xscope; return st; };
 
   if (!document.getElementById('sgcss')) { const s = document.createElement('style'); s.id = 'sgcss'; s.textContent = `
-.sx-box{border:1.5px solid #DCE6F2;border-radius:14px;padding:12px;margin-top:10px;background:#FAFCFF}
+.sx-box{border:1.5px solid #DCE6F2;border-radius:14px;padding:12px;margin-top:10px;background:#FAFCFF}.sx-l{display:block;font-weight:800;color:#082B5A;margin-bottom:6px}.sx-sel{max-width:320px}.sg-tbl .sx-box{border:0;padding:0;background:none}.sg-tbl .sx-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .sx-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
 .sx-opt{display:flex;gap:8px;align-items:flex-start;border:1.5px solid #DCE6F2;border-radius:12px;padding:9px 10px;background:#fff;cursor:pointer}
 .sx-opt:has(input:checked){border-color:#3AB1DB;background:#EAF6FC}.sx-opt small{display:block;color:#4D6A8F;font-size:12px;line-height:1.6}
@@ -2460,7 +2459,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     const list = secs(); let groups = JSON.parse(JSON.stringify(Array.isArray(ST().secgroups) ? ST().secgroups : [])); let dirty = false;
     const local = { xsec: new Set(ST().xsec || []), xscope: JSON.parse(JSON.stringify(ST().xscope || {})) };
     const scopeOf = id => local.xsec.has(id) ? 'all' : (Array.isArray(local.xscope[id]) && local.xscope[id].length ? local.xscope[id] : (local.xscope[id] ? [] : 'own'));
-    const readRow = b => { const id = b.dataset.sx, v = (b.querySelector('input[type=radio]:checked') || {}).value || 'own'; local.xsec.delete(id); delete local.xscope[id]; if (v === 'all') local.xsec.add(id); else if (v === 'some') local.xscope[id] = $$('[data-sxs]:checked', b).map(i => i.dataset.sxs); };
+    const readRow = b => { const id = b.dataset.sx, v = (b.querySelector('[data-sxm]') || {}).value || 'own'; local.xsec.delete(id); delete local.xscope[id]; if (v === 'all') local.xsec.add(id); else if (v === 'some') local.xscope[id] = $$('[data-sxs]:checked', b).map(i => i.dataset.sxs); };
     const staff = (S.staffAll || S.staff || []).filter(p => p.active !== false && !p.is_owner).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
     const memSecs = id => (S.memberships || []).filter(m => m.staff_id === id).map(m => m.section_id);
     const mark = () => { dirty = true; const d = $('#sgDirty', root); if (d) d.textContent = '● تغييرات غير محفوظة'; };
@@ -2482,7 +2481,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       const rows = () => { const q = A.normKey ? A.normKey($('#sgQ', root).value) : $('#sgQ', root).value, f = $('#sgF', root).value, o = $('#sgO', root).value;
         $('#sgB', root).innerHTML = staff.filter(p => (!q || (A.normKey ? A.normKey(p.full_name) : p.full_name).includes(q)) && (!f || memSecs(p.id).includes(f)) && (!o || scopeOf(p.id) !== 'own'))
           .map(p => `<tr><td><b>${esc(p.full_name)}</b>${p.title ? `<br><span class="small muted">${esc(p.title)}</span>` : ''}</td><td class="small">${memSecs(p.id).map(secName).map(esc).join('، ') || '<span class="muted">بلا قسم</span>'}</td><td>${A.secScopeHTML(p.id, 'sg', scopeOf(p.id))}</td></tr>`).join('') || `<tr><td colspan="3">${A.emptyBox ? A.emptyBox('لا نتائج') : 'لا نتائج'}</td></tr>`;
-        A.secScopeWire($('#sgB', root)); $$('#sgB input', root).forEach(i => i.addEventListener('change', () => { readRow(i.closest('.sx-box')); mark(); })); };
+        A.secScopeWire($('#sgB', root)); $$('#sgB input, #sgB select', root).forEach(i => i.addEventListener('change', () => { readRow(i.closest('.sx-box')); mark(); })); };
       $('#sgQ', root).oninput = rows; $('#sgF', root).onchange = rows; $('#sgO', root).onchange = rows; rows();
       const regroup = () => { $('#sgPrev', root).innerHTML = preview(); };
       $$('[data-gn]', root).forEach(i => i.oninput = () => { groups[+i.dataset.gn].name = i.value; mark(); });
@@ -21078,7 +21077,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   const inStaff = () => { const c = cfgRaw().staff || {}, id = S.me && S.me.id; return [...(c.approve || []), ...(c.gate || [])].includes(id); };
   const inRole = () => (cfgRaw().roles || []).some(r => (r.staff || []).includes(S.me && S.me.id));
   const isStaff = () => !!(S.me && (isOwner() || inStaff() || inRole() || (A.hasModule && ['attendance', 'deputy', 'counselor'].some(k => A.hasModule(k)))));
-  const on = () => !!(S.me && (isOwner() || (A.tfeat && A.tfeat('pcall') && isStaff())));
+  const on = () => !!(S.me && (isOwner() || (A.tfeat && A.tfeat('pcall') && (isStaff() || (A.gatherAllowed && A.gatherAllowed())))));
   if (A.NAV && !A.NAV.some(n => n[0] === 'pcall')) { const i = A.NAV.findIndex(n => n[0] === 'pmsg'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['pcall', 'النداء والاستئذان', () => on()]); }
   const DEF = { mode: 'off', phones: [], approve: true, auto: true, confirm: true, alerts: true, radius: 300, stages: { coming: true, release: true, handover: true }, staff: { approve: [], gate: [] }, from: '06:30', to: '14:00', voice: true, reasons: ['موعد طبي', 'ظرف عائلي', 'وعكة صحية', 'سفر', 'أخرى'] };
   const cfg = () => { const c = cfgRaw(), h = ((S.school || {}).settings || {}).hr || {}; return Object.assign({}, DEF, { lat: h.lat ?? null, lng: h.lng ?? null }, c, { stages: Object.assign({}, DEF.stages, c.stages || {}), staff: Object.assign({}, DEF.staff, c.staff || {}) }); };
@@ -21206,7 +21205,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     if (!window.GateKit) { B.innerHTML = A.emptyBox('تعذّر تحميل اللوحة', 'حدّث الصفحة'); return; }
     B.innerHTML = '';
     const box = document.createElement('div'); B.appendChild(box);
-    if (isOwner()) gatherBar(B, box);
+    if (A.gatherAllowed && A.gatherAllowed()) gatherBar(B, box);
     kit = window.GateKit.mount(box, { key: (S.me.id || '').slice(0, 8), call: gcall, AR, toast: (m, k) => A.toast(m, k || 'ok'), printHtml: (t, sub, html) => A.printDoc(t, sub, html, true) });
   }
 
@@ -21351,11 +21350,15 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     return out.join(' · ') || 'اختر الفصول';
   };
   const gSave = L => savePickup({ gather: { ...(cfgRaw().gather || {}), groups: L } });
+  /* «التجميع الآن» لمن يمنحه المالك (who لكل مجموعة — sql/161): المالك دائماً، وغيره لمجموعاته فقط */
+  const canG = g => isOwner() || !!(S.me && (g.who || []).includes(S.me.id));
+  A.gatherAllowed = () => isOwner() || gGroups().some(canG);
   async function gToggle(id) {
     const L = gGroups(), g = L.find(x => x.id === id); if (!g) return;
     const t = ryd();
-    if (gState(g)) { g.on = ''; g.off = t.d; } else { if (!(g.classes || []).length) return A.toast('اختر فصول المجموعة أولاً', 'err'); g.on = t.d; g.off = ''; }
-    await gSave(L); A.toast(gState(g) ? 'بدأ التجمع — كل شاشات المجموعة تعرض كل النداءات خلال ثوانٍ' : 'انتهى التجمع — عادت كل شاشة لفصلها', 'ok');
+    const start = !gState(g); if (start && !(g.classes || []).length) return A.toast('اختر فصول المجموعة أولاً', 'err');
+    if (!api.demo) { const pk = await api.rpc('pickup_gather_toggle', { p_group: id, p_start: start }); if (pk) S.school.settings = { ...(S.school.settings || {}), pickup: pk }; Object.assign(g, (gGroups().find(x => x.id === id) || {})); }
+    else { if (!start) { g.on = ''; g.off = t.d; } else { g.on = t.d; g.off = ''; } await gSave(L); } A.toast(gState(g) ? 'بدأ التجمع — كل شاشات المجموعة تعرض كل النداءات خلال ثوانٍ' : 'انتهى التجمع — عادت كل شاشة لفصلها', 'ok');
   }
   const newGroup = (name, classes) => ({ id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, classes, screens: [], auto: false, week: { 0: { m: 'bell', off: 0 }, 1: { m: 'bell', off: 0 }, 2: { m: 'bell', off: 0 }, 3: { m: 'bell', off: 0 }, 4: { m: 'bell', off: 0 } }, on: '', off: '' });
   const gCss = () => { if (!document.getElementById('gacss')) document.head.insertAdjacentHTML('beforeend', '<style id="gacss">.ga-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ga-bar .btn,.ga-card .btn{min-height:48px}.ga-now{font-size:17px;font-weight:900}.ga-card{border:1px solid #DCE7F3;border-radius:16px;padding:14px;background:#fff;min-width:0}.ga-card.live{border:2px solid #2E8B57;background:#F2FAF5}.ga-card h3{margin:0;color:#082B5A;overflow-wrap:anywhere}.ga-card label.f{display:block;margin-top:8px}.ga-card .pp-tree{max-height:260px}.ga-wk{display:grid;gap:8px;margin-top:8px}.ga-day{border:1px solid #DCE7F3;border-radius:12px;padding:8px;background:#F6F9FD;display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 8px;align-items:center}.ga-day>b{color:#082B5A}.ga-day .in{min-height:44px}.ga-dx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:end}.ga-dx label{flex:1 1 120px;min-width:0}.ga-pv{grid-column:1/-1;color:#005499;font-weight:800;font-size:13px}.ga-dx[hidden],.ga-pv[hidden]{display:none}.ga-help{border:1px solid #DCE7F3;border-radius:12px;padding:6px 12px;margin-bottom:10px;background:#fff}.ga-help summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:800;color:#005499}.ga-help li{margin:4px 0;line-height:1.8}.ga-hint{grid-column:1/-1;font-size:12px;color:#405670}@media(max-width:480px){.ga-day{grid-template-columns:1fr}}.ga-sum{font-size:13px;color:#405670;margin-top:6px}</style>'); };
@@ -21364,8 +21367,8 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     gCss();
     const bar = document.createElement('div'); bar.className = 'ga-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'التجميع'); B.insertBefore(bar, before);
     const draw = async () => {
-      const CL = await loadClasses(), L = gGroups();
-      const free = SEC().filter(s => { const all = CL.filter(c => c.section_id === s.id); return all.length && !L.some(g => all.every(c => (g.classes || []).includes(c.id))); });
+      const CL = await loadClasses(), L0 = gGroups(), L = L0.filter(canG);
+      const free = !isOwner() ? [] : SEC().filter(s => { const all = CL.filter(c => c.section_id === s.id); return all.length && !L0.some(g => all.every(c => (g.classes || []).includes(c.id))); });
       bar.innerHTML = L.map(g => `<button type="button" class="btn ga-now ${gState(g) ? 'ghost' : 'ok'}" data-gq="${esc(g.id)}">${gState(g) ? '⏹ إنهاء التجمع — ' : '🚩 التجميع الآن — '}${esc(g.name)}</button>`).join('')
         + free.map(s => `<button type="button" class="btn ga-now ok" data-gnew="${s.id}">🚩 التجميع الآن — ${esc(s.name)}</button>`).join('');
       $$('[data-gq]', bar).forEach(b => b.onclick = () => A.run(b, async () => { await gToggle(b.dataset.gq); await draw(); }));
@@ -21397,7 +21400,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
             <li><b>وقت محدد:</b> ساعة تكتبها لذلك اليوم.</li><li><b>لا تجمع تلقائي:</b> لا يبدأ في ذلك اليوم إلا بالزر.</li></ul></li>
           <li><b>«ينتهي»:</b> ساعة انتهاء التجمع، وإن تركته فارغاً يستمر حتى آخر اليوم أو حتى تضغط «إنهاء».</li>
           <li><b>الفصول والشاشات:</b> فصول القسم كلها افتراضياً، ويمكنك حصر العرض في شاشات معينة مثل شاشة مكان التجمع.</li></ol></details>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${SEC().filter(s => { const all = CL.filter(c => c.section_id === s.id); return all.length && !L.some(g => all.every(c => (g.classes || []).includes(c.id))); }).map(s => `<button type="button" class="btn sm ok" data-gs="${s.id}">⚙️ تجهيز تجمع ${esc(s.name)}</button>`).join('')}<button type="button" class="btn ghost sm" data-gs="">+ مجموعة مخصصة (مرحلة أو فصول)</button></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${SEC().filter(s => { const all = CL.filter(c => c.section_id === s.id); return all.length && !L.some(g => all.every(c => (g.classes || []).includes(c.id))); }).map(s => `<button type="button" class="btn sm ok" data-gs="${s.id}">⚙️ تجهيز تجمع ${esc(s.name)}</button>`).join('')}<button type="button" class="btn ghost sm" data-gs="">+ مجموعة مخصصة (مرحلة أو فصول)</button>${SEC().length > 1 ? '<button type="button" class="btn ghost sm" data-gmix>+ تجمع مشترك لعدة أقسام</button>' : ''}</div>
         <div class="pc-grid">${L.map((g, i) => { const st = gState(g), w = gWeek(g), days = [...new Set([...Array.from({ length: nDays }, (_, d) => d), ...Object.keys(w).filter(d => w[d] && w[d].m).map(Number)])].sort(); return `<div class="ga-card ${st ? 'live' : ''}" data-g="${i}">
           <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 class="grow">${esc(g.name)}</h3><span class="pill ${st ? 'st-approved' : 'st-returned'}">${st === 'manual' ? 'يعمل — بزر التجميع' : st === 'bell' ? 'يعمل — بالجدول' : st === 'auto' ? 'يعمل — بالوقت' : g.auto ? (g.off === ryd().d ? 'أُوقف لليوم' : 'تلقائي') : 'يدوي فقط'}</span></div>
           <button type="button" class="btn ga-now ${st ? 'ghost' : 'ok'}" data-gt style="width:100%;margin-top:10px">${st ? '⏹ إنهاء التجمع' : '🚩 التجميع الآن'}</button>
@@ -21405,11 +21408,13 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
           <label class="pc-opt" style="margin-top:8px"><input type="checkbox" data-ga ${g.auto ? 'checked' : ''}><span><b>تشغيل تلقائي</b><div class="small muted">لكل يوم طريقته: بالجدول المعتمد أو بوقت محدد.</div></span></label>
           <div data-gw ${g.auto ? '' : 'hidden'}><div class="ga-sum">${esc(sumOf(g))}</div><div class="ga-wk">${days.map(d => dayRow(g, d, w[d] || {})).join('')}</div><button type="button" class="btn ghost sm" data-gcp style="margin-top:8px">نسخ إعداد الأحد لباقي الأيام</button></div>
           <details ${(g.classes || []).length ? '' : 'open'}><summary style="min-height:44px;line-height:44px;cursor:pointer"><b>الفصول:</b> <span class="small">${(g.classes || []).length ? esc(scopeText(g.classes, CL)) : 'لم تُحدَّد'}</span></summary>${classTree('ga' + i, g.classes || [], CL)}</details>
+          <button type="button" class="btn ghost sm" data-gwho style="margin-top:8px">${(g.who || []).length ? '🚩 يملك «التجميع الآن»: ' + esc((g.who || []).map(id => (staffList().find(x => x.id === id) || {}).full_name).filter(Boolean).join('، ')) : '🚩 من يملك «التجميع الآن»؟ (المالك فقط الآن)'}</button>
           <button type="button" class="btn ghost sm" data-gsc style="margin-top:8px">${(g.screens || []).length ? 'تظهر على ' + AR(g.screens.length) + ' شاشة محددة' : 'تظهر على كل شاشات هذه الفصول'}</button>
           <div class="row" style="gap:6px;margin-top:10px"><button type="button" class="btn ok" data-gv>حفظ</button><button type="button" class="btn ghost" data-gx>حذف</button></div></div>`; }).join('') || '<div class="small muted">لا مجموعات بعد — أضف مجموعة من الأزرار أعلاه.</div>'}</div>`;
       base();
       const add = async (name, classes) => { await gSave([...gGroups(), newGroup(name, classes)]); draw(); };
       $$('[data-gs]', B).forEach(b => b.onclick = () => A.run(b, async () => { const s = SEC().find(x => x.id === b.dataset.gs); await add(s ? s.name : 'مجموعة تجمع', s ? CL.filter(c => c.section_id === s.id).map(c => c.id) : []); }));
+      const mx = $('[data-gmix]', B); if (mx) mx.onclick = () => chooser('الأقسام التي تتجمع معاً (مثل الأهلي بنين + العالمي بنين)', SEC().map(x => [x.id, x.name, AR(CL.filter(c => c.section_id === x.id).length) + ' فصلاً']), [], v => { if (v.length < 2) return A.toast('اختر قسمين على الأقل', 'err'); const ss = SEC().filter(x => v.includes(x.id)); A.run(null, async () => { await add('تجمع ' + ss.map(x => x.short_name || x.name).join(' + '), CL.filter(c => v.includes(c.section_id)).map(c => c.id)); A.toast('أُنشئ تجمع مشترك — راجع مواعيده واضغط حفظ', 'ok'); }); });
       $$('[data-g]', B).forEach(card => {
         const i = +card.dataset.g, g = L[i];
         bindTree(card);
@@ -21430,6 +21435,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
         $('[data-gcp]', card).onclick = () => { const R = $$('[data-gday]', card), src = R[0]; R.slice(1).forEach(r => { ['[data-gm]', '[data-goff]', '[data-gto2]', '[data-gf]', '[data-go]'].forEach(k => { $(k, r).value = $(k, src).value; }); $('[data-gm]', r).onchange(); }); A.toast('نُسخ — اضغط حفظ', 'ok'); };
         $('[data-gv]', card).onclick = e => A.run(e.currentTarget, async () => { if (await put()) { A.toast('حُفظت', 'ok'); draw(); } });
         $('[data-gt]', card).onclick = e => A.run(e.currentTarget, async () => { if (await put()) { await gToggle(g.id); draw(); } });
+        $('[data-gwho]', card).onclick = () => chooser('من يملك زر «التجميع الآن» لـ«' + g.name + '» (يظهر له أعلى لوحة البوابة)', staffItems(staffList().filter(x => !x.is_owner)), g.who || [], v => { g.who = v; put().then(ok => { if (ok) { A.toast(v.length ? 'حُفظ: يملك الزر ' + AR(v.length) + ' شخص' : 'حُفظ: الزر للمالك فقط', 'ok'); draw(); } }).catch(e => A.toast(e.message, 'err')); });
         $('[data-gsc]', card).onclick = () => chooser('الشاشات التي تعرض التجمع (بلا اختيار = شاشات فصوله)', classItems(CL), g.screens || [], v => { g.screens = v; put().then(ok => { if (ok) draw(); }).catch(e => A.toast(e.message, 'err')); });
         $('[data-gx]', card).onclick = async () => { if (!(await A.confirmBox('حذف هذه المجموعة؟', 'حذف', true))) return; const M = gGroups(); M.splice(i, 1); try { await gSave(M); draw(); } catch (e) { A.toast(e.message, 'err'); } };
       });
@@ -28263,6 +28269,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     ['tnow', 'أين المعلم الآن والحصص الخالية', 'صفحة وأيقونتان: حالة كل معلم هذه اللحظة (في حصة، فارغ، منتظر، حصة احتياط، غير موجود) ويومه كاملاً، والحصص الخالية والمعلمون المتاحون لكل حصة.', '🧭', 'adm'],
     ['library', 'المكتبة التفاعلية', 'صفحة «المكتبة التفاعلية»: كتب تفاعلية ومعمل علوم افتراضي ومواد إثرائية ومصادر، مع رابط للطلاب. إدارتها من حسابك.', '📚', 'tch'],
     ['myweek', 'جدولي هذا الأسبوع (عرض مميز)', 'في صفحة المعلم: الجدول أعلى الصفحة بعرض مميز، اليوم مظلّل، والحصة الجارية الآن والتالية، ولون لكل مادة، وزر «الأسبوع الحالي». عرض فقط.', '📅', 'com'],
+    ['mylayout', 'صفحة المعلم مرتّبة (شريط أقسام)', 'في صفحة المعلم: رأس واضح وشريط ثابت بأقسام الصفحة (جدولي، حصصي، المهام، الملاحظات…) ينقلك إليها ويُظهر مكانك. عرض فقط.', '🧭', 'com'],
     ['app', 'زر «تطبيق الجوال»', 'تعليمات تثبيت المنصة على أندرويد وآيفون في قائمة المستخدم.', '📱', 'com'],
   ];
   A.TFEAT = F.map(f => [f[0], f[1], f[2]]);
@@ -34427,6 +34434,60 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   };
 })();
 }catch(e){console.error('[dina] src/plan/my-week.js',e)}
+
+/* ==== src/plan/my-layout.js ==== */
+;try{
+/* صفحة المعلم مرتّبة (مفتاح mylayout — لا تظهر لغير المالك إلا بتفعيله من «تخصيص صفحة المعلم»):
+   - شريط تنقّل ثابت أعلى الصفحة بأقسامها الفعلية (جدولي، حصص الأسبوع، المهام، الملاحظات…) يُبنى من الصفحة نفسها،
+     ويُظهر القسم الذي تقرؤه الآن، والضغط ينقلك إليه.
+   - رأس الصفحة في بطاقة واحدة واضحة، والتنبيهات مجمّعة تحته، ومسافات منتظمة بين الأقسام.
+   عرض وترتيب فقط — لا يغيّر أي بيانات ولا يحذف أي جزء من الصفحة. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, $$, esc } = A;
+  const ON = () => !!(A.tfeat && A.tfeat('mylayout'));
+  if (!document.getElementById('mylaycss')) { const st = document.createElement('style'); st.id = 'mylaycss'; st.textContent = `
+.my-lay>.head{background:linear-gradient(135deg,#082B5A,#0E4D8C);color:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 12px 30px rgba(8,43,90,.18);gap:10px;flex-wrap:wrap}
+.my-lay>.head h2,.my-lay>.head .sub{color:#fff}.my-lay>.head .sub{opacity:.85}
+.my-lay>.head .btn.ghost{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
+.my-lay>.head .tabs button{color:#DDEBFA}.my-lay>.head .tabs button.on{background:#fff;color:#082B5A;border-radius:10px}
+.my-jump{position:sticky;top:0;z-index:6;display:flex;gap:8px;overflow-x:auto;padding:10px 4px;margin:10px 0 4px;background:rgba(244,248,252,.92);backdrop-filter:blur(6px);border-radius:14px;scrollbar-width:thin}
+.my-jump button{flex:0 0 auto;border:1.5px solid #DCE6F2;background:#fff;color:#082B5A;border-radius:999px;padding:7px 14px;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer;min-height:40px}
+.my-jump button.on{background:#082B5A;color:#fff;border-color:#082B5A}.my-jump button:focus-visible{outline:3px solid #3AB1DB;outline-offset:2px}
+.my-lay>.notice{margin:8px 0}.my-lay [data-myj]{scroll-margin-top:72px}.my-lay>details,.my-lay>.card,.my-lay>section{margin-top:14px}
+@media (max-width:600px){.my-lay>.head{padding:12px}.my-jump button{padding:6px 11px;font-size:12.5px}}
+`; document.head.appendChild(st); }
+
+  const titleOf = el => { const h = el.querySelector('summary b, summary, h2, h3, .tq-t, b'); return ((h && h.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 32); };
+  const KNOWN = [['details.tgrid', '📅 جدولي'], ['#days', '📝 حصصي وتحضيرها'], ['#myHero', '🏠 أسبوعي'], ['#notesCard', '🗒 ملاحظاتي'], ['#xpCard', '⭐ إنجازي']];
+  let io = null;
+  function apply(root) {
+    if (!ON() || !root || !root.isConnected) return;
+    root.classList.add('my-lay');
+    const items = []; const seen = new Set();
+    KNOWN.forEach(([sel, l]) => { const el = root.querySelector(sel); if (el && el.parentElement === root && !seen.has(el)) { seen.add(el); items.push([el, l]); } });
+    [...root.children].forEach(el => { if (seen.has(el) || el.classList.contains('head') || el.classList.contains('notice') || el.classList.contains('sticky-foot') || el.classList.contains('my-jump') || el.id === 'prBar') return;
+      if (!(el.matches('.card, details, section') && el.offsetHeight > 60)) return; const t = titleOf(el); if (!t) return; seen.add(el); items.push([el, t]); });
+    items.sort((a, b) => (a[0].compareDocumentPosition(b[0]) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+    let bar = root.querySelector(':scope > .my-jump');
+    if (items.length < 2) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('nav'); bar.className = 'my-jump'; bar.setAttribute('aria-label', 'أقسام صفحتي'); const head = root.querySelector(':scope > .head'); (head ? head : root.firstElementChild).insertAdjacentElement(head ? 'afterend' : 'beforebegin', bar); }
+    const sig = items.map(x => x[1]).join('|'); if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
+    items.forEach(([el], i) => el.setAttribute('data-myj', i));
+    bar.innerHTML = items.map(([, l], i) => `<button type="button" data-mj="${i}">${esc(l)}</button>`).join('');
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $$('[data-mj]', bar).forEach(b => b.onclick = () => { const el = root.querySelector(`[data-myj="${b.dataset.mj}"]`); if (!el) return; if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); });
+    if (io) io.disconnect();
+    if ('IntersectionObserver' in window) { io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) { $$('[data-mj]', bar).forEach(b => b.classList.toggle('on', b.dataset.mj === e.target.getAttribute('data-myj'))); } }); }, { rootMargin: '-30% 0px -60% 0px' }); items.forEach(([el]) => io.observe(el)); }
+  }
+  const my0 = V.my;
+  if (my0) V.my = function (root) {
+    const r = my0.apply(this, arguments);
+    if (ON()) { [60, 400, 1200, 2500].forEach(t => setTimeout(() => { try { apply(root); } catch (_) { } }, t)); }
+    return r;
+  };
+})();
+}catch(e){console.error('[dina] src/plan/my-layout.js',e)}
 
 /* ==== src/core/ui-pro.js ==== */
 ;try{

@@ -21,21 +21,20 @@
     const sa = secs().find(x => x.id === a), sb = secs().find(x => x.id === b); return gender(sa) === gender(sb); };
 
   // واجهة اختيار النطاق داخل نافذة الموظف (تُستخدم في «المعلمون والصلاحيات») وفي هذه الصفحة
-  A.secScopeHTML = (id, pre, sc0) => { const sc = sc0 === undefined ? A.secScopeOf(id) : sc0, list = secs(); pre = pre || 'sx';
-    return `<div class="sx-box" data-sx="${esc(id)}"><b>نطاق الرؤية بين الأقسام</b>
-      <div class="sx-opts" role="radiogroup" aria-label="نطاق الرؤية">${[['own', 'أقسامه فقط', 'قسمه وما يُجمَّع معه في «تجميع الأقسام»'], ['some', 'أقسام إضافية محددة', 'يرى معها الأقسام التي تختارها'], ['all', 'كل الأقسام', 'مثل المدير الأكاديمي العام']].map(([v, l, d]) =>
-        `<label class="sx-opt"><input type="radio" name="${pre}_${esc(id)}" value="${v}" ${(sc === 'all' ? 'all' : sc === 'own' ? 'own' : 'some') === v ? 'checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
-      <div class="sx-secs" ${Array.isArray(sc) ? '' : 'hidden'}>${list.map(s => `<label class="chk"><input type="checkbox" data-sxs="${s.id}" ${Array.isArray(sc) && sc.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div></div>`; };
-  A.secScopeWire = box => { $$('.sx-box', box).forEach(b => { const sync = () => { const v = (b.querySelector('input[type=radio]:checked') || {}).value; b.querySelector('.sx-secs').hidden = v !== 'some'; }; $$('input[type=radio]', b).forEach(r => r.onchange = sync); sync(); }); };
+  A.secScopeHTML = (id, pre, sc0) => { const sc = sc0 === undefined ? A.secScopeOf(id) : sc0, list = secs(), v = sc === 'all' ? 'all' : sc === 'own' ? 'own' : 'some';
+    return `<div class="sx-box" data-sx="${esc(id)}"><label class="sx-l" for="${pre || 'sx'}_${esc(id)}">نطاق الرؤية بين الأقسام</label>
+      <select class="in sx-sel" id="${pre || 'sx'}_${esc(id)}" data-sxm>${[['own', 'أقسامه فقط (وما يُجمَّع معها)'], ['some', 'أقسامه + أقسام محددة'], ['all', 'كل الأقسام']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="sx-secs" ${v === 'some' ? '' : 'hidden'}>${list.map(s => `<label class="chk"><input type="checkbox" data-sxs="${s.id}" ${Array.isArray(sc) && sc.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div></div>`; };
+  A.secScopeWire = box => { $$('.sx-box', box).forEach(b => { const sel = b.querySelector('[data-sxm]'), sync = () => { b.querySelector('.sx-secs').hidden = sel.value !== 'some'; }; sel.addEventListener('change', sync); sync(); }); };
   // يقرأ الاختيارات ويعيد settings جديدة (لا يحفظ)
   A.secScopeRead = (box, settings) => { const st = { ...settings }, xsec = new Set(st.xsec || []), xscope = { ...(st.xscope || {}) };
-    $$('.sx-box', box).forEach(b => { const id = b.dataset.sx, v = (b.querySelector('input[type=radio]:checked') || {}).value || 'own';
+    $$('.sx-box', box).forEach(b => { const id = b.dataset.sx, v = (b.querySelector('[data-sxm]') || {}).value || 'own';
       xsec.delete(id); delete xscope[id];
       if (v === 'all') xsec.add(id); else if (v === 'some') { const l = $$('[data-sxs]:checked', b).map(i => i.dataset.sxs); if (!l.length) throw new Error('اختر قسماً واحداً على الأقل في «أقسام إضافية محددة»'); xscope[id] = l; } });
     st.xsec = [...xsec]; st.xscope = xscope; return st; };
 
   if (!document.getElementById('sgcss')) { const s = document.createElement('style'); s.id = 'sgcss'; s.textContent = `
-.sx-box{border:1.5px solid #DCE6F2;border-radius:14px;padding:12px;margin-top:10px;background:#FAFCFF}
+.sx-box{border:1.5px solid #DCE6F2;border-radius:14px;padding:12px;margin-top:10px;background:#FAFCFF}.sx-l{display:block;font-weight:800;color:#082B5A;margin-bottom:6px}.sx-sel{max-width:320px}.sg-tbl .sx-box{border:0;padding:0;background:none}.sg-tbl .sx-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .sx-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
 .sx-opt{display:flex;gap:8px;align-items:flex-start;border:1.5px solid #DCE6F2;border-radius:12px;padding:9px 10px;background:#fff;cursor:pointer}
 .sx-opt:has(input:checked){border-color:#3AB1DB;background:#EAF6FC}.sx-opt small{display:block;color:#4D6A8F;font-size:12px;line-height:1.6}
@@ -57,7 +56,7 @@
     const list = secs(); let groups = JSON.parse(JSON.stringify(Array.isArray(ST().secgroups) ? ST().secgroups : [])); let dirty = false;
     const local = { xsec: new Set(ST().xsec || []), xscope: JSON.parse(JSON.stringify(ST().xscope || {})) };
     const scopeOf = id => local.xsec.has(id) ? 'all' : (Array.isArray(local.xscope[id]) && local.xscope[id].length ? local.xscope[id] : (local.xscope[id] ? [] : 'own'));
-    const readRow = b => { const id = b.dataset.sx, v = (b.querySelector('input[type=radio]:checked') || {}).value || 'own'; local.xsec.delete(id); delete local.xscope[id]; if (v === 'all') local.xsec.add(id); else if (v === 'some') local.xscope[id] = $$('[data-sxs]:checked', b).map(i => i.dataset.sxs); };
+    const readRow = b => { const id = b.dataset.sx, v = (b.querySelector('[data-sxm]') || {}).value || 'own'; local.xsec.delete(id); delete local.xscope[id]; if (v === 'all') local.xsec.add(id); else if (v === 'some') local.xscope[id] = $$('[data-sxs]:checked', b).map(i => i.dataset.sxs); };
     const staff = (S.staffAll || S.staff || []).filter(p => p.active !== false && !p.is_owner).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
     const memSecs = id => (S.memberships || []).filter(m => m.staff_id === id).map(m => m.section_id);
     const mark = () => { dirty = true; const d = $('#sgDirty', root); if (d) d.textContent = '● تغييرات غير محفوظة'; };
@@ -79,7 +78,7 @@
       const rows = () => { const q = A.normKey ? A.normKey($('#sgQ', root).value) : $('#sgQ', root).value, f = $('#sgF', root).value, o = $('#sgO', root).value;
         $('#sgB', root).innerHTML = staff.filter(p => (!q || (A.normKey ? A.normKey(p.full_name) : p.full_name).includes(q)) && (!f || memSecs(p.id).includes(f)) && (!o || scopeOf(p.id) !== 'own'))
           .map(p => `<tr><td><b>${esc(p.full_name)}</b>${p.title ? `<br><span class="small muted">${esc(p.title)}</span>` : ''}</td><td class="small">${memSecs(p.id).map(secName).map(esc).join('، ') || '<span class="muted">بلا قسم</span>'}</td><td>${A.secScopeHTML(p.id, 'sg', scopeOf(p.id))}</td></tr>`).join('') || `<tr><td colspan="3">${A.emptyBox ? A.emptyBox('لا نتائج') : 'لا نتائج'}</td></tr>`;
-        A.secScopeWire($('#sgB', root)); $$('#sgB input', root).forEach(i => i.addEventListener('change', () => { readRow(i.closest('.sx-box')); mark(); })); };
+        A.secScopeWire($('#sgB', root)); $$('#sgB input, #sgB select', root).forEach(i => i.addEventListener('change', () => { readRow(i.closest('.sx-box')); mark(); })); };
       $('#sgQ', root).oninput = rows; $('#sgF', root).onchange = rows; $('#sgO', root).onchange = rows; rows();
       const regroup = () => { $('#sgPrev', root).innerHTML = preview(); };
       $$('[data-gn]', root).forEach(i => i.oninput = () => { groups[+i.dataset.gn].name = i.value; mark(); });

@@ -733,6 +733,9 @@
     $$('[data-my]', el).forEach(b => b.onclick = () => myDetail(P.find(p => p.id === b.dataset.my), () => A.myTasks(el)));
   };
 
+  // لنافذة الأولوية عند فتح المنصة (priority-alerts.js)
+  A.myTaskLoad = () => tOn() ? myLoad().catch(() => []) : Promise.resolve([]); A.myTaskOpen = (p, after) => myDetail(p, after);
+
   V.mytasks = async function (root) {
     if (!tOn()) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
     root.innerHTML = '<div class="card"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></div>';

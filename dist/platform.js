@@ -637,6 +637,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       createJoinCode: (section_id, role, o = {}) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let c = ''; crypto.getRandomValues(new Uint32Array(12)).forEach(x => c += a[x % a.length]); return T('join_codes').insert({ code: c, section_id, role, ...o }).select().single().then(ok); },
       updateJoinCode: (code, p) => T('join_codes').update(p).eq('code', code).select().single().then(ok),
       joinInfo: code => sb.rpc('join_info', { p_code: code }).then(ok),
+      joinExisting: code => sb.rpc('join_existing', { p_code: code }).then(ok),
       joinWithCode: (code, name, email, pw) => sb.rpc('join_with_code', { p_code: code, p_full_name: name, p_email: email, p_password: pw }).then(ok),
       claim: (c, s, release) => sb.rpc('claim_assignment', { p_class: c, p_subject: s, p_release: !!release }).then(ok),
       async approvedSlots(section) { const v = ok(await T('timetable_versions').select('id').eq('section_id', section).eq('status', 'approved').maybeSingle()); return v ? ok(await T('timetable_slots').select('*').eq('version_id', v.id)) : []; },
@@ -914,7 +915,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
         if (n === 'platform_usage_daily') { const out = [], f = new Date(a.p_from), t = new Date(a.p_to); let i = 0; for (let d = new Date(f); d <= t; d.setDate(d.getDate() + 1), i++) { const w = d.getDay() < 5 ? 1 : 0.1, r = k => Math.round((Math.sin(i * 1.7 + k) + 1.3) * w * (k + 3)); out.push({ d: d.toISOString().slice(0, 10), active_users: r(2), actions: r(9), plans: r(7), attendance: r(8), behaviors: r(1), quizzes: r(0), questions: r(2), forms: r(1), preps: r(3), exams: r(0), errors: i % 9 === 0 ? 1 : 0, reports: 0 }); } return wait(out); }
         if (n === 'platform_owner_link') return wait('OWN' + Math.random().toString(36).slice(2, 10).toUpperCase());
         if (n === 'school_provision') { const p = a.p || {}; if (!p.name || p.name.length < 3) throw new Error('اكتب اسم المدرسة'); if (!/@/.test((p.owner || {}).email || '')) throw new Error('بريد مدير المدرسة غير صحيح'); const sc = { id: uid(), name: p.name, term_label: p.term_label, settings: { brand: { name: p.name, short: p.short || p.name }, setup: { done: false }, plan: p.plan || {} } }; D.schools.push(sc); let first; (p.sections || []).forEach((x, i) => { const s2 = { id: uid(), school_id: sc.id, name: x.name, short_name: x.short_name, days: 5, periods: 7, sort: i }; D.sections.push(s2); first = first || s2.id; }); const st = { id: uid(), school_id: sc.id, full_name: p.owner.name, email: p.owner.email, is_owner: true, active: true }; D.staff.push(st); const code = 'OWN' + Math.random().toString(36).slice(2, 10).toUpperCase(); D.join_codes.push({ code, section_id: first, role: 'supervisor', active: true, uses: 0, owner_of: sc.id }); return wait({ school_id: sc.id, owner_id: st.id, code }); }
-        if (n === 'edit_week_cell') { D.plan_entries = D.plan_entries || []; let e = D.plan_entries.find(x => x.week_id === a.p_week && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!e) { e = { id: uid(), week_id: a.p_week, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', status: 'empty', exec_status: 'pending' }; D.plan_entries.push(e); } Object.assign(e, { subject_id: a.p_subject, teacher_id: a.p_teacher, override: true }); if (a.p_content === 'clear') Object.assign(e, { topic: '', homework: '', note: '', status: 'empty' }); if (a.p_teacher && !D.memberships.some(m => m.staff_id === a.p_teacher)) D.memberships.push({ id: uid(), staff_id: a.p_teacher, section_id: (D.weeks.find(w => w.id === a.p_week) || {}).section_id, role: 'teacher' }); return wait({ ...e }); } if (n === 'game_host') { const g = find('games', a.p_game); if (a.p_act === 'next') { if (g.qi + 1 >= g.questions.length) g.state = 'end'; else { g.state = 'question'; g.qi = (g.qi ?? -1) + 1; g.q_started_at = new Date().toISOString(); } } else if (a.p_act === 'reveal') g.state = 'reveal'; else if (a.p_act === 'end') g.state = 'end'; else if (a.p_act === 'restart') { g.state = 'lobby'; g.qi = -1; D.game_answers = (D.game_answers || []).filter(x => x.game_id !== g.id); } return wait({ state: g.state, qi: g.qi, at: g.q_started_at, now: new Date().toISOString() }); } if (n === 'student_codes_list') { D.student_codes = D.student_codes || []; return wait((D.students || []).filter(x => x.class_id === a.p_class && x.active !== false).map(x => { const c = D.student_codes.find(k => k.student_id === x.id) || {}; return { id: x.id, name: x.full_name, no: x.student_no, phone: x.guardian_phone || '0551234567', code: c.code || null, active: c.active, last: c.last_login || null, logins: c.logins || 0 }; })); } if (n === 'student_codes_gen') { D.student_codes = D.student_codes || []; let k = 0; (D.students || []).filter(x => x.class_id === a.p_class && (!a.p_student || x.id === a.p_student)).forEach(x => { if (!a.p_student && D.student_codes.some(c => c.student_id === x.id)) return; D.student_codes = D.student_codes.filter(c => c.student_id !== x.id); const r = () => Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[01OIL]/g, 'K'); D.student_codes.push({ code: r() + '-' + r(), student_id: x.id, active: true, logins: 0 }); k++; }); return wait({ created: k }); } if (n === 'student_code_toggle') { const c = (D.student_codes || []).find(c => c.student_id === a.p_student); if (c) c.active = a.p_active; return wait(null); } if (n === 'save_duty') { upd('sections', a.p_section, { duty: a.p_duty }); return wait(a.p_duty); } if (n === 'duty_check') { D.duty_log = D.duty_log || []; const i = D.duty_log.findIndex(r => r.section_id === a.p_section && r.day === a.p_day && r.slot === a.p_slot && r.place === a.p_place && r.staff_id === a.p_staff); if (a.p_status === 'clear') { if (i >= 0) D.duty_log.splice(i, 1); return wait(null); } const row = { id: uid(), school_id: D.schools[0].id, section_id: a.p_section, day: a.p_day, slot: a.p_slot, place: a.p_place, staff_id: a.p_staff, status: a.p_status, sub_staff: a.p_sub, note: '', at: new Date().toISOString() }; if (i >= 0) D.duty_log[i] = row; else D.duty_log.push(row); return wait(row); } if (n === 'trash_list') return wait([{ batch: 1, deleted_at: new Date().toISOString(), deleted_by: null, main_tbl: 'weeks', main_label: 'الأسبوع التجريبي', n: 31, n_open: 31, tbls: { weeks: 1, plan_entries: 30 } }]); if (n === 'trash_restore') return wait({ restored: 31, failed: 0 }); if (n === 'trash_purge') return wait(1); if (n === 'calendar_apply') { let u = 0, c = 0; a.p_weeks.forEach(r => { const ws = D.weeks.filter(w => w.section_id === a.p_section && w.number === r.number); ws.forEach(w => { w.start_date = r.start; w.holidays = (w.holidays || []).filter(h => !h.auto && !r.holidays.some(x => x.day === h.day)).concat(r.holidays); u++; }); }); return wait({ updated: u, created: c, timetable: 0 }); } if (n === 'save_period_attendance') { const c = find('classes', a.p_class); D.period_attendance = D.period_attendance || []; const w = D.weeks.find(x => x.section_id === c.section_id && x.start_date <= a.p_day && a.p_day <= (() => { const d = new Date(x.start_date + 'T00:00:00'); d.setDate(d.getDate() + 6); return d.toISOString().slice(0, 10); })()); const di = new Date(a.p_day + 'T00:00:00').getDay(); const e = w && D.plan_entries.find(y => y.week_id === w.id && y.class_id === a.p_class && y.day === di && y.period === a.p_period) || {}; a.p_rows.forEach(r => { let x = D.period_attendance.find(y => y.student_id === r.s && y.day === a.p_day && y.period === a.p_period); if (!x) { x = { id: uid(), school_id: c.school_id || D.schools[0].id, section_id: c.section_id, class_id: a.p_class, student_id: r.s, day: a.p_day, period: a.p_period }; D.period_attendance.push(x); } Object.assign(x, { status: r.st, minutes: r.m ? +r.m : null, note: r.n || '', subject_id: e.subject_id || null, teacher_id: e.teacher_id || null, by_staff: (D._me || {}).id || null, updated_at: new Date().toISOString() }); }); return wait(a.p_rows.length); } if (n === 'week_quizzes') return wait(clone((D.quizzes || []).filter(z => z.week_id === a.p_week && z.status === 'published'))); if (n === 'sup_acknowledge') { const r = find('sup_records', a.p_id); Object.assign(r, { status: 'acknowledged', ack_at: new Date().toISOString(), ack_name: a.p_name, ack_signature: a.p_signature, ack_note: a.p_note }); } if (n === 'save_live_extra') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', link: '' }; D.live_entries.push(r); } r.extra = (a.p_extra || []).filter(x => (x.t || '').trim() || (x.u || '').trim()).slice(0, 12); return wait(clone(r)); } if (n === 'save_live_entry') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period }; D.live_entries.push(r); } Object.assign(r, { topic: (a.p_topic || '').trim(), homework: (a.p_homework || '').trim(), note: (a.p_note || '').trim(), link: (a.p_link || '').trim(), updated_at: new Date().toISOString() }); return wait(clone(r)); } return wait(null); },
+        if (n === 'edit_week_cell') { D.plan_entries = D.plan_entries || []; let e = D.plan_entries.find(x => x.week_id === a.p_week && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!e) { e = { id: uid(), week_id: a.p_week, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', status: 'empty', exec_status: 'pending' }; D.plan_entries.push(e); } Object.assign(e, { subject_id: a.p_subject, teacher_id: a.p_teacher, override: true }); if (a.p_content === 'clear') Object.assign(e, { topic: '', homework: '', note: '', status: 'empty' }); if (a.p_teacher && !D.memberships.some(m => m.staff_id === a.p_teacher)) D.memberships.push({ id: uid(), staff_id: a.p_teacher, section_id: (D.weeks.find(w => w.id === a.p_week) || {}).section_id, role: 'teacher' }); return wait({ ...e }); } if (n === 'game_host') { const g = find('games', a.p_game); if (a.p_act === 'next') { if (g.qi + 1 >= g.questions.length) g.state = 'end'; else { g.state = 'question'; g.qi = (g.qi ?? -1) + 1; g.q_started_at = new Date().toISOString(); } } else if (a.p_act === 'reveal') g.state = 'reveal'; else if (a.p_act === 'end') g.state = 'end'; else if (a.p_act === 'restart') { g.state = 'lobby'; g.qi = -1; D.game_answers = (D.game_answers || []).filter(x => x.game_id !== g.id); } return wait({ state: g.state, qi: g.qi, at: g.q_started_at, now: new Date().toISOString() }); } if (n === 'student_codes_list') { D.student_codes = D.student_codes || []; return wait((D.students || []).filter(x => x.class_id === a.p_class && x.active !== false).map(x => { const c = D.student_codes.find(k => k.student_id === x.id) || {}; return { id: x.id, name: x.full_name, no: x.student_no, phone: x.guardian_phone || '0551234567', code: c.code || null, active: c.active, last: c.last_login || null, logins: c.logins || 0 }; })); } if (n === 'student_codes_gen') { D.student_codes = D.student_codes || []; let k = 0; (D.students || []).filter(x => x.class_id === a.p_class && (!a.p_student || x.id === a.p_student)).forEach(x => { if (!a.p_student && D.student_codes.some(c => c.student_id === x.id)) return; D.student_codes = D.student_codes.filter(c => c.student_id !== x.id); const r = () => Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[01OIL]/g, 'K'); D.student_codes.push({ code: r() + '-' + r(), student_id: x.id, active: true, logins: 0 }); k++; }); return wait({ created: k }); } if (n === 'student_code_toggle') { const c = (D.student_codes || []).find(c => c.student_id === a.p_student); if (c) c.active = a.p_active; return wait(null); } if (n === 'save_duty') { upd('sections', a.p_section, { duty: a.p_duty }); return wait(a.p_duty); } if (n === 'duty_check') { D.duty_log = D.duty_log || []; const i = D.duty_log.findIndex(r => r.section_id === a.p_section && r.day === a.p_day && r.slot === a.p_slot && r.place === a.p_place && r.staff_id === a.p_staff); if (a.p_status === 'clear') { if (i >= 0) D.duty_log.splice(i, 1); return wait(null); } if (a.p_status === 'arrived') { const r0 = D.duty_log[i]; if (!r0) throw new Error('no late mark'); const nw = new Date(); Object.assign(r0, { status: 'late', arrived_at: nw.toISOString(), at: nw.toISOString(), late_min: Math.max(0, Math.floor((nw - new Date(r0.due_at || r0.marked_at || r0.at)) / 6e4)) }); return wait(r0); } const nw = new Date().toISOString(); const row = { id: uid(), school_id: D.schools[0].id, section_id: a.p_section, day: a.p_day, slot: a.p_slot, place: a.p_place, staff_id: a.p_staff, status: a.p_status, sub_staff: a.p_sub, note: '', at: nw, late_min: 0, marked_at: a.p_status === 'late' ? nw : null, arrived_at: null }; if (i >= 0) D.duty_log[i] = row; else D.duty_log.push(row); return wait(row); } if (n === 'trash_list') return wait([{ batch: 1, deleted_at: new Date().toISOString(), deleted_by: null, main_tbl: 'weeks', main_label: 'الأسبوع التجريبي', n: 31, n_open: 31, tbls: { weeks: 1, plan_entries: 30 } }]); if (n === 'trash_restore') return wait({ restored: 31, failed: 0 }); if (n === 'trash_purge') return wait(1); if (n === 'calendar_apply') { let u = 0, c = 0; a.p_weeks.forEach(r => { const ws = D.weeks.filter(w => w.section_id === a.p_section && w.number === r.number); ws.forEach(w => { w.start_date = r.start; w.holidays = (w.holidays || []).filter(h => !h.auto && !r.holidays.some(x => x.day === h.day)).concat(r.holidays); u++; }); }); return wait({ updated: u, created: c, timetable: 0 }); } if (n === 'save_period_attendance') { const c = find('classes', a.p_class); D.period_attendance = D.period_attendance || []; const w = D.weeks.find(x => x.section_id === c.section_id && x.start_date <= a.p_day && a.p_day <= (() => { const d = new Date(x.start_date + 'T00:00:00'); d.setDate(d.getDate() + 6); return d.toISOString().slice(0, 10); })()); const di = new Date(a.p_day + 'T00:00:00').getDay(); const e = w && D.plan_entries.find(y => y.week_id === w.id && y.class_id === a.p_class && y.day === di && y.period === a.p_period) || {}; a.p_rows.forEach(r => { let x = D.period_attendance.find(y => y.student_id === r.s && y.day === a.p_day && y.period === a.p_period); if (!x) { x = { id: uid(), school_id: c.school_id || D.schools[0].id, section_id: c.section_id, class_id: a.p_class, student_id: r.s, day: a.p_day, period: a.p_period }; D.period_attendance.push(x); } Object.assign(x, { status: r.st, minutes: r.m ? +r.m : null, note: r.n || '', subject_id: e.subject_id || null, teacher_id: e.teacher_id || null, by_staff: (D._me || {}).id || null, updated_at: new Date().toISOString() }); }); return wait(a.p_rows.length); } if (n === 'week_quizzes') return wait(clone((D.quizzes || []).filter(z => z.week_id === a.p_week && z.status === 'published'))); if (n === 'sup_acknowledge') { const r = find('sup_records', a.p_id); Object.assign(r, { status: 'acknowledged', ack_at: new Date().toISOString(), ack_name: a.p_name, ack_signature: a.p_signature, ack_note: a.p_note }); } if (n === 'save_live_extra') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period, topic: '', homework: '', note: '', link: '' }; D.live_entries.push(r); } r.extra = (a.p_extra || []).filter(x => (x.t || '').trim() || (x.u || '').trim()).slice(0, 12); return wait(clone(r)); } if (n === 'save_live_entry') { D.live_entries = D.live_entries || []; let r = D.live_entries.find(x => x.ds_id === a.p_ds && x.class_id === a.p_class && x.day === a.p_day && x.period === a.p_period); if (!r) { r = { ds_id: a.p_ds, class_id: a.p_class, day: a.p_day, period: a.p_period }; D.live_entries.push(r); } Object.assign(r, { topic: (a.p_topic || '').trim(), homework: (a.p_homework || '').trim(), note: (a.p_note || '').trim(), link: (a.p_link || '').trim(), updated_at: new Date().toISOString() }); return wait(clone(r)); } return wait(null); },
       resources: () => wait(clone(D.resources || (D.resources = []))),
       addResource: r => { D.resources = D.resources || []; const me = D.staff.find(x => x.id === meId) || {}; const x = { school_id: D.schools[0].id, created_by: meId, share_scope: 'all', ...r };
         if (!me.is_owner) { const p = Object.assign({ review: true, auto: 'none', trusted: [], trusted_scope: 'all', parents: false }, ((D.schools[0].settings || {}).res_policy) || {}); const tr = p.trusted.includes(meId), au = tr ? p.trusted_scope : p.auto; const ask = r.share_status === 'pending' || tr || p.review; x.share_status = ask ? (au !== 'none' ? 'shared' : 'pending') : 'private'; x.share_scope = ask && au !== 'none' ? au : 'all'; if (p.parents && x.visible_to_parents) { x.visible_to_parents = false; x.parents_req = true; } } else x.share_status = r.share_status || 'private';
@@ -946,6 +947,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       joinCodes: () => wait(clone(D.join_codes)),
       createJoinCode: (section_id, role, o = {}) => wait(ins('join_codes', { code: 'DEMO' + Math.random().toString(36).slice(2, 8).toUpperCase(), section_id, role, active: true, uses: 0, extra: {}, ...o })),
       updateJoinCode: (code, p) => { const x = D.join_codes.find(j => j.code === code); Object.assign(x, p); return wait(clone(x)); },
+      joinExisting: code => { const j = D.join_codes.find(x => x.code === code && x.active); if (!j) throw new Error('رابط الانضمام غير صالح أو أُوقف'); const me = D._me || D.staff[0]; if (!D.memberships.some(m => m.staff_id === me.id && m.section_id === j.section_id)) D.memberships.push({ id: uid(), staff_id: me.id, section_id: j.section_id, role: j.role }); return wait({ ok: true }); },
       async joinInfo(code) { const j = D.join_codes.find(x => x.code === code && x.active); if (!j) return null; return wait({ section: find('sections', j.section_id).name, school: D.schools[0].name, role: j.role, title: j.title, label: j.label }); },
       async joinWithCode(code, name, email) {
         const j = D.join_codes.find(x => x.code === code && x.active); if (!j) throw new Error('رابط الانضمام غير صالح أو أُوقف');
@@ -1667,9 +1669,9 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       <div><h1>انضم إلى<br>منصة ${ONMADA() ? 'مدرستك' : 'دينا'}</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small${ONMADA() ? ' nobrand' : ''}" style="color:#8FB3D9">${ONMADA() ? 'عصرٌ جديد لمدارسنا · madarisera.com' : 'رحلتهم الكبرى... تبدأ من هنا'}</div></div>
       <div class="form"><form class="box card" id="jf">
         ${bad ? `<h2>الرابط غير صالح</h2><p class="sub">رابط الانضمام غير صحيح أو أوقفته الإدارة. اطلب رابطاً جديداً، أو سجّل الدخول إن كان لديك حساب.</p><a class="btn" href="${location.pathname}">تسجيل الدخول</a>` : `
-        <h2>إنشاء حساب — ${esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}</p>
-        <div class="field"><label for="jn">الاسم كما يظهر في الخطة</label><input class="in" id="jn" required placeholder="أ. الاسم الثلاثي" autocomplete="name"></div>
-        <div class="field"><label for="je">البريد الإلكتروني (المدرسي إن وُجد)</label><input class="in" id="je" type="email" dir="ltr" required autocomplete="username"></div>
+        <h2>${info.invite_name ? 'مرحباً ' + esc(info.invite_name) : 'إنشاء حساب — ' + esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.section)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}${info.invite_name ? '<br>دعوة خاصة بك: أنشئ كلمة مرورك وادخل مباشرة.' : ''}</p>
+        <div class="field"><label for="jn">الاسم كما يظهر في الخطة</label><input class="in" id="jn" required placeholder="أ. الاسم الثلاثي" autocomplete="name" value="${esc(info.invite_name || '')}" ${info.invite_name ? 'readonly' : ''}></div>
+        <div class="field"><label for="je">البريد الإلكتروني (المدرسي إن وُجد)</label><input class="in" id="je" type="email" dir="ltr" required autocomplete="username" value="${esc(info.invite_email || '')}"></div>
         <div class="grid g2" style="gap:0 12px"><div class="field"><label for="jph">الجوال</label><input class="in" id="jph" type="tel" dir="ltr" autocomplete="tel" placeholder="05xxxxxxxx"></div>
         <div class="field"><label for="jsp">التخصص</label><input class="in" id="jsp" placeholder="مثال: اللغة العربية"></div></div>
         <div class="field"><label for="jen">الرقم الوظيفي (اختياري)</label><input class="in" id="jen" dir="ltr"></div>
@@ -1677,9 +1679,17 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
         <div class="field"><label for="jp2">أعد كتابة كلمة المرور</label><input class="in" id="jp2" type="password" dir="ltr" minlength="8" required autocomplete="new-password"></div>
         <div class="err-line" id="jerr" role="alert"></div>
         <button class="btn" style="width:100%;padding:13px" id="jb">إنشاء الحساب والدخول</button>
-        <p class="small muted" style="margin-top:14px">لديك حساب؟ <a href="${location.pathname}">سجّل الدخول</a></p>`}
+        <p class="small muted" style="margin-top:14px">لديك حساب في المنصة (في قسم آخر مثلاً)؟ <a href="#" id="jHave">سجّل الدخول وأضف ${esc(info.section)} لحسابك</a></p>`}
       </form></div></div>`;
     if (bad) return;
+    // صاحب حساب قائم: يدخل ثم يُضاف قسم الرابط لحسابه (من يعمل في قسمين أو سجّل من رابط قسم آخر)
+    $('#jHave').onclick = ev => { ev.preventDefault(); const f = $('#jf'); f.innerHTML = `<h2>أضف ${esc(info.section)} إلى حسابك</h2><p class="sub">سجّل الدخول بحسابك الحالي، وسيُضاف هذا القسم إليه دون إنشاء حساب جديد.</p>
+        <div class="field"><label for="xe">البريد الإلكتروني</label><input class="in" id="xe" type="email" dir="ltr" required autocomplete="username"></div>
+        <div class="field"><label for="xp">كلمة المرور</label><input class="in" id="xp" type="password" dir="ltr" required autocomplete="current-password"></div>
+        <div class="err-line" id="xerr" role="alert"></div><button class="btn" style="width:100%;padding:13px" id="xb">الدخول وإضافة القسم</button>`;
+      f.onsubmit = async e2 => { e2.preventDefault(); const b = $('#xb'); b.disabled = true; $('#xerr').textContent = '';
+        try { await api.signIn($('#xe').value.trim(), $('#xp').value); await api.joinExisting(code); history.replaceState(null, '', location.pathname + (DEMO ? '?demo=1' : '') + '#/home'); await start(); toast('أُضيف ' + info.section + ' إلى حسابك', 'ok'); }
+        catch (err) { $('#xerr').textContent = apiMsg(err); b.disabled = false; } }; $('#xe').focus(); };
     $('#jf').onsubmit = async e => {
       e.preventDefault(); $('#jerr').textContent = '';
       const n = $('#jn').value.trim(), em = $('#je').value.trim(), p1 = $('#jp').value, p2 = $('#jp2').value;
@@ -2356,6 +2366,97 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
 })();
 }catch(e){console.error('[dina] src/core/pickers.js',e)}
 
+/* ==== src/core/sections-scope.js ==== */
+;try{
+/* الفصل بين الأقسام (sql/158–159):
+   - منسوب قسم البنين لا يرى منسوبي قسم البنات ولا العكس في القوائم والاختيارات (قسما البنين الأهلي والعالمي عائلة واحدة).
+   - المالك ومن يمنحه «يستعرض كل الأقسام» (schools.settings.xsec) يرى الجميع ويختار «كل الأقسام» أو قسماً بعينه.
+   الحماية الفعلية في القاعدة (sec_ok في سياسات الطلاب والمناوبة والمساءلات)، وهذه الوحدة تصفّي القوائم في الواجهة. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api } = A;
+  A.xsecOK = () => !!(S.me && (S.me.is_owner || ((((S.school || {}).settings || {}).xsec) || []).includes(S.me.id)));
+  // تصفية الموظفين بعد الدخول (قبل رسم الواجهة)
+  if (api && api.boot && !api.demo) {
+    const ob = api.boot.bind(api);
+    api.boot = async function () {
+      const b = await ob();
+      try {
+        if (b && b.me && !b.me.is_owner && !((((b.school || {}).settings || {}).xsec) || []).includes(b.me.id)) {
+          const ids = await api.rpc('sec_staff', {});
+          if (Array.isArray(ids) && ids.length) {
+            const set = new Set(ids.map(x => typeof x === 'string' ? x : (x && (x.sec_staff || x.id))));
+            b.staffAll = b.staff; b.staff = b.staff.filter(x => set.has(x.id));
+          }
+        }
+      } catch (_) { /* إن لم تتوفر الدالة تبقى القائمة كما هي (والقاعدة تحمي البيانات) */ }
+      return b;
+    };
+  }
+  // الاسم يبقى معروفاً في السجلات القديمة حتى لو لم يظهر صاحبه في القوائم
+  const pn0 = A.personName;
+  A.personName = id => pn0(id) || (((S.staffAll || []).find(x => x.id === id) || {}).full_name) || '';
+})();
+}catch(e){console.error('[dina] src/core/sections-scope.js',e)}
+
+/* ==== src/core/save-status.js ==== */
+;try{
+/* مؤشر الحفظ الموحّد: كل حفظ يبدأه المستخدم (إضافة/تعديل/حذف/إعدادات) يُظهر «جارٍ الحفظ…» ثم «✓ تم حفظ …» باسم الصفحة،
+   أو «تعذّر الحفظ» عند الفشل — في كل صفحات المنصة دون تعديلها واحدة واحدة. يعرض أيضاً «آخر حفظ» لمدة قصيرة. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { api, esc } = A;
+  if (!api || api.__saveWrapped) return; api.__saveWrapped = true;
+  let lastUser = 0; ['pointerdown', 'keydown', 'change'].forEach(ev => document.addEventListener(ev, () => { lastUser = Date.now(); }, true));
+  const userish = () => Date.now() - lastUser < 4000;
+  const W = /^(ins|upd|ups|del|add|create|update|delete|remove|save|set|upsert|submit|review|decide|request|edit|toggle|grant|revoke|archive|restore|move|import|approve)/i;
+  const RO = /^(list|get|boot|session|signIn|signOut|joinInfo|onAuth|subscribe|classes|weeks|entries|notes|rpc|changePassword)$/;
+  const RW = /(save|_set|^set_|upsert|_add|^add_|_del$|^del_|delete|remove|create|edit|update|approve|decide|sign|send|toggle|raise|_note|forward|answer|import|assign|apply|publish|reopen|purge|restore|_mark|check|transfer|move|gen$|_gen|join_existing)/i;
+  const RX = /^(presence_beat|log_login|duty_due_sync|notif_|pickup_alert|log_error|sec_staff|.*_list$|.*_get$|.*_info$|.*_public$|.*_screen$|staff_work|track_|gate_api|gate_report|screen_day)/i;
+  const TB = { schools: 'الإعدادات', sections: 'إعدادات القسم', classes: 'الفصول', students: 'بيانات الطلاب', staff: 'بيانات الموظف', memberships: 'الصلاحيات', accountability: 'المساءلة', plan_entries: 'الخطة', weeks: 'الأسابيع', join_codes: 'رابط الانضمام' };
+  let el = null, hideT = 0, pend = 0;
+  const box = () => { if (el && document.body.contains(el)) return el; el = document.createElement('div'); el.id = 'saveSt'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); return el; };
+  const page = () => { try { const k = (location.hash.match(/^#\/([^/?]+)/) || [])[1]; const n = (A.NAV || []).find(x => x[0] === k); return n ? n[1] : ''; } catch (_) { return ''; } };
+  const tm = () => new Date().toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' });
+  function show(state, what) {
+    const b = box(); clearTimeout(hideT);
+    b.className = 'save-st ' + state;
+    const pg = page(), lbl = what || pg;
+    b.innerHTML = state === 'busy' ? '<span class="ss-dot" aria-hidden="true"></span>جارٍ الحفظ…'
+      : state === 'ok' ? `<span aria-hidden="true">✓</span> تم الحفظ${lbl ? ' — ' + esc(lbl) : ''} <span class="ss-t">${esc(tm())}</span>`
+      : '<span aria-hidden="true">⚠</span> تعذّر الحفظ — حاول مرة أخرى';
+    if (state !== 'busy') hideT = setTimeout(() => { b.classList.add('gone'); }, state === 'ok' ? 3200 : 6000);
+  }
+  function wrap(fn, what) {
+    return function () {
+      if (!userish()) return fn.apply(this, arguments);
+      pend++; show('busy');
+      let p; try { p = fn.apply(this, arguments); } catch (e) { pend = Math.max(0, pend - 1); show('err'); throw e; }
+      if (!p || typeof p.then !== 'function') { pend = Math.max(0, pend - 1); show('ok', what); return p; }
+      return p.then(r => { pend = Math.max(0, pend - 1); if (!pend) show('ok', what); return r; }, e => { pend = Math.max(0, pend - 1); show('err'); throw e; });
+    };
+  }
+  Object.keys(api).forEach(k => {
+    const f = api[k]; if (typeof f !== 'function' || RO.test(k) || !W.test(k)) return;
+    if (k === 'ins' || k === 'upd' || k === 'ups' || k === 'del') { api[k] = function (t) { return wrap(f, TB[t] || '').apply(this, arguments); }; return; }
+    if (k === 'updateSchool') { api[k] = wrap(f, 'الإعدادات'); return; }
+    if (k === 'updateSection') { api[k] = wrap(f, 'إعدادات القسم'); return; }
+    api[k] = wrap(f, '');
+  });
+  const rpc0 = api.rpc; if (rpc0) api.rpc = function (name) { if (RX.test(name || '') || !RW.test(name || '')) return rpc0.apply(this, arguments); return wrap(rpc0, '').apply(this, arguments); };
+  A.saveStatus = show;
+  if (!document.getElementById('savestcss')) { const st = document.createElement('style'); st.id = 'savestcss'; st.textContent = `
+.save-st{position:fixed;inset-inline-start:16px;bottom:16px;z-index:9998;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;font-weight:700;font-size:13.5px;box-shadow:0 8px 24px rgba(8,43,90,.18);background:#fff;color:#082B5A;border:1.5px solid #DCE7F3;transition:opacity .35s ease,transform .35s ease;opacity:1;transform:none;max-width:min(92vw,420px)}
+.save-st.ok{border-color:#2E8B57;color:#1F6B43;background:#F1FAF4}.save-st.err{border-color:#C0392B;color:#9B2C20;background:#FDF2F1}.save-st.busy{color:#005499}
+.save-st.gone{opacity:0;transform:translateY(8px);pointer-events:none}.save-st .ss-t{font-weight:500;font-size:12px;opacity:.75}
+.save-st .ss-dot{width:9px;height:9px;border-radius:50%;background:#3AB1DB;animation:ssPulse 1s ease-in-out infinite}
+@keyframes ssPulse{50%{opacity:.25;transform:scale(.7)}}
+@media (max-width:760px){.save-st{bottom:calc(70px + env(safe-area-inset-bottom,0px));inset-inline-start:10px}}
+@media (prefers-reduced-motion:reduce){.save-st,.save-st .ss-dot{transition:none;animation:none}}
+`; document.head.appendChild(st); }
+})();
+}catch(e){console.error('[dina] src/core/save-status.js',e)}
+
 /* ==== src/plan/export-timetable-weeks-admin.js ==== */
 ;try{
 /* منصة الخطة الأسبوعية — التصدير، الجدول الدراسي، الأسابيع، الإدارة */
@@ -3007,6 +3108,15 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       ${p.is_owner ? '<div class="notice ok">مالك النظام — كل الصلاحيات في كل الأقسام.</div>' : `<div><b>الأقسام والصلاحيات</b>${secs.map(s => { const mm = S.memberships.find(x => x.staff_id === p.id && x.section_id === s.id) || {}; return `<div class="sec-box" data-sec="${s.id}" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><select class="in" data-role style="max-width:200px"><option value="">غير مضاف</option>${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${mm.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div class="perm-grid" style="margin-top:10px">${PERMS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-p="${k}" ${mm[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div><div class="perm-grid" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)"><span class="small muted">صلاحيات إضافية:</span>${A.TOOL_PERMS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-tp="${k}" ${mm[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div><div class="perm-grid" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)"><span class="small muted">اطلاع فقط (بلا تعديل):</span>${(A.VIEW_PERMS || []).map(([k, l]) => `<label class="chk"><input type="checkbox" data-vp="${k}" ${((mm.extra || {}).view || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div><div class="perm-grid" data-stg="${s.id}" data-cur="${esc(JSON.stringify({ s: (mm.extra || {}).stages || [], g: (mm.extra || {}).grades || [], c: (mm.extra || {}).classes || [] }))}" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:block"><span class="small muted"><b>نطاق العرض والإدخال</b> — بلا اختيار = القسم كاملاً. اختر مرحلة كاملة، أو صفوفاً، أو فصولاً بعينها، أو خليطاً منها. يُطبَّق على ما يظهر له وعلى رصد الحضور.</span></div><label class="chk adm-r" style="margin-top:8px"><input type="checkbox" data-rs ${(mm.extra || {}).restricted ? 'checked' : ''}> تحديد صلاحيات «مدير القسم» يدوياً بدل منحه كل الصلاحيات</label><p class="small faint" style="margin:6px 0 0">«مدير القسم» يملك كل صلاحيات القسم ما لم تحدّدها يدوياً. للمعلم والمشرف والمنسق فعّل ما تريد تفويضه فقط.</p></div>`; }).join('')}</div>`}
       <div class="acts">${!isNew && !p.is_owner && (S.realMe || S.me).is_owner ? `<button class="btn ghost" id="sview">${I.eye} الدخول بحسابه</button>` : ''}${!isNew && !p.is_owner && p.id !== S.me.id ? `<button class="btn bad" id="sact">${p.active ? 'إيقاف الحساب' : 'إعادة التفعيل'}</button>` : ''}${!isNew && !p.is_owner && p.id !== S.me.id && (S.realMe || S.me).is_owner && A.peopleRemove ? '<button class="btn ghost bad" id="srm">دمج أو حذف</button>' : ''}<button class="btn" id="ssave">حفظ</button></div>`, { cls: 'wide' });
     const OWN = (S.realMe || S.me).is_owner;
+    // رابط دعوة خاص لموظف مضاف بلا حساب + صلاحية استعراض كل الأقسام (للمالك)
+    if (OWN && !isNew && !p.is_owner) { const acc = m.el.querySelector('.sec-box');
+      if (acc && !p.user_id) acc.insertAdjacentHTML('beforeend', `<div class="row inv-row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="sinv" type="button">🔗 رابط دعوة خاص له</button><span class="small muted">يفتحه فيُنشئ كلمة مروره ويُربط بملفه هذا مباشرة (يُستخدم مرة واحدة).</span></div>`);
+      const xs = (((S.school || {}).settings || {}).xsec || []);
+      if (acc) acc.insertAdjacentHTML('afterend', `<label class="chk sec-box" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="sxsec" ${xs.includes(p.id) ? 'checked' : ''}><span><b>يستعرض كل الأقسام</b><br><span class="small muted">يرى منسوبي الأقسام الأخرى ويختار «كل الأقسام» أو قسماً بعينه في المتابعة والمساءلات والمناوبة (مثل المدير الأكاديمي). بدونها لا يرى منسوب قسم البنين شيئاً من قسم البنات والعكس.</span></span></label>`);
+      const iv = m.el.querySelector('#sinv'); if (iv) iv.onclick = e => A.run(e.currentTarget, async () => { const mm = S.memberships.filter(x => x.staff_id === p.id), sid = (mm[0] || {}).section_id || S.sectionId, role = (mm[0] || {}).role || 'teacher';
+        const jc = await api.createJoinCode(sid, role === 'admin' ? 'teacher' : role, { label: 'دعوة: ' + p.full_name, extra: { invite: p.id } }); const url = location.href.split('#')[0].split('?')[0] + '?join=' + encodeURIComponent(jc.code);
+        const mm2 = A.modal(`<h3>رابط دعوة ${esc(p.full_name)}</h3><p class="small muted">أرسله له وحده — يُنشئ كلمة مروره ويدخل مباشرة إلى ${esc((S.sections.find(x => x.id === sid) || {}).name || '')}، ثم يتوقف الرابط تلقائياً.</p><input class="in" dir="ltr" readonly value="${esc(url)}" id="ivU"><div class="acts"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('رابط دخولك إلى المنصة: ' + url)}">واتساب</a><button class="btn" id="ivC">نسخ الرابط</button></div>`);
+        mm2.el.querySelector('#ivC').onclick = async () => { try { await navigator.clipboard.writeText(url); A.toast('نُسخ الرابط', 'ok'); } catch (_) { mm2.el.querySelector('#ivU').select(); } }; }); }
     { const ss = m.el.querySelector('#sttS'), ti = m.el.querySelector('#stt'); if (ss) ss.onchange = () => { if (ss.value === '__other') { ti.hidden = false; ti.value = ''; ti.focus(); } else { ti.hidden = true; ti.value = ss.value; } }; }
     const syncRole = box => { if (!OWN) { const rs = box.querySelector('[data-role]'); [...rs.options].forEach(o => { o.disabled = !(o.value === '' || o.value === 'teacher' || o.value === rs.value); }); $$('[data-p],[data-tp],[data-vp],[data-rs]', box).forEach(i => i.disabled = true); if (!box.querySelector('.own-note')) box.insertAdjacentHTML('beforeend', ''); return; } const r = box.querySelector('[data-role]').value, rs = box.querySelector('[data-rs]'), lim = r === 'admin' && rs && rs.checked; if (rs) rs.closest('label').style.display = r === 'admin' ? '' : 'none'; $$('[data-p]', box).forEach(i => { i.disabled = !r || (r === 'admin' && !lim); if (r === 'admin' && !lim) i.checked = true; }); $$('[data-tp],[data-vp]', box).forEach(i => { i.disabled = !r; }); };
     $$('[data-sec]', m.el).forEach(b => { syncRole(b); b.querySelector('[data-role]').onchange = e => { const r = e.target.value; if (r && ROLE_DEFAULTS[r]) $$('[data-p]', b).forEach(i => i.checked = r === 'admin' || !!ROLE_DEFAULTS[r][i.dataset.p]); syncRole(b); }; const rsx = b.querySelector('[data-rs]'); if (rsx) rsx.onchange = () => syncRole(b); });
@@ -3044,8 +3154,9 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
         const changed = !ex || ex.role !== role || [...PERMS, ...A.TOOL_PERMS].some(([k]) => !!ex[k] !== rec[k]) || JSON.stringify(ex.extra || {}) !== JSON.stringify(extra);
         if (changed) await api.upsertMembership(rec);
       }
+      const xb = m.el.querySelector('#sxsec'); if (xb && OWN) { const st = S.school.settings || {}, cur = (st.xsec || []).filter(x => x !== row.id), nx = xb.checked ? cur.concat(row.id) : cur; if (JSON.stringify(nx) !== JSON.stringify(st.xsec || [])) { const settings = { ...st, xsec: nx }; const r3 = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r3 && r3.settings) || settings; } }
       await A.refreshPeople(); m.close(); again();
-      if (pw) showCreds([[name, email, pw]]); else A.toast('حُفظ', 'ok');
+      if (pw) showCreds([[name, email, pw]]); else A.toast('حُفظت بيانات ' + name, 'ok');
     });
   }
   function showCreds(list) {
@@ -6826,9 +6937,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const secNm = esc((S.sections.find(x => x.id === S.sectionId) || {}).name || ''), inSec = STU.filter(x => x.section_id === S.sectionId).length;
       const cnt = $('#stN'); if (cnt) cnt.innerHTML = `<b>${AR(inSec)}</b> طالب في «${secNm}»${S.sections.length > 1 ? ` · ${AR(STU.length)} في كل الأقسام` : ''} · الإضافة والاستيراد إلى القسم المختار أعلى الصفحة فقط.`;
       box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0"><b>كل قسم على حدة:</b> الاستيراد والإضافة إلى «${secNm}» فقط — الصفوف التي فصولها في قسم آخر تُترك مع ذكر السبب، ويظهر لك قبل الاعتماد كل جديد وكل تعديل (القديم ← الجديد). لاستيراد قسم آخر اختره من القائمة العلوية.<br>استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
-        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}</div>
+        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv" hidden> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}${S.me.is_owner && A.stuTransfer ? '<button class="btn ghost" id="stMv">⇄ نقل طلاب بين الفصول والأقسام</button>' : ''}</div>
         <div id="stBr"></div>`;
       const sDup = $('#stDup', box); if (sDup) sDup.onclick = () => A.peopleDups('student', async () => { await loadStudents(true); draw(); });
+      const sMv = $('#stMv', box); if (sMv) sMv.onclick = () => A.stuTransfer(STU, async () => { await loadStudents(true); draw(); });
       $('#stTpl', box).onclick = () => { const ws = XLSX.utils.json_to_sheet([{ الاسم: 'محمد عبدالله العتيبي', الفصل: (classesOf()[0] || {}).name || '', 'رقم الهوية': '1100000001', 'رقم الطالب': '1001', 'اسم ولي الأمر': 'عبدالله العتيبي', 'جوال ولي الأمر': '0500000000' }]); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الطلاب'); XLSX.writeFile(wb, 'نموذج بيانات الطلاب.xlsx'); };
       $('#stAdd', box).onclick = () => { const m = A.modal(`<h3>إضافة طالب إلى «${secNm}»</h3><div class="grid g2"><div class="field"><label for="sn">الاسم</label><input class="in" id="sn"></div><div class="field"><label for="sc">الفصل</label><select class="in" id="sc">${classesOf().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="snid">رقم الهوية / الإقامة</label><input class="in" id="snid" dir="ltr" inputmode="numeric"></div><div class="field"><label for="sno">رقم الطالب</label><input class="in" id="sno"></div><div class="field"><label for="sph">جوال ولي الأمر</label><input class="in" id="sph" dir="ltr"></div></div><div class="acts"><button class="btn" id="sgo">إضافة</button></div>`);
         m.el.querySelector('#sgo').onclick = e => A.run(e.currentTarget, async () => { const n = m.el.querySelector('#sn').value.trim(); if (n.length < 5) throw new Error('اكتب الاسم كاملاً'); const c = m.el.querySelector('#sc').value; if (!c) throw new Error('لا فصول في هذا القسم'); await api.ins('students', { school_id: sch(), section_id: S.sectionId, class_id: c, full_name: n, student_no: m.el.querySelector('#sno').value.trim() || null, national_id: m.el.querySelector('#snid').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '') || null, guardian_phone: m.el.querySelector('#sph').value.trim() || null }); m.close(); await loadStudents(true); draw(); A.toast('أُضيف الطالب', 'ok'); }); };
@@ -17396,7 +17508,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     const go = $('[data-ap=go]', el); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('اعتماد التوزيع الحالي ونشره؟ سيظهر للمعلمين (حسب إعدادات الظهور) وعلى الشاشة والمتابعة اللحظية.', 'اعتماد ونشر'))) return; await approve(sec, cfg); A.toast('اعتُمد ونُشر', 'ok'); redo(); });
     const bk = $('[data-ap=back]', el); if (bk) bk.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('تجاهل كل التعديلات غير المعتمدة والعودة إلى النسخة المعتمدة؟', 'تجاهل', true))) return; Object.assign(cfg, JSON.parse(JSON.stringify(snap(cfg.pub)))); cfg.slots.forEach(normSlot); await saveCfg(sec, cfg); A.toast('عادت النسخة المعتمدة', 'ok'); redo(); });
   }
-  const ERR = m => ({ 'no permission': 'ليست لديك صلاحية — المالك أو صلاحية الجداول أو الإشراف أو الحضور', 'future day': 'لا يمكن التسجيل ليوم قادم' })[m] || m;
+  const ERR = m => ({ 'no permission': 'ليست لديك صلاحية — المالك أو صلاحية الجداول أو الإشراف أو الحضور', 'future day': 'لا يمكن التسجيل ليوم قادم', 'no late mark': 'سجّل التأخر أولاً ثم «حضر الآن»' })[m] || m;
 
   // تكليفات يوم معيّن (مرتّبة بالوقت)
   function dayList(sec, iso, cfg, noOff) {
@@ -17638,6 +17750,13 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
 
   // ---------- اليوم — المتابعة اللحظية ----------
   let liveT = null;
+  // حالة التسجيل بوقته: «متأخر منذ…» حتى يُضغط «حضر الآن» ثم وقت الحضور وإجمالي التأخر
+  const tm = iso => { try { return new Date(iso).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }); } catch (_) { return ''; } };
+  function lateInfo(r) {
+    if (r.status === 'late' && r.marked_at && !r.arrived_at) { const m = Math.max(0, Math.floor((Date.now() - new Date(r.due_at || r.marked_at)) / 6e4)); return `<span class="pill st-returned du-wait">متأخر — لم يحضر بعد</span><span class="small">رُصد ${esc(tm(r.marked_at))} · <b style="color:var(--bad)">${AR(m)} د حتى الآن</b></span>`; }
+    if (r.status === 'late' && r.arrived_at) return `<span class="pill st-returned">حضر متأخراً</span><span class="small">حضر ${esc(tm(r.arrived_at))}${r.marked_at ? ` · رُصد ${esc(tm(r.marked_at))}` : ''} · <b style="color:var(--bad)">إجمالي التأخر ${AR(r.late_min || 0)} د</b></span>`;
+    return `<span class="pill ${LG[r.status][1]}">${LG[r.status][0]}${r.status === 'late' && r.late_min > 0 ? ' ' + AR(r.late_min) + ' د' : ''}</span><span class="faint small">${esc(tm(r.at))}</span>`;
+  }
   async function tToday(B, sec, C, root) {
     let day = A.LS.get('du_day') || today(); if (day > today()) day = today();
     const draw = async () => {
@@ -17656,12 +17775,16 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
         ${!L.length ? `<div style="margin-top:12px">${A.emptyBox('لا توجد تكليفات لهذا اليوم', cfg.slots.length ? 'وزّع الجدول من «الجدول الأسبوعي».' : 'ابدأ من «الفترات والأماكن».')}</div>` : ''}
         <div class="du-day">${groups.map(g => { const st = stOf(g.tm, day); return `<div class="sec-box du-c ${st === 'now' ? 'du-now' : ''}"><div class="row" style="justify-content:space-between;gap:6px"><span><b>${esc(g.sl.name)}</b> <span class="small muted">${CATS[g.sl.cat] || ''}</span>${(cfg.roster[rkey(g.sl, dowOf(day))] || []).filter(Boolean).length ? `<div class="small">الاحتياط: <b>${(cfg.roster[rkey(g.sl, dowOf(day))] || []).filter(Boolean).map(t => esc(pn(t))).join('، ')}</b></div>` : ''}</span><span class="row" style="gap:6px"><span class="pill st-submitted">${range(g.tm, sec)}</span>${ST[st] ? `<span class="pill ${ST[st][1] === 'ok' ? 'st-approved' : ST[st][1] === 'warn' ? 'st-returned' : 'st-empty'}">${ST[st][0]}</span>` : ''}</span></div>
           <div class="du-items">${g.items.map(x => { const r = lg(x), id = [x.sl.id, x.pi, x.t].join('|'); return `<div class="du-it"><div class="du-ih"><span class="small muted">${esc(x.pl.n || '—')}</span><b>${esc(pn(x.t))}</b>${r && r.status === 'swap' && r.sub_staff ? `<span class="small">← البديل: <b>${esc(pn(r.sub_staff))}</b></span>` : ''}
-            ${r ? `<span class="pill ${LG[r.status][1]}">${LG[r.status][0]}</span><span class="faint small">${esc(new Date(r.at).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }))}</span>` : st === 'now' || st === 'done' ? '<span class="pill st-returned">لم يُسجَّل</span>' : ''}</div>
-            <div class="du-ia">${['present', 'late', 'absent'].map(k => `<button class="btn ${r && r.status === k ? '' : 'ghost'} sm" data-ck="${id}|${k}">${LG[k][0]}</button>`).join('')}${sub(id, x.sl, x)}${r ? `<button class="btn ghost sm" data-ck="${id}|clear" aria-label="مسح التسجيل">↺</button>` : ''}</div>${r && r.status === 'absent' && !r.sub_staff ? suggestH(cfg, sec, C, day, id, x, logs) : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
+            ${r ? lateInfo(r) : st === 'now' || st === 'done' ? '<span class="pill st-returned">لم يُسجَّل</span>' : ''}</div>
+            <div class="du-ia">${['present', 'late', 'absent'].map(k => `<button class="btn ${r && r.status === k ? '' : 'ghost'} sm" data-ck="${id}|${k}" aria-pressed="${r && r.status === k ? 'true' : 'false'}">${LG[k][0]}</button>`).join('')}${r && r.status === 'late' && r.marked_at && !r.arrived_at ? `<button class="btn ok sm du-arr" data-ck="${id}|arrived">✓ حضر الآن</button>` : ''}${sub(id, x.sl, x)}${r ? `<button class="btn ghost sm" data-ck="${id}|clear" aria-label="مسح التسجيل">↺</button>` : ''}${r && (r.status === 'late' || r.status === 'absent') && A.acctRaise ? `<button class="btn ghost sm du-raise" data-raise="${id}" title="رفع مساءلة أو مخالفة أو اقتراح للمدير الأكاديمي">⬆ رفع مساءلة</button>` : ''}</div>${r && r.status === 'absent' && !r.sub_staff ? suggestH(cfg, sec, C, day, id, x, logs) : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
       $('#duD', B).onchange = e => { day = e.target.value || today(); A.LS.set('du_day', day); draw(); };
       const ck = (id, status, subId) => A.run(null, async () => { const [slot, pi, t] = id.split('|'); try { await api.rpc('duty_check', { p_section: sec.id, p_day: day, p_slot: slot, p_place: pi, p_staff: t, p_status: status, p_sub: subId || null, p_note: '' }); } catch (e) { throw new Error(ERR(e.message)); } draw(); });
       $$('[data-ck]', B).forEach(b => b.onclick = () => { const p = b.dataset.ck.split('|'); ck(p.slice(0, 3).join('|'), p[3], p[4]); });
       $$('[data-sub]', B).forEach(s => s.onchange = () => s.value && ck(s.dataset.sub, 'swap', s.value));
+      $$('[data-raise]', B).forEach(b => b.onclick = () => { const [slot, pi, t] = b.dataset.raise.split('|'), x = L.find(q => q.sl.id === slot && String(q.pi) === pi && q.t === t), r = x && lg(x); if (!x || !r) return;
+        const what = r.status === 'absent' ? 'الغياب عن' : 'التأخر عن', when = `${DAYS[dowOf(day)]} ${A.dmy(A.parseDate(day))}`;
+        const item = `${what} ${x.sl.name}${x.pl.n ? ' (' + x.pl.n + ')' : ''} يوم ${when}${r.status === 'late' ? (r.arrived_at ? ` — حضر ${tm(r.arrived_at)} بتأخر ${r.late_min || 0} دقيقة` : ` — رُصد ${tm(r.marked_at || r.at)} ولم يحضر`) : ''}`;
+        A.acctRaise({ staff_id: t, section_id: sec.id, incident_date: day, items: [item], source: { kind: 'duty', day, slot, place: pi, late_min: r.late_min || 0, status: r.status } }); });
       $('#duPD2', B).onclick = () => A.printDoc(`الإشراف والمناوبة — ${DAYS[dowOf(day)]} ${A.dmy(A.parseDate(day))}`, sec.name, `<table><tr><th>الفترة</th><th>الوقت</th><th>الموقع</th><th>المناوب</th><th>الحالة</th><th>التوقيع</th></tr>${L.map(x => { const r = lg(x); return `<tr><td>${esc(x.sl.name)}</td><td style="white-space:nowrap">${esc(rangeTxt(x.tm, sec))}</td><td>${esc(x.pl.n || '')}</td><td>${esc(pn(x.t))}${r && r.sub_staff ? ' ← ' + esc(pn(r.sub_staff)) : ''}</td><td>${r ? LG[r.status][0] : ''}</td><td style="width:90px"></td></tr>`; }).join('')}</table>`, false);
     };
     await draw(); clearInterval(liveT); liveT = setInterval(() => { if (!document.hidden && day === today()) draw().catch(() => { }); }, 60000);
@@ -18177,7 +18300,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 (function () {
   const A = window.APP, V = window.VIEWS; if (!A) return;
   const { S, api, $, $$, esc, AR, I } = A;
-  const ST = { draft: ['مسودة', 'st-empty'], sent: ['بانتظار إفادة المعلم', 'st-returned'], answered: ['أفاد المعلم', 'st-submitted'], decided: ['صدر القرار', 'st-approved'] };
+  const ST = { raised: ['مرفوعة للمراجعة', 'st-submitted'], draft: ['مسودة', 'st-empty'], sent: ['بانتظار إفادة المعلم', 'st-returned'], answered: ['أفاد المعلم', 'st-submitted'], decided: ['صدر القرار', 'st-approved'], dismissed: ['حُفظت دون إجراء', 'st-empty'] };
+  const KIND = { acct: ['مساءلة', '#B03A2E'], violation: ['مخالفة', '#C0392B'], proposal: ['اقتراح', '#1F6FB2'] };
+  const kindPill = k => { const v = KIND[k || 'acct'] || KIND.acct; return `<span class="ac-kind" style="--kc:${v[1]}">${v[0]}</span>`; };
+  const secNm = id => ((S.allSections || S.sections || []).find(x => x.id === id) || {}).name || '';
   const KINDS = [['verbal', 'تنبيه شفهي'], ['written', 'تنبيه خطي'], ['notice', 'لفت نظر']];
   const DAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const today = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
@@ -18186,7 +18312,10 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
   const lead = () => !!(S.me && leads().includes(S.me.id));
   A.acctLead = lead;
   const mgr = () => !!(S.me && (S.me.is_owner || lead() || A.perm('structure') || (A.hasModule && (A.hasModule('supervision') || A.hasModule('attendance')))));
-  const canPage = () => mgr() && (!A.tfeat || S.me.is_owner || lead() || A.tfeat('acct'));
+  const canPage = () => (mgr() && (!A.tfeat || S.me.is_owner || lead() || A.tfeat('acct'))) || !!(S.me && S._acctAssigned);
+  // رافع المساءلات: مدير المناوبة والمتابعون ومن يحددهم المالك (settings.acct.raisers)
+  const raiser = () => !!(S.me && (mgr() || A.perm('timetable_edit') || ((((S.school || {}).settings || {}).acct || {}).raisers || []).includes(S.me.id)));
+  A.acctRaiser = raiser;
   A.I.accountability = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   if (A.NAV && !A.NAV.some(n => n[0] === 'accountability')) { const i = A.NAV.findIndex(n => n[0] === 'duty'); A.NAV.splice(i < 0 ? A.NAV.length : i + 1, 0, ['accountability', 'المساءلات', () => canPage()]); }
   if (!document.getElementById('acctcss')) { const st = document.createElement('style'); st.id = 'acctcss'; st.textContent = `
@@ -18196,6 +18325,11 @@ ${own ? `<div class="sec-box" style="margin-top:10px"><b>تتبع التواجد
 .ac-sec{border:1.5px solid #DCE7F3;border-radius:14px;padding:8px 12px 12px;margin:10px 0}.ac-sec legend{font-weight:800;color:#082B5A;padding:0 6px}.ac-sg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ac-leads{max-height:220px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px}.ac-leads label{padding:3px 6px;border-radius:8px}.ac-leads label:hover{background:#F2F8FD}
 .ac-pop{text-align:center}.ac-pop .ic{font-size:44px;line-height:1}.ac-pop h3{color:#082B5A;margin:6px 0}.ac-new{display:inline-block;background:#C0392B;color:#fff;border-radius:999px;font-size:11px;padding:1px 8px;margin-inline-start:6px}
+.ac-kind{display:inline-block;border:1.5px solid var(--kc);color:var(--kc);border-radius:999px;font-size:11.5px;font-weight:800;padding:0 9px;margin-inline-start:6px;background:#fff}
+.ac-card.raised{border-inline-start:5px solid #1F6FB2}.ac-card.fwd{background:#F5FAFF}.ac-sec-chip{display:inline-block;font-size:11px;background:#EEF3FA;color:#082B5A;border-radius:6px;padding:0 6px;margin-inline-start:6px}
+.ac-thread{display:grid;gap:6px;margin:6px 0}.ac-msg{border:1px solid #DCE7F3;border-radius:10px;padding:7px 10px;background:#FAFCFF}.ac-msg.fw{background:#FFF8E6;border-color:#F0D58A}.ac-msg b{color:#082B5A}.ac-msg time{color:#6B7F99;font-size:11.5px;margin-inline-start:6px}
+.ac-raise-k{display:flex;gap:8px;flex-wrap:wrap}.ac-raise-k label{flex:1;min-width:130px;border:1.5px solid #DCE7F3;border-radius:12px;padding:8px 10px;cursor:pointer}.ac-raise-k input:checked+span{color:#082B5A;font-weight:800}.ac-raise-k label:has(input:checked){border-color:#3AB1DB;background:#F2FAFE}
+.ac-raised-box{border:1.5px dashed #1F6FB2;background:#F5FAFF;border-radius:12px;padding:8px 12px;margin-bottom:8px}
 .ac-form{line-height:1.8}.ac-mine{border:2px solid #E2B24A;background:#FFFBF0;border-radius:12px;padding:10px 12px}.ac-it{display:flex;gap:6px;margin-bottom:6px}.ac-it input{flex:1}
 `; document.head.appendChild(st); }
   const dayName = iso => iso ? DAY[A.parseDate(iso).getDay()] : '';
@@ -18237,7 +18371,14 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   A.acctNew = function (pre) { pre = pre || {}; const D = DEFS(); editor(Object.assign({ id: null, staff_id: '', subject: '', items: [''], source: {}, t_nid: '', t_spec: '', stage: '', incident_date: today(), reporter_name: (S.me && S.me.full_name) || '', reporter_role: D.academic_role, status: 'draft', action: { kinds: [], other: '', principal: D.principal_name }, principal_opinion: '', academic: { name: D.academic_name || (S.me && S.me.full_name) || '', role: D.academic_role }, principal: { name: D.principal_name, role: D.principal_role } }, pre || {}), pre._after); };
   function editor(a, after) {
     const D = DEFS(), ac = Object.assign({ name: D.academic_name, role: D.academic_role }, a.academic || {}), pr = Object.assign({ name: (a.action || {}).principal || D.principal_name, role: D.principal_role }, a.principal || {});
-    const m = A.modal(`<h3 style="margin-top:0">${a.id ? 'نموذج مساءلة' : 'مساءلة جديدة'} ${ST[a.status] ? `<span class="pill ${ST[a.status][1]}">${ST[a.status][0]}</span>` : ''}</h3>
+    const isLead = !!(S.me && (S.me.is_owner || lead() || mgr()));
+    const raisedBox = a.id && (a.status === 'raised' || a.raise_note || a.kind && a.kind !== 'acct') ? `<div class="ac-raised-box"><b>رُفعت من: ${esc(a.reporter_name || A.personName(a.created_by) || '')}</b> ${kindPill(a.kind)}${a.section_id ? `<span class="ac-sec-chip">${esc(secNm(a.section_id))}</span>` : ''}${a.raise_note ? `<div class="small" style="margin-top:4px;white-space:pre-wrap">${esc(a.raise_note)}</div>` : ''}${a.status === 'raised' ? '<div class="small muted" style="margin-top:4px">لا تظهر للمعلم حتى تعتمدها وترسلها، أو تحفظها دون إجراء.</div>' : ''}</div>` : '';
+    const fwdBox = a.id && isLead ? `<fieldset class="ac-sec"><legend>التحويل والردود</legend>
+        <div class="ac-sg"><label class="small" for="acFw">تحويل إلى</label><select class="in" id="acFw" style="width:auto;min-width:200px"><option value="">— بلا تحويل —</option>${staffOpts(a.assignee)}</select><input class="in" id="acFwN" placeholder="ملاحظة للتحويل (اختياري)" style="flex:1;min-width:160px"><button class="btn ghost sm" id="acFwGo" type="button">${a.assignee ? 'تحديث التحويل' : 'تحويل'}</button></div>
+        ${a.assignee ? `<p class="small muted" style="margin:4px 0 0">محوّلة حالياً إلى: <b>${esc(A.personName(a.assignee))}</b></p>` : ''}` : (a.id ? '<fieldset class="ac-sec"><legend>الردود</legend>' : '');
+    const thread = a.id ? `<div class="ac-thread" id="acTh">${(a.notes || []).map(n => `<div class="ac-msg ${n.kind === 'forward' ? 'fw' : ''}"><b>${esc(n.name || A.personName(n.by))}</b><time>${n.at ? esc(A.fmtDT ? A.fmtDT(n.at) : new Date(n.at).toLocaleString('ar-SA')) : ''}</time><div style="white-space:pre-wrap">${esc(n.text || '')}</div></div>`).join('') || '<p class="small muted" style="margin:0">لا ردود بعد. يرد هنا مدير المدرسة والمدير الأكاديمي ومن حُوّلت إليه.</p>'}</div>
+        <div class="ac-sg"><textarea class="in" id="acNt" rows="2" placeholder="اكتب ردك أو توجيهك…" style="flex:1;min-width:220px"></textarea><button class="btn sm" id="acNtGo" type="button">إرسال الرد</button></div></fieldset>` : '';
+    const m = A.modal(`<h3 style="margin-top:0">${a.id ? (a.status === 'raised' ? (KIND[a.kind] || KIND.acct)[0] + ' مرفوعة' : 'نموذج مساءلة') : 'مساءلة جديدة'} ${ST[a.status] ? `<span class="pill ${ST[a.status][1]}">${ST[a.status][0]}</span>` : ''}</h3>${raisedBox}
       <div class="ac-k"><div class="field"><label>المعلم</label><select class="in" id="acT" ${a.id ? 'disabled' : ''}><option value="">— اختر —</option>${staffOpts(a.staff_id)}</select></div>
       <div class="field"><label>تاريخ الواقعة</label><input type="date" class="in" id="acD" value="${a.incident_date || ''}"></div>
       <div class="field"><label>رقم الهوية</label><input class="in" id="acN" value="${esc(a.t_nid)}" inputmode="numeric"></div>
@@ -18256,7 +18397,8 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
         <div class="ac-k"><div class="field"><label for="acP">اسم مدير المدرسة</label><input class="in" id="acP" value="${esc(pr.name || '')}"></div><div class="field"><label for="acPr2">الصفة</label><input class="in" id="acPr2" value="${esc(pr.role || '')}"></div></div>
         <div class="field"><label for="acOp">القرار</label><textarea class="in" id="acOp" rows="3">${esc(a.principal_opinion)}</textarea></div>
         <div class="ac-sg"><button class="btn ghost sm" id="acPS">✍️ ${pr.sig ? 'تغيير التوقيع' : 'توقيع مدير المدرسة'}</button><span id="acPSv">${pr.sig ? sigImg(pr.sig, 40) : ''}</span>${pr.sig ? '<button class="btn ghost sm" id="acPSx">إزالة</button>' : ''}</div></fieldset>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${!a.id || a.status === 'draft' ? '<button class="btn ok" id="acSend">📤 إرسال للمعلم فوراً</button><button class="btn ghost" id="acSave">حفظ كمسودة</button>' : '<button class="btn" id="acSave">حفظ</button>'}${a.id && a.status !== 'decided' ? '<button class="btn warn" id="acDec">اعتماد القرار النهائي (إغلاق)</button>' : ''}${a.id && a.status === 'decided' ? '<button class="btn ghost" id="acReo">إعادة فتح للتعديل</button>' : ''}<button class="btn ghost" id="acPr">طباعة / معاينة النموذج</button>${a.id ? '<button class="btn ghost" id="acDel" style="color:var(--bad)">حذف</button>' : ''}</div>`, { cls: 'wide' });
+      ${fwdBox}${thread}
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${!a.id || a.status === 'draft' || a.status === 'raised' ? `<button class="btn ok" id="acSend">📤 ${a.status === 'raised' ? 'اعتماد وإرسال للمعلم' : 'إرسال للمعلم فوراً'}</button><button class="btn ghost" id="acSave">حفظ كمسودة</button>${a.status === 'raised' ? '<button class="btn ghost" id="acDis">حفظ دون إجراء</button>' : ''}` : '<button class="btn" id="acSave">حفظ</button>'}${a.id && a.status !== 'decided' ? '<button class="btn warn" id="acDec">اعتماد القرار النهائي (إغلاق)</button>' : ''}${a.id && a.status === 'decided' ? '<button class="btn ghost" id="acReo">إعادة فتح للتعديل</button>' : ''}<button class="btn ghost" id="acPr">طباعة / معاينة النموذج</button>${a.id ? '<button class="btn ghost" id="acDel" style="color:var(--bad)">حذف</button>' : ''}</div>`, { cls: 'wide' });
     const root = m.el;
     const get = () => {
       const row = { staff_id: $('#acT', root).value, incident_date: $('#acD', root).value || null, t_nid: $('#acN', root).value.trim(), t_spec: $('#acS', root).value.trim(), stage: $('#acG', root).value.trim(), reporter_name: $('#acR', root).value.trim(), reporter_role: $('#acRo', root).value.trim(),
@@ -18275,7 +18417,15 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     const px = $('#acPSx', root); if (px) px.onclick = () => { delete pr.sig; delete pr.at; $('#acPSv', root).innerHTML = ''; px.remove(); };
     $('#acAdd', root).onclick = () => { const d = document.createElement('div'); d.className = 'ac-it'; d.innerHTML = '<input class="in"><button class="btn ghost sm" data-rmi>✕</button>'; $('#acI', root).appendChild(d); d.querySelector('input').focus(); };
     root.addEventListener('click', e => { const b = e.target.closest('[data-rmi]'); if (b && $$('#acI .ac-it', root).length > 1) b.parentNode.remove(); });
-    $('#acSave', root).onclick = e => A.run(e.currentTarget, async () => { await save(); A.toast('حُفظ', 'ok'); done(); });
+    $('#acSave', root).onclick = e => A.run(e.currentTarget, async () => { await save(); if (a.status === 'raised') { await api.upd('accountability', a.id, { status: 'draft' }); A.toast('حُفظت مسودة — لم تُرسل للمعلم بعد', 'ok'); } else A.toast(a.status === 'draft' || !a.status ? 'حُفظت المسودة' : 'حُفظ النموذج', 'ok'); done(); });
+    const dis = $('#acDis', root); if (dis) dis.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('حفظ المرفوعة دون إجراء؟ لن تصل للمعلم، وتبقى في السجل.', 'حفظ دون إجراء'))) return; await save(); await api.upd('accountability', a.id, { status: 'dismissed' }); A.toast('حُفظت دون إجراء', 'ok'); done(); });
+    const fw = $('#acFwGo', root); if (fw) fw.onclick = e => A.run(e.currentTarget, async () => { const to = $('#acFw', root).value || null, note = $('#acFwN', root).value.trim();
+      if (api.demo) { const nm = to ? A.personName(to) : ''; const n = { by: S.me.id, name: S.me.full_name, kind: 'forward', at: new Date().toISOString(), text: to ? 'حُوّلت إلى ' + nm + (note ? ' — ' + note : '') : 'أُلغي التحويل' }; a.notes = (a.notes || []).concat(n); await api.upd('accountability', a.id, { assignee: to, notes: a.notes }); }
+      else await api.rpc('acct_forward', { p_id: a.id, p_to: to, p_note: note });
+      A.toast(to ? 'حُوّلت إلى ' + A.personName(to) + ' ووصله إشعار' : 'أُلغي التحويل', 'ok'); done(); });
+    const nt = $('#acNtGo', root); if (nt) nt.onclick = e => A.run(e.currentTarget, async () => { const t = $('#acNt', root).value.trim(); if (!t) throw new Error('اكتب الرد');
+      let n; if (api.demo) { n = { by: S.me.id, name: S.me.full_name, text: t, at: new Date().toISOString(), kind: 'note' }; a.notes = (a.notes || []).concat(n); await api.upd('accountability', a.id, { notes: a.notes }); } else { n = await api.rpc('acct_note', { p_id: a.id, p_text: t }); a.notes = (a.notes || []).concat(n || []); }
+      $('#acNt', root).value = ''; $('#acTh', root).insertAdjacentHTML('beforeend', `<div class="ac-msg"><b>${esc(S.me.full_name || '')}</b><time>الآن</time><div style="white-space:pre-wrap">${esc(t)}</div></div>`); const ph = $('#acTh p.muted', root); if (ph) ph.remove(); A.toast('أُرسل الرد ووصل للأطراف', 'ok'); });
     const sd = $('#acSend', root); if (sd) sd.onclick = e => A.run(e.currentTarget, async () => { const id = await save(); if (api.demo) await api.upd('accountability', id, { status: 'sent' }); else await api.rpc('acct_send', { p_id: id }); A.toast('أُرسلت المساءلة — تظهر للمعلم فوراً في حسابه وتصله إشعاراً', 'ok'); done(); });
     const dc = $('#acDec', root); if (dc) dc.onclick = e => A.run(e.currentTarget, async () => { const row = get(); if (!row.principal_opinion) throw new Error('اكتب القرار النهائي لمدير المدرسة'); await save(); await api.upd('accountability', a.id, { status: 'decided', decided_at: nowI(), decided_by: S.me.id }); A.toast('اعتُمد القرار النهائي', 'ok'); done(); });
     const ro2 = $('#acReo', root); if (ro2) ro2.onclick = e => A.run(e.currentTarget, async () => { await api.upd('accountability', a.id, { status: a.statement ? 'answered' : 'sent' }); A.toast('أُعيد فتح النموذج', 'ok'); done(); });
@@ -18309,18 +18459,24 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   V.accountability = async function (root) {
     if (!canPage()) { root.innerHTML = ''; location.hash = '#/home'; return; }
     const f = A.LS.get('ac_f') || '', ft = A.LS.get('ac_t') || '';
-    const all = await api.list('accountability', { school_id: S.school.id }, { order: 'created_at', desc: true }).catch(() => []);
+    // نطاق الأقسام: القسم الحالي افتراضياً، و«كل الأقسام» أو قسم بعينه لمن يرى أكثر من قسم
+    const secs = (S.allSections || S.sections || []).filter(x => x.school_id === S.school.id || !x.school_id), multi = (S.me.is_owner || lead() || (A.xsecOK && A.xsecOK())) && secs.length > 1;
+    let sc = A.LS.get('ac_sc') || 'cur'; if (!multi) sc = 'cur'; const scId = sc === 'cur' ? S.sectionId : sc;
+    const all0 = await api.list('accountability', { school_id: S.school.id }, { order: 'created_at', desc: true }).catch(() => []);
+    const all = all0.filter(x => sc === 'all' || !x.section_id || x.section_id === scId || (!multi && !S.me.is_owner));
     const L = all.filter(x => (!f || x.status === f) && (!ft || x.staff_id === ft));
     const tids = [...new Set(all.map(x => x.staff_id))].sort((a, b) => A.personName(a).localeCompare(A.personName(b), 'ar'));
     const fresh = x => x.status === 'answered' && Date.now() - new Date(x.statement_at || x.updated_at || 0) < 2 * 864e5;
     root.innerHTML = `<div class="card"><div class="ac-row"><h2 style="margin:0">المساءلات</h2><span class="row" style="gap:6px">${own() ? '<button class="btn ghost sm" id="acBase">⚙️ النموذج الأساسي والمتابعون</button>' : ''}<button class="btn" id="acN2">＋ مساءلة جديدة</button></span></div>
-      <p class="small muted" style="margin:6px 0 10px">كل مساءلات المدرسة في مكان واحد. تظهر للمعلم فور إرسالها في نافذة مباشرة بحسابه وتصله إشعاراً، وتصلك إفادته فوراً.</p>
+      <p class="small muted" style="margin:6px 0 10px">المساءلات والمخالفات والاقتراحات المرفوعة في مكان واحد. المرفوعة لا تظهر للمعلم حتى تعتمدها وترسلها، ويمكن تحويلها لمساعد والرد عليها.</p>
+      ${multi ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><span class="small muted">النطاق:</span>${[['cur', 'القسم الحالي'], ['all', 'كل الأقسام'], ...secs.filter(x => x.id !== S.sectionId).map(x => [x.id, x.name])].map(([k, t]) => `<button class="btn ${sc === k ? '' : 'ghost'} sm" data-sc="${k}">${esc(t)} <span class="small">(${AR(k === 'all' ? all0.length : all0.filter(x => x.section_id === (k === 'cur' ? S.sectionId : k)).length)})</span></button>`).join('')}</div>` : ''}
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center">${[['', 'الكل'], ...Object.entries(ST).map(([k, v]) => [k, v[0]])].map(([k, t]) => `<button class="btn ${f === k ? '' : 'ghost'} sm" data-f="${k}">${t} (${AR(k ? all.filter(x => x.status === k).length : all.length)})</button>`).join('')}
         ${tids.length > 1 ? `<label class="sr-only" for="acFt">المعلم</label><select class="in" id="acFt" style="width:auto;min-width:180px"><option value="">كل المعلمين</option>${tids.map(id => `<option value="${id}" ${id === ft ? 'selected' : ''}>${esc(A.personName(id))} (${AR(all.filter(x => x.staff_id === id).length)})</option>`).join('')}</select>` : ''}</div>
-      <div id="acList">${L.map(x => `<div class="ac-card"><div class="ac-row"><span><b>${esc(A.personName(x.staff_id))}</b>${fresh(x) ? '<span class="ac-new">إفادة جديدة</span>' : ''} · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${esc(x.subject)}</span>${x.created_by ? `<br><span class="small muted">أعدّها: ${esc(x.reporter_name || A.personName(x.created_by))}</span>` : ''}</span><span><span class="pill ${ST[x.status][1]}">${ST[x.status][0]}</span> <button class="btn ghost sm" data-o="${x.id}">فتح</button></span></div></div>`).join('') || A.emptyBox('لا توجد نماذج', 'ابدأ بـ «مساءلة جديدة» أو من مركز المتابعة أو تقرير «العدالة والالتزام».')}</div></div>`;
+      <div id="acList">${L.map(x => `<div class="ac-card ${x.status === 'raised' ? 'raised' : ''} ${x.assignee ? 'fwd' : ''}"><div class="ac-row"><span><b>${esc(A.personName(x.staff_id))}</b>${kindPill(x.kind)}${x.status === 'raised' ? '<span class="ac-new" style="background:#1F6FB2">بانتظار قرارك</span>' : ''}${fresh(x) ? '<span class="ac-new">إفادة جديدة</span>' : ''}${(multi && x.section_id) ? `<span class="ac-sec-chip">${esc(secNm(x.section_id))}</span>` : ''} · ${x.incident_date ? A.dmy(A.parseDate(x.incident_date)) : ''}<br><span class="small">${esc(x.subject)}</span>${x.created_by ? `<br><span class="small muted">${x.status === 'raised' ? 'رفعها' : 'أعدّها'}: ${esc(x.reporter_name || A.personName(x.created_by))}</span>` : ''}${x.assignee ? `<br><span class="small">محوّلة إلى: <b>${esc(A.personName(x.assignee))}</b></span>` : ''}${(x.notes || []).length ? `<span class="small muted"> · ${AR((x.notes || []).length)} رد</span>` : ''}</span><span><span class="pill ${(ST[x.status] || ST.draft)[1]}">${(ST[x.status] || ST.draft)[0]}</span> <button class="btn ghost sm" data-o="${x.id}">فتح</button></span></div></div>`).join('') || A.emptyBox('لا توجد نماذج', 'ابدأ بـ «مساءلة جديدة» أو من مركز المتابعة أو تقرير «العدالة والالتزام».')}</div></div>`;
     $('#acN2', root).onclick = () => A.acctNew({ _after: () => V.accountability(root) });
     const bb = $('#acBase', root); if (bb) bb.onclick = () => baseDialog(() => V.accountability(root));
     $$('[data-f]', root).forEach(b => b.onclick = () => { A.LS.set('ac_f', b.dataset.f); V.accountability(root); });
+    $$('[data-sc]', root).forEach(b => b.onclick = () => { A.LS.set('ac_sc', b.dataset.sc); V.accountability(root); });
     const st = $('#acFt', root); if (st) st.onchange = () => { A.LS.set('ac_t', st.value); V.accountability(root); };
     $$('[data-o]', root).forEach(b => b.onclick = () => editor(all.find(x => x.id === b.dataset.o), () => V.accountability(root)));
   };
@@ -18341,7 +18497,30 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       A.toast('أُرسلت إفادتك', 'ok'); m.close(); after && after(); });
     return m;
   };
-  const mine = async () => (await api.list('accountability', { staff_id: S.me.id }, { order: 'created_at', desc: true }).catch(() => [])).filter(x => x.status !== 'draft');
+  const mine = async () => (await api.list('accountability', { staff_id: S.me.id }, { order: 'created_at', desc: true }).catch(() => [])).filter(x => !['draft', 'raised', 'dismissed'].includes(x.status));
+  A.acctMine = mine;
+
+  // ---- رفع مساءلة/مخالفة/اقتراح إلى المدير الأكاديمي (من المناوبة أو من أي مسؤول) ----
+  A.acctRaise = function (pre) {
+    pre = pre || {}; if (!raiser()) return A.toast('رفع المساءلات متاح للمسؤولين فقط', 'err');
+    const D = DEFS(), m = A.modal(`<h3 style="margin-top:0">⬆ رفع إلى ${esc(D.academic_role || 'المدير الأكاديمي')}</h3>
+      <p class="small muted" style="margin:0 0 8px">تصل فوراً إلى ${esc(D.academic_role || 'المدير الأكاديمي')} ومتابعي المساءلات، ولا تظهر للمعلم إلا بعد اعتمادها وإرسالها.</p>
+      <div class="ac-raise-k" role="radiogroup" aria-label="نوع الرفع">${Object.entries(KIND).map(([k, v], i) => `<label><input type="radio" name="rk" value="${k}" ${(pre.kind || 'acct') === k ? 'checked' : ''}> <span>${v[0]}</span><div class="small muted">${k === 'acct' ? 'طلب مساءلة رسمية' : k === 'violation' ? 'تسجيل مخالفة للعلم والإجراء' : 'اقتراح للنظر فيه'}</div></label>`).join('')}</div>
+      <div class="ac-k" style="margin-top:8px"><div class="field"><label for="rkT">المعني</label><select class="in" id="rkT" ${pre.staff_id ? 'disabled' : ''}><option value="">— اختر —</option>${staffOpts(pre.staff_id)}</select></div><div class="field"><label for="rkD">تاريخ الواقعة</label><input type="date" class="in" id="rkD" value="${pre.incident_date || today()}"></div></div>
+      <div class="field"><label>الملاحظات المرصودة</label><div id="rkI">${(pre.items && pre.items.length ? pre.items : ['']).map(x => `<div class="ac-it"><input class="in" value="${esc(x)}"><button class="btn ghost sm" data-rmi type="button" aria-label="حذف">✕</button></div>`).join('')}</div><button class="btn ghost sm" id="rkAdd" type="button">＋ ملاحظة</button></div>
+      <div class="field"><label for="rkN">توصيتك / تفاصيل إضافية</label><textarea class="in" id="rkN" rows="3" placeholder="مثال: تكرر التأخر هذا الأسبوع، أقترح لفت نظر.">${esc(pre.note || '')}</textarea></div>
+      <div class="acts"><button class="btn ok" id="rkGo">رفع الآن</button></div>`);
+    const r = m.el;
+    $('#rkAdd', r).onclick = () => { const d = document.createElement('div'); d.className = 'ac-it'; d.innerHTML = '<input class="in"><button class="btn ghost sm" data-rmi type="button" aria-label="حذف">✕</button>'; $('#rkI', r).appendChild(d); d.querySelector('input').focus(); };
+    r.addEventListener('click', e => { const b = e.target.closest('[data-rmi]'); if (b && $$('#rkI .ac-it', r).length > 1) b.parentNode.remove(); });
+    $('#rkGo', r).onclick = e => A.run(e.currentTarget, async () => {
+      const staff = pre.staff_id || $('#rkT', r).value, kind = ($('input[name=rk]:checked', r) || {}).value || 'acct', items = $$('#rkI input', r).map(i => i.value.trim()).filter(Boolean), note = $('#rkN', r).value.trim(), day = $('#rkD', r).value || today();
+      if (!staff) throw new Error('اختر المعني'); if (!items.length) throw new Error('اكتب ملاحظة واحدة على الأقل');
+      const sec = pre.section_id || S.sectionId;
+      if (api.demo) await api.ins('accountability', [{ school_id: S.school.id, section_id: sec, staff_id: staff, subject: items[0], items, source: pre.source || {}, incident_date: day, status: 'raised', kind, raise_note: note, reporter_name: S.me.full_name || '', reporter_role: '', created_by: S.me.id, created_at: new Date().toISOString(), notes: [], statement: '', signed: false }]);
+      else await api.rpc('acct_raise', { p_staff: staff, p_section: sec, p_kind: kind, p_items: items, p_note: note, p_source: pre.source || {}, p_date: day });
+      A.toast(`رُفعت ${(KIND[kind] || KIND.acct)[0]} إلى ${D.academic_role || 'المدير الأكاديمي'} ووصله إشعار فوراً`, 'ok'); m.close(); pre._after && pre._after(); });
+  };
 
   // ---- بطاقة المعلم في صفحته (تظهر متى وُجّهت إليه مساءلة) ----
   A.myAcct = async function (el) {
@@ -25976,6 +26155,48 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
 })();
 }catch(e){console.error('[dina] src/attendance/students-import.js',e)}
 
+/* ==== src/attendance/student-transfer.js ==== */
+;try{
+/* نقل الطلاب بين الفصول والأقسام (للمالك): اختيار فصل المصدر ← تحديد الطلاب (الكل/بحث) ← القسم والفصل الهدف ← نقل.
+   يحدّث class_id و section_id للطالب فقط (سجلاته السابقة تبقى كما هي). يتبعه تصدير قائمة الفصل الجديد. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api, $, $$, esc, AR } = A;
+  A.stuTransfer = async function (STU, after) {
+    if (!S.me || !S.me.is_owner) return A.toast('النقل متاح لحساب المالك', 'err');
+    const secs = (S.allSections || S.sections || []).filter(x => !x.school_id || x.school_id === S.school.id);
+    let cls = []; try { cls = await api.list('classes', { section_id: secs.map(x => x.id) }); } catch (_) { cls = S.allClasses || []; }
+    cls = cls.filter(c => c.active !== false).sort((a, b) => (A.cmpCls ? A.cmpCls(a, b) : String(a.name).localeCompare(String(b.name), 'ar')));
+    const secName = id => (secs.find(x => x.id === id) || {}).name || '';
+    const opts = (sel, only) => secs.filter(x => !only || x.id === only).map(x => `<optgroup label="${esc(x.name)}">${cls.filter(c => c.section_id === x.id).map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)} (${AR(STU.filter(s => s.class_id === c.id && s.active !== false).length)})</option>`).join('')}</optgroup>`).join('');
+    const m = A.modal(`<h3 style="margin-top:0">⇄ نقل طلاب</h3><p class="small muted" style="margin:0 0 8px">انقل طالباً أو مجموعة من فصل إلى فصل آخر في القسم نفسه أو قسم آخر. سجلاته السابقة (حضور، درجات، سلوك) تبقى كما هي.</p>
+      <div class="grid g2"><div class="field"><label for="tmS">من الفصل</label><select class="in" id="tmS"><option value="">— اختر —</option><option value="__none">بلا فصل</option>${opts('')}</select></div>
+      <div class="field"><label for="tmQ">بحث</label><input class="in" id="tmQ" placeholder="اسم الطالب أو رقمه"></div></div>
+      <div class="row" style="gap:8px;align-items:center;margin:4px 0"><label class="chk"><input type="checkbox" id="tmAll"> تحديد الكل</label><span class="small muted" id="tmN"></span></div>
+      <div id="tmL" style="max-height:38vh;overflow:auto;border:1.5px solid #DCE7F3;border-radius:12px;padding:6px 10px"><p class="small muted">اختر فصل المصدر.</p></div>
+      <div class="grid g2" style="margin-top:10px"><div class="field"><label for="tmTs">إلى القسم</label><select class="in" id="tmTs">${secs.map(x => `<option value="${x.id}" ${x.id === S.sectionId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="tmT">إلى الفصل</label><select class="in" id="tmT"></select></div></div>
+      <div class="acts"><button class="btn ok" id="tmGo" disabled>نقل المحدَّدين</button></div>`, { cls: 'wide' });
+    const r = m.el, nk = v => (A.normKey ? A.normKey(v || '') : String(v || ''));
+    const fillT = () => { const sid = $('#tmTs', r).value; $('#tmT', r).innerHTML = cls.filter(c => c.section_id === sid).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('') || '<option value="">لا فصول في هذا القسم</option>'; };
+    const list = () => { const src = $('#tmS', r).value, q = nk($('#tmQ', r).value); if (!src) return [];
+      return STU.filter(s => s.active !== false && (src === '__none' ? !s.class_id : s.class_id === src) && (!q || nk(s.full_name + ' ' + (s.student_no || '') + ' ' + (s.national_id || '')).includes(q))).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar')); };
+    const upd = () => { const n = $$('#tmL input:checked', r).length; $('#tmN', r).textContent = n ? `${AR(n)} محدد` : ''; $('#tmGo', r).disabled = !n || !$('#tmT', r).value; $('#tmGo', r).textContent = n ? `نقل ${AR(n)} طالب` : 'نقل المحدَّدين'; };
+    const draw = () => { const L = list(); $('#tmL', r).innerHTML = L.length ? L.map(s => `<label class="chk" style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" value="${s.id}"> <span><b>${esc(s.full_name)}</b> <span class="small muted">${esc(s.student_no || '')}</span></span></label>`).join('') : '<p class="small muted">لا طلاب مطابقون.</p>'; $('#tmAll', r).checked = false; upd(); };
+    $('#tmS', r).onchange = draw; $('#tmQ', r).oninput = draw; $('#tmTs', r).onchange = () => { fillT(); upd(); }; $('#tmT', r).onchange = upd;
+    $('#tmAll', r).onchange = e => { $$('#tmL input', r).forEach(i => i.checked = e.target.checked); upd(); };
+    $('#tmL', r).addEventListener('change', upd); fillT();
+    $('#tmGo', r).onclick = e => A.run(e.currentTarget, async () => {
+      const ids = $$('#tmL input:checked', r).map(i => i.value), to = $('#tmT', r).value, sec = $('#tmTs', r).value, tc = cls.find(c => c.id === to);
+      if (!ids.length || !to) throw new Error('حدد الطلاب والفصل الهدف');
+      if (!(await A.confirmBox(`نقل ${AR(ids.length)} طالب إلى «${esc(tc ? tc.name : '')}» — ${esc(secName(sec))}؟`, 'نقل'))) return;
+      let n = 0; for (const id of ids) { await api.upd('students', id, { class_id: to, section_id: sec }); n++; }
+      A.toast(`نُقل ${AR(n)} طالب إلى ${tc ? tc.name : ''}`, 'ok'); m.close(); after && after();
+    });
+  };
+})();
+}catch(e){console.error('[dina] src/attendance/student-transfer.js',e)}
+
 /* ==== src/assess/school-bank.js ==== */
 ;try{
 /* منصة دينا — بنك أسئلة المدرسة + التحكم في «الواجب الإلكتروني برابط» + واجهات الطالب + تصدير Excel
@@ -27786,6 +28007,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     ['track', 'مركز المتابعة الذكية ومهامي وتكاليفي', 'للموظف: صفحة «مهامي وتكاليفي» وبطاقتها في «المطلوب مني» (إقرار الاستلام بالتوقيع، نسبة الإنجاز، الشواهد، الاستيضاح وطلب التمديد). ولمن تختاره مديراً للمهام في إعدادات المركز: صفحة «مركز المتابعة الذكية».', '🎯', 'adm'],
     ['tnow', 'أين المعلم الآن والحصص الخالية', 'صفحة وأيقونتان: حالة كل معلم هذه اللحظة (في حصة، فارغ، منتظر، حصة احتياط، غير موجود) ويومه كاملاً، والحصص الخالية والمعلمون المتاحون لكل حصة.', '🧭', 'adm'],
     ['library', 'المكتبة التفاعلية', 'صفحة «المكتبة التفاعلية»: كتب تفاعلية ومعمل علوم افتراضي ومواد إثرائية ومصادر، مع رابط للطلاب. إدارتها من حسابك.', '📚', 'tch'],
+    ['myweek', 'جدولي هذا الأسبوع (عرض مميز)', 'في صفحة المعلم: الجدول أعلى الصفحة بعرض مميز، اليوم مظلّل، والحصة الجارية الآن والتالية، ولون لكل مادة، وزر «الأسبوع الحالي». عرض فقط.', '📅', 'com'],
     ['app', 'زر «تطبيق الجوال»', 'تعليمات تثبيت المنصة على أندرويد وآيفون في قائمة المستخدم.', '📱', 'com'],
   ];
   A.TFEAT = F.map(f => [f[0], f[1], f[2]]);
@@ -32274,6 +32496,9 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     $$('[data-my]', el).forEach(b => b.onclick = () => myDetail(P.find(p => p.id === b.dataset.my), () => A.myTasks(el)));
   };
 
+  // لنافذة الأولوية عند فتح المنصة (priority-alerts.js)
+  A.myTaskLoad = () => tOn() ? myLoad().catch(() => []) : Promise.resolve([]); A.myTaskOpen = (p, after) => myDetail(p, after);
+
   V.mytasks = async function (root) {
     if (!tOn()) { root.innerHTML = ''; if (location.hash !== '#/home') location.hash = '#/home'; return; }
     root.innerHTML = '<div class="card"><div class="spin" role="status" aria-label="جارٍ التحميل"></div></div>';
@@ -32291,6 +32516,90 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   };
 })();
 }catch(e){console.error('[dina] src/core/track.js',e)}
+
+/* ==== src/core/priority-alerts.js ==== */
+;try{
+/* الأولوية القصوى للتكليفات والمساءلات: عند فتح المنصة تظهر نافذة منفصلة بلون مميز تجمع
+   - المساءلات الموجهة إليّ بانتظار إفادتي،
+   - التكليفات والمهام المفتوحة الموجهة إليّ (مركز المتابعة track)،
+   - وللمسؤولين: المساءلات المرفوعة بانتظار القرار والمحوّلة إليّ.
+   ويبقى شريط ملوّن أعلى الصفحة ما دام هناك ما ينتظرني، حتى لو أُغلقت النافذة. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api, esc, AR } = A;
+  if (!document.getElementById('prioracss')) { const st = document.createElement('style'); st.id = 'prioracss'; st.textContent = `
+.pr-bar{position:sticky;top:0;z-index:40;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;
+  background:linear-gradient(135deg,#7A1F16,#B03A2E 55%,#D4682F);color:#fff;box-shadow:0 10px 26px rgba(176,58,46,.28);border:1px solid rgba(255,255,255,.18)}
+.pr-bar b{font-weight:800}.pr-bar .pr-ic{font-size:20px;line-height:1}.pr-bar .btn{background:#fff;color:#7A1F16;border-color:#fff}.pr-bar .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+.pr-pop{padding:0!important;overflow:hidden}.pr-head{background:linear-gradient(135deg,#7A1F16,#B03A2E 60%,#D4682F);color:#fff;padding:18px 20px 14px}
+.pr-head h3{margin:0;color:#fff;font-size:20px}.pr-head p{margin:4px 0 0;opacity:.9;font-size:13.5px}.pr-body{padding:14px 18px 6px;display:grid;gap:8px;max-height:60vh;overflow:auto}
+.pr-it{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1.5px solid #F2D3CD;background:#FFF7F5;border-radius:12px;padding:10px 12px}
+.pr-it.task{border-color:#F3DFA6;background:#FFFBEF}.pr-it.mgr{border-color:#C9DDF2;background:#F5FAFF}.pr-it .pr-t{font-weight:800;color:#3A1410}.pr-it.task .pr-t{color:#5A3D00}.pr-it.mgr .pr-t{color:#082B5A}
+.pr-tag{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;margin-inline-end:6px;background:#B03A2E;color:#fff}.pr-it.task .pr-tag{background:#C98A00}.pr-it.mgr .pr-tag{background:#1F6FB2}
+.pr-foot{display:flex;gap:8px;justify-content:flex-end;padding:10px 18px 16px}
+@media (prefers-reduced-motion:no-preference){.pr-bar{animation:prIn .4s ease}@keyframes prIn{from{opacity:0;transform:translateY(-6px)}}}
+`; document.head.appendChild(st); }
+
+  async function gather() {
+    const out = []; if (!S.me || S.realMe) return out;
+    try { if (A.acctMine) (await A.acctMine()).filter(x => x.status === 'sent').forEach(x => out.push({ t: 'acct', x, title: x.subject || 'مساءلة', sub: (x.incident_date ? A.dmy(A.parseDate(x.incident_date)) + ' · ' : '') + 'بانتظار إفادتك وتوقيعك' })); } catch (_) { }
+    try { if (A.myTaskLoad) (await A.myTaskLoad()).filter(p => p._t && p._t.status === 'open' && !['done', 'approved'].includes(p.status)).forEach(p => out.push({ t: 'task', x: p, title: p._t.title || 'تكليف', sub: (p._t.priority === 'urgent' ? 'عاجل · ' : p._t.priority === 'high' ? 'مهم · ' : '') + (p._t.due_at ? 'موعده ' + A.dmy(new Date(p._t.due_at)) : 'تكليف موجّه إليك') + (p.status === 'returned' ? ' · أُعيد إليك' : '') })); } catch (_) { }
+    try {
+      if (api && api.list && (S.me.is_owner || (A.acctLead && A.acctLead()) || A.acctRaiser && A.acctRaiser())) {
+        const R = await api.list('accountability', { school_id: S.school.id }, { order: 'created_at', desc: true }).catch(() => []);
+        R.filter(x => x.status === 'raised' && x.staff_id !== S.me.id).forEach(x => out.push({ t: 'mgr', x, title: (x.kind === 'violation' ? 'مخالفة مرفوعة' : x.kind === 'proposal' ? 'اقتراح مساءلة' : 'مساءلة مرفوعة') + ': ' + A.personName(x.staff_id), sub: (x.subject || '') + (x.reporter_name ? ' — من ' + x.reporter_name : '') }));
+        R.filter(x => x.assignee === S.me.id && !['decided', 'dismissed'].includes(x.status)).forEach(x => out.push({ t: 'mgr', x, title: 'محوّلة إليك: ' + A.personName(x.staff_id), sub: x.subject || '' }));
+      } else if (api && api.list) {
+        const R = await api.list('accountability', { assignee: S.me.id }).catch(() => []);
+        const L = R.filter(x => !['decided', 'dismissed'].includes(x.status)); S._acctAssigned = L.length > 0;
+        L.forEach(x => out.push({ t: 'mgr', x, title: 'محوّلة إليك: ' + A.personName(x.staff_id), sub: x.subject || '' }));
+        if (S._acctAssigned && A.renderNav) try { A.renderNav(); } catch (_) { }
+      }
+    } catch (_) { }
+    return out;
+  }
+  const TAG = { acct: 'مساءلة', task: 'تكليف', mgr: 'للمراجعة' };
+  function open(it, after) {
+    if (it.t === 'acct' && A.acctAnswer) return A.acctAnswer(it.x, after);
+    if (it.t === 'task' && A.myTaskOpen) return A.myTaskOpen(it.x, after);
+    location.hash = '#/accountability';
+  }
+  async function bar() {
+    const main = document.getElementById('main'); if (!main) return;
+    const L = await gather(); let b = document.getElementById('prBar');
+    if (!L.length) { if (b) b.remove(); return; }
+    const na = L.filter(x => x.t === 'acct').length, nt = L.filter(x => x.t === 'task').length, nm = L.filter(x => x.t === 'mgr').length;
+    const parts = [na && `<b>${AR(na)}</b> مساءلة بانتظار إفادتك`, nt && `<b>${AR(nt)}</b> تكليف مفتوح`, nm && `<b>${AR(nm)}</b> للمراجعة`].filter(Boolean).join(' · ');
+    if (!b) { b = document.createElement('div'); b.id = 'prBar'; b.className = 'pr-bar'; b.setAttribute('role', 'alert'); }
+    b.innerHTML = `<span style="display:flex;gap:10px;align-items:center"><span class="pr-ic" aria-hidden="true">🔔</span><span>أولوية قصوى: ${parts}</span></span><button class="btn sm" type="button" id="prOpen">عرض الآن</button>`;
+    if (main.firstChild !== b) main.insertBefore(b, main.firstChild);
+    b.querySelector('#prOpen').onclick = () => popup(true);
+    return L;
+  }
+  let popOpen = false;
+  async function popup(force) {
+    if (popOpen || !S.me || S.realMe) return; const L = await gather(); if (!L.length) return;
+    const key = 'pr_pop_' + S.me.id + '_' + L.map(x => x.x.id).join(','); if (!force) { try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (_) { } }
+    L.filter(x => x.t === 'acct').forEach(x => { try { sessionStorage.setItem('acpop_' + x.x.id, Date.now()); } catch (_) { } });
+    popOpen = true;
+    const m = A.modal(`<div class="pr-pop" role="alertdialog" aria-labelledby="prH"><div class="pr-head"><h3 id="prH">🔔 لديك ما يحتاج انتباهك الآن</h3><p>${AR(L.length)} بند — التكليفات والمساءلات أولوية قصوى</p></div>
+      <div class="pr-body">${L.map((it, i) => `<div class="pr-it ${it.t}"><span><span class="pr-tag">${TAG[it.t]}</span><span class="pr-t">${esc(it.title)}</span><br><span class="small">${esc(it.sub || '')}</span></span><button class="btn ${it.t === 'acct' ? 'warn' : ''} sm" data-pi="${i}">${it.t === 'acct' ? 'الإفادة والتوقيع' : it.t === 'task' ? 'فتح التكليف' : 'مراجعة'}</button></div>`).join('')}</div>
+      <div class="pr-foot"><button class="btn ghost" id="prLater">لاحقاً</button></div></div>`, { sticky: true, noFocus: true, cls: 'wide', onClose: () => { popOpen = false; } });
+    m.el.querySelector('#prLater').onclick = () => m.close();
+    m.el.querySelectorAll('[data-pi]').forEach(b => b.onclick = () => { const it = L[+b.dataset.pi]; m.close(); open(it, () => bar()); });
+    setTimeout(() => { const b = m.el.querySelector('[data-pi]'); if (b) b.focus(); }, 60);
+  }
+  A.priorityRefresh = bar; A.priorityPopup = popup;
+  let lastMe = null;
+  const prevAfter = window.APP_AFTER_SHELL;
+  window.APP_AFTER_SHELL = function () { if (prevAfter) prevAfter.apply(this, arguments); if (S.me && lastMe !== S.me.id) { lastMe = S.me.id; setTimeout(() => popup(), 1100); } };
+  // الشريط يبقى أعلى كل صفحة ما دام هناك ما ينتظر
+  window.addEventListener('hashchange', () => setTimeout(() => bar().catch(() => { }), 350));
+  (A.nfHooks = A.nfHooks || []).push(list => { if (list.some(n => n.kind === 'acct' || n.kind === 'task' || n.kind === 'track')) setTimeout(() => bar().catch(() => { }), 500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) bar().catch(() => { }); });
+  setTimeout(function tick() { if (S.me) bar().catch(() => { }); }, 2500);
+})();
+}catch(e){console.error('[dina] src/core/priority-alerts.js',e)}
 
 /* ==== src/core/people-merge.js ==== */
 ;try{
@@ -33764,6 +34073,92 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   if ($('#nav')) hook();
 })();
 }catch(e){console.error('[dina] src/core/nav-groups.js',e)}
+
+/* ==== src/core/ui-refine.js ==== */
+;try{
+/* تحسينات واجهة عامة خفيفة (بمبادئ «الخطوط والمسافات والحركة»): أرقام متساوية العرض في الجداول والمؤشرات،
+   إيقاع عناوين ومسافات ثابت، تغذية راجعة عند الضغط، تمييز صف الجدول عند المرور، وانتقالات هادئة تحترم «تقليل الحركة».
+   CSS فقط — لا يغيّر أي سلوك أو بيانات، ويعمل مع كل السمات. */
+(function () {
+  if (document.getElementById('uirefcss')) return;
+  const st = document.createElement('style'); st.id = 'uirefcss'; st.textContent = `
+::selection{background:#CDEBF7;color:#082B5A}
+.tbl td,.tbl th,.kpi .v,.pal-k .k b,.pill,.badge{font-variant-numeric:tabular-nums}
+.card>h2:first-child,.card .head h2{letter-spacing:-.2px;line-height:1.35}
+.card p.sub,.card .sub{line-height:1.7}
+.tbl tbody tr{transition:background-color .15s ease}
+.tbl tbody tr:hover>td{background:#F6FAFE}
+.btn{transition:transform .08s ease,box-shadow .15s ease,background-color .15s ease,border-color .15s ease}
+.btn:active:not(:disabled){transform:translateY(1px) scale(.99)}
+.btn:disabled{cursor:not-allowed;opacity:.55}
+.sec-box{border-radius:14px}
+.kpi.btnlike,.kpi[data-k]{transition:transform .15s ease,box-shadow .2s ease}
+.kpi.btnlike:hover,.kpi[data-k]:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(8,43,90,.12)}
+.pill{line-height:1.6}
+.empty,.emptybox{line-height:1.8}
+@media (prefers-reduced-motion:reduce){.btn,.tbl tbody tr,.kpi.btnlike,.kpi[data-k]{transition:none}.btn:active:not(:disabled){transform:none}.kpi.btnlike:hover,.kpi[data-k]:hover{transform:none}}
+`; document.head.appendChild(st);
+})();
+}catch(e){console.error('[dina] src/core/ui-refine.js',e)}
+
+/* ==== src/plan/my-week.js ==== */
+;try{
+/* صفحة المعلم: «جدولي هذا الأسبوع» بعرض مميز (مفتاح myweek):
+   - ينقل الجدول أعلى الصفحة، ويميّز عمود/صف اليوم والحصة الجارية الآن والتالية، ولون لكل مادة.
+   - إن كان الأسبوع المعروض غير الحالي يظهر زر «الأسبوع الحالي». عرض فقط — لا يغيّر أي بيانات. */
+(function () {
+  const A = window.APP, V = window.VIEWS; if (!A || !V) return;
+  const { S, $, $$, esc, AR } = A;
+  if (!document.getElementById('mywkcss')) { const st = document.createElement('style'); st.id = 'mywkcss'; st.textContent = `
+.tgrid.tg-pro{border:0;background:linear-gradient(180deg,#F4F9FE,#fff 140px);box-shadow:0 14px 34px rgba(8,43,90,.10),0 2px 6px rgba(8,43,90,.06);border-radius:18px}
+.tgrid.tg-pro>summary{font-size:17px;color:#082B5A;padding-bottom:6px}
+.tg-pro .tg thead th{background:#082B5A;color:#fff;border-color:#0E3A73;font-weight:800}.tg-pro .tg thead th:first-child{border-start-start-radius:12px}.tg-pro .tg thead th:last-child{border-start-end-radius:12px}
+.tg-pro .tg tbody th{background:#EEF4FB;color:#082B5A}.tg-pro .tg tr.mw-today th{background:#3AB1DB;color:#fff}.tg-pro .tg tr.mw-today th .faint{color:#EAF7FD}
+.tg-pro .tg tr.mw-today td{background:#F2FAFE}.tg-pro .tg tr.mw-past td{opacity:.72}
+.tg-pro .tg-c{border-inline-start-width:6px;border-inline-start-color:var(--mw,#3AB1DB);box-shadow:0 1px 0 rgba(8,43,90,.05)}
+.tg-pro td.mw-now .tg-c{outline:3px solid #2E8B57;outline-offset:1px;background:#F1FAF4}.tg-pro td.mw-next .tg-c{outline:2px dashed #3AB1DB;outline-offset:1px}
+.mw-strip{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}.mw-pill{display:inline-flex;gap:8px;align-items:center;border-radius:12px;padding:7px 12px;font-weight:700;font-size:13.5px}
+.mw-pill.now{background:#E8F6EE;color:#1F6B43;border:1.5px solid #9FD3B4}.mw-pill.next{background:#EAF6FC;color:#005499;border:1.5px solid #A9D9EF}.mw-pill.off{background:#F3F5F8;color:#4D6A8F;border:1.5px solid #DCE3EC}
+.mw-pill .mw-dot{width:9px;height:9px;border-radius:50%;background:#2E8B57}
+@media (prefers-reduced-motion:no-preference){.mw-pill.now .mw-dot{animation:mwP 1.4s ease-in-out infinite}@keyframes mwP{50%{opacity:.3}}}
+`; document.head.appendChild(st); }
+  const PAL = ['#3AB1DB', '#2E8B57', '#AE95DA', '#E2A33A', '#005499', '#D4682F', '#5E9BD3', '#C0567A', '#6AA84F', '#8E7CC3'];
+  const hue = id => { let h = 0; String(id || '').split('').forEach(c => h = (h * 31 + c.charCodeAt(0)) >>> 0); return PAL[h % PAL.length]; };
+  const todayIso = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+  function weekHasToday(w) { if (!w || !w.start_date) return -1; const s = A.parseDate(w.start_date), t = A.parseDate(todayIso()), d = Math.round((t - s) / 864e5); return d >= 0 && d < 7 ? d : -1; }
+  function enhance(root) {
+    const g = $('details.tgrid', root); if (!g || g.dataset.mw) return; g.dataset.mw = '1'; g.classList.add('tg-pro'); g.open = true;
+    const w = A.week && A.week(), d = weekHasToday(w), sm = g.querySelector('summary b'); if (sm) sm.textContent = d >= 0 ? '📅 جدولي هذا الأسبوع' : '📅 جدولي — ' + (w && w.word ? 'الأسبوع ' + w.word : 'الأسبوع المعروض');
+    // لون ثابت لكل مادة
+    $$('.tg-c', g).forEach(b => { const sid = (b.dataset.cell || '').split('|')[1]; b.style.setProperty('--mw', hue(sid)); });
+    const rows = $$('.tg tbody tr', g); rows.forEach((tr, i) => { if (d >= 0) { tr.classList.toggle('mw-today', i === d); tr.classList.toggle('mw-past', i < d); } });
+    // الآن/التالية من الجدول الزمني النشط
+    let strip = '';
+    if (d >= 0 && rows[d]) {
+      const cells = [...rows[d].querySelectorAll('td')], mineCls = [...new Set($$('.tg-c', rows[d]).map(b => (b.dataset.cell || '').split('|')[0]).filter(Boolean))];
+      let cur = -1; try { if (A.curPeriod && mineCls.length) cur = Math.max(...mineCls.map(c => A.curPeriod(c))); } catch (_) { }
+      const busy = i => cells[i] && cells[i].querySelector('.tg-c');
+      const lbl = i => { const b = busy(i); if (!b) return ''; return b.querySelector('b').textContent + ' — ' + (b.querySelector('span') || {}).textContent; };
+      let next = -1; for (let i = Math.max(0, cur + 1); i < cells.length; i++) if (busy(i)) { next = i; break; }
+      if (cur >= 0 && busy(cur)) cells[cur].classList.add('mw-now'); if (next >= 0) cells[next].classList.add('mw-next');
+      strip = `${cur >= 0 && busy(cur) ? `<span class="mw-pill now"><span class="mw-dot" aria-hidden="true"></span>الآن: ${esc(lbl(cur))}</span>` : `<span class="mw-pill off">لا حصة لك الآن</span>`}${next >= 0 ? `<span class="mw-pill next">التالية (${esc((A.PER || [])[next] || AR(next + 1))}): ${esc(lbl(next))}</span>` : `<span class="mw-pill off">لا حصص متبقية اليوم</span>`}`;
+    } else if (S.weeks && S.weeks.length) {
+      const cw = S.weeks.find(x => weekHasToday(x) >= 0);
+      if (cw && w && cw.id !== w.id) strip = `<button class="btn sm" type="button" id="mwCur">عرض الأسبوع الحالي</button>`;
+    }
+    if (strip) { g.querySelector('summary').insertAdjacentHTML('afterend', `<div class="mw-strip" role="status">${strip}</div>`); const b = $('#mwCur', g); if (b) b.onclick = async () => { const cw = S.weeks.find(x => weekHasToday(x) >= 0); if (!cw) return; S.weekId = cw.id; A.LS.set('week_' + S.sectionId, cw.id); if (A.loadWeek) await A.loadWeek(); V.my(root); }; }
+    // أعلى الصفحة (بعد بطاقة الأسبوع إن وُجدت)
+    const hero = $('#myHero', root); if (hero) hero.after(g); else if (root.firstElementChild !== g) root.insertBefore(g, root.firstElementChild);
+  }
+  const v0 = V.my; if (!v0) return;
+  V.my = function (root) {
+    const r = v0.apply(this, arguments);
+    const go = () => { try { if (S.me && A.tfeat && A.tfeat('myweek') && root && root.isConnected) { enhance(root); setTimeout(() => { const g = $('details.tgrid', root), h = $('#myHero', root); if (g && h && h.nextElementSibling !== g) h.after(g); }, 30); } } catch (e) { console.warn('myweek', e); } };
+    if (r && typeof r.then === 'function') r.then(go); else setTimeout(go, 0);
+    return r;
+  };
+})();
+}catch(e){console.error('[dina] src/plan/my-week.js',e)}
 
 /* ==== src/core/ui-pro.js ==== */
 ;try{

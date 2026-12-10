@@ -108,3 +108,9 @@
 ### 153 مركز المتابعة الذكية
 - `staff_tasks` (no تسلسلي، kind task|assign|kpi، priority normal|high|urgent، due_at، week_id، link{class_id,subject_id,url,label}، files[]، opts{sign,evidence,approve,asMsg}، status open|closed|cancelled) · `staff_task_people` (status new|seen|progress|done|approved|returned، progress، ack_at/ack_sig، reply، files، done_at، late_reason، review_note) · `staff_task_log`.
 - `track_mgr()` (المالك/`has_module('track')`/`schools.settings.track.mgr`)، `task_editor(task)`، RPC `task_act(p_id, seen|ack|progress|done|ask|extend, p_data)` للمُكلَّف فقط. `perf_key(jsonb)` لتوحيد نص المهمة الأدائية. `schools.settings.track` {w, earlyH, graceH, bonus, perfPer none|cs|teacher, perfN, actN, bands[3], mgr[], selfView, letterTitle, letterSig}.
+
+### 158–159 المناوبة والمساءلة وفصل الأقسام
+- `duty_log.marked_at` (وقت رصد التأخر) و`arrived_at` (وقت الحضور بعده)؛ `duty_check(..., p_status='arrived')` يحسب `late_min` من الموعد.
+- `accountability`: الحالات `raised|draft|sent|answered|decided|dismissed`، `kind` acct|violation|proposal، `assignee`، `notes` jsonb، `raise_note`. RPC: `acct_raise`, `acct_forward`, `acct_note`؛ `acct_raiser(section)`، `acct_view(section)` (المالك والمتابعون كل الأقسام، والبقية بـ`sec_ok`). `settings.acct.raisers` قائمة رافعين إضافيين.
+- الفصل بين الأقسام: `sec_gender(section)` (بنات=f، غيره=m)، `sec_all()` (المالك أو `schools.settings.xsec`)، `sec_ok(section)`، `sec_staff()` (الموظفون الظاهرون). مطبقة على `st_read` و`duty_read` و`ac_*`.
+- `join_codes.extra.invite = staff_id`: رابط دعوة خاص يُربط بالموظف تحديداً ويتوقف بعد الاستخدام؛ `join_info` يعيد `invite_name/invite_email`؛ `join_existing(code)` يضيف قسم الرابط لحساب قائم.

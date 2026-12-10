@@ -143,6 +143,7 @@
       createJoinCode: (section_id, role, o = {}) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let c = ''; crypto.getRandomValues(new Uint32Array(12)).forEach(x => c += a[x % a.length]); return T('join_codes').insert({ code: c, section_id, role, ...o }).select().single().then(ok); },
       updateJoinCode: (code, p) => T('join_codes').update(p).eq('code', code).select().single().then(ok),
       joinInfo: code => sb.rpc('join_info', { p_code: code }).then(ok),
+      joinExisting: code => sb.rpc('join_existing', { p_code: code }).then(ok),
       joinWithCode: (code, name, email, pw) => sb.rpc('join_with_code', { p_code: code, p_full_name: name, p_email: email, p_password: pw }).then(ok),
       claim: (c, s, release) => sb.rpc('claim_assignment', { p_class: c, p_subject: s, p_release: !!release }).then(ok),
       async approvedSlots(section) { const v = ok(await T('timetable_versions').select('id').eq('section_id', section).eq('status', 'approved').maybeSingle()); return v ? ok(await T('timetable_slots').select('*').eq('version_id', v.id)) : []; },

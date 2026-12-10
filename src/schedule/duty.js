@@ -196,7 +196,7 @@
     const go = $('[data-ap=go]', el); if (go) go.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('اعتماد التوزيع الحالي ونشره؟ سيظهر للمعلمين (حسب إعدادات الظهور) وعلى الشاشة والمتابعة اللحظية.', 'اعتماد ونشر'))) return; await approve(sec, cfg); A.toast('اعتُمد ونُشر', 'ok'); redo(); });
     const bk = $('[data-ap=back]', el); if (bk) bk.onclick = e => A.run(e.currentTarget, async () => { if (!(await A.confirmBox('تجاهل كل التعديلات غير المعتمدة والعودة إلى النسخة المعتمدة؟', 'تجاهل', true))) return; Object.assign(cfg, JSON.parse(JSON.stringify(snap(cfg.pub)))); cfg.slots.forEach(normSlot); await saveCfg(sec, cfg); A.toast('عادت النسخة المعتمدة', 'ok'); redo(); });
   }
-  const ERR = m => ({ 'no permission': 'ليست لديك صلاحية — المالك أو صلاحية الجداول أو الإشراف أو الحضور', 'future day': 'لا يمكن التسجيل ليوم قادم' })[m] || m;
+  const ERR = m => ({ 'no permission': 'ليست لديك صلاحية — المالك أو صلاحية الجداول أو الإشراف أو الحضور', 'future day': 'لا يمكن التسجيل ليوم قادم', 'no late mark': 'سجّل التأخر أولاً ثم «حضر الآن»' })[m] || m;
 
   // تكليفات يوم معيّن (مرتّبة بالوقت)
   function dayList(sec, iso, cfg, noOff) {
@@ -438,6 +438,13 @@
 
   // ---------- اليوم — المتابعة اللحظية ----------
   let liveT = null;
+  // حالة التسجيل بوقته: «متأخر منذ…» حتى يُضغط «حضر الآن» ثم وقت الحضور وإجمالي التأخر
+  const tm = iso => { try { return new Date(iso).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }); } catch (_) { return ''; } };
+  function lateInfo(r) {
+    if (r.status === 'late' && r.marked_at && !r.arrived_at) { const m = Math.max(0, Math.floor((Date.now() - new Date(r.due_at || r.marked_at)) / 6e4)); return `<span class="pill st-returned du-wait">متأخر — لم يحضر بعد</span><span class="small">رُصد ${esc(tm(r.marked_at))} · <b style="color:var(--bad)">${AR(m)} د حتى الآن</b></span>`; }
+    if (r.status === 'late' && r.arrived_at) return `<span class="pill st-returned">حضر متأخراً</span><span class="small">حضر ${esc(tm(r.arrived_at))}${r.marked_at ? ` · رُصد ${esc(tm(r.marked_at))}` : ''} · <b style="color:var(--bad)">إجمالي التأخر ${AR(r.late_min || 0)} د</b></span>`;
+    return `<span class="pill ${LG[r.status][1]}">${LG[r.status][0]}${r.status === 'late' && r.late_min > 0 ? ' ' + AR(r.late_min) + ' د' : ''}</span><span class="faint small">${esc(tm(r.at))}</span>`;
+  }
   async function tToday(B, sec, C, root) {
     let day = A.LS.get('du_day') || today(); if (day > today()) day = today();
     const draw = async () => {
@@ -456,12 +463,16 @@
         ${!L.length ? `<div style="margin-top:12px">${A.emptyBox('لا توجد تكليفات لهذا اليوم', cfg.slots.length ? 'وزّع الجدول من «الجدول الأسبوعي».' : 'ابدأ من «الفترات والأماكن».')}</div>` : ''}
         <div class="du-day">${groups.map(g => { const st = stOf(g.tm, day); return `<div class="sec-box du-c ${st === 'now' ? 'du-now' : ''}"><div class="row" style="justify-content:space-between;gap:6px"><span><b>${esc(g.sl.name)}</b> <span class="small muted">${CATS[g.sl.cat] || ''}</span>${(cfg.roster[rkey(g.sl, dowOf(day))] || []).filter(Boolean).length ? `<div class="small">الاحتياط: <b>${(cfg.roster[rkey(g.sl, dowOf(day))] || []).filter(Boolean).map(t => esc(pn(t))).join('، ')}</b></div>` : ''}</span><span class="row" style="gap:6px"><span class="pill st-submitted">${range(g.tm, sec)}</span>${ST[st] ? `<span class="pill ${ST[st][1] === 'ok' ? 'st-approved' : ST[st][1] === 'warn' ? 'st-returned' : 'st-empty'}">${ST[st][0]}</span>` : ''}</span></div>
           <div class="du-items">${g.items.map(x => { const r = lg(x), id = [x.sl.id, x.pi, x.t].join('|'); return `<div class="du-it"><div class="du-ih"><span class="small muted">${esc(x.pl.n || '—')}</span><b>${esc(pn(x.t))}</b>${r && r.status === 'swap' && r.sub_staff ? `<span class="small">← البديل: <b>${esc(pn(r.sub_staff))}</b></span>` : ''}
-            ${r ? `<span class="pill ${LG[r.status][1]}">${LG[r.status][0]}</span><span class="faint small">${esc(new Date(r.at).toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }))}</span>` : st === 'now' || st === 'done' ? '<span class="pill st-returned">لم يُسجَّل</span>' : ''}</div>
-            <div class="du-ia">${['present', 'late', 'absent'].map(k => `<button class="btn ${r && r.status === k ? '' : 'ghost'} sm" data-ck="${id}|${k}">${LG[k][0]}</button>`).join('')}${sub(id, x.sl, x)}${r ? `<button class="btn ghost sm" data-ck="${id}|clear" aria-label="مسح التسجيل">↺</button>` : ''}</div>${r && r.status === 'absent' && !r.sub_staff ? suggestH(cfg, sec, C, day, id, x, logs) : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
+            ${r ? lateInfo(r) : st === 'now' || st === 'done' ? '<span class="pill st-returned">لم يُسجَّل</span>' : ''}</div>
+            <div class="du-ia">${['present', 'late', 'absent'].map(k => `<button class="btn ${r && r.status === k ? '' : 'ghost'} sm" data-ck="${id}|${k}" aria-pressed="${r && r.status === k ? 'true' : 'false'}">${LG[k][0]}</button>`).join('')}${r && r.status === 'late' && r.marked_at && !r.arrived_at ? `<button class="btn ok sm du-arr" data-ck="${id}|arrived">✓ حضر الآن</button>` : ''}${sub(id, x.sl, x)}${r ? `<button class="btn ghost sm" data-ck="${id}|clear" aria-label="مسح التسجيل">↺</button>` : ''}${r && (r.status === 'late' || r.status === 'absent') && A.acctRaise ? `<button class="btn ghost sm du-raise" data-raise="${id}" title="رفع مساءلة أو مخالفة أو اقتراح للمدير الأكاديمي">⬆ رفع مساءلة</button>` : ''}</div>${r && r.status === 'absent' && !r.sub_staff ? suggestH(cfg, sec, C, day, id, x, logs) : ''}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
       $('#duD', B).onchange = e => { day = e.target.value || today(); A.LS.set('du_day', day); draw(); };
       const ck = (id, status, subId) => A.run(null, async () => { const [slot, pi, t] = id.split('|'); try { await api.rpc('duty_check', { p_section: sec.id, p_day: day, p_slot: slot, p_place: pi, p_staff: t, p_status: status, p_sub: subId || null, p_note: '' }); } catch (e) { throw new Error(ERR(e.message)); } draw(); });
       $$('[data-ck]', B).forEach(b => b.onclick = () => { const p = b.dataset.ck.split('|'); ck(p.slice(0, 3).join('|'), p[3], p[4]); });
       $$('[data-sub]', B).forEach(s => s.onchange = () => s.value && ck(s.dataset.sub, 'swap', s.value));
+      $$('[data-raise]', B).forEach(b => b.onclick = () => { const [slot, pi, t] = b.dataset.raise.split('|'), x = L.find(q => q.sl.id === slot && String(q.pi) === pi && q.t === t), r = x && lg(x); if (!x || !r) return;
+        const what = r.status === 'absent' ? 'الغياب عن' : 'التأخر عن', when = `${DAYS[dowOf(day)]} ${A.dmy(A.parseDate(day))}`;
+        const item = `${what} ${x.sl.name}${x.pl.n ? ' (' + x.pl.n + ')' : ''} يوم ${when}${r.status === 'late' ? (r.arrived_at ? ` — حضر ${tm(r.arrived_at)} بتأخر ${r.late_min || 0} دقيقة` : ` — رُصد ${tm(r.marked_at || r.at)} ولم يحضر`) : ''}`;
+        A.acctRaise({ staff_id: t, section_id: sec.id, incident_date: day, items: [item], source: { kind: 'duty', day, slot, place: pi, late_min: r.late_min || 0, status: r.status } }); });
       $('#duPD2', B).onclick = () => A.printDoc(`الإشراف والمناوبة — ${DAYS[dowOf(day)]} ${A.dmy(A.parseDate(day))}`, sec.name, `<table><tr><th>الفترة</th><th>الوقت</th><th>الموقع</th><th>المناوب</th><th>الحالة</th><th>التوقيع</th></tr>${L.map(x => { const r = lg(x); return `<tr><td>${esc(x.sl.name)}</td><td style="white-space:nowrap">${esc(rangeTxt(x.tm, sec))}</td><td>${esc(x.pl.n || '')}</td><td>${esc(pn(x.t))}${r && r.sub_staff ? ' ← ' + esc(pn(r.sub_staff)) : ''}</td><td>${r ? LG[r.status][0] : ''}</td><td style="width:90px"></td></tr>`; }).join('')}</table>`, false);
     };
     await draw(); clearInterval(liveT); liveT = setInterval(() => { if (!document.hidden && day === today()) draw().catch(() => { }); }, 60000);

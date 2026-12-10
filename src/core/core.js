@@ -447,9 +447,9 @@
       <div><h1>انضم إلى<br>منصة ${ONMADA() ? 'مدرستك' : 'دينا'}</h1><p>${bad ? '' : `أنشئ حسابك في ${esc(info.section)} لتكتب خطتك الأسبوعية وترسلها للمراجعة.`}</p></div><div class="small${ONMADA() ? ' nobrand' : ''}" style="color:#8FB3D9">${ONMADA() ? 'عصرٌ جديد لمدارسنا · madarisera.com' : 'رحلتهم الكبرى... تبدأ من هنا'}</div></div>
       <div class="form"><form class="box card" id="jf">
         ${bad ? `<h2>الرابط غير صالح</h2><p class="sub">رابط الانضمام غير صحيح أو أوقفته الإدارة. اطلب رابطاً جديداً، أو سجّل الدخول إن كان لديك حساب.</p><a class="btn" href="${location.pathname}">تسجيل الدخول</a>` : `
-        <h2>إنشاء حساب — ${esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}</p>
-        <div class="field"><label for="jn">الاسم كما يظهر في الخطة</label><input class="in" id="jn" required placeholder="أ. الاسم الثلاثي" autocomplete="name"></div>
-        <div class="field"><label for="je">البريد الإلكتروني (المدرسي إن وُجد)</label><input class="in" id="je" type="email" dir="ltr" required autocomplete="username"></div>
+        <h2>${info.invite_name ? 'مرحباً ' + esc(info.invite_name) : 'إنشاء حساب — ' + esc(info.section)}</h2><p class="sub">${esc(info.school)} · ${esc(info.section)} · ${esc(info.title || (info.role === 'supervisor' ? 'مشرف' : 'معلم'))}${info.invite_name ? '<br>دعوة خاصة بك: أنشئ كلمة مرورك وادخل مباشرة.' : ''}</p>
+        <div class="field"><label for="jn">الاسم كما يظهر في الخطة</label><input class="in" id="jn" required placeholder="أ. الاسم الثلاثي" autocomplete="name" value="${esc(info.invite_name || '')}" ${info.invite_name ? 'readonly' : ''}></div>
+        <div class="field"><label for="je">البريد الإلكتروني (المدرسي إن وُجد)</label><input class="in" id="je" type="email" dir="ltr" required autocomplete="username" value="${esc(info.invite_email || '')}"></div>
         <div class="grid g2" style="gap:0 12px"><div class="field"><label for="jph">الجوال</label><input class="in" id="jph" type="tel" dir="ltr" autocomplete="tel" placeholder="05xxxxxxxx"></div>
         <div class="field"><label for="jsp">التخصص</label><input class="in" id="jsp" placeholder="مثال: اللغة العربية"></div></div>
         <div class="field"><label for="jen">الرقم الوظيفي (اختياري)</label><input class="in" id="jen" dir="ltr"></div>
@@ -457,9 +457,17 @@
         <div class="field"><label for="jp2">أعد كتابة كلمة المرور</label><input class="in" id="jp2" type="password" dir="ltr" minlength="8" required autocomplete="new-password"></div>
         <div class="err-line" id="jerr" role="alert"></div>
         <button class="btn" style="width:100%;padding:13px" id="jb">إنشاء الحساب والدخول</button>
-        <p class="small muted" style="margin-top:14px">لديك حساب؟ <a href="${location.pathname}">سجّل الدخول</a></p>`}
+        <p class="small muted" style="margin-top:14px">لديك حساب في المنصة (في قسم آخر مثلاً)؟ <a href="#" id="jHave">سجّل الدخول وأضف ${esc(info.section)} لحسابك</a></p>`}
       </form></div></div>`;
     if (bad) return;
+    // صاحب حساب قائم: يدخل ثم يُضاف قسم الرابط لحسابه (من يعمل في قسمين أو سجّل من رابط قسم آخر)
+    $('#jHave').onclick = ev => { ev.preventDefault(); const f = $('#jf'); f.innerHTML = `<h2>أضف ${esc(info.section)} إلى حسابك</h2><p class="sub">سجّل الدخول بحسابك الحالي، وسيُضاف هذا القسم إليه دون إنشاء حساب جديد.</p>
+        <div class="field"><label for="xe">البريد الإلكتروني</label><input class="in" id="xe" type="email" dir="ltr" required autocomplete="username"></div>
+        <div class="field"><label for="xp">كلمة المرور</label><input class="in" id="xp" type="password" dir="ltr" required autocomplete="current-password"></div>
+        <div class="err-line" id="xerr" role="alert"></div><button class="btn" style="width:100%;padding:13px" id="xb">الدخول وإضافة القسم</button>`;
+      f.onsubmit = async e2 => { e2.preventDefault(); const b = $('#xb'); b.disabled = true; $('#xerr').textContent = '';
+        try { await api.signIn($('#xe').value.trim(), $('#xp').value); await api.joinExisting(code); history.replaceState(null, '', location.pathname + (DEMO ? '?demo=1' : '') + '#/home'); await start(); toast('أُضيف ' + info.section + ' إلى حسابك', 'ok'); }
+        catch (err) { $('#xerr').textContent = apiMsg(err); b.disabled = false; } }; $('#xe').focus(); };
     $('#jf').onsubmit = async e => {
       e.preventDefault(); $('#jerr').textContent = '';
       const n = $('#jn').value.trim(), em = $('#je').value.trim(), p1 = $('#jp').value, p2 = $('#jp2').value;

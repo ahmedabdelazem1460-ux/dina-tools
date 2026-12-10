@@ -34722,7 +34722,7 @@ ${FLATNAV.split(',').map(s => s.replace(' .nav a svg', ' .nav a.on svg')).join('
 
 /* هادئ احترافي */
 body[data-th=calm]{background:#F5F7FA}
-body[data-th=calm] .card,body[data-th=calm] .kpi{background:#fff;border:1px solid #E2E8F0;box-shadow:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.06)}
+body[data-th=calm] .card,body[data-th=calm] .kpi:not(.navy){background:#fff;border:1px solid #E2E8F0;box-shadow:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.06)}
 body[data-th=calm] .kpi::after{display:none}
 body[data-th=calm] .kpi.btnlike:hover{transform:translateY(-1px);box-shadow:0 4px 12px -4px rgba(15,23,42,.14)}
 body[data-th=calm] .top{background:var(--navy);box-shadow:0 1px 0 rgba(15,23,42,.08)}
@@ -34824,7 +34824,7 @@ body[data-th=neo] .kpi.btnlike:hover,body[data-th=aurora] .kpi.btnlike:hover,bod
 /* حركة موحّدة للسمات الجديدة */
 body[data-th=calm] .card,body[data-th=neo] .card,body[data-th=aurora] .card,body[data-th=paper] .card{transition:box-shadow .2s var(--ease),transform .2s var(--ease)}
 @media (prefers-reduced-motion:reduce){body[data-th] .card,body[data-th] .kpi,body[data-th] .btn{transition:none!important}body[data-th] .kpi.btnlike:hover{transform:none!important}}
-@media print{body[data-th]{background:#fff!important}body[data-th] .card,body[data-th] .kpi{box-shadow:none!important;background:#fff!important}}
+@media print{body[data-th=calm] .card,body[data-th=calm] .kpi:not(.navy),body[data-th=neo] .card,body[data-th=neo] .kpi:not(.navy),body[data-th=aurora] .card,body[data-th=aurora] .kpi:not(.navy),body[data-th=paper] .card,body[data-th=paper] .kpi:not(.navy),body[data-th=contrast] .card,body[data-th=contrast] .kpi:not(.navy),body[data-th=cinema] .card,body[data-th=cinema] .kpi:not(.navy){box-shadow:none!important;background:#fff!important}body[data-th=cinema] main{box-shadow:none!important;margin:0!important}}
 
 /* معاينة السمات في نافذة الاختيار */
 #thPick .ui-opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}

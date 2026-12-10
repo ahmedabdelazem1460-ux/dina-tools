@@ -39,7 +39,7 @@
     const mine = cls.filter(c => c.section_id === sec), act = STU.filter(s => s.active !== false);
     const inC = id => act.filter(s => s.class_id === id).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
     const plan = {}, why = {}, stay = {}; // stay[class] = Set(student ids) لا يُرفَّعون
-    mine.forEach(c => { const r = A.yrSuggestTarget(c, cls); plan[c.id] = r.to; why[c.id] = r.why; stay[c.id] = new Set(); });
+    mine.forEach(c => { const r = A.yrSuggestTarget(c, cls), empty = !inC(c.id).length; plan[c.id] = empty ? 'keep' : r.to; why[c.id] = empty ? '' : r.why; stay[c.id] = new Set(); });
     let snaps = []; try { snaps = await api.list('tool_snapshots', { school_id: S.school.id, tool: 'rollover', scope: sec }, { order: 'created_at', desc: true }); } catch (_) { }
     const last = snaps.find(x => !(x.data || {}).undone);
     const cName = id => id === 'keep' ? 'يبقى في فصله' : id === 'grad' ? 'تخرّج (إيقاف)' : ((cls.find(x => x.id === id) || {}).name || '') + (((cls.find(x => x.id === id) || {}).section_id || sec) !== sec ? ' — ' + secName((cls.find(x => x.id === id) || {}).section_id) : '');
@@ -70,7 +70,8 @@
         const mv2 = moves(); if (!mv2.length) throw new Error('لا يوجد طلاب للترحيل');
         if (!(await A.confirmBox(`ترحيل ${AR(mv2.length)} طالب في «${esc(secName(sec))}» إلى العام الجديد؟ تُحفظ نسخة قبلها لتتراجع متى شئت.`, 'تنفيذ'))) return;
         const rows = mv2.map(x => ({ id: x.s.id, class_id: x.s.class_id, section_id: x.s.section_id || sec, active: x.s.active !== false }));
-        const name = `ترحيل ${secName(sec)} — ${A.arDate ? A.arDate(new Date()) : new Date().toISOString().slice(0, 10)}`;
+        const _d = new Date(), iso = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
+        const name = `ترحيل ${secName(sec)} — ${(A.arDate && A.arDate(iso)) || iso}`;
         await api.ins('tool_snapshots', { school_id: S.school.id, tool: 'rollover', scope: sec, name, data: { rows, at: new Date().toISOString() }, auto: false, created_by: S.me.id });
         let n = 0; const q = mv2.slice();
         const work = async () => { while (q.length) { const x = q.shift(); const tc = cls.find(c => c.id === x.to);

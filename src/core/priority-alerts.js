@@ -77,4 +77,15 @@
   (A.nfHooks = A.nfHooks || []).push(list => { if (list.some(n => n.kind === 'acct' || n.kind === 'task' || n.kind === 'track')) setTimeout(() => bar().catch(() => { }), 500); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) bar().catch(() => { }); });
   setTimeout(function tick() { if (S.me) bar().catch(() => { }); }, 2500);
+  // إعادة رسم الصفحة تمسح الشريط: أعِده فوراً ثم حدّث العدد
+  let rt = null;
+  function watch() {
+    const main = document.getElementById('main'); if (!main || main._prw) return; main._prw = 1;
+    new MutationObserver(() => {
+      const b = document.getElementById('prBar');
+      if (b && main.firstChild !== b && b.parentNode !== main) main.insertBefore(b, main.firstChild);
+      if (!b || b.parentNode !== main) { clearTimeout(rt); rt = setTimeout(() => { if (S.me) bar().catch(() => { }); }, 600); }
+    }).observe(main, { childList: true });
+  }
+  setInterval(watch, 1500);
 })();

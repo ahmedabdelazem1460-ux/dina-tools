@@ -2437,7 +2437,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     st.xsec = [...xsec]; st.xscope = xscope; return st; };
 
   if (!document.getElementById('sgcss')) { const s = document.createElement('style'); s.id = 'sgcss'; s.textContent = `
-.sx-box{border:1.5px solid #DCE6F2;border-radius:14px;padding:12px;margin-top:10px;background:#FAFCFF}.sx-l{display:block;font-weight:800;color:#082B5A;margin-bottom:6px}.sx-sel{max-width:320px}.sg-tbl .sx-box{border:0;padding:0;background:none}.sg-tbl .sx-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sx-box{border:1.5px solid #DCE6F2;border-radius:14px;padding:12px;margin-top:10px;background:#FAFCFF}.sx-l{display:block;font-weight:800;color:#082B5A;margin-bottom:6px}.sx-sel{max-width:320px}.sg-tbl .sx-box{border:0;padding:0;background:none}.sx-secs[hidden]{display:none!important}.sg-tbl .sx-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .sx-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
 .sx-opt{display:flex;gap:8px;align-items:flex-start;border:1.5px solid #DCE6F2;border-radius:12px;padding:9px 10px;background:#fff;cursor:pointer}
 .sx-opt:has(input:checked){border-color:#3AB1DB;background:#EAF6FC}.sx-opt small{display:block;color:#4D6A8F;font-size:12px;line-height:1.6}
@@ -21392,7 +21392,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     const sumOf = g => { const w = gWeek(g), L = Object.keys(w).filter(d => w[d] && w[d].m).map(Number).sort(); return L.length ? L.map(d => DAYS[d] + ' ' + (w[d].m === 'bell' ? 'بالجدول' : AR(w[d].from || ''))).join('، ') : 'لا أيام'; };
     const draw = () => {
       const L = gGroups();
-      B.innerHTML = `<div class="pc-note">وقت التجمع آخر اليوم: تعرض شاشات المجموعة نداءات <b>كل فصولها</b> مع اسم الفصل. شغّله بزر <b>«التجميع الآن»</b>، أو تلقائياً لكل يوم: <b>حسب الجدول المعتمد</b> لقسم كل شاشة (نهاية آخر حصة ± دقائق) أو <b>بوقت محدد</b>. بعد انتهائه تعود كل شاشة لفصلها. <b>كل قسم له تجمعه وإعداداته وزره مستقلاً</b> (الأهلي وحده والعالمي وحده).</div>
+      B.innerHTML = `<div class="pc-note">وقت التجمع آخر اليوم: تعرض شاشات المجموعة نداءات <b>كل فصولها</b> مع اسم الفصل. شغّله بزر <b>«التجميع الآن»</b>، أو تلقائياً لكل يوم: <b>حسب الجدول المعتمد</b> لقسم كل شاشة (نهاية آخر حصة ± دقائق) أو <b>بوقت محدد</b>. بعد انتهائه تعود كل شاشة لفصلها. <b>كل قسم له تجمعه وزره مستقلاً</b> (الأهلي وحده والعالمي وحده)، أو <b>«تجمع مشترك لعدة أقسام»</b> (مثل الأهلي بنين + العالمي بنين). ومن كل بطاقة تحدد <b>من يملك «التجميع الآن»</b> فيظهر له الزر أعلى «لوحة البوابة» لمجموعته فقط.</div>
         <details class="ga-help"><summary>كيف تعمل الإعدادات؟</summary><ol>
           <li><b>«التجميع الآن»:</b> يبدأ التجمع فوراً لهذا القسم حتى تضغط «إنهاء التجمع» (لليوم نفسه فقط). تجده هنا وأعلى «لوحة البوابة».</li>
           <li><b>التشغيل التلقائي:</b> اختر لكل يوم طريقته:

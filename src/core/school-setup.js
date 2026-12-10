@@ -30,8 +30,9 @@
     if (!setupPushed && own() && st && st.done === false && !/^#\/setup/.test(location.hash)) { setupPushed = true; location.hash = '#/setup'; }
   }, 700);
   // مدير المنصة
-  // إدارة المنصة (المدارس والاشتراكات، لوحة المالك) على المنصة الأم وحدها؛ في وضع التجربة تبقى للاختبار
-  const CORE = () => (window.APP_CONFIG || {}).db === 'core' || /[?&]demo=1/.test(location.search);
+  // إدارة المنصة (المدارس والاشتراكات والباقات، لوحة المالك) على المنصة الأم وحدها؛ في وضع التجربة تبقى للاختبار إلا على نطاق دينا
+  const DINA_HOST = /^(dina\.|dinaschool)/i.test(location.hostname || '');
+  const CORE = () => !DINA_HOST && ((window.APP_CONFIG || {}).db === 'core' || /[?&]demo=1/.test(location.search));
   let PA = null; A.isPlatformAdmin = () => PA === true && CORE();
   const checkPA = async () => { if (PA !== null || !S.me) return; PA = false; try { PA = !!(await api.rpc('is_platform_admin', {})); } catch (_) { PA = false; } if (PA && A.renderNav) try { A.renderNav(); } catch (_) { } };
   setInterval(() => { if (S.me && PA === null) checkPA(); }, 1500);

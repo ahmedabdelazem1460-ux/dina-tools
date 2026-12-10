@@ -19,3 +19,5 @@ worker
 wrangler.dina.jsonc
 android
 books
+package.json
+package-lock.json

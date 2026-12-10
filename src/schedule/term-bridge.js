@@ -395,11 +395,12 @@
   // يطبّق الأجزاء المختارة من المصدر على nd (نسخة من توزيع الفصل الهدف) ويعيد إحصاءً
   function applyImport(nd, src, o) {
     const st = { h: 0, t: 0, r: 0, drop: 0 }, rep = o.mode === 'replace';
+    const byC = Object.fromEntries(S.classes.map(c => [c.id, c])), md = c => (o.stg && byC[c] && o.stg[stg(byC[c])]) || 'all';
     const act = new Set(S.classes.filter(c => c.active).map(c => c.id)), okT = new Set(S.staff.filter(p => p.active).map(p => p.id)), okS = new Set(S.subjects.map(s => s.id));
     nd.hours = nd.hours || {}; nd.teachers = nd.teachers || {}; nd.groups = nd.groups || [];
     if (o.hours) {
       Object.entries(src.hours || {}).forEach(([c, m]) => {
-        if (!act.has(c)) return;
+        if (!act.has(c) || md(c) === 'skip' || md(c) === 'tch') return;
         const want = {}; Object.entries(m || {}).forEach(([s, h]) => { if (+h > 0 && okS.has(s)) want[s] = +h; });
         const cur = nd.hours[c] = nd.hours[c] || {};
         if (rep) { Object.keys(cur).forEach(s => { if (!(s in want)) { delete cur[s]; st.h++; } }); if (nd.teachers[c]) Object.keys(nd.teachers[c]).forEach(s => { if (!(s in want)) delete nd.teachers[c][s]; }); }
@@ -414,7 +415,7 @@
     }
     if (o.teachers) {
       Object.entries(src.teachers || {}).forEach(([c, m]) => {
-        if (!act.has(c)) return;
+        if (!act.has(c) || md(c) !== 'all') return;
         Object.entries(m || {}).forEach(([s, t]) => {
           if (!t || !(+((nd.hours[c] || {})[s]) > 0)) return;
           if (!okT.has(t)) { st.drop++; return; }
@@ -433,6 +434,20 @@
     return st;
   }
 
+  // اقتراح معلمي المراحل المختلفة الخطط (الثانوي عادة) من إسناد الفصل المصدر: الفصل نفسه ← الصف ← المادة في القسم ← التخصص
+  async function stageSuggest(nd, srcData, stgMode) {
+    const want = new Set(Object.keys(stgMode || {}).filter(k => stgMode[k] === 'sug' || stgMode[k] === 'tch')); if (!want.size) return 0;
+    const rows = []; Object.entries(srcData.teachers || {}).forEach(([c, m]) => Object.entries(m || {}).forEach(([s, t]) => { if (t) rows.push({ c, s, t, n: +(((srcData.hours || {})[c] || {})[s]) || 1 }); }));
+    if (!rows.length) return 0;
+    let st = null; try { st = await nisab(); } catch (_) { }
+    const R = suggest(nd, rows, { st, replace: false, max: 0, tiers: { same: 1, grade: 1, sec: 1, spec: 1 } });
+    const byC = Object.fromEntries(S.classes.map(c => [c.id, c]));
+    const only = new Set(R.items.filter(it => !it.cur && it.t && byC[it.c] && want.has(stg(byC[it.c]))).map(it => it.c + '|' + it.s));
+    return applySuggest(nd, R.items, only);
+  }
+  A._tbStageSuggest = stageSuggest;
+  A._tbApplyImport = (nd, src, o) => applyImport(nd, src, o);
+
   A.termImport = async function (o = {}) {
     if (!canPlan()) return A.toast('غير متاح لحسابك', 'warn');
     if (!(A.planTermsOn && A.planTermsOn())) return A.toast('الاستيراد بين الفصول يحتاج أكثر من فصل دراسي — أضف الفصل من «الإدارة ← الفصول الدراسية»', 'warn');
@@ -447,6 +462,10 @@
     try { (await api.list('tool_snapshots', { school_id: S.school.id, tool: 'plan', scope: S.sectionId }, { order: 'created_at', desc: true })).slice(0, 20).forEach(x => { const d = x.data || {}; if (hasData(d) && termTag(d) !== want) srcs.push({ id: 's' + x.id, kind: 's', term: termTag(d), label: `نسخة محفوظة: ${x.name} — ${A.fmtDT(x.created_at)}`, data: d }); }); } catch (_) { }
     const tgt0 = have0 === want ? d0 : (d0.alt || {})[want];
     const sv = LSJ('ti_opt', {}), O = { hours: sv.hours !== false, teachers: sv.teachers !== false, rules: sv.rules !== false, mode: sv.mode === 'replace' ? 'replace' : 'fill', after: ['none', 'nisab', 'sug'].includes(sv.after) ? sv.after : 'none', snap: sv.snap !== false };
+    // المراحل الموجودة في القسم: الابتدائي والمتوسط ينقلان كما هما افتراضياً، والثانوي (خططه تختلف) حصصه من المصدر ومعلموه مقترحون بحسب إسنادهم
+    const STG_DEF = { p: 'all', m: 'all', s: 'sug' }, stgHere = ['p', 'm', 's'].filter(k => S.classes.some(c => c.active && stg(c) === k));
+    const stgSv = Object.assign({}, STG_DEF, sv.stg || {});
+    const STG_OPT = [['all', 'كما في المصدر (الحصص والمعلمون)'], ['sug', 'الحصص من المصدر، والمعلمون مقترحون بحسب إسنادهم'], ['tch', 'اقتراح المعلمين فقط لحصص هذا الفصل الحالية'], ['skip', 'لا تنقل شيئاً']];
     const m = A.modal(`<h3>استيراد إلى «${esc(tn(want))}» — ${esc(sec.name)}</h3>
       <p class="sub">ينسخ ما تختاره من توزيع فصل آخر إلى توزيع «${esc(tn(want))}» فقط. توزيع المصدر لا يتغير ولا يُحذف شيء منه، ويُحفظ توزيع «${esc(tn(want))}» الحالي نسخةً قبل الاستيراد (يمكن الرجوع إليها من «النسخ المحفوظة»). لا يمس الجدول المعتمد ولا خطط المعلمين.</p>
       ${srcs.length ? `<div class="field"><label for="tiSrc">الاستيراد من</label><select class="in" id="tiSrc">${srcs.map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></div>
@@ -456,6 +475,7 @@
           <label class="chk"><input type="checkbox" id="tiH" ${O.hours ? 'checked' : ''}> <span><b>الحصص لكل فصل</b> (مع المواد والمجموعات)</span></label>
           <label class="chk"><input type="checkbox" id="tiT" ${O.teachers ? 'checked' : ''}> <span><b>المعلمون المسندون</b> (للخانات التي لها حصص فقط)</span></label>
           <label class="chk"><input type="checkbox" id="tiR" ${O.rules ? 'checked' : ''}> <span><b>القيود والتفضيلات</b> (الحد اليومي، منع التكرار، حجب الحصص…)</span></label></fieldset>
+        ${stgHere.length ? `<fieldset><legend>كل مرحلة على حدة</legend>${stgHere.map(k => `<label class="small" style="display:block;margin:4px 0"><b>${STG[k]}</b> <select class="in" data-stg="${k}" aria-label="طريقة نقل ${STG[k]}">${STG_OPT.map(([v, l]) => `<option value="${v}" ${stgSv[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}<span class="small muted">الاقتراح يملأ الخانات الفارغة فقط، وتراجعه في «التوزيع» قبل التوليد.</span></fieldset>` : ''}
         <fieldset><legend>طريقة الدمج</legend>
           <label class="chk"><input type="radio" name="tiM" value="fill" ${O.mode === 'fill' ? 'checked' : ''}> <span><b>إكمال الفارغ فقط</b><br><span class="small muted">ما هو موجود في «${esc(tn(want))}» يبقى كما هو</span></span></label>
           <label class="chk"><input type="radio" name="tiM" value="replace" ${O.mode === 'replace' ? 'checked' : ''}> <span><b>استبدال المختار</b><br><span class="small muted">يصبح المختار في «${esc(tn(want))}» مثل المصدر</span></span></label></fieldset>
@@ -469,12 +489,14 @@
       : `<div class="notice warn" role="status">لا يوجد توزيع محفوظ لفصل دراسي آخر في هذا القسم. ابدأ بنقل النصاب لهذا الفصل أو أدخل الحصص من «التوزيع»، أو استرجع نسخة من «النسخ المحفوظة».</div><div class="acts"><button class="btn ghost" data-close>إغلاق</button></div>`}`, { cls: 'wide' });
     const el = m.el, Q = s => el.querySelector(s);
     if (!srcs.length) { const c = Q('[data-close]'); if (c) c.onclick = () => m.close(); return; }
-    const opts = () => ({ hours: Q('#tiH').checked, teachers: Q('#tiT').checked, rules: Q('#tiR').checked, mode: (el.querySelector('[name="tiM"]:checked') || {}).value || 'fill', after: (el.querySelector('[name="tiA"]:checked') || {}).value || 'none', snap: Q('#tiS').checked });
+    const opts = () => ({ hours: Q('#tiH').checked, teachers: Q('#tiT').checked, rules: Q('#tiR').checked, mode: (el.querySelector('[name="tiM"]:checked') || {}).value || 'fill', after: (el.querySelector('[name="tiA"]:checked') || {}).value || 'none', snap: Q('#tiS').checked,
+      stg: Object.fromEntries([...el.querySelectorAll('[data-stg]')].map(x => [x.dataset.stg, x.value])) });
+    const sugOn = op => op.teachers && Object.values(op.stg || {}).some(v => v === 'sug' || v === 'tch');
     const cur = () => srcs.find(x => x.id === Q('#tiSrc').value) || srcs[0];
     function pv() {
       const s = cur(), op = opts(); Q('#tiSum').textContent = `المصدر: ${brief(s.data)}` + (hasData(tgt0) ? ` — «${tn(want)}» الآن: ${brief(tgt0)}` : ` — «${tn(want)}» فارغ`);
       const nd = cloneO(tgt0) || { groups: [], hours: {}, teachers: {} }, r = applyImport(nd, cloneO(s.data), op);
-      Q('#tiPv').textContent = (op.hours || op.teachers || op.rules) ? `سيتغير: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${r.drop ? ` (${AR(r.drop)} معلم غير فعّال يُتجاوز)` : ''}` : 'اختر ما تريد استيراده';
+      Q('#tiPv').textContent = (op.hours || op.teachers || op.rules) ? `سيتغير: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${r.drop ? ` (${AR(r.drop)} معلم غير فعّال يُتجاوز)` : ''}${sugOn(op) ? ' · ثم اقتراح المعلمين للمراحل المختارة' : ''}` : 'اختر ما تريد استيراده';
     }
     el.addEventListener('change', pv); pv();
     Q('#tiGo').onclick = ev => A.run(ev.currentTarget, async () => {
@@ -486,10 +508,11 @@
       if (op.snap && hasData(tgt)) { const t = cloneO(tgt); delete t.alt; t.term = want; await snapshot(t, `توزيع ${tn(want)} قبل الاستيراد من ${tn(s.term)} — ${today()}`); }
       const nd = have === want ? cloneO(d) : A.planSlotSwap(cloneO(d), want, {});
       const r = applyImport(nd, srcData, op); nd.term = want;
-      nd.imp = { from: s.term, at: new Date().toISOString(), by: S.me.id, parts: ['hours', 'teachers', 'rules'].filter(k => op[k]), mode: op.mode };
+      const sg = sugOn(op) ? await stageSuggest(nd, srcData, op.stg) : 0;
+      nd.imp = { from: s.term, at: new Date().toISOString(), by: S.me.id, parts: ['hours', 'teachers', 'rules'].filter(k => op[k]), mode: op.mode, stg: op.stg };
       await savePlan(nd);
       A.LS.set('ti_opt', JSON.stringify(op));
-      m.close(); A.toast(`استُورد إلى ${tn(want)}: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود`, 'ok');
+      m.close(); A.toast(`استُورد إلى ${tn(want)}: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${sg ? ` · ${AR(sg)} معلماً مقترحاً` : ''}`, 'ok');
       goPlan(o.root, op.hours ? 'hours' : op.teachers ? 'teachers' : 'rules');
       if (op.after === 'nisab') setTimeout(() => A.nisabTransfer({ root: o.root }), 350);
       else if (op.after === 'sug') setTimeout(() => A.planSuggest(document.getElementById('stBody') || o.root), 500);

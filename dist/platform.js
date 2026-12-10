@@ -7115,10 +7115,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       const secNm = esc((S.sections.find(x => x.id === S.sectionId) || {}).name || ''), inSec = STU.filter(x => x.section_id === S.sectionId).length;
       const cnt = $('#stN'); if (cnt) cnt.innerHTML = `<b>${AR(inSec)}</b> طالب في «${secNm}»${S.sections.length > 1 ? ` · ${AR(STU.length)} في كل الأقسام` : ''} · الإضافة والاستيراد إلى القسم المختار أعلى الصفحة فقط.`;
       box.innerHTML = `<div class="notice info" style="display:block;margin:12px 0"><b>كل قسم على حدة:</b> الاستيراد والإضافة إلى «${secNm}» فقط — الصفوف التي فصولها في قسم آخر تُترك مع ذكر السبب، ويظهر لك قبل الاعتماد كل جديد وكل تعديل (القديم ← الجديد). لاستيراد قسم آخر اختره من القائمة العلوية.<br>استيراد من Excel: الأعمدة <b>الاسم</b>، <b>الفصل</b> (كما هو مكتوب في المنصة)، واختيارياً <b>رقم الهوية</b> (للربط الآلي بأوراق الاختبارات والباركود)، <b>رقم الطالب</b>، <b>اسم ولي الأمر</b>، <b>جوال ولي الأمر</b>. لا يُحذف أي طالب موجود؛ المطابق بالاسم والفصل يُحدَّث فقط.<br><b>أو من ملف نور PDF:</b> اختر قائمة الطلاب المصدّرة من نور، وتحدد معنى كل عمود وتراجع الطلاب قبل الاعتماد.<br><b>قاعدة الطلاب موحّدة:</b> أي إضافة أو تعديل أو نقل أو إيقاف هنا يصل تلقائياً ولحظياً إلى سجلات متابعة المعلمين، ونظام تحليل النتائج، والحضور، والتقارير والإحصاءات — دون أن تضيع درجات أو ملاحظات سابقة.</div>
-        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv,.pdf" hidden title="Excel أو ملف نور PDF"> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}${S.me.is_owner && A.stuTransfer ? '<button class="btn ghost" id="stMv">⇄ نقل طلاب بين الفصول والأقسام</button>' : ''}</div>
+        <div class="row" style="margin-bottom:12px"><label class="btn"><input type="file" id="stF" accept=".xlsx,.xls,.csv,.pdf" hidden title="Excel أو ملف نور PDF"> ${I.down} استيراد إلى «${secNm}»</label><button class="btn ghost" id="stAdd">${I.plus} إضافة طالب إلى «${secNm}»</button><button class="btn ghost" id="stTpl">تنزيل نموذج</button>${S.me.is_owner && A.peopleDups ? '<button class="btn ghost" id="stDup">الطلاب المكررون</button>' : ''}${S.me.is_owner && A.stuTransfer ? '<button class="btn ghost" id="stMv">⇄ نقل طلاب بين الفصول والأقسام</button><button class="btn ghost" id="stYr">🎓 العام الدراسي الجديد</button>' : ''}</div>
         <div id="stBr"></div>`;
       const sDup = $('#stDup', box); if (sDup) sDup.onclick = () => A.peopleDups('student', async () => { await loadStudents(true); draw(); });
       const sMv = $('#stMv', box); if (sMv) sMv.onclick = () => A.stuTransfer(STU, async () => { await loadStudents(true); draw(); });
+      const sYr = $('#stYr', box); if (sYr) sYr.onclick = () => A.yearRollover(STU, async () => { await loadStudents(true); draw(); });
       $('#stTpl', box).onclick = () => { const ws = XLSX.utils.json_to_sheet([{ الاسم: 'محمد عبدالله العتيبي', الفصل: (classesOf()[0] || {}).name || '', 'رقم الهوية': '1100000001', 'رقم الطالب': '1001', 'اسم ولي الأمر': 'عبدالله العتيبي', 'جوال ولي الأمر': '0500000000' }]); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الطلاب'); XLSX.writeFile(wb, 'نموذج بيانات الطلاب.xlsx'); };
       $('#stAdd', box).onclick = () => { const m = A.modal(`<h3>إضافة طالب إلى «${secNm}»</h3><div class="grid g2"><div class="field"><label for="sn">الاسم</label><input class="in" id="sn"></div><div class="field"><label for="sc">الفصل</label><select class="in" id="sc">${classesOf().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div class="field"><label for="snid">رقم الهوية / الإقامة</label><input class="in" id="snid" dir="ltr" inputmode="numeric"></div><div class="field"><label for="sno">رقم الطالب</label><input class="in" id="sno"></div><div class="field"><label for="sph">جوال ولي الأمر</label><input class="in" id="sph" dir="ltr"></div></div><div class="acts"><button class="btn" id="sgo">إضافة</button></div>`);
         m.el.querySelector('#sgo').onclick = e => A.run(e.currentTarget, async () => { const n = m.el.querySelector('#sn').value.trim(); if (n.length < 5) throw new Error('اكتب الاسم كاملاً'); const c = m.el.querySelector('#sc').value; if (!c) throw new Error('لا فصول في هذا القسم'); await api.ins('students', { school_id: sch(), section_id: S.sectionId, class_id: c, full_name: n, student_no: m.el.querySelector('#sno').value.trim() || null, national_id: m.el.querySelector('#snid').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '') || null, guardian_phone: m.el.querySelector('#sph').value.trim() || null }); m.close(); await loadStudents(true); draw(); A.toast('أُضيف الطالب', 'ok'); }); };
@@ -13227,11 +13228,12 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
   // يطبّق الأجزاء المختارة من المصدر على nd (نسخة من توزيع الفصل الهدف) ويعيد إحصاءً
   function applyImport(nd, src, o) {
     const st = { h: 0, t: 0, r: 0, drop: 0 }, rep = o.mode === 'replace';
+    const byC = Object.fromEntries(S.classes.map(c => [c.id, c])), md = c => (o.stg && byC[c] && o.stg[stg(byC[c])]) || 'all';
     const act = new Set(S.classes.filter(c => c.active).map(c => c.id)), okT = new Set(S.staff.filter(p => p.active).map(p => p.id)), okS = new Set(S.subjects.map(s => s.id));
     nd.hours = nd.hours || {}; nd.teachers = nd.teachers || {}; nd.groups = nd.groups || [];
     if (o.hours) {
       Object.entries(src.hours || {}).forEach(([c, m]) => {
-        if (!act.has(c)) return;
+        if (!act.has(c) || md(c) === 'skip' || md(c) === 'tch') return;
         const want = {}; Object.entries(m || {}).forEach(([s, h]) => { if (+h > 0 && okS.has(s)) want[s] = +h; });
         const cur = nd.hours[c] = nd.hours[c] || {};
         if (rep) { Object.keys(cur).forEach(s => { if (!(s in want)) { delete cur[s]; st.h++; } }); if (nd.teachers[c]) Object.keys(nd.teachers[c]).forEach(s => { if (!(s in want)) delete nd.teachers[c][s]; }); }
@@ -13246,7 +13248,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     }
     if (o.teachers) {
       Object.entries(src.teachers || {}).forEach(([c, m]) => {
-        if (!act.has(c)) return;
+        if (!act.has(c) || md(c) !== 'all') return;
         Object.entries(m || {}).forEach(([s, t]) => {
           if (!t || !(+((nd.hours[c] || {})[s]) > 0)) return;
           if (!okT.has(t)) { st.drop++; return; }
@@ -13265,6 +13267,20 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     return st;
   }
 
+  // اقتراح معلمي المراحل المختلفة الخطط (الثانوي عادة) من إسناد الفصل المصدر: الفصل نفسه ← الصف ← المادة في القسم ← التخصص
+  async function stageSuggest(nd, srcData, stgMode) {
+    const want = new Set(Object.keys(stgMode || {}).filter(k => stgMode[k] === 'sug' || stgMode[k] === 'tch')); if (!want.size) return 0;
+    const rows = []; Object.entries(srcData.teachers || {}).forEach(([c, m]) => Object.entries(m || {}).forEach(([s, t]) => { if (t) rows.push({ c, s, t, n: +(((srcData.hours || {})[c] || {})[s]) || 1 }); }));
+    if (!rows.length) return 0;
+    let st = null; try { st = await nisab(); } catch (_) { }
+    const R = suggest(nd, rows, { st, replace: false, max: 0, tiers: { same: 1, grade: 1, sec: 1, spec: 1 } });
+    const byC = Object.fromEntries(S.classes.map(c => [c.id, c]));
+    const only = new Set(R.items.filter(it => !it.cur && it.t && byC[it.c] && want.has(stg(byC[it.c]))).map(it => it.c + '|' + it.s));
+    return applySuggest(nd, R.items, only);
+  }
+  A._tbStageSuggest = stageSuggest;
+  A._tbApplyImport = (nd, src, o) => applyImport(nd, src, o);
+
   A.termImport = async function (o = {}) {
     if (!canPlan()) return A.toast('غير متاح لحسابك', 'warn');
     if (!(A.planTermsOn && A.planTermsOn())) return A.toast('الاستيراد بين الفصول يحتاج أكثر من فصل دراسي — أضف الفصل من «الإدارة ← الفصول الدراسية»', 'warn');
@@ -13279,6 +13295,10 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
     try { (await api.list('tool_snapshots', { school_id: S.school.id, tool: 'plan', scope: S.sectionId }, { order: 'created_at', desc: true })).slice(0, 20).forEach(x => { const d = x.data || {}; if (hasData(d) && termTag(d) !== want) srcs.push({ id: 's' + x.id, kind: 's', term: termTag(d), label: `نسخة محفوظة: ${x.name} — ${A.fmtDT(x.created_at)}`, data: d }); }); } catch (_) { }
     const tgt0 = have0 === want ? d0 : (d0.alt || {})[want];
     const sv = LSJ('ti_opt', {}), O = { hours: sv.hours !== false, teachers: sv.teachers !== false, rules: sv.rules !== false, mode: sv.mode === 'replace' ? 'replace' : 'fill', after: ['none', 'nisab', 'sug'].includes(sv.after) ? sv.after : 'none', snap: sv.snap !== false };
+    // المراحل الموجودة في القسم: الابتدائي والمتوسط ينقلان كما هما افتراضياً، والثانوي (خططه تختلف) حصصه من المصدر ومعلموه مقترحون بحسب إسنادهم
+    const STG_DEF = { p: 'all', m: 'all', s: 'sug' }, stgHere = ['p', 'm', 's'].filter(k => S.classes.some(c => c.active && stg(c) === k));
+    const stgSv = Object.assign({}, STG_DEF, sv.stg || {});
+    const STG_OPT = [['all', 'كما في المصدر (الحصص والمعلمون)'], ['sug', 'الحصص من المصدر، والمعلمون مقترحون بحسب إسنادهم'], ['tch', 'اقتراح المعلمين فقط لحصص هذا الفصل الحالية'], ['skip', 'لا تنقل شيئاً']];
     const m = A.modal(`<h3>استيراد إلى «${esc(tn(want))}» — ${esc(sec.name)}</h3>
       <p class="sub">ينسخ ما تختاره من توزيع فصل آخر إلى توزيع «${esc(tn(want))}» فقط. توزيع المصدر لا يتغير ولا يُحذف شيء منه، ويُحفظ توزيع «${esc(tn(want))}» الحالي نسخةً قبل الاستيراد (يمكن الرجوع إليها من «النسخ المحفوظة»). لا يمس الجدول المعتمد ولا خطط المعلمين.</p>
       ${srcs.length ? `<div class="field"><label for="tiSrc">الاستيراد من</label><select class="in" id="tiSrc">${srcs.map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></div>
@@ -13288,6 +13308,7 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
           <label class="chk"><input type="checkbox" id="tiH" ${O.hours ? 'checked' : ''}> <span><b>الحصص لكل فصل</b> (مع المواد والمجموعات)</span></label>
           <label class="chk"><input type="checkbox" id="tiT" ${O.teachers ? 'checked' : ''}> <span><b>المعلمون المسندون</b> (للخانات التي لها حصص فقط)</span></label>
           <label class="chk"><input type="checkbox" id="tiR" ${O.rules ? 'checked' : ''}> <span><b>القيود والتفضيلات</b> (الحد اليومي، منع التكرار، حجب الحصص…)</span></label></fieldset>
+        ${stgHere.length ? `<fieldset><legend>كل مرحلة على حدة</legend>${stgHere.map(k => `<label class="small" style="display:block;margin:4px 0"><b>${STG[k]}</b> <select class="in" data-stg="${k}" aria-label="طريقة نقل ${STG[k]}">${STG_OPT.map(([v, l]) => `<option value="${v}" ${stgSv[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}<span class="small muted">الاقتراح يملأ الخانات الفارغة فقط، وتراجعه في «التوزيع» قبل التوليد.</span></fieldset>` : ''}
         <fieldset><legend>طريقة الدمج</legend>
           <label class="chk"><input type="radio" name="tiM" value="fill" ${O.mode === 'fill' ? 'checked' : ''}> <span><b>إكمال الفارغ فقط</b><br><span class="small muted">ما هو موجود في «${esc(tn(want))}» يبقى كما هو</span></span></label>
           <label class="chk"><input type="radio" name="tiM" value="replace" ${O.mode === 'replace' ? 'checked' : ''}> <span><b>استبدال المختار</b><br><span class="small muted">يصبح المختار في «${esc(tn(want))}» مثل المصدر</span></span></label></fieldset>
@@ -13301,12 +13322,14 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       : `<div class="notice warn" role="status">لا يوجد توزيع محفوظ لفصل دراسي آخر في هذا القسم. ابدأ بنقل النصاب لهذا الفصل أو أدخل الحصص من «التوزيع»، أو استرجع نسخة من «النسخ المحفوظة».</div><div class="acts"><button class="btn ghost" data-close>إغلاق</button></div>`}`, { cls: 'wide' });
     const el = m.el, Q = s => el.querySelector(s);
     if (!srcs.length) { const c = Q('[data-close]'); if (c) c.onclick = () => m.close(); return; }
-    const opts = () => ({ hours: Q('#tiH').checked, teachers: Q('#tiT').checked, rules: Q('#tiR').checked, mode: (el.querySelector('[name="tiM"]:checked') || {}).value || 'fill', after: (el.querySelector('[name="tiA"]:checked') || {}).value || 'none', snap: Q('#tiS').checked });
+    const opts = () => ({ hours: Q('#tiH').checked, teachers: Q('#tiT').checked, rules: Q('#tiR').checked, mode: (el.querySelector('[name="tiM"]:checked') || {}).value || 'fill', after: (el.querySelector('[name="tiA"]:checked') || {}).value || 'none', snap: Q('#tiS').checked,
+      stg: Object.fromEntries([...el.querySelectorAll('[data-stg]')].map(x => [x.dataset.stg, x.value])) });
+    const sugOn = op => op.teachers && Object.values(op.stg || {}).some(v => v === 'sug' || v === 'tch');
     const cur = () => srcs.find(x => x.id === Q('#tiSrc').value) || srcs[0];
     function pv() {
       const s = cur(), op = opts(); Q('#tiSum').textContent = `المصدر: ${brief(s.data)}` + (hasData(tgt0) ? ` — «${tn(want)}» الآن: ${brief(tgt0)}` : ` — «${tn(want)}» فارغ`);
       const nd = cloneO(tgt0) || { groups: [], hours: {}, teachers: {} }, r = applyImport(nd, cloneO(s.data), op);
-      Q('#tiPv').textContent = (op.hours || op.teachers || op.rules) ? `سيتغير: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${r.drop ? ` (${AR(r.drop)} معلم غير فعّال يُتجاوز)` : ''}` : 'اختر ما تريد استيراده';
+      Q('#tiPv').textContent = (op.hours || op.teachers || op.rules) ? `سيتغير: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${r.drop ? ` (${AR(r.drop)} معلم غير فعّال يُتجاوز)` : ''}${sugOn(op) ? ' · ثم اقتراح المعلمين للمراحل المختارة' : ''}` : 'اختر ما تريد استيراده';
     }
     el.addEventListener('change', pv); pv();
     Q('#tiGo').onclick = ev => A.run(ev.currentTarget, async () => {
@@ -13318,10 +13341,11 @@ h1{margin:12px 0 4px;text-align:center;font-size:${(20 * fs).toFixed(1)}px;color
       if (op.snap && hasData(tgt)) { const t = cloneO(tgt); delete t.alt; t.term = want; await snapshot(t, `توزيع ${tn(want)} قبل الاستيراد من ${tn(s.term)} — ${today()}`); }
       const nd = have === want ? cloneO(d) : A.planSlotSwap(cloneO(d), want, {});
       const r = applyImport(nd, srcData, op); nd.term = want;
-      nd.imp = { from: s.term, at: new Date().toISOString(), by: S.me.id, parts: ['hours', 'teachers', 'rules'].filter(k => op[k]), mode: op.mode };
+      const sg = sugOn(op) ? await stageSuggest(nd, srcData, op.stg) : 0;
+      nd.imp = { from: s.term, at: new Date().toISOString(), by: S.me.id, parts: ['hours', 'teachers', 'rules'].filter(k => op[k]), mode: op.mode, stg: op.stg };
       await savePlan(nd);
       A.LS.set('ti_opt', JSON.stringify(op));
-      m.close(); A.toast(`استُورد إلى ${tn(want)}: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود`, 'ok');
+      m.close(); A.toast(`استُورد إلى ${tn(want)}: ${AR(r.h)} قيمة حصص · ${AR(r.t)} إسناداً · ${AR(r.r)} نوع قيود${sg ? ` · ${AR(sg)} معلماً مقترحاً` : ''}`, 'ok');
       goPlan(o.root, op.hours ? 'hours' : op.teachers ? 'teachers' : 'rules');
       if (op.after === 'nisab') setTimeout(() => A.nisabTransfer({ root: o.root }), 350);
       else if (op.after === 'sug') setTimeout(() => A.planSuggest(document.getElementById('stBody') || o.root), 500);
@@ -26457,6 +26481,103 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   };
 })();
 }catch(e){console.error('[dina] src/attendance/student-transfer.js',e)}
+
+/* ==== src/attendance/year-rollover.js ==== */
+;try{
+/* العام الدراسي الجديد (للمالك وحده): ترفيع طلاب القسم المختار إلى الصف التالي دفعة واحدة، بمعاينة وتراجع.
+   - لكل فصل: الفصل الهدف مقترح تلقائياً (الصف التالي بنفس الشعبة، ثم أول فصل في الصف التالي، ثم أول صف في المرحلة التالية)،
+     أو «يبقى في فصله»، أو «تخرّج» (إيقاف الطالب مع بقاء سجله). ويمكن استثناء طلاب بعينهم (الباقون للإعادة).
+   - قبل التنفيذ تُحفظ نسخة بفصول كل الطلاب المتأثرين (tool_snapshots، tool = 'rollover')، و«تراجع» يعيدهم كما كانوا.
+   - يغيّر class_id و section_id و active فقط؛ الحضور والدرجات والسلوك السابقة تبقى كما هي. لا يمس الجداول ولا الخطط. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api, $, $$, esc, AR } = A;
+  const GW = ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس'], NG = { p: 6, m: 3, s: 3 }, NEXT = { p: 'm', m: 's' }, STG = { p: 'ابتدائي', m: 'متوسط', s: 'ثانوي' };
+  const nk = v => (A.normKey ? A.normKey(String(v || '')) : String(v || ''));
+  const stgOf = c => { const s = String(c.stage || '') + ' ' + c.name; return /ابتدائ/.test(s) ? 'p' : /متوسط/.test(s) ? 'm' : /ثانوي/.test(s) ? 's' : ''; };
+  const gOf = c => { const g = nk(String(c.grade_word || '') + ' ' + c.name); return GW.findIndex(w => g.split(' ').includes(nk(w))); };
+  const letterOf = c => { const t = String(c.name || '').trim().split(/\s+/).pop(); return /^[ء-ي]$|^\d+$|^[٠-٩]+$/.test(t) ? t : ''; };
+  const css = `.yr-g{display:grid;grid-template-columns:minmax(150px,1.2fr) auto minmax(190px,1.6fr) auto;gap:8px 10px;align-items:center}
+  .yr-g .hd{font-size:12px;color:#5B7090;font-weight:700}.yr-g .arr{color:#3AB1DB;font-weight:700}.yr-n{font-size:12px;color:#5B7090}
+  .yr-w{color:#a85d00;font-size:12px}.yr-sum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.yr-sum span{background:#EEF6FC;border-radius:999px;padding:4px 10px;font-size:13px;color:#082B5A}
+  .yr-ex{grid-column:1/-1;border:1.5px solid #DCE7F3;border-radius:12px;padding:6px 10px;max-height:24vh;overflow:auto;background:#fff}
+  @media (max-width:640px){.yr-g{grid-template-columns:1fr}.yr-g .arr,.yr-g .hd:nth-child(2),.yr-g .hd:nth-child(4){display:none}}`;
+  if (!document.getElementById('yrcss')) { const s = document.createElement('style'); s.id = 'yrcss'; s.textContent = css; document.head.appendChild(s); }
+
+  // الفصل المقترح للصف التالي: نفس القسم أولاً ثم أي قسم آخر من المدرسة
+  // جنس القسم بنفس قاعدة القاعدة (sec_gender): بنات/طالبات ← f، وغيره m — لا يُقترح فصل من قسم بجنس آخر أبداً
+  const gOfSec = id => { const x = (S.allSections || S.sections || []).find(y => y.id === id) || {}; return /بنات|طالبات|Girls|girls/.test((x.name || '') + ' ' + (x.short_name || '')) ? 'f' : 'm'; };
+  A.yrSuggestTarget = function (c, cls) {
+    const st = stgOf(c), g = gOf(c); if (!st || g < 0) return { to: 'keep', why: 'لم أتعرف على صف هذا الفصل' };
+    let ns = st, ng = g + 1;
+    if (ng >= NG[st]) { if (!NEXT[st]) return { to: 'grad', why: 'آخر صف — تخرّج' }; ns = NEXT[st]; ng = 0; }
+    const L = cls.filter(x => x.id !== c.id && stgOf(x) === ns && gOf(x) === ng);
+    const pref = [L.filter(x => x.section_id === c.section_id), L.filter(x => gOfSec(x.section_id) === gOfSec(c.section_id))];
+    for (const P of pref) { if (!P.length) continue; const same = P.find(x => letterOf(x) && letterOf(x) === letterOf(c)); return { to: (same || P[0]).id, why: same ? '' : 'شعبة مختلفة — تأكد' }; }
+    return { to: 'keep', why: `لا يوجد فصل لـ«${GW[ng]} ${STG[ns]}» — أضفه أولاً أو اختر فصلاً` };
+  };
+
+  A.yearRollover = async function (STU, after) {
+    if (!S.me || !S.me.is_owner || S.realMe) return A.toast('العام الدراسي الجديد متاح لحساب المالك', 'err');
+    const secs = (S.allSections || S.sections || []).filter(x => !x.school_id || x.school_id === S.school.id), sec = S.sectionId, secName = id => (secs.find(x => x.id === id) || {}).name || '';
+    let cls = []; try { cls = await api.list('classes', { section_id: secs.map(x => x.id) }); } catch (_) { cls = S.allClasses || S.classes || []; }
+    cls = cls.filter(c => c.active !== false).sort((a, b) => (A.cmpCls ? A.cmpCls(a, b) : String(a.name).localeCompare(String(b.name), 'ar')));
+    const mine = cls.filter(c => c.section_id === sec), act = STU.filter(s => s.active !== false);
+    const inC = id => act.filter(s => s.class_id === id).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+    const plan = {}, why = {}, stay = {}; // stay[class] = Set(student ids) لا يُرفَّعون
+    mine.forEach(c => { const r = A.yrSuggestTarget(c, cls); plan[c.id] = r.to; why[c.id] = r.why; stay[c.id] = new Set(); });
+    let snaps = []; try { snaps = await api.list('tool_snapshots', { school_id: S.school.id, tool: 'rollover', scope: sec }, { order: 'created_at', desc: true }); } catch (_) { }
+    const last = snaps.find(x => !(x.data || {}).undone);
+    const cName = id => id === 'keep' ? 'يبقى في فصله' : id === 'grad' ? 'تخرّج (إيقاف)' : ((cls.find(x => x.id === id) || {}).name || '') + (((cls.find(x => x.id === id) || {}).section_id || sec) !== sec ? ' — ' + secName((cls.find(x => x.id === id) || {}).section_id) : '');
+    const opts = (cur, self) => `<option value="keep" ${cur === 'keep' ? 'selected' : ''}>يبقى في فصله</option><option value="grad" ${cur === 'grad' ? 'selected' : ''}>تخرّج (إيقاف مع بقاء سجله)</option>${secs.map(x => `<optgroup label="${esc(x.name)}">${cls.filter(c => c.section_id === x.id && c.id !== self).map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}`;
+    const m = A.modal('<div id="yrB"></div>', { cls: 'wide', sticky: true }), B = m.el.querySelector('#yrB');
+    let open = '';
+    const moves = () => { const out = []; mine.forEach(c => { const to = plan[c.id]; if (to === 'keep') return; inC(c.id).forEach(s => { if (!stay[c.id].has(s.id)) out.push({ s, to }); }); }); return out; };
+    const draw = () => {
+      const mv = moves(), nG = mv.filter(x => x.to === 'grad').length, nM = mv.length - nG, nS = mine.reduce((n, c) => n + (plan[c.id] === 'keep' ? inC(c.id).length : stay[c.id].size), 0);
+      B.innerHTML = `<h3 style="margin-top:0">🎓 العام الدراسي الجديد — ${esc(secName(sec))}</h3>
+        <p class="small muted" style="margin:0 0 6px">يرفّع طلاب كل فصل إلى الفصل الذي تختاره. سجلاتهم السابقة (حضور، درجات، سلوك) تبقى كما هي، وتُحفظ نسخة قبل التنفيذ لتتراجع عنها بضغطة. الجداول والخطط لا تتغير.</p>
+        ${last ? `<div class="notice info" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">آخر ترحيل: ${esc(last.name)} <span style="flex:1"></span><button class="btn ghost sm" id="yrUndo">↶ تراجع عنه</button></div>` : ''}
+        <div class="yr-sum" role="status"><span>يُرفَّع: <b>${AR(nM)}</b></span><span>يتخرّج: <b>${AR(nG)}</b></span><span>يبقى: <b>${AR(nS)}</b></span></div>
+        ${mine.length ? `<div class="yr-g"><div class="hd">الفصل الآن</div><div class="hd"></div><div class="hd">ينتقل إلى</div><div class="hd">الطلاب</div>
+          ${mine.map(c => { const L = inC(c.id); return `<div><b>${esc(c.name)}</b>${why[c.id] ? `<div class="yr-w">${esc(why[c.id])}</div>` : ''}</div><div class="arr" aria-hidden="true">←</div>
+            <select class="in" data-to="${c.id}" aria-label="الفصل الهدف لطلاب ${esc(c.name)}">${opts(plan[c.id], c.id)}</select>
+            <button class="btn ghost sm" data-ex="${c.id}" ${L.length && plan[c.id] !== 'keep' ? '' : 'disabled'} aria-expanded="${open === c.id}">${AR(L.length - (plan[c.id] === 'keep' ? L.length : stay[c.id].size))}/${AR(L.length)}${stay[c.id].size ? ' · ' + AR(stay[c.id].size) + ' يبقى' : ''}</button>
+            ${open === c.id ? `<div class="yr-ex"><div class="yr-n" style="margin-bottom:4px">أزل العلامة عن الطالب الذي يبقى في «${esc(c.name)}» (للإعادة مثلاً).</div>${L.map(s => `<label class="chk" style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" data-st="${s.id}" data-c="${c.id}" ${stay[c.id].has(s.id) ? '' : 'checked'}> ${esc(s.full_name)}</label>`).join('')}</div>` : ''}`; }).join('')}</div>`
+        : A.emptyBox('لا فصول في هذا القسم', 'اختر قسماً آخر من القائمة العلوية.')}
+        <p class="small muted" style="margin:10px 0 0">نصيحة: رتّب الفصول الجديدة وأسماء شعبها قبل الترحيل، ثم أنشئ أسابيع العام الجديد من «الأسابيع».</p>
+        <div class="acts"><button class="btn ghost" id="yrNo">إغلاق</button><button class="btn ok" id="yrGo" ${mv.length ? '' : 'disabled'}>تنفيذ: ${A.cnt(nM, 'طالب يُرفَّع', 'طلاب يُرفَّعون')}${nG ? ` و${AR(nG)} يتخرّج` : ''}</button></div>`;
+      $$('[data-to]', B).forEach(x => x.onchange = () => { plan[x.dataset.to] = x.value; why[x.dataset.to] = ''; draw(); });
+      $$('[data-ex]', B).forEach(x => x.onclick = () => { open = open === x.dataset.ex ? '' : x.dataset.ex; draw(); const b = B.querySelector(`[data-ex="${x.dataset.ex}"]`); if (b) b.focus(); });
+      $$('[data-st]', B).forEach(x => x.onchange = () => { const S2 = stay[x.dataset.c]; if (x.checked) S2.delete(x.dataset.st); else S2.add(x.dataset.st); draw(); });
+      B.querySelector('#yrNo').onclick = m.close;
+      const u = B.querySelector('#yrUndo'); if (u) u.onclick = ev => A.run(ev.currentTarget, async () => { if (!(await A.confirmBox(`إعادة طلاب «${esc(secName(sec))}» إلى فصولهم قبل «${esc(last.name)}»؟`, 'تراجع'))) return; const n = await A.yearRolloverUndo(last); m.close(); A.toast(`أُعيد ${AR(n)} طالب إلى فصولهم السابقة`, 'ok'); after && after(); });
+      B.querySelector('#yrGo').onclick = ev => A.run(ev.currentTarget, async () => {
+        const mv2 = moves(); if (!mv2.length) throw new Error('لا يوجد طلاب للترحيل');
+        if (!(await A.confirmBox(`ترحيل ${AR(mv2.length)} طالب في «${esc(secName(sec))}» إلى العام الجديد؟ تُحفظ نسخة قبلها لتتراجع متى شئت.`, 'تنفيذ'))) return;
+        const rows = mv2.map(x => ({ id: x.s.id, class_id: x.s.class_id, section_id: x.s.section_id || sec, active: x.s.active !== false }));
+        const name = `ترحيل ${secName(sec)} — ${A.arDate ? A.arDate(new Date()) : new Date().toISOString().slice(0, 10)}`;
+        await api.ins('tool_snapshots', { school_id: S.school.id, tool: 'rollover', scope: sec, name, data: { rows, at: new Date().toISOString() }, auto: false, created_by: S.me.id });
+        let n = 0; const q = mv2.slice();
+        const work = async () => { while (q.length) { const x = q.shift(); const tc = cls.find(c => c.id === x.to);
+          await api.upd('students', x.s.id, x.to === 'grad' ? { active: false } : { class_id: x.to, section_id: (tc && tc.section_id) || sec }); n++; } };
+        await Promise.all([work(), work(), work(), work()]);
+        m.close(); A.toast(`تم الترحيل: ${AR(n)} طالب. يمكنك التراجع من النافذة نفسها.`, 'ok'); after && after();
+      });
+    };
+    draw();
+  };
+
+  A.yearRolloverUndo = async function (snap) {
+    if (!S.me || !S.me.is_owner) throw new Error('للمالك فقط');
+    const rows = ((snap || {}).data || {}).rows || []; let n = 0; const q = rows.slice();
+    const work = async () => { while (q.length) { const r = q.shift(); await api.upd('students', r.id, { class_id: r.class_id, section_id: r.section_id, active: r.active }); n++; } };
+    await Promise.all([work(), work(), work(), work()]);
+    try { await api.upd('tool_snapshots', snap.id, { name: snap.name + ' (تم التراجع)', data: Object.assign({}, snap.data, { undone: new Date().toISOString() }) }); } catch (_) { }
+    return n;
+  };
+})();
+}catch(e){console.error('[dina] src/attendance/year-rollover.js',e)}
 
 /* ==== src/assess/school-bank.js ==== */
 ;try{

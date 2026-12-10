@@ -102,6 +102,7 @@
     {"src": "src/attendance/students-browser.js", "old": "app61.js", "about": "إدارة الطلاب: قوائم وإحصاءات تفاعلية A.stuBrowser"},
     {"src": "src/attendance/students-import.js", "about": "استيراد الطلاب إلى القسم المختار فقط بمعاينة تفاعلية A.stuImport"},
     {"src": "src/attendance/student-transfer.js", "about": "نقل الطلاب بين الفصول والأقسام A.stuTransfer (للمالك)"},
+    {"src": "src/attendance/year-rollover.js", "about": "العام الدراسي الجديد: ترفيع طلاب القسم بمعاينة وتراجع A.yearRollover (للمالك)"},
     {"src": "src/assess/school-bank.js", "old": "app62.js", "about": "بنك أسئلة المدرسة V.qbank + إتاحة الواجب الإلكتروني + واجهات الطالب + تصدير Excel"},
     {"src": "src/assess/bank-booklet.js", "about": "كراسة التدريب PDF من بنك الأسئلة A.bankBooklet: غلاف بهوية المدرسة، ثلاثة أنماط (تدريب/اختبار تجريبي/مراجعة بالحل)، تقسيم آلي لصفحات A4، مفتاح الإجابة وورقة إجابة، QR، طباعة/حفظ PDF وتنزيل مباشر"},
     {"src": "src/plan/terms.js", "about": "الفصول الدراسية: مؤشر الفصل في الشريط وقائمة المستخدم، تبويب الإدارة لإضافة الفصل الثاني وتجهيزه وتفعيله (sql/094)"},

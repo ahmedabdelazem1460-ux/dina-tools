@@ -27,14 +27,20 @@
 
   // ===== ملف نور PDF (نصي): جدول من مواضع الكلمات ← مطابقة الأعمدة بمراجعة قبل المعاينة =====
   const isPdf = f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf';
-  const AR_RUN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]+/g;
+  const AR_RUN = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
   // بعض ملفات PDF تُخرج الحروف العربية بترتيب العرض (معكوسة): نعكس الكلمات العربية فقط ونترك الأرقام كما هي
-  const flip = t => String(t).split(/(\s+)/).reverse().map(w => w.replace(AR_RUN, r => [...r].reverse().join(''))).join('');
+  const flip = t => String(t).split(/(\s+)/).reverse().map(w => AR_RUN.test(w) ? [...w].reverse().join('').replace(/[0-9٠-٩]+/g, d => [...d].reverse().join('')) : w).join('');
   const looksFlipped = strs => { let a = 0, b = 0; strs.forEach(t => String(t).split(/\s+/).forEach(w => { if (/^ال/.test(w)) a++; if (/لا$/.test(w) && w.length > 3) b++; })); return b > a; };
   const ROLES = [['', 'تجاهل'], ['name', 'اسم الطالب'], ['nid', 'رقم الهوية'], ['no', 'رقم الطالب'], ['cls', 'الفصل'], ['grade', 'الصف'], ['gname', 'ولي الأمر'], ['phone', 'جوال ولي الأمر']];
   const guessRole = h => { const n = norm(h); if (!n) return ''; const has = (...w) => w.some(x => n.includes(norm(x)));
     if (has('ولي')) return has('جوال', 'هاتف', 'رقم') ? 'phone' : 'gname'; if (has('جوال', 'هاتف')) return 'phone';
     if (has('اسم')) return 'name'; if (has('هوية', 'سجل', 'اقامة', 'إقامة')) return 'nid'; if (has('فصل', 'شعبة')) return 'cls'; if (has('صف')) return 'grade'; if (has('رقم الطالب', 'اكاديمي', 'أكاديمي')) return 'no'; return ''; };
+  // مطابقة ذكية لاسم الفصل من نور («الأول المتوسط 1») بفصول القسم («أول متوسط أ»): بلا «ال»، والأرقام تُقرأ حروف الشعب
+  const SEC_L = ['أ', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط', 'ي'];
+  const toks = t => norm(String(t || '').replace(/[0-9٠-٩]+/g, d => { const n = +String(d).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)); return ' ' + (SEC_L[n - 1] || n) + ' '; }).replace(/[:：\-–—/()]/g, ' ')).split(' ').map(w => w.replace(/^ال(?=..)/, '').replace(/ة$/, 'ه')).filter(Boolean);
+  const bestClass = (txt, list) => { const T = toks(txt); if (!T.length) return null; let best = null, sc = 0;
+    list.forEach(c => { const C = toks(c.name); if (!C.length) return; const hit = C.filter(w => T.includes(w)).length; if (hit === C.length && hit > sc) { sc = hit; best = c; } }); return best; };
+  A.stuBestClass = bestClass;
   A.stuPdfTable = async function (file) {
     if (!A.ingest || !A.ingest.load) throw new Error('قارئ الملفات غير متاح في هذه الصفحة');
     const doc = await A.ingest.load(file, 1);
@@ -59,6 +65,7 @@
     if (!cols || !out.length) throw new Error('لم أجد في الملف جدولاً فيه عمود «اسم الطالب». تأكد أنه قائمة طلاب من نور.');
     return { head, rows: out, pages: pages.length };
   };
+  A.stuPdfTable.flip = flip; A.stuPdfTable.looksFlipped = looksFlipped;
   async function pdfRows(file, here) {
     const T = await A.stuPdfTable(file);
     let rev = looksFlipped(T.rows.slice(0, 40).map(r => r.vals.join(' ')).concat(T.head));
@@ -66,8 +73,9 @@
     const roles = T.head.map(h => guessRole(tx(h))); let defCls = '';
     const ctxCls = ctx => { const c = tx(ctx); const g = (c.match(/الصف\s*[:：]?\s*(.+?)(?=\s+(?:الفصل|الشعبة)|$)/) || [])[1], f = (c.match(/(?:الفصل|الشعبة)\s*[:：]?\s*(\S+)/) || [])[1]; return [g, f].filter(Boolean).join(' ').trim(); };
     const build = () => T.rows.map((r, i) => { const o = {}; roles.forEach((k, j) => { if (k) o[k] = ((o[k] ? o[k] + ' ' : '') + tx(r.vals[j] || '')).trim(); });
-      const cls = defCls ? (here.find(c => c.id === defCls) || {}).name : ([o.grade, o.cls].filter(Boolean).join(' ').trim() || '');
-      return { r: { 'الاسم': (o.name || '').replace(/\s+/g, ' '), 'الفصل': cls, 'رقم الهوية': o.nid || '', 'رقم الطالب': o.no || '', 'اسم ولي الأمر': o.gname || '', 'جوال ولي الأمر': o.phone || '' }, sheet: defCls ? '' : (ctxCls(r.ctx) || ('PDF ص ' + r.page)), line: i + 1 }; })
+      const raw = [o.grade, o.cls].filter(Boolean).join(' ').trim(), hd = ctxCls(r.ctx), bc = !defCls && (bestClass(raw, here) || bestClass(hd + ' ' + raw, here) || (!raw && bestClass(hd, here)));
+      const cls = defCls ? (here.find(c => c.id === defCls) || {}).name : (bc ? bc.name : raw);
+      return { r: { 'الاسم': (o.name || '').replace(/\s+/g, ' '), 'الفصل': cls, 'رقم الهوية': o.nid || '', 'رقم الطالب': o.no || '', 'اسم ولي الأمر': o.gname || '', 'جوال ولي الأمر': o.phone || '' }, sheet: defCls || bc ? '' : (hd || ('PDF ص ' + r.page)), line: i + 1 }; })
       .filter(x => x.r['الاسم'] && !/^[\d\s٠-٩]+$/.test(x.r['الاسم']));
     return await new Promise(res => {
       let done = false; const fin = v => { if (done) return; done = true; res(v); };

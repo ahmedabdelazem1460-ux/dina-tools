@@ -620,14 +620,21 @@
     box.innerHTML = `<div class="head"><div class="grow"><p class="sub" style="margin:0">أضف المعلمين وأنشئ حسابات دخولهم وحدد صلاحياتهم في كل قسم. يمكنك تفويض أي صلاحية (مثل تعديل الجدول أو اعتماده) لمعلم أو لحساب مكلّف.</p></div>
       <button class="btn" id="add1">${I.plus} إضافة موظف</button><button class="btn ghost" id="addN">إضافة جماعية</button><button class="btn ghost" id="addX">${I.up} استيراد Excel</button>${(S.realMe || S.me).is_owner && A.peopleDups ? '<button class="btn ghost" id="dupS">الحسابات المكررة</button>' : ''}</div>
       <div id="joinBox"></div>
-      <div class="row" style="margin-bottom:12px"><input class="in" id="q" placeholder="بحث بالاسم أو البريد" style="max-width:300px"><select class="in" id="fs" style="max-width:220px"><option value="all">كل الأقسام</option>${S.sections.map(s => `<option value="${s.id}" ${fsec === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="none" ${fsec === 'none' ? 'selected' : ''}>غير مضاف لقسم</option></select></div>
+      <div class="st-sum" id="stSum" role="group" aria-label="ملخص الموظفين"></div>
+      <div class="row" style="margin-bottom:12px"><input class="in" id="q" placeholder="بحث بالاسم أو البريد" style="max-width:300px"><select class="in" id="fst" style="max-width:170px" aria-label="تصفية بالحالة"><option value="">كل الحالات</option><option value="on">مفعّل</option><option value="noacc">بلا حساب</option><option value="off">موقوف</option><option value="xs">يرى أقساماً أخرى</option></select><select class="in" id="fs" style="max-width:220px"><option value="all">كل الأقسام</option>${S.sections.map(s => `<option value="${s.id}" ${fsec === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="none" ${fsec === 'none' ? 'selected' : ''}>غير مضاف لقسم</option></select></div>
       <div class="scroll"><table class="tbl"><thead><tr><th>الاسم</th><th>البريد</th><th>الدخول</th><th>الأقسام والأدوار</th><th></th></tr></thead><tbody id="sb"></tbody></table></div>`;
     const draw = () => {
-      const q = A.normKey($('#q', box).value), f = $('#fs', box).value; A.LS.set('stsec', f);
-      $('#sb', box).innerHTML = S.staff.filter(p => (!q || A.normKey(p.full_name + ' ' + (p.email || '')).includes(q)) && (f === 'all' || (f === 'none' ? !memsOf(p.id).length && !p.is_owner : memsOf(p.id).some(m => m.section_id === f)))).map(p => `<tr style="${p.active ? '' : 'opacity:.55'}"><td><b>${esc(p.full_name)}</b>${p.is_owner ? ' <span class="pill st-approved">مالك</span>' : ''}${p.active ? '' : ' <span class="pill st-empty">موقوف</span>'}</td><td dir="ltr" class="small" style="text-align:right">${esc(p.email || '—')}</td><td>${p.user_id ? '<span class="pill st-approved">مفعّل</span>' : '<span class="pill st-empty">بلا حساب</span>'}</td><td class="small">${p.is_owner ? 'كل الصلاحيات' : memsOf(p.id).map(m => `${esc((S.sections.find(s => s.id === m.section_id) || {}).short_name || '')}: ${ROLES[m.role]}${PERMS.some(([k]) => m[k]) && m.role !== 'admin' ? ' +' : ''}`).join(' · ') || '<span class="faint">—</span>'}</td><td><button class="btn ghost sm" data-e="${p.id}">إدارة</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا نتائج</td></tr>';
+      const q = A.normKey($('#q', box).value), f = $('#fs', box).value, fst = $('#fst', box).value; A.LS.set('stsec', f); A.LS.set('ststa', fst);
+      const xsOf = p => (A.secScopeOf && !p.is_owner ? A.secScopeOf(p.id) : 'own');
+      const stOK = p => !fst || (fst === 'on' ? p.active && p.user_id : fst === 'noacc' ? p.active && !p.user_id : fst === 'off' ? !p.active : xsOf(p) !== 'own');
+      const base = S.staff.filter(p => (f === 'all' || (f === 'none' ? !memsOf(p.id).length && !p.is_owner : memsOf(p.id).some(m => m.section_id === f))));
+      const sm = $('#stSum', box); if (sm) sm.innerHTML = [['', 'الكل', base.length], ['on', 'مفعّل', base.filter(p => p.active && p.user_id).length], ['noacc', 'بلا حساب', base.filter(p => p.active && !p.user_id).length], ['off', 'موقوف', base.filter(p => !p.active).length]].map(([k, l, n]) => `<button type="button" class="chip ${fst === k ? 'on' : ''}" data-fst="${k}">${l} <b>${AR(n)}</b></button>`).join('');
+      $$('[data-fst]', box).forEach(b => b.onclick = () => { $('#fst', box).value = b.dataset.fst; draw(); });
+      $('#sb', box).innerHTML = base.filter(p => stOK(p) && (!q || A.normKey(p.full_name + ' ' + (p.email || '')).includes(q))).map(p => `<tr style="${p.active ? '' : 'opacity:.55'}"><td><b>${esc(p.full_name)}</b>${p.is_owner ? ' <span class="pill st-approved">مالك</span>' : ''}${p.active ? '' : ' <span class="pill st-empty">موقوف</span>'}</td><td dir="ltr" class="small" style="text-align:right">${esc(p.email || '—')}</td><td>${p.user_id ? '<span class="pill st-approved">مفعّل</span>' : `<span class="pill st-empty">بلا حساب</span>${(S.realMe || S.me).is_owner && p.active && !p.is_owner ? ` <button class="btn ghost sm" data-inv="${p.id}" type="button" title="رابط دعوة خاص له">🔗 دعوة</button>` : ''}`}${xsOf(p) === 'all' ? ' <span class="pill st-review">كل الأقسام</span>' : Array.isArray(xsOf(p)) ? ` <span class="pill st-review">+${AR(xsOf(p).length)} قسم</span>` : ''}</td><td class="small">${p.is_owner ? 'كل الصلاحيات' : memsOf(p.id).map(m => `${esc((S.sections.find(s => s.id === m.section_id) || {}).short_name || '')}: ${ROLES[m.role]}${PERMS.some(([k]) => m[k]) && m.role !== 'admin' ? ' +' : ''}`).join(' · ') || '<span class="faint">—</span>'}</td><td><button class="btn ghost sm" data-e="${p.id}">إدارة</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا نتائج</td></tr>';
       $$('[data-e]', box).forEach(b => b.onclick = () => staffDialog(S.staff.find(p => p.id === b.dataset.e), again));
+      $$('[data-inv]', box).forEach(b => b.onclick = () => { staffDialog(S.staff.find(p => p.id === b.dataset.inv), again); setTimeout(() => { const x = document.querySelector('#sinv'); if (x) x.click(); }, 120); });
     };
-    $('#q', box).oninput = draw; $('#fs', box).onchange = draw; draw();
+    $('#q', box).oninput = draw; $('#fs', box).onchange = draw; $('#fst', box).onchange = draw; { const v = A.LS.get('ststa'); if (v) $('#fst', box).value = v; } draw();
     $('#add1', box).onclick = () => staffDialog(null, again);
     if (V._joinPanel) V._joinPanel($('#joinBox', box));
     $('#addN', box).onclick = () => bulkDialog(again);
@@ -650,8 +657,7 @@
     // رابط دعوة خاص لموظف مضاف بلا حساب + صلاحية استعراض كل الأقسام (للمالك)
     if (OWN && !isNew && !p.is_owner) { const acc = m.el.querySelector('.sec-box');
       if (acc && !p.user_id) acc.insertAdjacentHTML('beforeend', `<div class="row inv-row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="sinv" type="button">🔗 رابط دعوة خاص له</button><span class="small muted">يفتحه فيُنشئ كلمة مروره ويُربط بملفه هذا مباشرة (يُستخدم مرة واحدة).</span></div>`);
-      const xs = (((S.school || {}).settings || {}).xsec || []);
-      if (acc) acc.insertAdjacentHTML('afterend', `<label class="chk sec-box" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="sxsec" ${xs.includes(p.id) ? 'checked' : ''}><span><b>يستعرض كل الأقسام</b><br><span class="small muted">يرى منسوبي الأقسام الأخرى ويختار «كل الأقسام» أو قسماً بعينه في المتابعة والمساءلات والمناوبة (مثل المدير الأكاديمي). بدونها لا يرى منسوب قسم البنين شيئاً من قسم البنات والعكس.</span></span></label>`);
+      if (acc && A.secScopeHTML) { ([...m.el.querySelectorAll('[data-sec]')].pop() || acc).insertAdjacentHTML('afterend', A.secScopeHTML(p.id, 'sd') + '<p class="small muted" style="margin:4px 2px 0">التجميع العام بين الأقسام يُضبط من «إدارة النظام ← تجميع الأقسام والصلاحيات».</p>'); A.secScopeWire(m.el); }
       const iv = m.el.querySelector('#sinv'); if (iv) iv.onclick = e => A.run(e.currentTarget, async () => { const mm = S.memberships.filter(x => x.staff_id === p.id), sid = (mm[0] || {}).section_id || S.sectionId, role = (mm[0] || {}).role || 'teacher';
         const jc = await api.createJoinCode(sid, role === 'admin' ? 'teacher' : role, { label: 'دعوة: ' + p.full_name, extra: { invite: p.id } }); const url = location.href.split('#')[0].split('?')[0] + '?join=' + encodeURIComponent(jc.code);
         const mm2 = A.modal(`<h3>رابط دعوة ${esc(p.full_name)}</h3><p class="small muted">أرسله له وحده — يُنشئ كلمة مروره ويدخل مباشرة إلى ${esc((S.sections.find(x => x.id === sid) || {}).name || '')}، ثم يتوقف الرابط تلقائياً.</p><input class="in" dir="ltr" readonly value="${esc(url)}" id="ivU"><div class="acts"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('رابط دخولك إلى المنصة: ' + url)}">واتساب</a><button class="btn" id="ivC">نسخ الرابط</button></div>`);
@@ -693,7 +699,7 @@
         const changed = !ex || ex.role !== role || [...PERMS, ...A.TOOL_PERMS].some(([k]) => !!ex[k] !== rec[k]) || JSON.stringify(ex.extra || {}) !== JSON.stringify(extra);
         if (changed) await api.upsertMembership(rec);
       }
-      const xb = m.el.querySelector('#sxsec'); if (xb && OWN) { const st = S.school.settings || {}, cur = (st.xsec || []).filter(x => x !== row.id), nx = xb.checked ? cur.concat(row.id) : cur; if (JSON.stringify(nx) !== JSON.stringify(st.xsec || [])) { const settings = { ...st, xsec: nx }; const r3 = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r3 && r3.settings) || settings; } }
+      const xb = m.el.querySelector('.sx-box'); if (xb && OWN && A.secScopeRead) { const st = S.school.settings || {}, settings = A.secScopeRead(m.el, st); if (JSON.stringify([settings.xsec, settings.xscope]) !== JSON.stringify([st.xsec || [], st.xscope || {}])) { const r3 = await api.updateSchool(S.school.id, { settings }); S.school.settings = (r3 && r3.settings) || settings; } }
       await A.refreshPeople(); m.close(); again();
       if (pw) showCreds([[name, email, pw]]); else A.toast('حُفظت بيانات ' + name, 'ok');
     });
@@ -793,14 +799,64 @@
     });
   }
   function admClasses(box, again) {
-    box.innerHTML = `<p class="sub">فصول ${esc(A.section().name)}. التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ» أو «أول ابتدائي ب بنات». من الرابع الابتدائي إلى الثالث الثانوي لكل فصل حرف (أ، ب).</p>
-      <div class="row" style="margin-bottom:12px"><button class="btn" id="ac">${I.plus} إضافة صفوف وفصول</button></div>
-      <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>الاسم</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>نشط</th></tr></thead><tbody>${S.classes.map(c => `<tr><td><input class="in" type="number" data-o="${c.id}" value="${c.sort}" style="width:76px"></td><td><b>${esc(c.name)}</b></td><td>${esc(c.stage)}</td><td>${esc(c.grade_word)}</td><td><input class="in" data-l="${c.id}" value="${esc(c.class_label)}" style="max-width:180px"></td><td><input type="checkbox" data-act="${c.id}" ${c.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
-      <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده.</p>`;
+    const sec = A.section(), st = (() => { try { return Object.assign({ q: '', stg: '' }, JSON.parse(A.LS.get('admcls') || '{}')); } catch (_) { return { q: '', stg: '' }; } })();
+    const sorted = () => S.classes.slice().sort((a, b) => (+a.sort || 0) - (+b.sort || 0) || (A.cmpCls ? A.cmpCls(a, b) : 0));
+    const stages = [...new Set(S.classes.map(c => c.stage).filter(Boolean))];
+    let CNT = {};
+    box.innerHTML = `<p class="sub">فصول <b>${esc(sec.name)}</b> (لقسم آخر غيّر القسم من أعلى الصفحة). التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ». الترتيب هنا هو ترتيب الفصول في كل المنصة.</p>
+      <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><button class="btn" id="ac">${I.plus} إضافة صفوف وفصول</button><button class="btn ghost" id="acSort" type="button">ترتيب تلقائي: المرحلة ← الصف ← الشعبة</button><button class="btn ghost" id="acX" type="button">${I.down} تصدير Excel</button></div>
+      <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="in" id="acQ" placeholder="بحث باسم الفصل" value="${esc(st.q)}" style="max-width:240px" aria-label="بحث باسم الفصل"><select class="in" id="acS" style="max-width:200px" aria-label="تصفية بالمرحلة"><option value="">كل المراحل</option>${stages.map(x => `<option ${st.stg === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><span class="small muted" id="acN"></span></div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>اسم الفصل</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>الطلاب</th><th>نشط</th></tr></thead><tbody id="acB"></tbody></table></div>
+      <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده. تعديل الاسم يُحفظ عند الخروج من الخانة.</p>`;
+    const reload = async () => { S.allClasses = S.classes = await api.classes(S.sectionId); };
+    const norm = v => (A.normKey ? A.normKey(v) : String(v || ''));
+    const draw = () => {
+      const q = norm(st.q), L = sorted().filter(c => (!st.stg || c.stage === st.stg) && (!q || norm(c.name).includes(q)));
+      $('#acN', box).textContent = `${AR(L.length)} من ${AR(S.classes.length)} فصلاً`;
+      $('#acB', box).innerHTML = L.map((c, k) => `<tr style="${c.active === false ? 'opacity:.6' : ''}"><td style="white-space:nowrap"><button class="btn ghost sm" data-up="${c.id}" type="button" aria-label="رفع ${esc(c.name)}" ${k === 0 ? 'disabled' : ''}>▲</button><button class="btn ghost sm" data-dn="${c.id}" type="button" aria-label="خفض ${esc(c.name)}" ${k === L.length - 1 ? 'disabled' : ''}>▼</button> <span class="small muted">${AR(c.sort || 0)}</span></td>
+        <td><input class="in" data-nm="${c.id}" value="${esc(c.name)}" style="min-width:170px" aria-label="اسم الفصل"></td><td>${esc(c.stage || '')}</td><td>${esc(c.grade_word || '')}</td>
+        <td><input class="in" data-l="${c.id}" value="${esc(c.class_label || '')}" style="max-width:150px" aria-label="الفصل في الغلاف"></td><td>${CNT[c.id] != null ? AR(CNT[c.id]) : '<span class="muted">…</span>'}</td>
+        <td><input type="checkbox" data-act="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="نشط"></td></tr>`).join('') || `<tr><td colspan="7">${A.emptyBox ? A.emptyBox('لا فصول مطابقة') : 'لا فصول'}</td></tr>`;
+      const move = (id, d) => A.run(null, async () => {
+        const all = sorted(), i = all.findIndex(c => c.id === id), j = i + d; if (i < 0 || j < 0 || j >= all.length) return; const t = all[i]; all[i] = all[j]; all[j] = t;
+        for (let n = 0; n < all.length; n++) if (+all[n].sort !== n + 1) await api.updateClass(all[n].id, { sort: n + 1 });
+        await reload(); draw();
+      });
+      $$('[data-up]', box).forEach(b => b.onclick = () => move(b.dataset.up, -1));
+      $$('[data-dn]', box).forEach(b => b.onclick = () => move(b.dataset.dn, 1));
+      $$('[data-nm]', box).forEach(i => i.onchange = () => A.run(null, async () => {
+        const v = i.value.trim().split(/\s+/).join(' '), c = S.classes.find(x => x.id === i.dataset.nm);
+        if (!v) { i.value = c.name; throw new Error('اسم الفصل لا يكون فارغاً'); }
+        if (S.classes.some(x => x.id !== c.id && x.name.trim() === v)) { i.value = c.name; throw new Error('يوجد فصل بالاسم نفسه في هذا القسم'); }
+        const info = (isIntl(sec) ? parseIntlClass : parseClassName)(v) || {};
+        await api.updateClass(c.id, Object.assign({ name: v }, info.stage ? { stage: info.stage, grade_word: info.grade_word } : {}));
+        await reload(); draw(); A.toast('حُفظ اسم الفصل: ' + v, 'ok');
+      }));
+      $$('[data-l]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.l, { class_label: i.value.trim() }); await reload(); A.toast('حُفظ', 'ok'); }));
+      $$('[data-act]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.act, { active: i.checked }); await reload(); draw(); A.toast(i.checked ? 'فُعّل الفصل' : 'أُوقف الفصل (لا يُحذف شيء من بياناته)', 'ok'); }));
+    };
+    $('#acQ', box).oninput = e => { st.q = e.target.value; A.LS.set('admcls', JSON.stringify(st)); draw(); };
+    $('#acS', box).onchange = e => { st.stg = e.target.value; A.LS.set('admcls', JSON.stringify(st)); draw(); };
     $('#ac', box).onclick = () => addClassesDialog(again);
-    $$('[data-o]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.o, { sort: +i.value }); S.allClasses = S.classes = await api.classes(S.sectionId); }));
-    $$('[data-l]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.l, { class_label: i.value.trim() }); S.allClasses = S.classes = await api.classes(S.sectionId); A.toast('حُفظ', 'ok'); }));
-    $$('[data-act]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.act, { active: i.checked }); S.allClasses = S.classes = await api.classes(S.sectionId); }));
+    $('#acSort', box).onclick = e => A.run(e.currentTarget, async () => {
+      const all = S.classes.slice().sort((a, b) => (A.cmpCls ? A.cmpCls(a, b) : 0)); let n = 0;
+      for (let k = 0; k < all.length; k++) if (+all[k].sort !== k + 1) { await api.updateClass(all[k].id, { sort: k + 1 }); n++; }
+      await reload(); draw(); A.toast(n ? `رُتّبت الفصول (${AR(n)} تغيير)` : 'الفصول مرتبة أصلاً', 'ok');
+    });
+    $('#acX', box).onclick = e => A.run(e.currentTarget, async () => {
+      if (A.needXLSX) await A.needXLSX();
+      const rows = sorted().map(c => ({ الترتيب: c.sort, الفصل: c.name, المرحلة: c.stage, الصف: c.grade_word, 'في الغلاف': c.class_label, الطلاب: CNT[c.id] || 0, نشط: c.active !== false ? 'نعم' : 'لا' }));
+      const wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(rows); ws['!views'] = [{ RTL: true }]; XLSX.utils.book_append_sheet(wb, ws, 'الفصول'); wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.writeFile(wb, `فصول ${sec.name} - ${A.isoDate(new Date())}.xlsx`);
+    });
+    draw();
+    (async () => {
+      try {
+        const L = await api.list('students', { section_id: sec.id }, { select: 'id,class_id,active' }); CNT = {};
+        L.filter(x => x.active !== false).forEach(x => { CNT[x.class_id] = (CNT[x.class_id] || 0) + 1; }); S.classes.forEach(c => { if (CNT[c.id] == null) CNT[c.id] = 0; });
+        if (box.isConnected) draw();
+      } catch (_) { }
+    })();
   }
   function admOrg(box, again) {
     box.innerHTML = `<div class="grid g2"><div class="field"><label>اسم المدرسة</label><input class="in" id="on" value="${esc(S.school.name)}"></div><div class="field"><label>سطر الفصل الدراسي في الغلاف</label><input class="in" id="ot" value="${esc(S.school.term_label)}"></div></div>

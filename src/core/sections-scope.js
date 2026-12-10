@@ -5,7 +5,7 @@
 (function () {
   const A = window.APP; if (!A) return;
   const { S, api } = A;
-  A.xsecOK = () => !!(S.me && (S.me.is_owner || ((((S.school || {}).settings || {}).xsec) || []).includes(S.me.id)));
+  if (!A.xsecOK) A.xsecOK = () => !!(S.me && (S.me.is_owner || ((((S.school || {}).settings || {}).xsec) || []).includes(S.me.id)));  // تُستبدل في section-groups.js لتشمل الأقسام المحددة (xscope)
   // تصفية الموظفين بعد الدخول (قبل رسم الواجهة)
   if (api && api.boot && !api.demo) {
     const ob = api.boot.bind(api);

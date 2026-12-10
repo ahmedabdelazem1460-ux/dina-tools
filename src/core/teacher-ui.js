@@ -38,7 +38,7 @@
   V.tui = function (root) {
     if (!isOwner()) { root.innerHTML = `<div class="card">${A.emptyBox('للمالك فقط')}</div>`; return; }
     wrapNav(); const t = T();
-    const OWN = ['tui', 'home', 'my', 'studio', 'roles', 'activity', 'archive', 'dev', 'trash', 'testt', 'org'];
+    const OWN = ['tui', 'secgroups', 'home', 'my', 'studio', 'roles', 'activity', 'archive', 'dev', 'trash', 'testt', 'org'];
     const MINE = { prep: 'تحضيراته فقط', assess: 'اختباراته ونتائج طلابه', records: 'فصوله وطلابه', resources: 'مصادره وما تعتمد مشاركته', games: 'ألعابه ومسابقاته', labs: 'أداة عامة — بلا بيانات', wboard: 'أداة عامة — بلا بيانات', myreports: 'تقارير الزيارات عنه' };
     const PERM = { dash: 'متابعة القسم كاملاً', classes: 'خطط كل الفصول', reports: 'تقارير القسم', export: 'تصدير خطط القسم', analysis: 'نتائج القسم', attendance: 'حضور وسلوك القسم', supervision: 'زيارات القسم', board: 'لوحة القسم اليومية', duty: 'جداول القسم', stucodes: 'رموز طلاب القسم', posts: 'إعلانات القسم', admin: 'هيكل القسم', weeks: 'أسابيع القسم', timetable: 'جدول القسم', nisab: 'أنصبة القسم', plan: 'توزيع حصص القسم', builder: 'الجدول الآلي' };
     const navs = (A.NAV || []).filter(n => !OWN.includes(n[0]));

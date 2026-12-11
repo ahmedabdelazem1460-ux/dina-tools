@@ -11,7 +11,7 @@ const JO = require('javascript-obfuscator');
 let TERSER = null; try { TERSER = require('terser'); } catch (_) { } // اختياري: بدونه يعمل التشويش وحده
 const ROOT = path.resolve(__dirname, '..');
 const FILES = ['dist/platform.js', 'api.js', 'demo.js', 'bellcore.js', 'export.js', 'live.js', 'omr.js', 'lang.js', 'tpl_consts.js',
-  'gatekit.js', 'perfsub.js', 'pitems.js', 'libkit.js', 'scales.js', 'wbtools.js', 'lijan3d.js', 'brand.js', 'tools/tool-brand.js'];
+  'gatekit.js', 'clstag.js', 'perfsub.js', 'pitems.js', 'libkit.js', 'scales.js', 'wbtools.js', 'lijan3d.js', 'brand.js', 'tools/tool-brand.js'];
 const OPTS = {
   compact: true, simplify: true, target: 'browser', seed: 1460,
   identifierNamesGenerator: 'mangled-shuffled', renameGlobals: false, renameProperties: false, transformObjectKeys: false,

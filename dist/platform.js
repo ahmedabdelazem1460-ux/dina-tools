@@ -1218,6 +1218,117 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
 })();
 }catch(e){console.error('[dina] bellcore.js',e)}
 
+/* ==== clstag.js ==== */
+;try{
+/* منصة دينا — تمييز الفصول (مشترك: المنصة + call.html + gate.html):
+   لون للبنين وآخر للبنات، واختصار ذكي لاسم الفصل (١ب-أ، ٢م، G4…) يختلف بين الفصول المتشابهة، واقتراح تصحيح لاسم فصل مكتوب بخطأ.
+   الإعدادات في schools.settings.clsmeta = {class_id: {g:'b'|'g', s:'اختصار'}} — بلا إعداد يُستنتج من اسم الفصل ثم من اسم القسم. */
+(function () {
+  const W = window;
+  const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nk = s => String(s || '').replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim().toLowerCase();
+  const GR = ['اول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس', 'سابع', 'ثامن', 'تاسع', 'عاشر'];
+  const GRW = ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس', 'سابع', 'ثامن', 'تاسع', 'عاشر'];
+  const STG = [['ابتدائي', 'ب'], ['متوسط', 'م'], ['ثانوي', 'ث'], ['روضه', 'ر'], ['تمهيدي', 'ت']];
+  const STW = { 'ابتدائي': 'ابتدائي', 'متوسط': 'متوسط', 'ثانوي': 'ثانوي', 'روضه': 'روضة', 'تمهيدي': 'تمهيدي' };
+  const LBL = 'أبجدهوزحطيكلمنسعفصقرشت'.split('');
+  const isBoy = s => /بنين|طلاب\b|boys?\b/i.test(s || ''), isGirl = s => /بنات|طالبات|girls?\b/i.test(s || '');
+
+  /** جنس الفصل: إعداد صريح ← اسم الفصل ← اسم القسم */
+  function gender(c, meta, secName) {
+    if (!c) return '';
+    const m = (meta || {})[c.id] || {};
+    if (m.g === 'b' || m.g === 'g') return m.g;
+    const n = (c.name || '') + ' ' + (c.class_label || '');
+    if (isGirl(n)) return 'g'; if (isBoy(n)) return 'b';
+    const s = secName || '';
+    return isGirl(s) ? 'g' : s ? 'b' : '';
+  }
+  function gradeNo(c) {
+    const src = nk((c.grade_word || '') + ' ' + (c.name || ''));
+    const m = src.match(/(?:grade|g|year|kg)\s*-?\s*(\d{1,2})/i) || src.match(/^(\d{1,2})\b/); if (m) return +m[1];
+    const t = src.split(/[\s\-/]+/);
+    if (/ثاني عشر/.test(src)) return 12; if (/حادي عشر/.test(src)) return 11;
+    for (const w of t) { const i = GR.indexOf(w.replace(/^ال/, '')); if (i >= 0) return i + 1; }
+    return 0;
+  }
+  function stageOf(c) {
+    const src = nk((c.stage || '') + ' ' + (c.name || ''));
+    if (/^kg|\bkg/i.test(src)) return 'KG'; if (/grade|year|\bg\d/i.test(src)) return 'G';
+    for (const [w, a] of STG) if (src.includes(w.slice(0, 5))) return a;
+    if (/ابتدا/.test(src)) return 'ب'; if (/متوس/.test(src)) return 'م'; if (/ثانو/.test(src)) return 'ث';
+    return '';
+  }
+  function labelOf(c) {
+    const n = String(c.name || '').replace(/بنين|بنات|طلاب|طالبات/g, ' ');
+    const t = n.split(/[\s\-/()]+/).filter(Boolean);
+    for (let i = t.length - 1; i >= 0; i--) { const w = t[i]; if (w.length === 1 && (LBL.includes(w) || /[A-Za-z]/.test(w))) return w.toUpperCase(); if (/^\d{1,2}$/.test(w) && i > 0 && gradeNo(c) !== +w) return w; }
+    return '';
+  }
+  /** الاختصار التلقائي (بلا تمييز التكرار) */
+  function autoShort(c) {
+    const g = gradeNo(c), st = stageOf(c), lb = labelOf(c);
+    if (st === 'G' || st === 'KG') return (st === 'KG' ? 'KG' : 'G') + (g || '') + (lb ? '-' + lb : '');
+    if (!g && !st) { const w = String(c.name || '').trim().split(/\s+/); return w.slice(0, 2).map(x => x.slice(0, 3)).join(' ') || '—'; }
+    return AR(g || '') + st + (lb ? '-' + lb : '');
+  }
+  /** اختصار الفصل: إعداد صريح ← تلقائي، ويُميَّز المتكرر داخل القائمة بحرف الجنس ثم برقم */
+  function short(c, meta, all, secOf) {
+    if (!c) return '';
+    const m = (meta || {})[c.id] || {}; if (m.s) return String(m.s);
+    let s = autoShort(c);
+    const L = (all || []).filter(x => x && x.id !== c.id && !((meta || {})[x.id] || {}).s && autoShort(x) === s);
+    if (L.length) {
+      const gs = gender(c, meta, secOf && secOf(c)), same = L.filter(x => gender(x, meta, secOf && secOf(x)) === gs);
+      if (gs && same.length < L.length) s += gs === 'g' ? ' بنات' : ' بنين';
+      if (same.length) { const sorted = [c, ...same].sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name), 'ar')); s += ' ' + AR(sorted.indexOf(c) + 1); }
+    }
+    return s;
+  }
+  /** شارة الفصل: لون الجنس + الاختصار، والاسم الكامل للقارئ الآلي */
+  function chip(c, o) {
+    o = o || {};
+    if (!c) return esc(o.fallback || '');
+    const g = gender(c, o.meta, o.secName), s = short(c, o.meta, o.all, o.secOf);
+    const full = (c.name || '') + (g ? ' — ' + (g === 'g' ? 'بنات' : 'بنين') : '');
+    return `<span class="ctag ${g === 'g' ? 'ctag-g' : g === 'b' ? 'ctag-b' : ''}" title="${esc(full)}" aria-label="${esc(full)}"><i aria-hidden="true">${g === 'g' ? '♀' : g === 'b' ? '♂' : '•'}</i>${esc(s)}</span>${o.withName ? ` <span class="ctag-n">${esc(c.name || '')}</span>` : ''}`;
+  }
+  /* ---------- اقتراح تصحيح اسم الفصل ---------- */
+  function lev(a, b) {
+    if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n;
+    let p = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) { const q = [i]; for (let j = 1; j <= n; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; }
+    return p[n];
+  }
+  const near = (w, list) => { let best = null, d = 99; for (const x of list) { const k = lev(w, x); if (k < d) { d = k; best = x; } } return d <= (w.length >= 6 ? 2 : 1) ? best : null; };
+  /** يعيد اسماً مقترحاً بالتسمية المعتمدة «الصف المرحلة الشعبة [بنين|بنات]» أو null إن كان الاسم سليماً أو غير مفهوم */
+  function suggest(name) {
+    const raw = String(name || '').trim().replace(/\s+/g, ' '); if (!raw || /[A-Za-z]/.test(raw)) return null;
+    const toks = raw.replace(/[-/]/g, ' ').split(' ').filter(Boolean);
+    let gr = '', st = '', lb = '', gn = '', extra = [];
+    for (const t0 of toks) {
+      const t = nk(t0).replace(/^ال(?=..)/, '');
+      if (t0.length === 1 && LBL.includes(t0.replace(/[اإآ]/, 'أ'))) { lb = t0.replace(/[اإآ]/, 'أ'); continue; }
+      if (t === 'ه' || t === 'هـ') { lb = 'هـ'; continue; }
+      const g = near(t, GR); if (g && !gr) { gr = GRW[GR.indexOf(g)]; continue; }
+      const s = near(t.replace(/يه$/, 'ي').replace(/ه$/, ''), Object.keys(STW).map(k => k.replace(/ه$/, ''))); if (s && !st) { st = STW[Object.keys(STW).find(k => k.replace(/ه$/, '') === s)]; continue; }
+      const b = near(t, ['بنين', 'بنات']); if (b && !gn) { gn = b; continue; }
+      extra.push(t0);
+    }
+    if (!gr || !st || extra.length > 1) return null;
+    const out = [gr, st, lb, ...extra, gn].filter(Boolean).join(' ');
+    return nk(out) === nk(raw) && out === raw ? null : out;
+  }
+  const CSS = `.ctag{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 9px 1px 8px;font-weight:800;font-size:.86em;line-height:1.7;border:1.5px solid #9DB4CF;background:#F1F5FA;color:#082B5A;white-space:nowrap;vertical-align:middle}
+.ctag i{font-style:normal;font-size:.9em;opacity:.85}.ctag-b{background:#E3F0FB;border-color:#5B9BD5;color:#08427A}.ctag-g{background:#FCE7F1;border-color:#D46A9A;color:#8A1C4E}
+.ctag-n{font-weight:600}`;
+  function css(doc) { doc = doc || document; if (doc.getElementById('ctagcss')) return; const s = doc.createElement('style'); s.id = 'ctagcss'; s.textContent = CSS; (doc.head || doc.documentElement).appendChild(s); }
+  W.DinaClsTag = { gender, short, autoShort, chip, suggest, css, gradeNo, stageOf, labelOf };
+  try { css(); } catch (_) { }
+})();
+}catch(e){console.error('[dina] clstag.js',e)}
+
 /* ==== src/core/core.js ==== */
 ;try{
 /* منصة الخطة الأسبوعية — مدارس دينا العالمية
@@ -2510,6 +2621,42 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
 })();
 }catch(e){console.error('[dina] src/core/section-groups.js',e)}
 
+/* ==== src/core/class-tags.js ==== */
+;try{
+/* تمييز الفصول في المنصة (يعتمد على clstag.js المشترك): A.clsChip شارة ملونة (بنين/بنات) باختصار ذكي،
+   A.clsGender / A.clsShort، A.clsSuggest لاقتراح تصحيح اسم الفصل، A.clsMetaSave لحفظ الإعداد في schools.settings.clsmeta. */
+(function () {
+  const A = window.APP; if (!A) return;
+  const { S, api, esc } = A, T = window.DinaClsTag; if (!T) return;
+  const meta = () => (((S.school || {}).settings || {}).clsmeta) || {};
+  const secs = () => S.allSections || S.sections || [];
+  const secName = sid => { const x = secs().find(q => q.id === sid) || {}; return ((x.name || '') + ' ' + (x.short_name || '')).trim(); };
+  const all = () => (A.__clsAll && A.__clsAll.length ? A.__clsAll : (S.allClasses || S.classes || []));
+  const find = (id, name) => all().find(c => c.id === id) || (name ? all().find(c => c.name === name) : null) || null;
+  const opts = c => ({ meta: meta(), all: all(), secName: secName(c.section_id), secOf: x => secName(x.section_id) });
+  A.clsMeta = meta;
+  A.clsGender = c => (c ? T.gender(c, meta(), secName(c.section_id)) : '');
+  A.clsShort = c => (c ? T.short(c, meta(), all(), x => secName(x.section_id)) : '');
+  A.clsAuto = c => (c ? T.autoShort(c) : '');
+  /** شارة الفصل: يقبل الفصل نفسه أو معرّفه (والاسم احتياطاً) */
+  A.clsChip = (idOrC, name, o) => {
+    const c = idOrC && typeof idOrC === 'object' ? idOrC : find(idOrC, name);
+    if (!c) return esc(name || '');
+    return T.chip(c, Object.assign(opts(c), o || {}));
+  };
+  A.clsSuggest = n => T.suggest(n);
+  /** حفظ تمييز فصل: {g:'b'|'g'|'' , s:'اختصار'|''} — الفارغ يعيده للتلقائي */
+  A.clsMetaSave = async (id, patch) => {
+    const m = { ...meta() }, cur = { ...(m[id] || {}), ...patch };
+    Object.keys(cur).forEach(k => { if (!cur[k]) delete cur[k]; });
+    if (Object.keys(cur).length) m[id] = cur; else delete m[id];
+    const settings = { ...(S.school.settings || {}), clsmeta: m };
+    const r = await api.updateSchool(S.school.id, { settings });
+    S.school.settings = (r && r.settings) || settings;
+  };
+})();
+}catch(e){console.error('[dina] src/core/class-tags.js',e)}
+
 /* ==== src/core/save-status.js ==== */
 ;try{
 /* مؤشر الحفظ الموحّد: كل حفظ يبدأه المستخدم (إضافة/تعديل/حذف/إعدادات) يُظهر «جارٍ الحفظ…» ثم «✓ تم حفظ …» باسم الصفحة،
@@ -3382,7 +3529,7 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     box.innerHTML = `<p class="sub">فصول <b>${esc(sec.name)}</b> (لقسم آخر غيّر القسم من أعلى الصفحة). التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ». الترتيب هنا هو ترتيب الفصول في كل المنصة.</p>
       <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><button class="btn" id="ac">${I.plus} إضافة صفوف وفصول</button><button class="btn ghost" id="acSort" type="button">ترتيب تلقائي: المرحلة ← الصف ← الشعبة</button><button class="btn ghost" id="acX" type="button">${I.down} تصدير Excel</button></div>
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="in" id="acQ" placeholder="بحث باسم الفصل" value="${esc(st.q)}" style="max-width:240px" aria-label="بحث باسم الفصل"><select class="in" id="acS" style="max-width:200px" aria-label="تصفية بالمرحلة"><option value="">كل المراحل</option>${stages.map(x => `<option ${st.stg === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><span class="small muted" id="acN"></span></div>
-      <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>اسم الفصل</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>الطلاب</th><th>نشط</th></tr></thead><tbody id="acB"></tbody></table></div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>اسم الفصل</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>التمييز (اللون والاختصار)</th><th>الطلاب</th><th>نشط</th></tr></thead><tbody id="acB"></tbody></table></div>
       <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده. تعديل الاسم يُحفظ عند الخروج من الخانة.</p>`;
     const reload = async () => { S.allClasses = S.classes = await api.classes(S.sectionId); };
     const norm = v => (A.normKey ? A.normKey(v) : String(v || ''));
@@ -3391,8 +3538,9 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       $('#acN', box).textContent = `${AR(L.length)} من ${AR(S.classes.length)} فصلاً`;
       $('#acB', box).innerHTML = L.map((c, k) => `<tr style="${c.active === false ? 'opacity:.6' : ''}"><td style="white-space:nowrap"><button class="btn ghost sm" data-up="${c.id}" type="button" aria-label="رفع ${esc(c.name)}" ${k === 0 ? 'disabled' : ''}>▲</button><button class="btn ghost sm" data-dn="${c.id}" type="button" aria-label="خفض ${esc(c.name)}" ${k === L.length - 1 ? 'disabled' : ''}>▼</button> <span class="small muted">${AR(c.sort || 0)}</span></td>
         <td><input class="in" data-nm="${c.id}" value="${esc(c.name)}" style="min-width:170px" aria-label="اسم الفصل"></td><td>${esc(c.stage || '')}</td><td>${esc(c.grade_word || '')}</td>
-        <td><input class="in" data-l="${c.id}" value="${esc(c.class_label || '')}" style="max-width:150px" aria-label="الفصل في الغلاف"></td><td>${CNT[c.id] != null ? AR(CNT[c.id]) : '<span class="muted">…</span>'}</td>
-        <td><input type="checkbox" data-act="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="نشط"></td></tr>`).join('') || `<tr><td colspan="7">${A.emptyBox ? A.emptyBox('لا فصول مطابقة') : 'لا فصول'}</td></tr>`;
+        <td><input class="in" data-l="${c.id}" value="${esc(c.class_label || '')}" style="max-width:150px" aria-label="الفصل في الغلاف"></td>
+        <td style="white-space:nowrap">${A.clsChip ? `<span data-ctp="${c.id}">${A.clsChip(c)}</span> <select class="in" data-cg="${c.id}" style="width:auto;min-height:40px" aria-label="بنين أو بنات — ${esc(c.name)}">${[['', 'تلقائي'], ['b', 'بنين'], ['g', 'بنات']].map(([v, n]) => `<option value="${v}" ${((A.clsMeta()[c.id] || {}).g || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select> <input class="in" data-cs="${c.id}" maxlength="12" value="${esc((A.clsMeta()[c.id] || {}).s || '')}" placeholder="${esc(A.clsAuto(c))}" style="width:90px;min-height:40px" aria-label="اختصار ${esc(c.name)} (فارغ = تلقائي)">` : ''}</td><td>${CNT[c.id] != null ? AR(CNT[c.id]) : '<span class="muted">…</span>'}</td>
+        <td><input type="checkbox" data-act="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="نشط"></td></tr>`).join('') || `<tr><td colspan="8">${A.emptyBox ? A.emptyBox('لا فصول مطابقة') : 'لا فصول'}</td></tr>`;
       const move = (id, d) => A.run(null, async () => {
         const all = sorted(), i = all.findIndex(c => c.id === id), j = i + d; if (i < 0 || j < 0 || j >= all.length) return; const t = all[i]; all[i] = all[j]; all[j] = t;
         for (let n = 0; n < all.length; n++) if (+all[n].sort !== n + 1) await api.updateClass(all[n].id, { sort: n + 1 });
@@ -3401,13 +3549,19 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
       $$('[data-up]', box).forEach(b => b.onclick = () => move(b.dataset.up, -1));
       $$('[data-dn]', box).forEach(b => b.onclick = () => move(b.dataset.dn, 1));
       $$('[data-nm]', box).forEach(i => i.onchange = () => A.run(null, async () => {
-        const v = i.value.trim().split(/\s+/).join(' '), c = S.classes.find(x => x.id === i.dataset.nm);
+        let v = i.value.trim().split(/\s+/).join(' '); const c = S.classes.find(x => x.id === i.dataset.nm);
         if (!v) { i.value = c.name; throw new Error('اسم الفصل لا يكون فارغاً'); }
+        // اقتراح تصحيح الاسم إن كُتب بخطأ (ابتدائى ← ابتدائي، ترتيب «الصف المرحلة الشعبة»…)
+        const sug = !isIntl(sec) && A.clsSuggest ? A.clsSuggest(v) : null;
+        if (sug && sug !== v && await A.confirmBox(`<p>كتبت «<b>${esc(v)}</b>».</p><p>هل تقصد: «<b>${esc(sug)}</b>»؟</p><p class="small muted">التسمية المعتمدة: الصف ثم المرحلة ثم الشعبة ثم (بنين/بنات) إن لزم.</p>`, 'نعم، استخدم المقترح')) { v = sug; i.value = sug; }
         if (S.classes.some(x => x.id !== c.id && x.name.trim() === v)) { i.value = c.name; throw new Error('يوجد فصل بالاسم نفسه في هذا القسم'); }
         const info = (isIntl(sec) ? parseIntlClass : parseClassName)(v) || {};
         await api.updateClass(c.id, Object.assign({ name: v }, info.stage ? { stage: info.stage, grade_word: info.grade_word } : {}));
         await reload(); draw(); A.toast('حُفظ اسم الفصل: ' + v, 'ok');
       }));
+      const ctp = id => { const c = S.classes.find(x => x.id === id), el = box.querySelector(`[data-ctp="${id}"]`); if (c && el) el.innerHTML = A.clsChip(c); };
+      $$('[data-cg]', box).forEach(i => i.onchange = () => A.run(null, async () => { await A.clsMetaSave(i.dataset.cg, { g: i.value }); ctp(i.dataset.cg); A.toast('حُفظ التمييز: ' + (i.value === 'g' ? 'بنات' : i.value === 'b' ? 'بنين' : 'تلقائي'), 'ok'); }));
+      $$('[data-cs]', box).forEach(i => i.onchange = () => A.run(null, async () => { await A.clsMetaSave(i.dataset.cs, { s: i.value.trim() }); ctp(i.dataset.cs); A.toast(i.value.trim() ? 'حُفظ الاختصار: ' + i.value.trim() : 'عاد الاختصار تلقائياً', 'ok'); }));
       $$('[data-l]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.l, { class_label: i.value.trim() }); await reload(); A.toast('حُفظ', 'ok'); }));
       $$('[data-act]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.act, { active: i.checked }); await reload(); draw(); A.toast(i.checked ? 'فُعّل الفصل' : 'أُوقف الفصل (لا يُحذف شيء من بياناته)', 'ok'); }));
     };
@@ -20502,6 +20656,10 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     const can = (p, cid) => { const P = B && B.me.perms; if (!P || !(p in P)) return false; return !cid || !P[p] || P[p].includes(cid); };
     const cls = id => (B.classes.find(c => c.id === id) || {});
     const secName = id => (B.sections.find(s => s.id === id) || {}).name || '';
+    /* شارة الفصل (لون البنين/البنات + اختصار) عبر clstag.js إن وُجد */
+    const ctag = id => { const T = W.DinaClsTag, c = id && B.classes.find(q => q.id === id); if (!T || !c) return '';
+      const meta = (W.APP && W.APP.clsMeta && W.APP.clsMeta()) || B.cmeta || {};
+      return T.chip(c, { meta, all: B.classes, secName: secName(c.section), secOf: q => secName(q.section) }) + ' '; };
     const stu = id => roster.find(s => s.id === id);
     const saveQ = () => LS.set(K + '_q', queue);
     const raw = async (op, args) => { const r = await o.call(op, args || {}); if (r && r.error) { const e = new Error(ERR[r.error] || r.error); e.code = r.error; throw e; } return r; };
@@ -20668,7 +20826,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       const L = reps.filter(F[rf][1]);
       box.innerHTML = `<div class="gk-chips">${[[1, 'اليوم'], [7, '٧ أيام'], [30, '٣٠ يوماً']].map(([d, n]) => `<button class="gk-chip" data-rr="${d}" aria-pressed="${rr === d}">${n}</button>`).join('')}</div>
         <div class="gk-kpis">${Object.entries(F).map(([k, [n, f, c]]) => `<button class="gk-k ${c}" data-rf="${k}" aria-pressed="${rf === k}"><b>${AR(reps.filter(f).length)}</b>${n}</button>`).join('')}</div>
-        <div class="gk-list">${L.map(x => `<article class="gk-c ${x.status === 'done' ? 'done' : x.kind === 'late' ? 'wait' : 'call'}"><div class="h"><div><div class="nm">${esc(x.student || x.category || 'ملاحظة عامة')}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div><span class="gk-t">${esc(hm(x.at))}</span></div>
+        <div class="gk-list">${L.map(x => `<article class="gk-c ${x.status === 'done' ? 'done' : x.kind === 'late' ? 'wait' : 'call'}"><div class="h"><div><div class="nm">${esc(x.student || x.category || 'ملاحظة عامة')}</div><div class="m">${ctag(x.class_id)}${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div><span class="gk-t">${esc(hm(x.at))}</span></div>
           <div><span class="gk-tag">${x.kind === 'late' ? '⏰ تأخر' + (x.minutes ? ' ' + AR(x.minutes) + ' د' : '') : '📝 ' + esc(x.category || 'ملاحظة')}</span>${rr > 1 ? `<span class="gk-tag">${esc(x.day)}</span>` : ''}</div>
           ${x.note ? `<div>${esc(x.note)}</div>` : ''}<div class="m">رصدها: ${esc(x.by || '')}</div>${x.status === 'done' ? `<div class="m" style="color:#1f6b42">✓ تابعها ${esc(x.handled || '')}${x.action ? ' — ' + esc(x.action) : ''}</div>` : ''}
           <div class="gk-acts">${rep.follow && x.status === 'new' ? `<button class="gk-btn g sm main" data-rd="${x.id}">✓ تمت المتابعة</button>` : ''}${x.mine && x.status === 'new' && x.day === day(0) ? `<button class="gk-btn w sm" data-rx="${x.id}">حذف (رُصد خطأً)</button>` : ''}</div></article>`).join('') || '<div class="gk-empty"><i>🕊️</i>لا شيء هنا</div>'}</div>`;
@@ -20724,7 +20882,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
         if (!L.length) box.innerHTML = none;
         else if (mode === 'flat') box.innerHTML = L.slice(0, 150).map(row).join('') + (L.length > 150 ? `<div class="gk-empty">${AR(L.length - 150)} نتيجة أخرى — دقّق البحث</div>` : '');
         else { let last = null; box.innerHTML = G.map(([c, S2]) => { const head = B.sections.length > 1 && c.section !== last ? `<div class="gk-sec">${esc(secName(c.section))}</div>` : ''; last = c.section; const o = isOpen(c.id), n = S2.filter(s => sel.has(s.id)).length;
-          return head + `<div class="gk-g"><div class="gk-gh"><button class="gk-gt" data-g="${c.id}" aria-expanded="${o}"><i aria-hidden="true">${o ? '▾' : '◂'}</i>${esc(c.name)} <b>${AR(S2.length)}</b>${n ? `<span style="color:#2E8B57">✓ ${AR(n)}</span>` : ''}</button>${single ? '' : `<button class="gk-chip" data-ga="${c.id}">${n === S2.length ? 'إلغاء' : 'تحديد الفصل'}</button>`}</div>${o ? `<div class="gk-gb">${S2.map(row).join('')}</div>` : ''}</div>`; }).join(''); }
+          return head + `<div class="gk-g"><div class="gk-gh"><button class="gk-gt" data-g="${c.id}" aria-expanded="${o}"><i aria-hidden="true">${o ? '▾' : '◂'}</i>${ctag(c.id)}${esc(c.name)} <b>${AR(S2.length)}</b>${n ? `<span style="color:#2E8B57">✓ ${AR(n)}</span>` : ''}</button>${single ? '' : `<button class="gk-chip" data-ga="${c.id}">${n === S2.length ? 'إلغاء' : 'تحديد الفصل'}</button>`}</div>${o ? `<div class="gk-gb">${S2.map(row).join('')}</div>` : ''}</div>`; }).join(''); }
         m.el.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { mode = b.dataset.vm; LS.set(K + '_pkview', mode); draw(); });
         m.el.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { allOpen = b.dataset.all === '1'; LS.set(K + '_pkopen', allOpen); opened.clear(); closed.clear(); draw(); });
         m.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = b.dataset.g, o = isOpen(id); if (o) { opened.delete(id); closed.add(id); } else { opened.add(id); closed.delete(id); } draw(); });
@@ -20854,7 +21012,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
-        <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
+        <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${ctag(x.class_id)}${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
           ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t" aria-label="من الطلب حتى الاستلام">${AR(dur(total(x) ?? waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}
@@ -21090,6 +21248,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     try { ALL = (await api.list('classes', { section_id: secs.map(q => q.id) })).filter(x => x.active !== false && !x.is_test); }
     catch (_) { ALL = (A.S.allClasses || A.S.classes || []).filter(x => x.active !== false); }
     ALL.sort((a, b) => pos(a) - pos(b) || (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name), 'ar'));
+    A.__clsAll = ALL;
     return ALL;
   };
   const secShort = id => { const x = (A.S.sections || []).find(q => q.id === id) || {}; return x.short_name || x.name || ''; };
@@ -21260,7 +21419,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   const SEC = () => (S.sections || []);
   const secsOfStaff = id => [...new Set((S.memberships || []).filter(m => m.staff_id === id).map(m => m.section_id))];
   const staffItems = L => L.map(x => { const ss = secsOfStaff(x.id); return [x.id, x.full_name, [ss.map(secShort).filter(Boolean).join('، '), x.job_title || ''].filter(Boolean).join(' · '), ss]; });
-  const classItems = L => L.map(x => [x.id, x.name, secShort(x.section_id), [x.section_id]]);
+  const classItems = L => L.map(x => [x.id, x.name, secShort(x.section_id) + (A.clsShort ? ' · ' + A.clsShort(x) + (A.clsGender(x) === 'g' ? ' بنات' : A.clsGender(x) === 'b' ? ' بنين' : '') : ''), [x.section_id]]);
   /** وصف نطاق فصول بالأقسام: «قسم البنين (كل فصوله)» */
   function scopeText(ids, CL) {
     if (!(ids || []).length) return 'كل الأقسام والفصول';
@@ -21299,11 +21458,23 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     const cname = id => (CL.find(c => c.id === id) || {}).name || '';
     const ann = cfgRaw().ann || {}, sh = cfgRaw().show || {}, live = o => o.until && new Date(o.until) > new Date();
     let annCls = ann.classes || [], poolKind = 'all', poolIds = [], showCls = [];
+    const md0 = ann.media || {}; let mt = md0.t || '';
+    function annFull(a) { if (!a.full && a.secs == null) return 0; return a.secs === 0 ? -1 : [15, 30, 60].includes(+a.secs) ? +a.secs : 30; }
+    if (!document.getElementById('ancss')) document.head.insertAdjacentHTML('beforeend', '<style id="ancss">.an-kinds{display:grid;gap:6px;margin-top:4px}.an-k{display:flex;gap:8px;align-items:flex-start;border:1.5px solid #DCE7F3;border-radius:12px;padding:8px 10px;cursor:pointer;background:#fff;min-height:44px}.an-k:has(input:checked){border-color:#3AB1DB;background:#EAF6FC}.an-k small{display:block;color:#4D6A8F;font-size:12px}.an-pv{margin-top:8px}.an-pv img,.an-pv video{max-width:100%;max-height:200px;border-radius:12px;background:#000}.an-pv iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}</style>');
     const TITLES = ['مفاجأة اليوم', 'طالب اليوم', 'نجم الحصة', 'اختيار للنشاط'];
     const dur = (id, def) => `<select class="in" id="${id}">${[[5, '٥ دقائق'], [15, 'ربع ساعة'], [60, 'ساعة'], [0, 'حتى نهاية اليوم']].map(([v, n]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     B.innerHTML = `<div class="pc-grid">
-      <div class="pc-box"><h3>📢 إعلان على الشاشة والنافذة العائمة</h3>
-        <label class="small" style="display:block">نص الإعلان (قصير)<textarea class="in" id="anT" rows="2" maxlength="120">${esc(ann.text || '')}</textarea></label>
+      <div class="pc-box"><h3>📢 إعلان على الشاشات — نص وصورة وفيديو وتنبيه</h3>
+        <label class="small" style="display:block">نص الإعلان<textarea class="in" id="anT" rows="2" maxlength="300">${esc(ann.text || '')}</textarea></label>
+        <div class="small" style="margin-top:8px"><b>نوع الإعلان</b></div>
+        <div class="an-kinds" role="radiogroup" aria-label="نوع الإعلان">${[['', '📢 إعلان عادي', 'شريط أصفر هادئ'], ['alert', '⚠️ تنبيه مهم', 'شريط برتقالي مع نغمة'], ['urgent', '🚨 تنبيه عاجل', 'شريط أحمر وامض ونغمة قوية ونافذة كاملة']].map(([k, n, d]) => `<label class="an-k"><input type="radio" name="anK" value="${k}" ${(ann.kind || '') === k ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div>
+        <div class="small" style="margin-top:10px"><b>صورة أو فيديو (اختياري)</b></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="نوع الوسائط">${[['', 'بلا'], ['img', '🖼 صورة'], ['video', '🎬 فيديو'], ['yt', '▶ يوتيوب']].map(([k, n]) => `<button type="button" class="btn ghost sm" data-mt="${k}" aria-pressed="${(md0.t || '') === k}" style="min-height:44px">${n}</button>`).join('')}</div>
+        <div id="anMx" ${md0.t ? '' : 'hidden'} style="margin-top:8px">
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><label class="btn ghost sm" id="anUpL" style="min-height:44px;display:inline-flex;align-items:center">⬆ رفع ملف<input type="file" id="anUp" hidden></label><span class="small muted" id="anUpN"></span></div>
+          <label class="small" style="display:block;margin-top:6px"><span id="anUL">أو رابط مباشر</span><input class="in" id="anU" dir="ltr" placeholder="https://" value="${esc(md0.url || '')}"></label>
+          <div id="anPv" class="an-pv" aria-live="polite"></div></div>
+        <label class="small" style="display:block;margin-top:8px">النافذة الكاملة على الشاشة<select class="in" id="anF">${[[0, 'بلا نافذة — الشريط فقط'], [15, 'تظهر ١٥ ثانية'], [30, 'تظهر ٣٠ ثانية'], [60, 'تظهر دقيقة'], [-1, 'تبقى حتى تُغلق']].map(([v, n]) => `<option value="${v}" ${annFull(ann) === v ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="muted">مع الصورة أو الفيديو تظهر النافذة تلقائياً (٣٠ ثانية إن اخترت «بلا»). وصول نداء يغلقها فوراً.</span></label>
         <label class="small" style="display:block;margin-top:8px">مدة الظهور${dur('anD', 0)}</label>
         <button class="btn ghost sm" id="anC" style="min-height:44px;margin-top:8px"></button>
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="anGo">نشر الإعلان</button><button class="btn ghost" id="anStop" ${live(ann) && ann.text ? '' : 'disabled'}>إيقافه</button></div>
@@ -21332,7 +21503,42 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       const items = k === 'sec' ? SEC().map(s => [s.id, s.name, '', [s.id]]) : k === 'cls' ? classItems(CL) : stu.map(x => { const c = CL.find(q => q.id === x.class_id) || {}; return [x.id, x.full_name, c.name || '', [c.section_id]]; });
       chooser(k === 'sec' ? 'اختر القسم' : k === 'cls' ? 'اختر الفصول' : 'اختر الطلاب', items, poolKind === k ? poolIds : [], set);
     });
-    $('#anGo', B).onclick = e => A.run(e.currentTarget, async () => { const text = $('#anT', B).value.trim(); if (!text) return A.toast('اكتب نص الإعلان', 'err'); const until = endOf(+$('#anD', B).value); await savePickup({ ann: { text, until, classes: annCls } }); $('#anS', B).textContent = 'ظاهر الآن حتى ' + hm(until); $('#anStop', B).disabled = false; A.toast('نُشر الإعلان', 'ok'); });
+    const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{6,})/); return m ? m[1] : ''; };
+    const okUrl = u => /^https:\/\//i.test(u) || (api.demo && /^data:(image|video)\//i.test(u));
+    const preview = () => {
+      const u = $('#anU', B).value.trim(), pv = $('#anPv', B);
+      if (!mt || !u) { pv.innerHTML = ''; return; }
+      if (!okUrl(u)) { pv.innerHTML = '<p class="small" style="color:#c62d22">الرابط يجب أن يبدأ بـ https://</p>'; return; }
+      pv.innerHTML = mt === 'img' ? `<img src="${esc(u)}" alt="معاينة الصورة">` : mt === 'video' ? `<video src="${esc(u)}" muted controls playsinline></video>` : ytId(u) ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(ytId(u))}" title="معاينة الفيديو" allowfullscreen></iframe>` : '<p class="small" style="color:#c62d22">لم أتعرف على رابط يوتيوب</p>';
+    };
+    const syncMt = () => {
+      $$('[data-mt]', B).forEach(b => b.setAttribute('aria-pressed', b.dataset.mt === mt));
+      $('#anMx', B).hidden = !mt; $('#anUpL', B).hidden = mt === 'yt';
+      $('#anUp', B).accept = mt === 'img' ? 'image/*' : 'video/mp4,video/webm,video/quicktime';
+      $('#anUL', B).textContent = mt === 'yt' ? 'رابط فيديو يوتيوب' : 'أو رابط مباشر للملف';
+      preview();
+    };
+    $$('[data-mt]', B).forEach(b => b.onclick = () => { mt = b.dataset.mt; syncMt(); });
+    $('#anU', B).oninput = preview;
+    $('#anUp', B).onchange = e => A.run(null, async () => {
+      const f = e.target.files[0]; if (!f) return;
+      const lim = mt === 'img' ? 8e6 : 40e6; if (f.size > lim) throw new Error(mt === 'img' ? 'الصورة أكبر من ٨ ميجابايت' : 'الفيديو أكبر من ٤٠ ميجابايت — استخدم رابط يوتيوب للفيديو الطويل');
+      $('#anUpN', B).textContent = 'جارٍ الرفع… ' + f.name;
+      const url = await api.uploadAsset(f, mt === 'img' ? {} : { keep: true });
+      $('#anU', B).value = url; $('#anUpN', B).textContent = '✓ رُفع: ' + f.name; preview();
+    });
+    syncMt();
+    $('#anGo', B).onclick = e => A.run(e.currentTarget, async () => {
+      const text = $('#anT', B).value.trim(), u = $('#anU', B).value.trim(), kind = ($('[name="anK"]:checked', B) || {}).value || '';
+      if (!text && !(mt && u)) return A.toast('اكتب نص الإعلان أو أضف صورة/فيديو', 'err');
+      if (mt && !u) return A.toast('أضف الصورة أو الفيديو، أو اختر «بلا»', 'err');
+      if (mt && !okUrl(u)) return A.toast('الرابط يجب أن يبدأ بـ https://', 'err');
+      if (mt === 'yt' && !ytId(u)) return A.toast('لم أتعرف على رابط يوتيوب', 'err');
+      const f = +$('#anF', B).value, until = endOf(+$('#anD', B).value);
+      const ann2 = { id: 'a' + Date.now().toString(36), text: text || (mt === 'img' ? 'صورة' : 'فيديو'), until, classes: annCls, kind, media: mt ? { t: mt, url: u } : null, full: f !== 0 || kind === 'urgent', secs: f === -1 ? 0 : f || 30 };
+      await savePickup({ ann: ann2 });
+      $('#anS', B).textContent = 'ظاهر الآن حتى ' + hm(until); $('#anStop', B).disabled = false; A.toast('نُشر الإعلان — يظهر على الشاشات خلال ثوانٍ', 'ok');
+    });
     $('#anStop', B).onclick = e => A.run(e.currentTarget, async () => { await savePickup({ ann: { ...(cfgRaw().ann || {}), until: new Date().toISOString() } }); $('#anS', B).textContent = 'لا إعلان ظاهر'; A.toast('أُوقف الإعلان', 'ok'); });
     $('#shGo', B).onclick = e => A.run(e.currentTarget, async () => {
       const hist = $('#shX', B).checked ? (cfgRaw().show || {}).hist || [] : [];

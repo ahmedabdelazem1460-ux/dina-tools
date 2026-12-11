@@ -98,7 +98,19 @@ body.gather .call .tl{display:none}
 @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .ib{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;min-height:44px;min-width:44px;cursor:pointer;padding:6px 12px;font-weight:800}
 .apk{display:block;margin:6px 0;padding:12px 16px;border-radius:14px;background:#2E8B57;color:#fff;font-weight:800;text-decoration:none;text-align:center;min-height:44px}.apk+.apk{background:#005499}
-#annB{background:#FFE08A;color:#082B5A;font-weight:800;font-size:22px;text-align:center;padding:10px 16px}
+#annB{background:#FFE08A;color:#082B5A;font-weight:800;font-size:22px;text-align:center;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+#annB.alert{background:#FFB547;color:#3d2300}#annB.urgent{background:#C62D22;color:#fff;animation:annBlink 1.2s ease-in-out infinite}
+@keyframes annBlink{50%{filter:brightness(1.25)}}
+#annB button{border:0;border-radius:12px;padding:6px 14px;font:inherit;font-size:16px;font-weight:800;background:rgba(8,43,90,.9);color:#fff;min-height:44px;cursor:pointer}
+#annO{position:fixed;inset:0;z-index:45;background:rgba(4,20,44,.92);display:grid;place-items:center;padding:16px}
+#annO .ab{width:min(1100px,100%);max-height:94vh;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+#annO .ak{font-size:clamp(18px,2.4vw,26px);font-weight:900;border-radius:999px;padding:6px 20px;background:#FFE08A;color:#082B5A}#annO.alert .ak{background:#FFB547}#annO.urgent .ak{background:#C62D22;color:#fff}
+#annO .at{color:#fff;font-size:clamp(24px,3.6vw,46px);font-weight:900;line-height:1.35;overflow-wrap:anywhere}
+#annO img,#annO video{max-width:100%;max-height:66vh;border-radius:18px;background:#000;object-fit:contain}
+#annO iframe{width:min(1000px,100%);aspect-ratio:16/9;max-height:66vh;border:0;border-radius:18px;background:#000}
+#annO .ax{border:0;border-radius:14px;padding:12px 26px;font:inherit;font-weight:800;min-height:48px;cursor:pointer;background:#fff;color:#082B5A}
+.call .cl .ctag{font-size:.62em;margin-inline-end:8px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){#annB.urgent{animation:none}}
 #showO{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#6b2fb3,#2a0f4d);text-align:center;padding:16px;overflow:hidden}
 #showO h2{margin:0 0 16px;font-size:clamp(28px,5vw,56px);color:#FFE08A}#showO .sw{display:flex;flex-direction:column;gap:12px;align-items:center;min-height:120px;justify-content:center}
 #showO .sw b{font-size:clamp(30px,7vw,86px);color:#fff;line-height:1.25}#showO .sw.won b{background:#fff;color:#2a0f4d;border-radius:24px;padding:8px 28px;box-shadow:0 10px 0 -2px #FFB300}
@@ -121,15 +133,16 @@ body.gather .call .tl{display:none}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1797022525"></script>
+<script src="digits.js?v=0000000000"></script>
 </head>
 <body>
 <header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1797022525"></script>
-<script src="brand.js?v=1797022525"></script>
-<script src="bellcore.js?v=1797022525"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="brand.js?v=0000000000"></script>
+<script src="bellcore.js?v=0000000000"></script>
+<script src="clstag.js?v=0000000000"></script>
 <script>
 (function () {
   'use strict';
@@ -312,11 +325,32 @@ body.gather .call .tl{display:none}
     return rpc('pickup_screen_release', { p_token: token, p_id: id });
   }
   /* ── الإعلان ومفاجأة اليوم ── */
-  let showSeen = LS.get('dina_call_show') || '';
+  let showSeen = LS.get('dina_call_show') || '', annSeen = LS.get('dina_call_ann') || '', annT = 0;
+  const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{6,})/); return m ? m[1] : ''; };
+  const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+  function annClose() { clearTimeout(annT); const o = $('annO'); if (o) { o.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (_) { } }); o.remove(); } }
+  /* نافذة الإعلان الكاملة: صورة أو فيديو أو يوتيوب مع النص — تُغلق تلقائياً بعد المدة، أو بزر، أو عند وصول نداء */
+  function annOpen(an, manual) {
+    annClose(); const md = an.media || {}, url = safeUrl(md.url), kind = ['alert', 'urgent'].includes(an.kind) ? an.kind : '';
+    const yt = md.t === 'yt' ? ytId(md.url) : '';
+    const media = md.t === 'img' && url ? `<img src="${esc(url)}" alt="${esc(an.text || 'صورة الإعلان')}">`
+      : md.t === 'video' && url ? `<video src="${esc(url)}" autoplay muted loop playsinline controls></video>`
+      : yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(yt)}?autoplay=1&mute=1&loop=1&playlist=${esc(yt)}&rel=0&modestbranding=1" title="${esc(an.text || 'فيديو الإعلان')}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>` : '';
+    if (!media && !an.full) return;
+    const o = document.createElement('div'); o.id = 'annO'; o.className = kind; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'إعلان');
+    o.innerHTML = `<div class="ab"><span class="ak">${kind === 'urgent' ? '🚨 تنبيه عاجل' : kind === 'alert' ? '⚠️ تنبيه مهم' : '📢 إعلان'}</span>${an.text ? `<div class="at">${esc(an.text)}</div>` : ''}${media}<button type="button" class="ax">إغلاق</button></div>`;
+    document.body.appendChild(o); o.querySelector('.ax').onclick = annClose;
+    const secs = an.secs == null ? 30 : +an.secs; if (!manual && secs > 0) annT = setTimeout(annClose, secs * 1000);
+  }
   function extras() {
     let a = $('annB'); const an = D && D.ann;
-    if (!an) { if (a) a.remove(); }
-    else { if (!a) { a = document.createElement('div'); a.id = 'annB'; a.setAttribute('role', 'status'); document.querySelector('header').after(a); } if (a.textContent !== '📢 ' + an.text) a.textContent = '📢 ' + an.text; }
+    if (!an) { if (a) a.remove(); annClose(); }
+    else {
+      if (!a) { a = document.createElement('div'); a.id = 'annB'; a.setAttribute('role', 'status'); document.querySelector('header').after(a); }
+      const kind = ['alert', 'urgent'].includes(an.kind) ? an.kind : '', sig = JSON.stringify([an.text, kind, an.media && an.media.url]);
+      if (a.dataset.sig !== sig) { a.dataset.sig = sig; a.className = kind; a.innerHTML = `<span>${kind === 'urgent' ? '🚨' : kind === 'alert' ? '⚠️' : '📢'} ${esc(an.text || '')}</span>${an.media && an.media.url ? `<button type="button" id="annOpen">${an.media.t === 'img' ? '🖼 عرض الصورة' : '▶ عرض الفيديو'}</button>` : ''}`; const ob = $('annOpen'); if (ob) ob.onclick = () => annOpen(an, true); }
+      const id = an.id || sig; if (annSeen !== id) { annSeen = id; LS.set('dina_call_ann', id); if (kind) play(kind === 'urgent' ? 'urgent' : 'start'); if ((an.media && an.media.url) || an.full) annOpen(an); }
+    }
     const sh = D && D.show, box = $('showO');
     if (!sh) { showTill = 0; if (box) box.remove(); return; }
     if (sh.id === showSeen) return;
@@ -345,9 +379,15 @@ body.gather .call .tl{display:none}
     document.body.classList.toggle('gather', !!g);
     if (!g) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('div'); b.id = 'gatB'; b.setAttribute('role', 'status'); document.querySelector('header').after(b); }
-    const t = '🚩 وقت التجمع — نداءات: ' + g.names; if (b.textContent !== t) b.textContent = t;
+    const t = '🚩 وقت التجمع — نداءات: ' + g.names + (g.places ? ' · المكان: ' + g.places : ''); if (b.textContent !== t) b.textContent = t;
   }
   const gateMsg = x => x.gate ? '، من ' + x.gate : '';
+  /* شارة الفصل: لون البنين/البنات واختصار الفصل (settings.clsmeta، والجنس من اسم الفصل ثم من القسم) */
+  function ctag(x) {
+    const T = window.DinaClsTag; if (!T || !D || !x.class_id) return '';
+    const C = D.classes || [], c = C.find(q => q.id === x.class_id) || { id: x.class_id, name: x.class || '', sg: x.sg };
+    return T.chip(c, { meta: D.cmeta || {}, all: C, secName: c.sg === 'f' ? 'بنات' : c.sg === 'm' ? 'بنين' : '', secOf: q => q.sg === 'f' ? 'بنات' : q.sg === 'm' ? 'بنين' : '' });
+  }
   async function load() {
     if (loading) return; loading = true; try { await load0(); } finally { loading = false; }
   }
@@ -365,10 +405,11 @@ body.gather .call .tl{display:none}
     gatherBanner();
     const RANK = { called: 0, released: 1 }, calls = (D.calls || []).slice(), fresh = calls.filter(x => x.status === 'called' && !seen.has(key(x)));
     if (D.gather) calls.sort((a, b) => (RANK[a.status] ?? 2) - (RANK[b.status] ?? 2) || new Date(a.at) - new Date(b.at));
-    const sig = JSON.stringify([calls, !!D.off, !!D.gather]), same = m.dataset.sig === sig && !!m.firstElementChild;
+    if (fresh.length) annClose();
+    const sig = JSON.stringify([calls, !!D.off, !!D.gather, D.cmeta]), same = m.dataset.sig === sig && !!m.firstElementChild;
     if (!same) m.innerHTML = calls.length ? `<div class="grid">${calls.map(x => `<article class="call ${x.status === 'released' ? 'rel' : ['done', 'handed'].includes(x.status) ? 'done' : ''} ${fresh.includes(x) ? 'new' : ''}" aria-label="نداء ${esc(x.name)}">
         <span class="tag">${x.status === 'called' ? (x.kind === 'leave' ? '🟢 استئذان معتمد' : '📣 نداء') : x.status === 'released' ? '🚶 في الطريق للبوابة' : '🤝 سُلّم'}</span>${x.recalls && x.status === 'called' ? `<span class="again">⚡ استعجال ${AR(x.recalls)}×</span>` : ''}
-        <div class="nm">${esc(x.name)}</div><div class="cl">${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
+        <div class="nm">${esc(x.name)}</div><div class="cl">${ctag(x)}${esc(x.class || '')}</div>${gateTxt(x)}<div class="mt">${who(x)}${x.status === 'called' ? ` · <span class="since" data-since="${esc(x.at)}"></span>` : ''}</div>
         <div class="tl">${(x.trail || []).filter(t => TL[t.st]).map(t => `<span class="${t.st === 'late' ? 'late' : ''}">${TL[t.st]} ${esc(hm(t.at))}${['released', 'handed', 'done'].includes(t.st) && t.name && !(D.flow && D.flow.who === false) ? ' — ' + esc(t.name) : ''}</span>`).join('')}</div>
         ${x.status === 'called' && D.rel !== false ? `<button class="go" data-r="${x.id}">✓ أُرسل الطالب إلى البوابة</button>` : ''}</article>`).join('')}</div>`
       : `<div class="empty"><div><b>🕊️</b><p>${D.off ? 'النداء غير مفعّل حالياً' : 'لا نداءات الآن'}</p></div></div>`;

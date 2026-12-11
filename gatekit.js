@@ -136,6 +136,10 @@
     const can = (p, cid) => { const P = B && B.me.perms; if (!P || !(p in P)) return false; return !cid || !P[p] || P[p].includes(cid); };
     const cls = id => (B.classes.find(c => c.id === id) || {});
     const secName = id => (B.sections.find(s => s.id === id) || {}).name || '';
+    /* شارة الفصل (لون البنين/البنات + اختصار) عبر clstag.js إن وُجد */
+    const ctag = id => { const T = W.DinaClsTag, c = id && B.classes.find(q => q.id === id); if (!T || !c) return '';
+      const meta = (W.APP && W.APP.clsMeta && W.APP.clsMeta()) || B.cmeta || {};
+      return T.chip(c, { meta, all: B.classes, secName: secName(c.section), secOf: q => secName(q.section) }) + ' '; };
     const stu = id => roster.find(s => s.id === id);
     const saveQ = () => LS.set(K + '_q', queue);
     const raw = async (op, args) => { const r = await o.call(op, args || {}); if (r && r.error) { const e = new Error(ERR[r.error] || r.error); e.code = r.error; throw e; } return r; };
@@ -302,7 +306,7 @@
       const L = reps.filter(F[rf][1]);
       box.innerHTML = `<div class="gk-chips">${[[1, 'اليوم'], [7, '٧ أيام'], [30, '٣٠ يوماً']].map(([d, n]) => `<button class="gk-chip" data-rr="${d}" aria-pressed="${rr === d}">${n}</button>`).join('')}</div>
         <div class="gk-kpis">${Object.entries(F).map(([k, [n, f, c]]) => `<button class="gk-k ${c}" data-rf="${k}" aria-pressed="${rf === k}"><b>${AR(reps.filter(f).length)}</b>${n}</button>`).join('')}</div>
-        <div class="gk-list">${L.map(x => `<article class="gk-c ${x.status === 'done' ? 'done' : x.kind === 'late' ? 'wait' : 'call'}"><div class="h"><div><div class="nm">${esc(x.student || x.category || 'ملاحظة عامة')}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div><span class="gk-t">${esc(hm(x.at))}</span></div>
+        <div class="gk-list">${L.map(x => `<article class="gk-c ${x.status === 'done' ? 'done' : x.kind === 'late' ? 'wait' : 'call'}"><div class="h"><div><div class="nm">${esc(x.student || x.category || 'ملاحظة عامة')}</div><div class="m">${ctag(x.class_id)}${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div><span class="gk-t">${esc(hm(x.at))}</span></div>
           <div><span class="gk-tag">${x.kind === 'late' ? '⏰ تأخر' + (x.minutes ? ' ' + AR(x.minutes) + ' د' : '') : '📝 ' + esc(x.category || 'ملاحظة')}</span>${rr > 1 ? `<span class="gk-tag">${esc(x.day)}</span>` : ''}</div>
           ${x.note ? `<div>${esc(x.note)}</div>` : ''}<div class="m">رصدها: ${esc(x.by || '')}</div>${x.status === 'done' ? `<div class="m" style="color:#1f6b42">✓ تابعها ${esc(x.handled || '')}${x.action ? ' — ' + esc(x.action) : ''}</div>` : ''}
           <div class="gk-acts">${rep.follow && x.status === 'new' ? `<button class="gk-btn g sm main" data-rd="${x.id}">✓ تمت المتابعة</button>` : ''}${x.mine && x.status === 'new' && x.day === day(0) ? `<button class="gk-btn w sm" data-rx="${x.id}">حذف (رُصد خطأً)</button>` : ''}</div></article>`).join('') || '<div class="gk-empty"><i>🕊️</i>لا شيء هنا</div>'}</div>`;
@@ -358,7 +362,7 @@
         if (!L.length) box.innerHTML = none;
         else if (mode === 'flat') box.innerHTML = L.slice(0, 150).map(row).join('') + (L.length > 150 ? `<div class="gk-empty">${AR(L.length - 150)} نتيجة أخرى — دقّق البحث</div>` : '');
         else { let last = null; box.innerHTML = G.map(([c, S2]) => { const head = B.sections.length > 1 && c.section !== last ? `<div class="gk-sec">${esc(secName(c.section))}</div>` : ''; last = c.section; const o = isOpen(c.id), n = S2.filter(s => sel.has(s.id)).length;
-          return head + `<div class="gk-g"><div class="gk-gh"><button class="gk-gt" data-g="${c.id}" aria-expanded="${o}"><i aria-hidden="true">${o ? '▾' : '◂'}</i>${esc(c.name)} <b>${AR(S2.length)}</b>${n ? `<span style="color:#2E8B57">✓ ${AR(n)}</span>` : ''}</button>${single ? '' : `<button class="gk-chip" data-ga="${c.id}">${n === S2.length ? 'إلغاء' : 'تحديد الفصل'}</button>`}</div>${o ? `<div class="gk-gb">${S2.map(row).join('')}</div>` : ''}</div>`; }).join(''); }
+          return head + `<div class="gk-g"><div class="gk-gh"><button class="gk-gt" data-g="${c.id}" aria-expanded="${o}"><i aria-hidden="true">${o ? '▾' : '◂'}</i>${ctag(c.id)}${esc(c.name)} <b>${AR(S2.length)}</b>${n ? `<span style="color:#2E8B57">✓ ${AR(n)}</span>` : ''}</button>${single ? '' : `<button class="gk-chip" data-ga="${c.id}">${n === S2.length ? 'إلغاء' : 'تحديد الفصل'}</button>`}</div>${o ? `<div class="gk-gb">${S2.map(row).join('')}</div>` : ''}</div>`; }).join(''); }
         m.el.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { mode = b.dataset.vm; LS.set(K + '_pkview', mode); draw(); });
         m.el.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { allOpen = b.dataset.all === '1'; LS.set(K + '_pkopen', allOpen); opened.clear(); closed.clear(); draw(); });
         m.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const id = b.dataset.g, o = isOpen(id); if (o) { opened.delete(id); closed.add(id); } else { opened.add(id); closed.delete(id); } draw(); });
@@ -488,7 +492,7 @@
       if (OPEN.includes(x.status) && x.status !== 'requested' && can('approve', c)) A.push(['cancel', 'إلغاء', 'w']);
       const waitOut = (B.flow || {}).need_release && B.rel !== false && x.status === 'called';
       return `<article class="gk-c ${late ? 'late' : s[2]} ${flashing[k] > now() ? 'flash' : ''}">
-        <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
+        <div class="h"><div><div class="nm">${esc(x.student)}</div><div class="m">${ctag(x.class_id)}${esc(x.class || '')}${x.gate ? ' · 🚪 ' + esc(x.gate) : ''}</div></div>
           ${OPEN.includes(x.status) ? `<span class="gk-t" data-since="${esc(since(x))}" aria-label="مدة الانتظار"></span>` : x.done_at ? `<span class="gk-t" aria-label="من الطلب حتى الاستلام">${AR(dur(total(x) ?? waited(x)))}</span>` : ''}</div>
         <div><span class="gk-tag">${s[1]} ${s[0]}</span>${x.kind === 'leave' ? '<span class="gk-tag lv">استئذان</span>' : ''}${x.recalls ? `<span class="gk-tag q">⚡ ${AR(x.recalls)}</span>` : ''}${x.local ? '<span class="gk-tag q">محفوظ — لم يُرسل</span>' : ''}</div>
         ${x.kind === 'leave' || x.person ? `<div class="m">${x.reason && x.kind === 'leave' ? esc(x.reason) : ''}${x.person ? ' · المستلم: <b>' + esc(x.person) + '</b>' : ''}</div>` : ''}

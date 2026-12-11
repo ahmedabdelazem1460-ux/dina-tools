@@ -11,6 +11,7 @@
     try { ALL = (await api.list('classes', { section_id: secs.map(q => q.id) })).filter(x => x.active !== false && !x.is_test); }
     catch (_) { ALL = (A.S.allClasses || A.S.classes || []).filter(x => x.active !== false); }
     ALL.sort((a, b) => pos(a) - pos(b) || (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name), 'ar'));
+    A.__clsAll = ALL;
     return ALL;
   };
   const secShort = id => { const x = (A.S.sections || []).find(q => q.id === id) || {}; return x.short_name || x.name || ''; };
@@ -181,7 +182,7 @@
   const SEC = () => (S.sections || []);
   const secsOfStaff = id => [...new Set((S.memberships || []).filter(m => m.staff_id === id).map(m => m.section_id))];
   const staffItems = L => L.map(x => { const ss = secsOfStaff(x.id); return [x.id, x.full_name, [ss.map(secShort).filter(Boolean).join('، '), x.job_title || ''].filter(Boolean).join(' · '), ss]; });
-  const classItems = L => L.map(x => [x.id, x.name, secShort(x.section_id), [x.section_id]]);
+  const classItems = L => L.map(x => [x.id, x.name, secShort(x.section_id) + (A.clsShort ? ' · ' + A.clsShort(x) + (A.clsGender(x) === 'g' ? ' بنات' : A.clsGender(x) === 'b' ? ' بنين' : '') : ''), [x.section_id]]);
   /** وصف نطاق فصول بالأقسام: «قسم البنين (كل فصوله)» */
   function scopeText(ids, CL) {
     if (!(ids || []).length) return 'كل الأقسام والفصول';
@@ -220,11 +221,23 @@
     const cname = id => (CL.find(c => c.id === id) || {}).name || '';
     const ann = cfgRaw().ann || {}, sh = cfgRaw().show || {}, live = o => o.until && new Date(o.until) > new Date();
     let annCls = ann.classes || [], poolKind = 'all', poolIds = [], showCls = [];
+    const md0 = ann.media || {}; let mt = md0.t || '';
+    function annFull(a) { if (!a.full && a.secs == null) return 0; return a.secs === 0 ? -1 : [15, 30, 60].includes(+a.secs) ? +a.secs : 30; }
+    if (!document.getElementById('ancss')) document.head.insertAdjacentHTML('beforeend', '<style id="ancss">.an-kinds{display:grid;gap:6px;margin-top:4px}.an-k{display:flex;gap:8px;align-items:flex-start;border:1.5px solid #DCE7F3;border-radius:12px;padding:8px 10px;cursor:pointer;background:#fff;min-height:44px}.an-k:has(input:checked){border-color:#3AB1DB;background:#EAF6FC}.an-k small{display:block;color:#4D6A8F;font-size:12px}.an-pv{margin-top:8px}.an-pv img,.an-pv video{max-width:100%;max-height:200px;border-radius:12px;background:#000}.an-pv iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}</style>');
     const TITLES = ['مفاجأة اليوم', 'طالب اليوم', 'نجم الحصة', 'اختيار للنشاط'];
     const dur = (id, def) => `<select class="in" id="${id}">${[[5, '٥ دقائق'], [15, 'ربع ساعة'], [60, 'ساعة'], [0, 'حتى نهاية اليوم']].map(([v, n]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     B.innerHTML = `<div class="pc-grid">
-      <div class="pc-box"><h3>📢 إعلان على الشاشة والنافذة العائمة</h3>
-        <label class="small" style="display:block">نص الإعلان (قصير)<textarea class="in" id="anT" rows="2" maxlength="120">${esc(ann.text || '')}</textarea></label>
+      <div class="pc-box"><h3>📢 إعلان على الشاشات — نص وصورة وفيديو وتنبيه</h3>
+        <label class="small" style="display:block">نص الإعلان<textarea class="in" id="anT" rows="2" maxlength="300">${esc(ann.text || '')}</textarea></label>
+        <div class="small" style="margin-top:8px"><b>نوع الإعلان</b></div>
+        <div class="an-kinds" role="radiogroup" aria-label="نوع الإعلان">${[['', '📢 إعلان عادي', 'شريط أصفر هادئ'], ['alert', '⚠️ تنبيه مهم', 'شريط برتقالي مع نغمة'], ['urgent', '🚨 تنبيه عاجل', 'شريط أحمر وامض ونغمة قوية ونافذة كاملة']].map(([k, n, d]) => `<label class="an-k"><input type="radio" name="anK" value="${k}" ${(ann.kind || '') === k ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div>
+        <div class="small" style="margin-top:10px"><b>صورة أو فيديو (اختياري)</b></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="نوع الوسائط">${[['', 'بلا'], ['img', '🖼 صورة'], ['video', '🎬 فيديو'], ['yt', '▶ يوتيوب']].map(([k, n]) => `<button type="button" class="btn ghost sm" data-mt="${k}" aria-pressed="${(md0.t || '') === k}" style="min-height:44px">${n}</button>`).join('')}</div>
+        <div id="anMx" ${md0.t ? '' : 'hidden'} style="margin-top:8px">
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><label class="btn ghost sm" id="anUpL" style="min-height:44px;display:inline-flex;align-items:center">⬆ رفع ملف<input type="file" id="anUp" hidden></label><span class="small muted" id="anUpN"></span></div>
+          <label class="small" style="display:block;margin-top:6px"><span id="anUL">أو رابط مباشر</span><input class="in" id="anU" dir="ltr" placeholder="https://" value="${esc(md0.url || '')}"></label>
+          <div id="anPv" class="an-pv" aria-live="polite"></div></div>
+        <label class="small" style="display:block;margin-top:8px">النافذة الكاملة على الشاشة<select class="in" id="anF">${[[0, 'بلا نافذة — الشريط فقط'], [15, 'تظهر ١٥ ثانية'], [30, 'تظهر ٣٠ ثانية'], [60, 'تظهر دقيقة'], [-1, 'تبقى حتى تُغلق']].map(([v, n]) => `<option value="${v}" ${annFull(ann) === v ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="muted">مع الصورة أو الفيديو تظهر النافذة تلقائياً (٣٠ ثانية إن اخترت «بلا»). وصول نداء يغلقها فوراً.</span></label>
         <label class="small" style="display:block;margin-top:8px">مدة الظهور${dur('anD', 0)}</label>
         <button class="btn ghost sm" id="anC" style="min-height:44px;margin-top:8px"></button>
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ok" id="anGo">نشر الإعلان</button><button class="btn ghost" id="anStop" ${live(ann) && ann.text ? '' : 'disabled'}>إيقافه</button></div>
@@ -253,7 +266,42 @@
       const items = k === 'sec' ? SEC().map(s => [s.id, s.name, '', [s.id]]) : k === 'cls' ? classItems(CL) : stu.map(x => { const c = CL.find(q => q.id === x.class_id) || {}; return [x.id, x.full_name, c.name || '', [c.section_id]]; });
       chooser(k === 'sec' ? 'اختر القسم' : k === 'cls' ? 'اختر الفصول' : 'اختر الطلاب', items, poolKind === k ? poolIds : [], set);
     });
-    $('#anGo', B).onclick = e => A.run(e.currentTarget, async () => { const text = $('#anT', B).value.trim(); if (!text) return A.toast('اكتب نص الإعلان', 'err'); const until = endOf(+$('#anD', B).value); await savePickup({ ann: { text, until, classes: annCls } }); $('#anS', B).textContent = 'ظاهر الآن حتى ' + hm(until); $('#anStop', B).disabled = false; A.toast('نُشر الإعلان', 'ok'); });
+    const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{6,})/); return m ? m[1] : ''; };
+    const okUrl = u => /^https:\/\//i.test(u) || (api.demo && /^data:(image|video)\//i.test(u));
+    const preview = () => {
+      const u = $('#anU', B).value.trim(), pv = $('#anPv', B);
+      if (!mt || !u) { pv.innerHTML = ''; return; }
+      if (!okUrl(u)) { pv.innerHTML = '<p class="small" style="color:#c62d22">الرابط يجب أن يبدأ بـ https://</p>'; return; }
+      pv.innerHTML = mt === 'img' ? `<img src="${esc(u)}" alt="معاينة الصورة">` : mt === 'video' ? `<video src="${esc(u)}" muted controls playsinline></video>` : ytId(u) ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(ytId(u))}" title="معاينة الفيديو" allowfullscreen></iframe>` : '<p class="small" style="color:#c62d22">لم أتعرف على رابط يوتيوب</p>';
+    };
+    const syncMt = () => {
+      $$('[data-mt]', B).forEach(b => b.setAttribute('aria-pressed', b.dataset.mt === mt));
+      $('#anMx', B).hidden = !mt; $('#anUpL', B).hidden = mt === 'yt';
+      $('#anUp', B).accept = mt === 'img' ? 'image/*' : 'video/mp4,video/webm,video/quicktime';
+      $('#anUL', B).textContent = mt === 'yt' ? 'رابط فيديو يوتيوب' : 'أو رابط مباشر للملف';
+      preview();
+    };
+    $$('[data-mt]', B).forEach(b => b.onclick = () => { mt = b.dataset.mt; syncMt(); });
+    $('#anU', B).oninput = preview;
+    $('#anUp', B).onchange = e => A.run(null, async () => {
+      const f = e.target.files[0]; if (!f) return;
+      const lim = mt === 'img' ? 8e6 : 40e6; if (f.size > lim) throw new Error(mt === 'img' ? 'الصورة أكبر من ٨ ميجابايت' : 'الفيديو أكبر من ٤٠ ميجابايت — استخدم رابط يوتيوب للفيديو الطويل');
+      $('#anUpN', B).textContent = 'جارٍ الرفع… ' + f.name;
+      const url = await api.uploadAsset(f, mt === 'img' ? {} : { keep: true });
+      $('#anU', B).value = url; $('#anUpN', B).textContent = '✓ رُفع: ' + f.name; preview();
+    });
+    syncMt();
+    $('#anGo', B).onclick = e => A.run(e.currentTarget, async () => {
+      const text = $('#anT', B).value.trim(), u = $('#anU', B).value.trim(), kind = ($('[name="anK"]:checked', B) || {}).value || '';
+      if (!text && !(mt && u)) return A.toast('اكتب نص الإعلان أو أضف صورة/فيديو', 'err');
+      if (mt && !u) return A.toast('أضف الصورة أو الفيديو، أو اختر «بلا»', 'err');
+      if (mt && !okUrl(u)) return A.toast('الرابط يجب أن يبدأ بـ https://', 'err');
+      if (mt === 'yt' && !ytId(u)) return A.toast('لم أتعرف على رابط يوتيوب', 'err');
+      const f = +$('#anF', B).value, until = endOf(+$('#anD', B).value);
+      const ann2 = { id: 'a' + Date.now().toString(36), text: text || (mt === 'img' ? 'صورة' : 'فيديو'), until, classes: annCls, kind, media: mt ? { t: mt, url: u } : null, full: f !== 0 || kind === 'urgent', secs: f === -1 ? 0 : f || 30 };
+      await savePickup({ ann: ann2 });
+      $('#anS', B).textContent = 'ظاهر الآن حتى ' + hm(until); $('#anStop', B).disabled = false; A.toast('نُشر الإعلان — يظهر على الشاشات خلال ثوانٍ', 'ok');
+    });
     $('#anStop', B).onclick = e => A.run(e.currentTarget, async () => { await savePickup({ ann: { ...(cfgRaw().ann || {}), until: new Date().toISOString() } }); $('#anS', B).textContent = 'لا إعلان ظاهر'; A.toast('أُوقف الإعلان', 'ok'); });
     $('#shGo', B).onclick = e => A.run(e.currentTarget, async () => {
       const hist = $('#shX', B).checked ? (cfgRaw().show || {}).hist || [] : [];

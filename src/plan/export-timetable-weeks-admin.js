@@ -806,7 +806,7 @@
     box.innerHTML = `<p class="sub">فصول <b>${esc(sec.name)}</b> (لقسم آخر غيّر القسم من أعلى الصفحة). التسمية المعتمدة: <code class="k">الصف المرحلة الشعبة [بنين|بنات]</code> — مثل «رابع ابتدائي أ». الترتيب هنا هو ترتيب الفصول في كل المنصة.</p>
       <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><button class="btn" id="ac">${I.plus} إضافة صفوف وفصول</button><button class="btn ghost" id="acSort" type="button">ترتيب تلقائي: المرحلة ← الصف ← الشعبة</button><button class="btn ghost" id="acX" type="button">${I.down} تصدير Excel</button></div>
       <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="in" id="acQ" placeholder="بحث باسم الفصل" value="${esc(st.q)}" style="max-width:240px" aria-label="بحث باسم الفصل"><select class="in" id="acS" style="max-width:200px" aria-label="تصفية بالمرحلة"><option value="">كل المراحل</option>${stages.map(x => `<option ${st.stg === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><span class="small muted" id="acN"></span></div>
-      <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>اسم الفصل</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>الطلاب</th><th>نشط</th></tr></thead><tbody id="acB"></tbody></table></div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>الترتيب</th><th>اسم الفصل</th><th>المرحلة</th><th>الصف</th><th>الفصل (في الغلاف)</th><th>التمييز (اللون والاختصار)</th><th>الطلاب</th><th>نشط</th></tr></thead><tbody id="acB"></tbody></table></div>
       <p class="small muted">الفصل الجديد يظهر في الأسابيع التي تُنشأ بعد إضافته، بعد إضافة حصصه في الجدول واعتماده. تعديل الاسم يُحفظ عند الخروج من الخانة.</p>`;
     const reload = async () => { S.allClasses = S.classes = await api.classes(S.sectionId); };
     const norm = v => (A.normKey ? A.normKey(v) : String(v || ''));
@@ -815,8 +815,9 @@
       $('#acN', box).textContent = `${AR(L.length)} من ${AR(S.classes.length)} فصلاً`;
       $('#acB', box).innerHTML = L.map((c, k) => `<tr style="${c.active === false ? 'opacity:.6' : ''}"><td style="white-space:nowrap"><button class="btn ghost sm" data-up="${c.id}" type="button" aria-label="رفع ${esc(c.name)}" ${k === 0 ? 'disabled' : ''}>▲</button><button class="btn ghost sm" data-dn="${c.id}" type="button" aria-label="خفض ${esc(c.name)}" ${k === L.length - 1 ? 'disabled' : ''}>▼</button> <span class="small muted">${AR(c.sort || 0)}</span></td>
         <td><input class="in" data-nm="${c.id}" value="${esc(c.name)}" style="min-width:170px" aria-label="اسم الفصل"></td><td>${esc(c.stage || '')}</td><td>${esc(c.grade_word || '')}</td>
-        <td><input class="in" data-l="${c.id}" value="${esc(c.class_label || '')}" style="max-width:150px" aria-label="الفصل في الغلاف"></td><td>${CNT[c.id] != null ? AR(CNT[c.id]) : '<span class="muted">…</span>'}</td>
-        <td><input type="checkbox" data-act="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="نشط"></td></tr>`).join('') || `<tr><td colspan="7">${A.emptyBox ? A.emptyBox('لا فصول مطابقة') : 'لا فصول'}</td></tr>`;
+        <td><input class="in" data-l="${c.id}" value="${esc(c.class_label || '')}" style="max-width:150px" aria-label="الفصل في الغلاف"></td>
+        <td style="white-space:nowrap">${A.clsChip ? `<span data-ctp="${c.id}">${A.clsChip(c)}</span> <select class="in" data-cg="${c.id}" style="width:auto;min-height:40px" aria-label="بنين أو بنات — ${esc(c.name)}">${[['', 'تلقائي'], ['b', 'بنين'], ['g', 'بنات']].map(([v, n]) => `<option value="${v}" ${((A.clsMeta()[c.id] || {}).g || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select> <input class="in" data-cs="${c.id}" maxlength="12" value="${esc((A.clsMeta()[c.id] || {}).s || '')}" placeholder="${esc(A.clsAuto(c))}" style="width:90px;min-height:40px" aria-label="اختصار ${esc(c.name)} (فارغ = تلقائي)">` : ''}</td><td>${CNT[c.id] != null ? AR(CNT[c.id]) : '<span class="muted">…</span>'}</td>
+        <td><input type="checkbox" data-act="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="نشط"></td></tr>`).join('') || `<tr><td colspan="8">${A.emptyBox ? A.emptyBox('لا فصول مطابقة') : 'لا فصول'}</td></tr>`;
       const move = (id, d) => A.run(null, async () => {
         const all = sorted(), i = all.findIndex(c => c.id === id), j = i + d; if (i < 0 || j < 0 || j >= all.length) return; const t = all[i]; all[i] = all[j]; all[j] = t;
         for (let n = 0; n < all.length; n++) if (+all[n].sort !== n + 1) await api.updateClass(all[n].id, { sort: n + 1 });
@@ -825,13 +826,19 @@
       $$('[data-up]', box).forEach(b => b.onclick = () => move(b.dataset.up, -1));
       $$('[data-dn]', box).forEach(b => b.onclick = () => move(b.dataset.dn, 1));
       $$('[data-nm]', box).forEach(i => i.onchange = () => A.run(null, async () => {
-        const v = i.value.trim().split(/\s+/).join(' '), c = S.classes.find(x => x.id === i.dataset.nm);
+        let v = i.value.trim().split(/\s+/).join(' '); const c = S.classes.find(x => x.id === i.dataset.nm);
         if (!v) { i.value = c.name; throw new Error('اسم الفصل لا يكون فارغاً'); }
+        // اقتراح تصحيح الاسم إن كُتب بخطأ (ابتدائى ← ابتدائي، ترتيب «الصف المرحلة الشعبة»…)
+        const sug = !isIntl(sec) && A.clsSuggest ? A.clsSuggest(v) : null;
+        if (sug && sug !== v && await A.confirmBox(`<p>كتبت «<b>${esc(v)}</b>».</p><p>هل تقصد: «<b>${esc(sug)}</b>»؟</p><p class="small muted">التسمية المعتمدة: الصف ثم المرحلة ثم الشعبة ثم (بنين/بنات) إن لزم.</p>`, 'نعم، استخدم المقترح')) { v = sug; i.value = sug; }
         if (S.classes.some(x => x.id !== c.id && x.name.trim() === v)) { i.value = c.name; throw new Error('يوجد فصل بالاسم نفسه في هذا القسم'); }
         const info = (isIntl(sec) ? parseIntlClass : parseClassName)(v) || {};
         await api.updateClass(c.id, Object.assign({ name: v }, info.stage ? { stage: info.stage, grade_word: info.grade_word } : {}));
         await reload(); draw(); A.toast('حُفظ اسم الفصل: ' + v, 'ok');
       }));
+      const ctp = id => { const c = S.classes.find(x => x.id === id), el = box.querySelector(`[data-ctp="${id}"]`); if (c && el) el.innerHTML = A.clsChip(c); };
+      $$('[data-cg]', box).forEach(i => i.onchange = () => A.run(null, async () => { await A.clsMetaSave(i.dataset.cg, { g: i.value }); ctp(i.dataset.cg); A.toast('حُفظ التمييز: ' + (i.value === 'g' ? 'بنات' : i.value === 'b' ? 'بنين' : 'تلقائي'), 'ok'); }));
+      $$('[data-cs]', box).forEach(i => i.onchange = () => A.run(null, async () => { await A.clsMetaSave(i.dataset.cs, { s: i.value.trim() }); ctp(i.dataset.cs); A.toast(i.value.trim() ? 'حُفظ الاختصار: ' + i.value.trim() : 'عاد الاختصار تلقائياً', 'ok'); }));
       $$('[data-l]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.l, { class_label: i.value.trim() }); await reload(); A.toast('حُفظ', 'ok'); }));
       $$('[data-act]', box).forEach(i => i.onchange = () => A.run(null, async () => { await api.updateClass(i.dataset.act, { active: i.checked }); await reload(); draw(); A.toast(i.checked ? 'فُعّل الفصل' : 'أُوقف الفصل (لا يُحذف شيء من بياناته)', 'ok'); }));
     };

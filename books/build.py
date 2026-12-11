@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """يبني نسخة المنصة من الكتب التفاعلية والمعمل: python3 books/build.py <madarisera|dina> <src> <out>
 المصدر مثبّت بإيداعات محددة. يُستبدل سطر المصمم باسم المنصة بإذن صاحبه (واتساب ٧/١٢/٢٠٢٦: «بإمكانك تغيير ما تشاء»).
-كتب الإنجليزي لا تُنسخ (ملك دار نشر خارجية). التطبيقات وملفات «دون إنترنت» لا تُنسخ."""
+كتب الإنجليزي لا تُنسخ (ملك دار نشر خارجية). الدراسات الإسلامية أُضيفت 2026-12-11 بعد إضافتها في موقع صاحبها. التطبيقات وملفات «دون إنترنت» لا تُنسخ."""
 import os, re, shutil, subprocess, sys
 
 REPOS = {
-    'arabic': '9a9534a40c227e33e15a7cb04114cd31b3e8c76a', 'arabic-mid': 'd1a55019b4fde448d7b01d41d357700c9d8b3c8c',
-    'arabic-s2': 'b26e97a73c67d214f3ee630ebd88675ea4339bb3', 'math': 'f4b9d8845eb8fee876cfecbfc66ac6864733e20b',
-    'math-mid': '60916c1890b2a6f673a324883edd37d6342c7922', 'math-s2': 'a3e8ccd3ca3880caa1b76cb245fec2f9d98db9c7',
-    'science-mid': '4a781930e61eeb961a22425e5c67aa2e13a0d19c', 'science-s2': '4aec9c38552962baaacf135d7f02cee30eac75e1',
-    'science5': '0860448ed00a8889616ef403bc76e49ad1b82213', 'social': '038e326c92998ed987f040a9e66dbfeca93e4ec1',
-    'Book': 'de689758323bd6a331b3abfcdd0e62f14186b4f4',
+    'arabic': '998c3d06b4923883c7491f2f0fc3a16ee490b5d1', 'arabic-mid': '1df60af7a4fe315c11e5a4dae2b73206f608353a',
+    'arabic-s2': '8d30f439009c7f989e0f0d1aa852f56c8642f942', 'islamic': '7fc1748154d4edf2ff2b52912fc0f7ce1239f28e',
+    'islamic-mid': '8ae357ef5824a6b12846f602c8a3653f2018fc09', 'math': '222bb2bd06bdb8ba55da6b0fa66bfceedbcfed44',
+    'math-mid': 'e69d7aa83db9a023eb9ac9032e422a73e2ed7d93', 'math-s2': 'ccf452edabd25e6caec6fb11bb2c637a96a71d2c',
+    'science-mid': 'd3d4b6c058cdf74d78df30b96284e157e880aec3', 'science-s2': '36c7f0c268cf0198de913bb69b03d95222bc76e2',
+    'science5': '0347f5fb111ed3e2dec06962c5e439587b6fa236', 'social': '45681396c365ab74ac052afada1fb86561773629',
+    'Book': '36b7064f54ca7c38277d3b96e30c6c2b91228452',
 }
 BRANDS = {'madarisera': ('مدارسيرا', 'https://madarisera.com/library.html'),
           'dina': ('مدارس دينا', 'https://dinaschool.madarisera.com/library.html')}
 TEXT = ('.html', '.js', '.json', '.css', '.svg', '.webmanifest', '.txt', '.xml')
 SKIP_DIR = {'.git', '.github', 'tools', 'node_modules'}
 # يُرفع مع كل تغيير في النسخة المنشورة حتى تُحدّث الأجهزة ما حفظته
-CACHE_BUMP = 1001
+CACHE_BUMP = 1002
 HIDE = '<style>a[href^="#noapp"],a[href$=".apk"],a[href$="offline.zip"],a[href$="-offline.html"]{display:none!important}</style>'
+OFFLINE = re.compile(r'islamic\d+-s[12]\.html')  # نسخ «دون إنترنت» للدراسات الإسلامية (ملف واحد كبير) لا تُنسخ
 LEFT = re.compile('الشيخي(?![ء-ي])|falkalil', re.I)  # «الشيخين» كلمة في كتاب النحو لا تُلمس
 
 
@@ -68,7 +70,7 @@ def main():
             dirs[:] = [d for d in dirs if d not in SKIP_DIR]
             for f in files:
                 low = f.lower()
-                if low.endswith(('.apk', '.zip', '.md', '.py', '.sh')) or 'offline' in low and low.endswith('.html'):
+                if low.endswith(('.apk', '.zip', '.md', '.py', '.sh')) or 'offline' in low and low.endswith('.html') or OFFLINE.fullmatch(low):
                     continue
                 s = os.path.join(root, f)
                 d = os.path.join(out, repo, os.path.relpath(s, base))

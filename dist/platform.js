@@ -19491,8 +19491,11 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   const IO = 'https://falkalil.github.io/', SRC = IO + 'Book/';
   // نسخة المنصة من الكتب (books/build.py). كتب الإنجليزي لا تُنسخ وتُفتح من مصدرها.
   const HOST = (window.APP_CONFIG || {}).db === 'core' ? 'https://books.madarisera.com/' : 'https://dina-books.madarisera.com/';
-  const GR = ['الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي', 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي', 'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'];
-  const SUBJ = [['science', 'العلوم', '#2E8B57'], ['math', 'الرياضيات', '#005499'], ['arabic', 'لغتي', '#8A63C9'], ['social', 'الدراسات الاجتماعية', '#B7791F'], ['english', 'اللغة الإنجليزية', '#C2486A']];
+  const GR = ['الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي', 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي', 'الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط', 'الأول الثانوي', 'الثاني الثانوي', 'الثالث الثانوي'];
+  const STAGE_OF = g => g <= 6 ? 'p' : g <= 9 ? 'm' : 's';
+  // المصدر الرسمي للكتب الرقمية لكل الصفوف (خدمة «مقرراتي» في منصة مدرستي — وزارة التعليم)
+  const OFFICIAL = 'https://schools.madrasati.sa/';
+  const SUBJ = [['science', 'العلوم', '#2E8B57'], ['math', 'الرياضيات', '#005499'], ['arabic', 'لغتي', '#8A63C9'], ['social', 'الدراسات الاجتماعية', '#B7791F'], ['islamic', 'الدراسات الإسلامية', '#0F7C6E'], ['english', 'اللغة الإنجليزية', '#C2486A'], ['other', 'مواد أخرى', '#5B6B82']];
   const SEM = { 1: 'الفصل الدراسي الأول', 2: 'الفصل الدراسي الثاني' };
 
   // ---------- فهرس الكتب (مطابق لروابط المصدر) ----------
@@ -19510,6 +19513,8 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     add('math', g, 2, 'الرياضيات', IO + `math-s2/grade${g}-s2/`);
     add('arabic', g, 2, g >= 4 ? 'لغتي الجميلة' : 'لغتي', IO + `arabic-s2/grade${g}-s2/`);
     add('english', g, 2, g <= 3 ? 'We Can! ' + g : 'Top Goal ' + (g - 3), IO + `english-s2/grade${g}-s2/`);
+    add('islamic', g, 1, 'الدراسات الإسلامية', IO + `islamic/grade${g}/`);
+    add('islamic', g, 2, 'الدراسات الإسلامية', IO + `islamic/grade${g}-s2/`);
     if (g >= 4) {
       add('social', g, 1, 'الدراسات الاجتماعية', IO + `social/grade${g}/`);
       add('social', g, 2, 'الدراسات الاجتماعية', IO + `social/grade${g}-s2/`);
@@ -19519,6 +19524,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     add('science', g, 1, 'العلوم', IO + `science-mid/grade${g}/`);
     add('math', g, 1, 'الرياضيات', IO + `math-mid/grade${g}/`);
     add('arabic', g, 1, 'لغتي الخالدة', IO + `arabic-mid/grade${g}/`);
+    add('islamic', g, 1, 'الدراسات الإسلامية', IO + `islamic-mid/grade${g}/`);
     add('english', g, 1, 'Super Goal ' + (g - 6), IO + `english-mid/supergoal${g - 6}/`);
   }
   const SO = SUBJ.map(x => x[0]);
@@ -19585,9 +19591,11 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
 
   function normalize(cfg) {
     const c = cfg && typeof cfg === 'object' ? cfg : {};
-    return { show: Object.assign({ books: true, lab: true, enrich: true, install: true }, c.show || {}), hidden: Array.isArray(c.hidden) ? c.hidden : [], custom: Array.isArray(c.custom) ? c.custom : [], cats: Array.isArray(c.cats) ? c.cats : [], note: c.note || '' };
+    return { show: Object.assign({ books: true, lab: true, enrich: true, install: true, official: true }, c.show || {}), hidden: Array.isArray(c.hidden) ? c.hidden : [], custom: Array.isArray(c.custom) ? c.custom : [], cats: Array.isArray(c.cats) ? c.cats : [], books: Array.isArray(c.books) ? c.books : [], note: c.note || '' };
   }
   const catsOf = cfg => CATS.concat(normalize(cfg).cats.map(c => [c.k, c.n, c.ic || '📚']));
+  // كتب تضيفها المدرسة (لصف/فصل لا تتوفر نسخته التفاعلية بعد، أو كتاب خاص بها)
+  const booksOf = cfg => normalize(cfg).books.filter(x => x && safeUrl(x.u) && x.g >= 1 && x.g <= GR.length).map(x => ({ s: SUBJ.some(j => j[0] === x.s) ? x.s : 'other', g: +x.g, sem: +x.sem === 2 ? 2 : 1, name: String(x.t || 'كتاب').slice(0, 80), url: safeUrl(x.u), k: 'u:' + x.id, own: true }));
   const resOf = cfg => RES.concat(normalize(cfg).custom.filter(x => x && safeUrl(x.u)).map(x => ({ id: x.id, cat: x.cat, t: x.t, u: safeUrl(x.u), d: x.d || '', ic: x.ic, stages: x.stages && x.stages.length ? x.stages : ALL, own: true })));
 
   const CSS = `
@@ -19646,10 +19654,16 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
 .lk-warn{background:#FFF6E0;border:1px solid #F2C66D;border-radius:12px;padding:10px 14px;margin:10px 0 0;color:#6B4A00;font-size:14px}
 .lk-vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
 .lk-vids figure{margin:0}.lk-vids video{width:100%;border-radius:16px;background:var(--n);aspect-ratio:16/9}.lk-vids figcaption{font-weight:700;color:var(--n);font-size:14px}
+.lk-stg{margin:4px 0}.lk-stg .lk-lab{font-weight:600;font-size:12.5px}
+.lk-off{margin-top:18px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(180deg,#F7FBFE,#fff);padding:16px}
+.lk-off h4{margin:0;color:var(--n);font-size:17px}.lk-off p{margin:4px 0 12px;color:var(--mut);font-size:14px}
+.lk-offg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
+.lk-offg a{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:12px;text-decoration:none;color:inherit;min-height:44px;transition:border-color .18s,transform .18s}
+.lk-offg a:hover{border-color:var(--sk);transform:translateY(-2px)}.lk-offg b{color:var(--n)}.lk-offg small{color:var(--mut)}.lk-offg span{margin-top:6px;color:var(--b);font-weight:700;font-size:13px}
 .lk-empty{border:2px dashed var(--line);border-radius:18px;padding:30px;text-align:center;color:var(--mut)}
 .lk-more{margin:14px auto 0;min-width:200px}
 @media(max-width:520px){.lk-hero::after{display:none}.lk-hero{padding:20px 16px}.lk-grid{grid-template-columns:1fr 1fr;gap:10px}.lk-card{padding:8px}.lk-act{grid-template-columns:1fr}.lk-badge{top:14px;inset-inline-start:14px;font-size:11px}.lk-fav{top:10px;inset-inline-end:10px;width:38px;height:38px}}
-@media(prefers-reduced-motion:reduce){.lk *{transition:none!important}.lk-card:hover,.lk-r:hover{transform:none}}`;
+@media(prefers-reduced-motion:reduce){.lk *{transition:none!important}.lk-card:hover,.lk-r:hover,.lk-offg a:hover{transform:none}}`;
 
   function injectCss() { if (document.getElementById('lk-css')) return; const s = document.createElement('style'); s.id = 'lk-css'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -19658,14 +19672,15 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
   function mount(el, opt) {
     injectCss(); opt = opt || {};
     const cfg = normalize(opt.cfg), hidden = new Set(cfg.hidden);
-    const B = books.filter(b => !hidden.has(b.k) && !hidden.has('s:' + b.s));
+    const B = books.concat(booksOf(cfg)).filter(b => !hidden.has(b.k) && !hidden.has('s:' + b.s)).sort((a, b) => a.sem - b.sem || a.g - b.g || SO.indexOf(a.s) - SO.indexOf(b.s));
     const cats = catsOf(cfg).filter(c => !hidden.has('c:' + c[0]));
     const RS = resOf(cfg).filter(r => !hidden.has(r.id) && cats.some(c => c[0] === r.cat));
     const saved = store.get('st', {});
     const st = { sem: saved.sem === 2 ? 2 : 1, g: saved.g || 0, s: saved.s || 'all', cat: 'all', stage: saved.stage || 'all', q: '', fav: false, guide: 'and', all: false };
     let favs = new Set(store.get('fav', []));
     const keep = () => store.set('st', { sem: st.sem, g: st.g, s: st.s, stage: st.stage });
-    const grades = [...new Set(B.map(b => b.g))].sort((a, b) => a - b);
+    // كل الصفوف تظهر (١–١٢): ما لم تتوفر نسخته التفاعلية يُفتح كتابه الرسمي من منصة مدرستي
+    const grades = cfg.show.official ? GR.map((_, i) => i + 1) : [...new Set(B.map(b => b.g))].sort((a, b) => a - b);
     if (st.g && !grades.includes(st.g)) st.g = 0;
     let oldDev = false; try { new Function('var a;a||=1'); } catch (e) { oldDev = e instanceof SyntaxError; }
     const col = opt.colors || {};
@@ -19673,7 +19688,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
 
     el.innerHTML = `<div class="lk" dir="rtl">
       <section class="lk-hero"><h2>${esc(opt.title || 'المكتبة التفاعلية')}</h2><p>${esc(opt.subtitle || 'كتب تُقلَّب كالورقية، ومعمل علوم افتراضي، ومواد إثرائية ومصادر موثوقة في مكان واحد.')}</p>
-        <div class="lk-stats">${showBooks ? `<span><b>${AR(B.length)}</b>كتاباً تفاعلياً</span><span><b>${AR(grades.length)}</b>صفوف دراسية</span>` : ''}${cfg.show.enrich ? `<span><b>${AR(RS.length)}</b>مصدراً إثرائياً</span><span><b>${AR(cats.length)}</b>مجالات</span>` : ''}</div></section>
+        <div class="lk-stats">${showBooks ? `<span><b>${AR(B.length)}</b>كتاباً تفاعلياً</span><span><b>${AR(grades.length)}</b>صفاً دراسياً</span>` : ''}${cfg.show.enrich ? `<span><b>${AR(RS.length)}</b>مصدراً إثرائياً</span><span><b>${AR(cats.length)}</b>مجالات</span>` : ''}</div></section>
       ${cfg.note ? `<p class="lk-warn">📌 ${esc(cfg.note)}</p>` : ''}
       <div class="lk-bar"><label class="sr-only" for="lkQ" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ابحث في المكتبة</label><input id="lkQ" class="lk-search" type="search" placeholder="🔎 ابحث عن كتاب أو مادة أو مصدر…" autocomplete="off">
         <div class="lk-tabs"><button type="button" data-fav aria-pressed="false">★ مفضلتي</button></div></div>
@@ -19686,21 +19701,26 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     function card(b) {
       const sj = SUBJ.find(x => x[0] === b.s), nm = `${b.name} — ${GR[b.g - 1]}`;
       return `<article class="lk-card" style="--c:${sj[2]}"><span class="lk-badge">${esc(sj[1])}</span><button type="button" class="lk-fav" data-star="${b.k}" aria-pressed="${favs.has(b.k)}" aria-label="تفضيل ${esc(nm)}">★</button>
-        <a class="lk-cover" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener" aria-label="فتح ${esc(nm)}"><i>${esc(b.name)}<br>${esc(GR[b.g - 1])}</i><img loading="lazy" src="${b.s === 'english' ? SRC : HOST + '_lib/'}covers/${b.k}.jpg" alt="" onerror="this.remove()"></a>
+        <a class="lk-cover" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener" aria-label="فتح ${esc(nm)}"><i>${esc(b.name)}<br>${esc(GR[b.g - 1])}</i>${b.own ? '' : `<img loading="lazy" src="${b.s === 'english' ? SRC : HOST + '_lib/'}covers/${b.k}.jpg" alt="" onerror="this.remove()">`}</a>
         <h4>${esc(b.name)}<small>${esc(GR[b.g - 1])} · ${SEM[b.sem]}</small></h4>
-        <div class="lk-act"><a class="main" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener">📖 فتح الكتاب</a><button type="button" data-ios="${b.k}">📲 تثبيت</button><button type="button" data-copy="${esc(new URL(rd(b.url, nm), location.href).href)}">🔗 نسخ</button>${b.lab ? `<a class="lab" href="${esc(rd(b.lab, 'المعمل الافتراضي — ' + GR[b.g - 1]))}" target="_blank" rel="noopener">🧪 المعمل الافتراضي</a>` : ''}</div></article>`;
+        <div class="lk-act"><a class="main" href="${esc(rd(b.url, nm))}" target="_blank" rel="noopener">📖 فتح الكتاب</a>${b.own ? '' : `<button type="button" data-ios="${b.k}">📲 تثبيت</button>`}<button type="button" data-copy="${esc(new URL(rd(b.url, nm), location.href).href)}">🔗 نسخ</button>${b.lab ? `<a class="lab" href="${esc(rd(b.lab, 'المعمل الافتراضي — ' + GR[b.g - 1]))}" target="_blank" rel="noopener">🧪 المعمل الافتراضي</a>` : ''}</div></article>`;
     }
     function drawBooks() {
       const box = $('[data-books]'); if (!showBooks) { box.innerHTML = ''; return; }
       const q = norm(st.q);
       const list = B.filter(b => (st.fav ? favs.has(b.k) : b.sem === st.sem) && (st.fav || !st.g || b.g === st.g) && (st.s === 'all' || b.s === st.s) && (!q || norm(`${b.name} ${GR[b.g - 1]} ${SUBJ.find(x => x[0] === b.s)[1]}`).includes(q)));
+      // صفوف هذا الفصل التي لا كتاب تفاعلياً لها بعد (تظهر بطاقة الكتاب الرسمي)
+      const off = !cfg.show.official || st.fav || q || st.s !== 'all' ? [] : grades.filter(g => (!st.g || g === st.g) && !B.some(b => b.g === g && b.sem === st.sem));
       const LIM = 12, shown = st.all || st.g || q || st.fav ? list : list.slice(0, LIM);
       box.innerHTML = `<h3 class="lk-h">📚 الكتب التفاعلية</h3>${oldDev ? '<p class="lk-warn">نظام جهازك قديم، والكتب التفاعلية تحتاج iOS 14 أو أحدث.</p>' : ''}
         <div class="lk-row"><span class="lk-lab">الفصل</span><div class="lk-tabs">${press('sem', 1, st.sem, SEM[1])}${press('sem', 2, st.sem, SEM[2])}</div></div>
-        <div class="lk-row"><span class="lk-lab">الصف</span><div class="lk-chips">${press('g', 0, st.g, 'كل الصفوف')}${grades.map(g => press('g', g, st.g, GR[g - 1])).join('')}</div></div>
+        <div class="lk-row"><span class="lk-lab">الصف</span><div class="lk-chips">${press('g', 0, st.g, 'كل الصفوف')}</div></div>
+        ${STG.filter(x => grades.some(g => STAGE_OF(g) === x[0])).map(x => `<div class="lk-row lk-stg"><span class="lk-lab">${x[1]}</span><div class="lk-chips">${grades.filter(g => STAGE_OF(g) === x[0]).map(g => press('g', g, st.g, GR[g - 1].split(' ')[0])).join('')}</div></div>`).join('')}
         <div class="lk-row"><span class="lk-lab">المادة</span><div class="lk-chips">${press('s', 'all', st.s, 'الكل')}${SUBJ.filter(x => B.some(b => b.s === x[0])).map(x => press('s', x[0], st.s, x[1])).join('')}</div></div>
-        ${shown.length ? `<div class="lk-grid">${shown.map(card).join('')}</div>` : `<div class="lk-empty">${st.fav ? 'لم تُضِف كتباً لمفضلتك بعد — اضغط ★ على الغلاف.' : 'لا توجد كتب مطابقة لهذا الاختيار حالياً.'}</div>`}
-        ${shown.length < list.length ? `<button type="button" class="lk-btn lk-more" data-all>عرض كل الكتب (${AR(list.length)})</button>` : ''}`;
+        ${shown.length ? `<div class="lk-grid">${shown.map(card).join('')}</div>` : off.length ? '' : `<div class="lk-empty">${st.fav ? 'لم تُضِف كتباً لمفضلتك بعد — اضغط ★ على الغلاف.' : 'لا توجد كتب مطابقة لهذا الاختيار حالياً.'}</div>`}
+        ${shown.length < list.length ? `<button type="button" class="lk-btn lk-more" data-all>عرض كل الكتب (${AR(list.length)})</button>` : ''}
+        ${off.length ? `<div class="lk-off"><h4>📘 ${shown.length ? 'صفوف يُفتح كتابها الرسمي' : 'الكتاب الرسمي لهذا الصف'} · ${SEM[st.sem]}</h4><p>النسخة الرقمية الرسمية من وزارة التعليم متاحة لكل طالب في منصة مدرستي (خدمة «مقرراتي»)، وتُضاف نسختها التفاعلية هنا فور توفرها.</p>
+          <div class="lk-offg">${off.map(g => `<a href="${OFFICIAL}" target="_blank" rel="noopener" aria-label="الكتب الرسمية — ${esc(GR[g - 1])} — ${SEM[st.sem]} — منصة مدرستي"><b>${esc(GR[g - 1])}</b><small>${SEM[st.sem]} · كتب كل المواد</small><span>فتح في منصة مدرستي ←</span></a>`).join('')}</div></div>` : ''}`;
     }
     function drawLab() {
       const L = LAB[st.sem];
@@ -19746,7 +19766,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     });
   }
 
-  window.LibKit = { mount, books, grades: GR, subjects: SUBJ, cats: catsOf, resources: resOf, normalize, stages: STG, safeUrl };
+  window.LibKit = { mount, books, ownBooks: booksOf, official: OFFICIAL, grades: GR, subjects: SUBJ, cats: catsOf, resources: resOf, normalize, stages: STG, safeUrl };
 })();
 }catch(e){console.error('[dina] libkit.js',e)}
 
@@ -19775,6 +19795,7 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     .libm-list{max-height:220px;overflow:auto;display:grid;gap:2px}
     .libm-it{display:flex;gap:8px;align-items:center;min-height:36px}.libm-it label{flex:1;display:flex;gap:8px;align-items:center}
     .libm-form{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+    .libm-hint{margin:0 0 6px;color:#51627a;font-size:13px}
     .libm-qr{width:200px;margin:10px auto;background:#fff}.libm-h{margin-top:0;padding-inline-end:46px}`; document.head.appendChild(s); }
 
   function shareBox() {
@@ -19788,7 +19809,8 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
 
   function manage(root) {
     const d = JSON.parse(JSON.stringify(K.normalize(((S.school || {}).settings || {}).library)));
-    d.show = Object.assign({ books: true, lab: true, enrich: true, install: true }, d.show);
+    d.show = Object.assign({ books: true, lab: true, enrich: true, install: true, official: true }, d.show);
+    if (!Array.isArray(d.books)) d.books = [];
     const hid = new Set(d.hidden);
     let edit = null;
     const m = A.modal(`<h3>إدارة المكتبة</h3><div id="libM"></div><div class="row" style="gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="libX">إلغاء</button><button class="btn" id="libS">حفظ</button></div>`, { cls: 'wide', sticky: true });
@@ -19797,8 +19819,17 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     function draw() {
       const cats = K.cats(d), x = edit ? d.custom.find(c => c.id === edit) : null, v = x || { stages: ['p', 'm', 's'] };
       box().innerHTML = `
-        <div class="libm-sec"><h4>الأقسام الظاهرة</h4><div class="libm-chk">${[['books', 'الكتب التفاعلية'], ['lab', 'المعمل الافتراضي'], ['enrich', 'المواد الإثرائية'], ['install', 'المزايا وطريقة التثبيت']].map(s => `<label><input type="checkbox" data-show="${s[0]}" ${d.show[s[0]] ? 'checked' : ''}> ${s[1]}</label>`).join('')}</div></div>
+        <div class="libm-sec"><h4>الأقسام الظاهرة</h4><div class="libm-chk">${[['books', 'الكتب التفاعلية'], ['lab', 'المعمل الافتراضي'], ['enrich', 'المواد الإثرائية'], ['install', 'المزايا وطريقة التثبيت'], ['official', 'الكتاب الرسمي للصفوف غير المتاحة تفاعلياً']].map(s => `<label><input type="checkbox" data-show="${s[0]}" ${d.show[s[0]] ? 'checked' : ''}> ${s[1]}</label>`).join('')}</div></div>
         <div class="libm-sec"><h4>مواد الكتب</h4><div class="libm-chk">${K.subjects.map(s => chk('s:' + s[0], s[1])).join('')}</div></div>
+        <div class="libm-sec"><h4>كتب إضافية للمدرسة</h4><p class="libm-hint">لصف أو فصل لا تتوفر نسخته التفاعلية بعد، أو لكتاب خاص بمدرستك: يظهر مع الكتب في صفه وفصله.</p>
+          <div class="libm-list">${d.books.length ? d.books.map(b => `<div class="libm-it"><span>📘 ${esc(b.t)} — ${esc(K.grades[b.g - 1] || '')} · ${+b.sem === 2 ? 'الفصل الثاني' : 'الفصل الأول'}</span><button class="btn sm ghost" data-bdel="${esc(b.id)}" aria-label="حذف ${esc(b.t)}">حذف</button></div>`).join('') : '<p class="libm-hint">لا توجد كتب مضافة.</p>'}</div>
+          <div class="libm-form">
+            <div class="field"><label for="lbT">اسم الكتاب</label><input class="in" id="lbT" placeholder="مثل: الفيزياء ١-١"></div>
+            <div class="field"><label for="lbU">رابط الكتاب</label><input class="in" id="lbU" dir="ltr" placeholder="https://"></div>
+            <div class="field"><label for="lbS">المادة</label><select class="in" id="lbS">${K.subjects.map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select></div>
+            <div class="field"><label for="lbG">الصف</label><select class="in" id="lbG">${K.grades.map((g, i) => `<option value="${i + 1}">${esc(g)}</option>`).join('')}</select></div>
+            <div class="field"><label for="lbM">الفصل الدراسي</label><select class="in" id="lbM"><option value="1">الفصل الدراسي الأول</option><option value="2">الفصل الدراسي الثاني</option></select></div></div>
+          <button class="btn sm" id="lbAdd">إضافة الكتاب</button></div>
         <div class="libm-sec"><h4>مجالات الإثراء</h4><div class="libm-chk">${cats.map(c => chk('c:' + c[0], c[2] + ' ' + c[1])).join('')}</div></div>
         <div class="libm-sec"><h4>المصادر (أزل العلامة للإخفاء)</h4><div class="libm-list">${K.resources(d).map(r => `<div class="libm-it">${chk(r.id, r.t)}${d.custom.some(c => c.id === r.id) ? `<button class="btn sm ghost" data-ed="${esc(r.id)}">تعديل</button><button class="btn sm ghost" data-del="${esc(r.id)}" aria-label="حذف ${esc(r.t)}">حذف</button>` : ''}</div>`).join('')}</div></div>
         <div class="libm-sec"><h4>${x ? 'تعديل المصدر' : 'إضافة مادة أو مصدر'}</h4><div class="libm-form">
@@ -19818,6 +19849,14 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
       $('#lfNote', box()).oninput = e => { d.note = e.target.value; };
       $('#lfC', box()).onchange = e => { $('#lfNW', box()).hidden = e.target.value !== '__new'; };
       $('#lfAdd', box()).onclick = () => { if (addItem()) draw(); };
+      $$('[data-bdel]', box()).forEach(b => b.onclick = () => { d.books = d.books.filter(x => x.id !== b.dataset.bdel); draw(); });
+      $('#lbAdd', box()).onclick = () => { if (addBook()) draw(); };
+    }
+    function addBook() {
+      const t = $('#lbT', box()).value.trim(), u = K.safeUrl($('#lbU', box()).value);
+      if (!t || !u) { A.toast('اكتب اسم الكتاب ورابطاً يبدأ بـ https://', 'err'); return false; }
+      d.books.push({ id: 'b' + Date.now().toString(36), t, u, s: $('#lbS', box()).value, g: +$('#lbG', box()).value, sem: +$('#lbM', box()).value });
+      return true;
     }
     function addItem() {
       const t = $('#lfT', box()).value.trim(), u = K.safeUrl($('#lfU', box()).value);
@@ -19830,7 +19869,8 @@ ${sigRow(pr.role || D.principal_role, pr.name || act.principal || D.principal_na
     draw();
     $('#libX', m.el).onclick = () => m.close();
     $('#libS', m.el).onclick = ev => A.run(ev.currentTarget, async () => {
-      if ($('#lfT', box()).value.trim() && $('#lfU', box()).value.trim() && !addItem()) return;   // مصدر كُتب ولم يُضغط «إضافة»
+      if ($('#lfT', box()).value.trim() && $('#lfU', box()).value.trim() && !addItem()) return;
+      if ($('#lbT', box()).value.trim() && $('#lbU', box()).value.trim() && !addBook()) return;   // كتاب كُتب ولم يُضغط «إضافة»   // مصدر كُتب ولم يُضغط «إضافة»
       d.hidden = [...hid];
       // تُقرأ الإعدادات من القاعدة قبل الحفظ حتى لا يُمحى تعديل أُجري من جهاز آخر
       let cur = S.school.settings || {};

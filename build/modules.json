@@ -14,6 +14,7 @@
     {"src": "src/core/section-groups.js", "about": "تجميع الأقسام والصلاحيات (#/secgroups، sql/160): مجموعات أقسام يحددها المالك (settings.secgroups) ونطاق رؤية لكل موظف (xsec كل الأقسام / xscope أقسام محددة)، A.secScopeHTML/Read للنافذة"},
     {"src": "src/core/class-tags.js", "about": "تمييز الفصول في المنصة: A.clsChip/clsGender/clsShort/clsSuggest/clsMetaSave (settings.clsmeta)"},
     {"src": "src/core/save-status.js", "about": "مؤشر الحفظ الموحّد: «جارٍ الحفظ…» ثم «✓ تم الحفظ — الصفحة» أو «تعذّر الحفظ» لكل حفظ يبدأه المستخدم"},
+    {"src": "src/core/dirty-guard.js", "about": "الحفظ الواضح: شريط «تغييرات لم تُحفظ» بزر حفظ الآن لكل صندوق فيه زر حفظ، وتأكيد قبل المغادرة"},
     {"src": "src/plan/export-timetable-weeks-admin.js", "old": "app2.js", "about": "التصدير، الجدول الدراسي، الأسابيع، الإدارة"},
     {"src": "src/core/tools-dev.js", "old": "app3.js", "about": "أداتا النصاب والجدول الآلي داخل المنصة + لوحة المطوّر"},
     {"src": "src/plan/extra-pages-join.js", "old": "app4.js", "about": "الصفحات الإضافية في الخطة + روابط انضمام المعلمين"},

@@ -19,7 +19,7 @@
 | 11 | `src/core/section-groups.js` | — | 16 | تجميع الأقسام والصلاحيات (#/secgroups، sql/160): مجموعات أقسام يحددها المالك (settings.secgroups) ونطاق رؤية لكل موظف (xsec كل الأقسام / xscope أقسام محددة)، A.secScopeHTML/Read للنافذة | secgroups | secSame secScopeHTML secScopeOf secScopeRead secScopeWire xsecOK |
 | 12 | `src/core/class-tags.js` | — | 2 | تمييز الفصول في المنصة: A.clsChip/clsGender/clsShort/clsSuggest/clsMetaSave (settings.clsmeta) | — | clsAuto clsChip clsGender clsMeta clsMetaSave clsShort clsSuggest |
 | 13 | `src/core/save-status.js` | — | 6 | مؤشر الحفظ الموحّد: «جارٍ الحفظ…» ثم «✓ تم الحفظ — الصفحة» أو «تعذّر الحفظ» لكل حفظ يبدأه المستخدم | — | saveStatus |
-| 14 | `src/core/dirty-guard.js` | — | 6 | الحفظ الواضح: شريط «تغييرات لم تُحفظ» بزر حفظ الآن لكل صندوق فيه زر حفظ، وتأكيد قبل المغادرة | — | __dirtyGuard dirtyClear |
+| 14 | `src/core/dirty-guard.js` | — | 7 | الحفظ الواضح: شريط «تغييرات لم تُحفظ» بزر حفظ الآن لكل صندوق فيه زر حفظ، وتأكيد قبل المغادرة | — | __dirtyGuard dirtyClear |
 | 15 | `src/plan/export-timetable-weeks-admin.js` | app2.js | 130 | التصدير، الجدول الدراسي، الأسابيع، الإدارة | admin export timetable weeks | _ttLoadRefresh _ttReqRefresh slotDialog verName verWhen |
 | 16 | `src/core/tools-dev.js` | app3.js | 18 | أداتا النصاب والجدول الآلي داخل المنصة + لوحة المطوّر | builder dev nisab | — |
 | 17 | `src/plan/extra-pages-join.js` | app4.js | 23 | الصفحات الإضافية في الخطة + روابط انضمام المعلمين | — | — |

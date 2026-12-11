@@ -2760,7 +2760,10 @@ body.bkl .foot{background:#082B5A;color:#fff;border-top:0;height:46px}
     }
     const names = [...dirty.keys()].map(label).filter(Boolean);
     bar.className = 'dg-bar';
-    bar.innerHTML = `<span class="dg-dot" aria-hidden="true"></span><span class="dg-t">تغييرات لم تُحفظ${names.length ? ` في «${A.esc(names[0])}»${names.length > 1 ? ` و${A.AR ? A.AR(names.length - 1) : names.length - 1} غيرها` : ''}` : ''}</span><button type="button" data-dg="save" class="dg-s">💾 حفظ الآن</button><button type="button" data-dg="go" class="dg-g">أين؟</button><button type="button" data-dg="skip" class="dg-g">تجاهل</button>`;
+    // الأزرار تُبنى مرة واحدة ولا تُستبدل (استبدالها أثناء الضغط يُضيع الضغطة)، ويتغير النص فقط
+    if (!bar.querySelector('.dg-s')) bar.innerHTML = '<span class="dg-dot" aria-hidden="true"></span><span class="dg-t"></span><button type="button" data-dg="save" class="dg-s">💾 حفظ الآن</button><button type="button" data-dg="go" class="dg-g">أين؟</button><button type="button" data-dg="skip" class="dg-g">تجاهل</button>';
+    const t = 'تغييرات لم تُحفظ' + (names.length ? ` في «${names[0]}»${names.length > 1 ? ` و${A.AR ? A.AR(names.length - 1) : names.length - 1} غيرها` : ''}` : '');
+    const el = bar.querySelector('.dg-t'); if (el.textContent !== t) el.textContent = t;
   }
   const mark = e => { const t = e.target; if (skip(t)) return; const f = find(t); if (!f) return; dirty.set(f[0], f[1]); draw(); };
   document.addEventListener('input', mark, true);

@@ -35,14 +35,18 @@
   if (db === 'core') {
     window.APP_CONFIG.brand = MADA;
     // تطبيق الجوال وأيقونة المتصفح بهوية مدارسيرا (لا هوية دينا) — يُضبط قبل أن يطلب المتصفح التثبيت
+    // صفحة شاشة الفصل (call.html) تطبيق مستقل «شاشة الفصل» بملف تعريف وأيقونات خاصة بهوية مدارسيرا — لا يُستبدل بتطبيق المنصة الرئيسي
+    var callApp = null;
     var swapHead = function () {
       var set = function (sel, attr, val, make) { var el = document.querySelector(sel); if (!el && make) { el = document.createElement(make.tag); Object.keys(make.attrs).forEach(function (k) { el.setAttribute(k, make.attrs[k]); }); document.head.appendChild(el); } if (el) el.setAttribute(attr, val); };
-      set('link[rel="manifest"]', 'href', 'manifest-madarisera.webmanifest', { tag: 'link', attrs: { rel: 'manifest' } });
-      set('link[rel="apple-touch-icon"]', 'href', 'assets/madarisera/apple-touch-icon.png', { tag: 'link', attrs: { rel: 'apple-touch-icon' } });
+      if (callApp === null) { var mf = document.querySelector('link[rel="manifest"]'); callApp = !!(mf && /call(-madarisera)?\.webmanifest/.test(mf.getAttribute('href') || '')); }
+      if (callApp) set('link[rel="manifest"]', 'href', 'call-madarisera.webmanifest'); // بلا إنشاء: آيفون يحذفه عمداً (call.html)
+      else set('link[rel="manifest"]', 'href', 'manifest-madarisera.webmanifest', { tag: 'link', attrs: { rel: 'manifest' } });
+      set('link[rel="apple-touch-icon"]', 'href', callApp ? 'assets/madarisera/app-call-192.png' : 'assets/madarisera/apple-touch-icon.png', { tag: 'link', attrs: { rel: 'apple-touch-icon' } });
       set('link[rel="icon"]', 'href', 'assets/madarisera/mark.svg', { tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml' } });
       set('meta[name="theme-color"]', 'content', '#0B2545', { tag: 'meta', attrs: { name: 'theme-color' } });
-      set('meta[name="apple-mobile-web-app-title"]', 'content', 'مدارسيرا', { tag: 'meta', attrs: { name: 'apple-mobile-web-app-title' } });
-      if (/دينا/.test(document.title)) document.title = 'مدارسيرا — منصة إدارة المدارس';
+      set('meta[name="apple-mobile-web-app-title"]', 'content', callApp ? 'شاشة الفصل' : 'مدارسيرا', { tag: 'meta', attrs: { name: 'apple-mobile-web-app-title' } });
+      if (/دينا/.test(document.title)) document.title = callApp ? 'شاشة الفصل — مدارسيرا' : 'مدارسيرا — منصة إدارة المدارس';
     };
     if (document.head) swapHead(); document.addEventListener('DOMContentLoaded', swapHead);
   }

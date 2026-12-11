@@ -1,0 +1,48 @@
+{
+  "name": "شاشة الفصل",
+  "short_name": "شاشة الفصل",
+  "description": "النداء ووقت الحصة على شاشة الفصل — مدارسيرا",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./call.html",
+  "start_url": "./call?src=app",
+  "scope": "./call",
+  "display": "standalone",
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "orientation": "any",
+  "background_color": "#0B2545",
+  "theme_color": "#0B2545",
+  "icons": [
+    {
+      "src": "assets/madarisera/app-call-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/madarisera/app-call-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/madarisera/app-call-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/madarisera/app-call-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "prefer_related_applications": false
+}

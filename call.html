@@ -123,6 +123,7 @@ body.gather .call .tl{display:none}
 .sheet .bx{background:#fff;color:var(--navy);border-radius:24px;padding:20px;width:min(480px,100%);max-height:92vh;overflow:auto}
 .sheet h2{margin:0 0 10px;font-size:22px}.sheet label{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e2eaf4;min-height:48px}
 .sheet select,.sheet input[type=text]{border:1px solid #b9cbe0;border-radius:10px;padding:8px;color:var(--navy);min-height:44px;font:inherit;max-width:100%}
+.sheet .note{margin:8px 0;font-size:14px;line-height:1.7;color:#40526a;background:#f2f6fb;border-radius:12px;padding:8px 12px}.sheet details{margin-top:10px}.sheet summary{cursor:pointer;font-weight:800;min-height:44px;line-height:44px}
 .sheet input[type=checkbox]{width:24px;height:24px}.sheet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .sheet .acts button{border:0;border-radius:14px;padding:10px 18px;background:#e7eff8;color:var(--navy);font-weight:800;cursor:pointer;min-height:46px}.sheet .acts button.p{background:var(--green);color:#fff}
 .paste{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.paste input{border-radius:12px;border:0;padding:12px;min-width:min(320px,80vw);font:inherit;direction:ltr}
@@ -133,16 +134,16 @@ body.gather .call .tl{display:none}
 @media (max-width:600px){main{padding:12px}header{padding:10px 12px;gap:8px}header img{height:34px}header .t{font-size:17px}header .s{display:none}.clock{font-size:20px}.pop .k{font-size:18px}.pop .bell{font-size:48px}.pop:not(.bubble) .bx{margin:auto}}
 @media (prefers-reduced-motion:reduce){.alarm{animation:none}.lsn .bar i{transition:none}}
 </style>
-<script src="digits.js?v=1797024452"></script>
+<script src="digits.js?v=0000000000"></script>
 </head>
 <body>
-<header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>⬇ تثبيت</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
+<header><img src="assets/logo_white.svg" alt="مدارس دينا العالمية"><div class="grow"><div class="t" id="ht">شاشة الفصل</div><div class="s" id="hs">مدارس دينا العالمية</div></div><select class="sel" id="cls" aria-label="الفصل" hidden></select><button class="ib" id="flt" hidden aria-label="نافذة عائمة فوق الدرس" title="نافذة عائمة فوق الدرس">🪟</button><button class="ib" id="inst" hidden>📲 تثبيت التطبيق</button><button class="ib" id="set" aria-label="إعدادات الشاشة" hidden>⚙</button><div class="clock" id="ck" aria-live="off"></div></header>
 <main><div class="wrap" id="wr"><aside class="lsn" id="lsn" hidden aria-label="الحصة الحالية"></aside><section id="m" aria-live="polite"></section></div></main>
 <div class="foot" id="ft">يتحدّث تلقائياً</div>
-<script src="config.js?v=1797024452"></script>
-<script src="brand.js?v=1797024452"></script>
-<script src="bellcore.js?v=1797024452"></script>
-<script src="clstag.js?v=1797024452"></script>
+<script src="config.js?v=0000000000"></script>
+<script src="brand.js?v=0000000000"></script>
+<script src="bellcore.js?v=0000000000"></script>
+<script src="clstag.js?v=0000000000"></script>
 <script>
 (function () {
   'use strict';
@@ -193,13 +194,18 @@ body.gather .call .tl{display:none}
   // آيفون/آيباد: تخزين التطبيق منفصل عن المتصفح، فيُحفظ الرابط الخاص داخل أيقونة الشاشة الرئيسية
   if (iOS && !standalone && token) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); if (!QS.get('t')) history.replaceState(null, '', location.pathname + '?t=' + encodeURIComponent(token)); }
   const perm = () => ('Notification' in window ? Notification.permission : 'none');
+  // خطوات التثبيت كتطبيق كامل (يظهر في قائمة التطبيقات بأيقونته) — لا «اختصار» على الشاشة الرئيسية فقط
+  const instHelp = () => iOS ? 'في Safari: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».'
+    : /Android/.test(navigator.userAgent) ? 'افتح الصفحة في Chrome ← ⋮ أعلى الشاشة ← <b>«تثبيت التطبيق»</b> ← «تثبيت». إن لم تجدها واخترت «إضافة إلى الشاشة الرئيسية» فاختر <b>«تثبيت»</b> وليس «إنشاء اختصار».'
+    : 'في Chrome أو Edge: اضغط أيقونة التثبيت في شريط العنوان، أو من القائمة ⋮ اختر «تثبيت شاشة الفصل» (قد تكون تحت «الإرسال والحفظ والمشاركة»).';
   function setupSheet(justInstalled) {
     const win = /Windows/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
     const row = (ok, t, h) => `<label style="display:block"><b>${ok ? '✅' : '⚠️'} ${t}</b>${h ? `<br><small>${h}</small>` : ''}</label>`;
     const d = sheet(`<h2>${justInstalled ? '✅ تم التثبيت' : '📲 تجهيز هذه الشاشة'}</h2>
-      ${justInstalled ? `<p>ابحث عن <b>«شاشة الفصل»</b> بأيقونة الجرس الأخضر في ${android ? 'قائمة كل التطبيقات (اسحب للأعلى)، وقد تتأخر دقيقة' : win ? 'قائمة ابدأ أو سطح المكتب' : 'قائمة التطبيقات'}، ثم افتحها منها.</p>` : ''}
-      ${canApk ? `<label style="display:block"><b>📺 شاشة ذكية (أندرويد)؟ استخدم التطبيق</b><br><small>يعمل دائماً، ويظهر فوق الدرس عند النداء.</small><br>${apkLinks()}</label>` : ''}
-      ${row(standalone || justInstalled, 'التطبيق مثبّت', standalone || justInstalled ? '' : iOS ? 'في Safari: زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')}
+      ${justInstalled ? `<p>ابحث عن <b>«شاشة الفصل»</b> بأيقونة الجرس في ${android ? 'قائمة كل التطبيقات (اسحب للأعلى)، وقد تتأخر دقيقة' : win ? 'قائمة ابدأ أو سطح المكتب' : 'قائمة التطبيقات'}، ثم افتحها منها.</p>` : ''}
+      ${row(standalone || justInstalled, 'التطبيق مثبّت', standalone || justInstalled ? '' : instHelp())}
+      ${!standalone && !justInstalled && !iOS ? `<p class="note">إن كانت «شاشة الفصل» مضافة سابقاً اختصاراً على الشاشة الرئيسية فقط، احذف الاختصار ثم ثبّتها بالطريقة أعلاه لتظهر في قائمة التطبيقات بأيقونتها.</p><p class="note">التطبيق المثبّت من Chrome يُفتح من قائمة التطبيقات، ولا يعمل وحده عند تشغيل الشاشة ولا يظهر فوق التطبيقات الأخرى: افتحه أول اليوم واتركه مفتوحاً.</p>` : ''}
+      ${canApk ? `<details><summary>طريقة أخرى: ملف تطبيق أندرويد (إن سمح الجهاز بتثبيته)</summary><small>بعض الشاشات تمنع تثبيت الملفات من خارج المتجر برسالة «تم حظر تثبيت حزمة»؛ عندها استخدم «تثبيت التطبيق» من Chrome.</small>${apkLinks()}</details>` : ''}
       ${row(perm() === 'granted', 'الإشعارات', perm() === 'granted' ? '' : perm() === 'denied' ? 'مرفوضة: افتح إعدادات الموقع في المتصفح واسمح بالإشعارات.' : 'اضغط «السماح بالإشعارات» بالأسفل.')}
       ${row(!!audio, 'الصوت', audio ? '' : 'اضغط «تشغيل الشاشة» أولاً.')}
       <label style="display:block"><b>🔋 البقاء تعمل في الخلفية</b><br><small>${android ? 'اضغط مطولاً على أيقونة «شاشة الفصل» ← معلومات التطبيق ← البطارية ← «غير مقيّد».' : win ? 'من chrome://apps اضغط بالزر الأيمن على «شاشة الفصل» ← «التشغيل عند تسجيل الدخول»، وألغِ سكون الجهاز.' : 'أبقِ التطبيق مفتوحاً وألغِ القفل التلقائي من الإعدادات ← الشاشة والسطوع.'}<br><b>صغّر التطبيق ولا تغلقه</b>: إذا أُغلق لا يصل النداء.</small></label>
@@ -517,12 +523,13 @@ body.gather .call .tl{display:none}
   try { if (navigator.wakeLock) { const wl = () => navigator.wakeLock.request('screen').catch(() => { }); wl(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wl(); }); } } catch (_) { }
 
   function start() {
-    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="bx"><h1>شاشة الفصل</h1><p>اضغط لتشغيل الشاشة مع الصوت والتنبيهات. اسمح بالإشعارات عند السؤال ليظهر النداء حتى والشاشة مصغّرة.</p><button id="go">▶ تشغيل الشاشة</button>${canFloat ? '<br><button id="gof">🪟 تشغيل مع نافذة عائمة فوق الدرس</button>' : ''}${canApk ? `<details><summary>تطبيق أندرويد (إن سمح الجهاز بالتثبيت)</summary>${apkLinks()}</details>` : ''}</div>`;
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="bx"><h1>شاشة الفصل</h1><p>اضغط لتشغيل الشاشة مع الصوت والتنبيهات. اسمح بالإشعارات عند السؤال ليظهر النداء حتى والشاشة مصغّرة.</p><button id="go">▶ تشغيل الشاشة</button>${canFloat ? '<br><button id="gof">🪟 تشغيل مع نافذة عائمة فوق الدرس</button>' : ''}${!standalone && !NATIVE && !iOS ? '<br><button id="goi">📲 تثبيت «شاشة الفصل» كتطبيق</button>' : ''}</div>`;
     document.body.appendChild(ov); const b = ov.querySelector('#go'); b.focus();
     floatInit();
     const go = float => { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { } ov.remove(); $('set').hidden = false; if (canFloat) $('flt').hidden = false; if (float) floatOpen(); else if (!standalone && !NATIVE && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); askPerm(); load(); heartbeat(); window.dinaPoll = load; };
     b.onclick = () => go(false);
     const gf = ov.querySelector('#gof'); if (gf) gf.onclick = () => go(true);
+    const gi = ov.querySelector('#goi'); if (gi) gi.onclick = () => $('inst').click();
     if (NATIVE) b.click(); // التطبيق يشغّل الشاشة مباشرة بلا ضغط
   }
   const pasteHtml = '<form class="paste" id="pf"><input id="pl" aria-label="رابط الشاشة" placeholder="ألصق رابط الشاشة هنا"><button class="ib">فتح</button></form>';

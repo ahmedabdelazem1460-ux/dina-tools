@@ -208,7 +208,7 @@
       <div class="art">
         <img src="assets/logo_white.svg" alt="مدارس دينا العالمية">
         ${ONMADA() ? `<div class="nobrand"><h1>مدارسيرا<br>منصة المدرسة المتكاملة</h1><p>الخطط والجداول والحضور والاختبارات والتواصل مع أولياء الأمور — في مكان واحد، بهوية مدرستك.</p></div>
-        <div class="small nobrand" style="color:#8FD3EC">عصرٌ جديد لمدارسنا · madarisera.com</div>` : `<div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطة الأسبوعية، والجدول الدراسي، واحتساب النصاب — في مكان واحد وبهوية دينا.</p></div>
+        <div class="small nobrand" style="color:#8FD3EC">عصرٌ جديد لمدارسنا · madarisera.com</div>` : `<div><h1>منصة دينا<br>للتخطيط الدراسي</h1><p>الخطط والجداول والحضور والاختبارات والتواصل مع أولياء الأمور — في مكان واحد وبهوية دينا.</p></div>
         <div class="small" style="color:#8FB3D9">رحلتهم الكبرى... تبدأ من هنا</div>`}
         ${ONMADA() ? MADA_DECO : ''}<svg class="deco"${ONMADA() ? ' style="display:none"' : ''} viewBox="546 159 116 116"><g fill="none" stroke="#3AB1DB" stroke-width="1"><path d="M 0 0 C -15.09 -0.46 -26.94 -13.08 -26.47 -28.17 L -26.46 -28.29 C -11.38 -27.82 0.47 -15.21 0 -0.12 Z" transform="matrix(0.99,0,0,-0.99,631.90,188.21)"/><path d="M 0 0 C -0.15 15.09 -12.53 27.20 -27.62 27.04 L -27.75 27.03 C -27.59 11.94 -15.22 -0.16 -0.12 0 Z" transform="matrix(0.99,0,0,-0.99,633.06,245.47)"/><path d="M 0 0 C 15.09 -0.14 27.45 11.97 27.59 27.06 L 27.59 27.19 C 12.50 27.34 0.14 15.22 0 0.12 Z" transform="matrix(0.99,0,0,-0.99,575.78,245.46)"/><path d="M 0 0 C -0.45 -15.08 11.41 -27.69 26.50 -28.14 L 26.62 -28.14 C 27.08 -13.05 15.21 -0.45 0.12 0 Z" transform="matrix(0.99,0,0,-0.99,576.96,188.19)"/></g></svg>
       </div>
@@ -292,7 +292,7 @@
     ['dash', 'لوحة المتابعة', () => anyPerm('review', 'export', 'structure', 'users') || viewOK('progress')],
     ['classes', 'خطط الفصول', () => anyPerm('review', 'export', 'structure', 'users', 'timetable_edit', 'exec_confirm') || viewOK('plans')],
     ['export', 'التصدير', () => perm('export')],
-    ['studio', 'الجداول والأنصبة', () => S.me.is_owner],
+    ['studio', 'استوديو الجداول', () => S.me.is_owner],
     ['timetable', 'الجدول الدراسي', () => !S.me.is_owner && (anyPerm('timetable_edit', 'timetable_approve', 'structure') || viewOK('timetable'))],
     ['weeks', 'الأسابيع', () => perm('structure')],
     ['nisab', 'احتساب النصاب', () => !S.me.is_owner && perm('nisab')],

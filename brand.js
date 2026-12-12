@@ -58,6 +58,7 @@
       if (n.tagName === 'IMG') fixImg(n);
       if (n.tagName === 'IFRAME') hookFrame(n);
       if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') { const ph = n.getAttribute('placeholder'); if (ph && /دينا|Dina/.test(ph)) { const t = fix(ph); if (t !== ph) n.setAttribute('placeholder', t); } continue; }
+      if (n.closest && n.closest('.nobrand')) continue; // عناصر «بلا هوية» (مثل شارة المنصة) تبقى كما كُتبت نصوصها وسماتها
       for (const a of ATTRS) { const v = n.getAttribute && n.getAttribute(a); if (v && /دينا|Dina/.test(v)) { const t = fix(v); if (t !== v) n.setAttribute(a, t); } } // لا نعيد كتابة القيمة نفسها (كانت تُحدث حلقة لا تنتهي مع «ديناميكي» وأمثالها)
     }
   }

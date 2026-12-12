@@ -23,20 +23,23 @@
     comm: SVG('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
     tt: SVG('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/>'),
     quality: SVG('<path d="M12 2l3 6.5 7 .9-5 4.9 1.2 7L12 18l-6.2 3.3L7 14.3 2 9.4l7-.9z"/>'),
+    insights: SVG('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),
     platform: SVG('<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>'),
     other: SVG('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
     sys: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     chev: SVG('<path d="M6 9l6 6 6-6"/>')
   };
   // لكل قسم لونان (فاتح/داكن) يشترك فيهما الشريط الجانبي والصفحة الرئيسية
+  // التنظيم ٢ (2026-12-11): أقسام بعناوين فرعية، كل بند في قسم واحد منطقي، وقسم مستقل للتقارير والتحليلات وآخر لأولياء الأمور
   const DEF_GROUPS = [
-    { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'tnow', 'attendance', 'standby', 'duty', 'pcall'] },
-    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['my', 'prep', 'perfsub', 'classes', 'weeks', 'export', 'resources', 'library', 'assistant', 'records', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
-    { k: 'assess', label: 'الواجبات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'lijan', 'analysis', 'noor'] },
-    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['stumgmt', 's360', 'stucodes', 'refer', 'deputy', 'counsel', 'bhadmin', 'clarify', 'compass', 'gifted'] },
-    { k: 'comm', label: 'التواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'enc', 'xsch', 'pview'] },
+    { k: 'today', label: 'اليوم الدراسي', ca: '#3AB1DB', cb: '#005499', keys: ['board', 'tnow', 'attendance', 'standby', 'duty', 'pcall', 'myroom'] },
+    { k: 'teach', label: 'التخطيط والتدريس', ca: '#5BC48A', cb: '#2E8B57', keys: ['|الخطط', 'my', 'prep', 'classes', 'perfsub', 'weeks', 'export', '|المحتوى التعليمي', 'library', 'resources', 'enc', 'assistant', '|أدوات الفصل', 'wboard', 'slides', 'poll', 'games', 'labs'] },
+    { k: 'assess', label: 'الاختبارات والتقييم', ca: '#C2AEEB', cb: '#7E62C2', keys: ['hwf', 'assess', 'qbank', 'bankhub', 'xsch', 'lijan', 'records'] },
+    { k: 'students', label: 'شؤون الطلاب', ca: '#F2C66D', cb: '#C98A12', keys: ['|بيانات الطلاب', 'stumgmt', 's360', 'stucodes', '|السلوك والتوجيه', 'bhadmin', 'refer', 'deputy', 'counsel', 'clarify', '|الرعاية والمقاييس', 'compass', 'gifted'] },
+    { k: 'comm', label: 'أولياء الأمور والتواصل', ca: '#84B7E3', cb: '#082B5A', keys: ['notify', 'pmsg', 'preq', 'posts', 'pitems', 'pview'] },
     { k: 'tt', label: 'الجداول والأنصبة', ca: '#5ED0C9', cb: '#0D8A85', keys: ['studio', 'timetable', 'ttviews', 'nisab', 'plan', 'builder'] },
-    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['dash', 'supervision', 'visits', 'forms', 'myforms', 'myreports', 'reports', 'track', 'mytasks', 'staffwork', 'hr'] },
+    { k: 'quality', label: 'الإشراف والجودة', ca: '#F09A8E', cb: '#D0564A', keys: ['|المتابعة والإشراف', 'dash', 'track', 'supervision', 'visits', 'forms', 'myforms', 'myreports', '|شؤون الموظفين', 'accountability', 'mytasks', 'staffwork', 'hr'] },
+    { k: 'insights', label: 'التقارير والتحليلات', ca: '#8FB8F0', cb: '#2F5FA8', keys: ['reports', 'analysis', 'noor'] },
     { k: 'platform', label: 'لوحة المنصة', ca: '#9AA9BC', cb: '#40526A', keys: ['schools'] }
   ];
   const TOP = ['home'];                       // تبقى بلا قسم أعلى القائمة
@@ -63,11 +66,17 @@
   const saveOpen = s => { try { localStorage.setItem(LSK, JSON.stringify([...s])); } catch (_) { } };
   const mode = () => cfg().mode || 'multi'; // multi: عدة أقسام مفتوحة | one: قسم واحد
 
+  // ترتيب محفوظ قديم + أقسام أُضيفت بعده: القسم الجديد يأخذ مكانه الافتراضي بعد سابقه لا آخر القائمة
+  function mergeOrder(saved) {
+    const ord = saved.filter(k => DEF_GROUPS.some(g => g.k === k));
+    DEF_GROUPS.forEach((g, i) => { if (ord.includes(g.k)) return; const prev = DEF_GROUPS.slice(0, i).reverse().find(x => ord.includes(x.k)); ord.splice(prev ? ord.indexOf(prev.k) + 1 : 0, 0, g.k); });
+    return ord;
+  }
   function groups() {
     const c = cfg(), lab = c.labels || {}, hid = c.hidden || [], mv = c.move || {};
     let gs = DEF_GROUPS.map(g => ({ ...g, label: lab[g.k] || g.label, keys: g.keys.filter(k => k[0] === '|' || !mv[k]) }));
     Object.entries(mv).forEach(([k, gk]) => { const g = gs.find(x => x.k === gk); if (g && !g.keys.includes(k)) g.keys.push(k); });
-    if (Array.isArray(c.order)) gs.sort((a, b) => { const i = c.order.indexOf(a.k), j = c.order.indexOf(b.k); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    if (Array.isArray(c.order)) { const ord = mergeOrder(c.order); gs.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k)); }
     return gs.filter(g => !hid.includes(g.k));
   }
   // يستثني «إدارة النظام» نفسه: ظهوره يعتمد على هذه القائمة، وكان حسابه يستدعي نفسه بلا نهاية حتى يمتلئ المكدس (أثقل ما في فتح المنصة)
@@ -271,8 +280,7 @@
   function editor() {
     const c = JSON.parse(JSON.stringify(cfg()));
     c.labels = c.labels || {}; c.hidden = c.hidden || []; c.move = c.move || {};
-    let order = (Array.isArray(c.order) ? c.order : []).filter(k => DEF_GROUPS.some(g => g.k === k));
-    DEF_GROUPS.forEach(g => { if (!order.includes(g.k)) order.push(g.k); });
+    let order = mergeOrder(Array.isArray(c.order) ? c.order : []);
     const navName = k => ((A.NAV || []).find(n => n[0] === k) || [])[1] || k;
     const allKeys = [...new Set(DEF_GROUPS.flatMap(g => g.keys).filter(k => k[0] !== '|'))].filter(k => (A.NAV || []).some(n => n[0] === k));
     const homeOf = k => c.move[k] || (DEF_GROUPS.find(g => g.keys.includes(k)) || {}).k;

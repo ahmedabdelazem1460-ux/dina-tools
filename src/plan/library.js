@@ -21,6 +21,7 @@
     .libm-list{max-height:220px;overflow:auto;display:grid;gap:2px}
     .libm-it{display:flex;gap:8px;align-items:center;min-height:36px}.libm-it label{flex:1;display:flex;gap:8px;align-items:center}
     .libm-form{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+    .libm-hint{margin:0 0 6px;color:#51627a;font-size:13px}
     .libm-qr{width:200px;margin:10px auto;background:#fff}.libm-h{margin-top:0;padding-inline-end:46px}`; document.head.appendChild(s); }
 
   function shareBox() {
@@ -34,7 +35,8 @@
 
   function manage(root) {
     const d = JSON.parse(JSON.stringify(K.normalize(((S.school || {}).settings || {}).library)));
-    d.show = Object.assign({ books: true, lab: true, enrich: true, install: true }, d.show);
+    d.show = Object.assign({ books: true, lab: true, enrich: true, install: true, official: true }, d.show);
+    if (!Array.isArray(d.books)) d.books = [];
     const hid = new Set(d.hidden);
     let edit = null;
     const m = A.modal(`<h3>إدارة المكتبة</h3><div id="libM"></div><div class="row" style="gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="libX">إلغاء</button><button class="btn" id="libS">حفظ</button></div>`, { cls: 'wide', sticky: true });
@@ -43,8 +45,17 @@
     function draw() {
       const cats = K.cats(d), x = edit ? d.custom.find(c => c.id === edit) : null, v = x || { stages: ['p', 'm', 's'] };
       box().innerHTML = `
-        <div class="libm-sec"><h4>الأقسام الظاهرة</h4><div class="libm-chk">${[['books', 'الكتب التفاعلية'], ['lab', 'المعمل الافتراضي'], ['enrich', 'المواد الإثرائية'], ['install', 'المزايا وطريقة التثبيت']].map(s => `<label><input type="checkbox" data-show="${s[0]}" ${d.show[s[0]] ? 'checked' : ''}> ${s[1]}</label>`).join('')}</div></div>
+        <div class="libm-sec"><h4>الأقسام الظاهرة</h4><div class="libm-chk">${[['books', 'الكتب التفاعلية'], ['lab', 'المعمل الافتراضي'], ['enrich', 'المواد الإثرائية'], ['install', 'المزايا وطريقة التثبيت'], ['official', 'الكتاب الرسمي للصفوف غير المتاحة تفاعلياً']].map(s => `<label><input type="checkbox" data-show="${s[0]}" ${d.show[s[0]] ? 'checked' : ''}> ${s[1]}</label>`).join('')}</div></div>
         <div class="libm-sec"><h4>مواد الكتب</h4><div class="libm-chk">${K.subjects.map(s => chk('s:' + s[0], s[1])).join('')}</div></div>
+        <div class="libm-sec"><h4>كتب إضافية للمدرسة</h4><p class="libm-hint">لصف أو فصل لا تتوفر نسخته التفاعلية بعد، أو لكتاب خاص بمدرستك: يظهر مع الكتب في صفه وفصله.</p>
+          <div class="libm-list">${d.books.length ? d.books.map(b => `<div class="libm-it"><span>📘 ${esc(b.t)} — ${esc(K.grades[b.g - 1] || '')} · ${+b.sem === 2 ? 'الفصل الثاني' : 'الفصل الأول'}</span><button class="btn sm ghost" data-bdel="${esc(b.id)}" aria-label="حذف ${esc(b.t)}">حذف</button></div>`).join('') : '<p class="libm-hint">لا توجد كتب مضافة.</p>'}</div>
+          <div class="libm-form">
+            <div class="field"><label for="lbT">اسم الكتاب</label><input class="in" id="lbT" placeholder="مثل: الفيزياء ١-١"></div>
+            <div class="field"><label for="lbU">رابط الكتاب</label><input class="in" id="lbU" dir="ltr" placeholder="https://"></div>
+            <div class="field"><label for="lbS">المادة</label><select class="in" id="lbS">${K.subjects.map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select></div>
+            <div class="field"><label for="lbG">الصف</label><select class="in" id="lbG">${K.grades.map((g, i) => `<option value="${i + 1}">${esc(g)}</option>`).join('')}</select></div>
+            <div class="field"><label for="lbM">الفصل الدراسي</label><select class="in" id="lbM"><option value="1">الفصل الدراسي الأول</option><option value="2">الفصل الدراسي الثاني</option></select></div></div>
+          <button class="btn sm" id="lbAdd">إضافة الكتاب</button></div>
         <div class="libm-sec"><h4>مجالات الإثراء</h4><div class="libm-chk">${cats.map(c => chk('c:' + c[0], c[2] + ' ' + c[1])).join('')}</div></div>
         <div class="libm-sec"><h4>المصادر (أزل العلامة للإخفاء)</h4><div class="libm-list">${K.resources(d).map(r => `<div class="libm-it">${chk(r.id, r.t)}${d.custom.some(c => c.id === r.id) ? `<button class="btn sm ghost" data-ed="${esc(r.id)}">تعديل</button><button class="btn sm ghost" data-del="${esc(r.id)}" aria-label="حذف ${esc(r.t)}">حذف</button>` : ''}</div>`).join('')}</div></div>
         <div class="libm-sec"><h4>${x ? 'تعديل المصدر' : 'إضافة مادة أو مصدر'}</h4><div class="libm-form">
@@ -64,6 +75,14 @@
       $('#lfNote', box()).oninput = e => { d.note = e.target.value; };
       $('#lfC', box()).onchange = e => { $('#lfNW', box()).hidden = e.target.value !== '__new'; };
       $('#lfAdd', box()).onclick = () => { if (addItem()) draw(); };
+      $$('[data-bdel]', box()).forEach(b => b.onclick = () => { d.books = d.books.filter(x => x.id !== b.dataset.bdel); draw(); });
+      $('#lbAdd', box()).onclick = () => { if (addBook()) draw(); };
+    }
+    function addBook() {
+      const t = $('#lbT', box()).value.trim(), u = K.safeUrl($('#lbU', box()).value);
+      if (!t || !u) { A.toast('اكتب اسم الكتاب ورابطاً يبدأ بـ https://', 'err'); return false; }
+      d.books.push({ id: 'b' + Date.now().toString(36), t, u, s: $('#lbS', box()).value, g: +$('#lbG', box()).value, sem: +$('#lbM', box()).value });
+      return true;
     }
     function addItem() {
       const t = $('#lfT', box()).value.trim(), u = K.safeUrl($('#lfU', box()).value);
@@ -76,7 +95,8 @@
     draw();
     $('#libX', m.el).onclick = () => m.close();
     $('#libS', m.el).onclick = ev => A.run(ev.currentTarget, async () => {
-      if ($('#lfT', box()).value.trim() && $('#lfU', box()).value.trim() && !addItem()) return;   // مصدر كُتب ولم يُضغط «إضافة»
+      if ($('#lfT', box()).value.trim() && $('#lfU', box()).value.trim() && !addItem()) return;
+      if ($('#lbT', box()).value.trim() && $('#lbU', box()).value.trim() && !addBook()) return;   // كتاب كُتب ولم يُضغط «إضافة»   // مصدر كُتب ولم يُضغط «إضافة»
       d.hidden = [...hid];
       // تُقرأ الإعدادات من القاعدة قبل الحفظ حتى لا يُمحى تعديل أُجري من جهاز آخر
       let cur = S.school.settings || {};

@@ -76,8 +76,8 @@
 | 68 | `src/plan/prep-from-timetable.js` | app38.js | 27 | التحضير من الجدول | prep | myPrepBoard quickPrep |
 | 69 | `src/plan/perf-submissions.js` | — | 12 | تسليمات المهام الأدائية من الطلاب V.perfsub (sql/132، perfsub.js في parents.html وme.html) | perfsub | — |
 | 70 | `src/plan/resources-store.js` | app39.js | 39 | المصادر: مخزن المدرسة V.resources | resources | lessonResources pickResource resVisible syncPrepRes |
-| 71 | `libkit.js` | — | 31 | المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html) | — | — |
-| 72 | `src/plan/library.js` | — | 10 | صفحة المكتبة التفاعلية V.library: رابط الطلاب وإدارة المكتبة (مفتاح library، sql/147) | library | — |
+| 71 | `libkit.js` | — | 35 | المكتبة التفاعلية LibKit: الكتب والمعمل والمواد الإثرائية (المنصة + library.html) | — | — |
+| 72 | `src/plan/library.js` | — | 13 | صفحة المكتبة التفاعلية V.library: رابط الطلاب وإدارة المكتبة (مفتاح library، sql/147) | library | — |
 | 73 | `src/schedule/sketch-editor.js` | app40.js | 9 | محرر الكروكي لمواقع المدرسة | — | sketchEditor |
 | 74 | `src/attendance/student-codes.js` | app41.js | 10 | حسابات الطلاب برمز دخول (me.html) | stucodes | — |
 | 75 | `src/attendance/family-accounts.js` | — | 40 | حسابات أولياء الأمور برمز عائلة + التصدير الشامل + ما يراه ولي الأمر (sql/103) | stucodes | — |

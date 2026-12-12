@@ -148,10 +148,10 @@ ${B} .nav a.on{background:${t.ntop};border-color:transparent;color:#fff;box-shad
 ${B}.ui-side .nav a{color:${t.ni}}${B}.ui-side .nav a:hover{background:${t.nh};color:${t.nhi}}
 ${B}.ui-side .nav a.on{background:${t.non};color:${t.noni};box-shadow:inset -3px 0 0 ${t.nbar}}
 ${t.navDark ? `${B}.ui-side .nav .sfoot{border-top-color:rgba(255,255,255,.14)}${B}.ui-side .nav .sfoot button{color:${t.ni}}${B}.ui-side .nav .sfoot button:hover{background:${t.nh};color:#fff}
-${B} .nav .ng-h{color:${t.ni};background:transparent}${B} .nav .ng-h:hover{background:${t.nh};color:#fff}${B} .nav .ng-g.has-on>.ng-h{color:${t.noni}}${B} .nav .ng-b>.ng-in{border-inline-start-color:rgba(255,255,255,.14)}` : ''}}
+${B} .nav .ng-h{color:${t.ni};background:transparent}${B} .nav .ng-h:hover{background:${t.nh};color:#fff}${B} .nav .ng-g.has-on>.ng-h{color:${t.noni}}${B} .nav .ng-b>.ng-in{border-inline-start-color:rgba(255,255,255,.14)}${B} .nav .ng-h>svg:first-child{color:${t.noni}}${B} .nav .ng-sub{color:${t.ni};opacity:.8}${B} .nav .ng-sep{background:rgba(255,255,255,.14)}` : ''}}
 ${B} .bnav{background:var(--card);border-top-color:var(--border)}${B} .bnav .on{color:var(--navy);background:var(--pale)}
 ${B} .modal,${B} .menu,${B} .sheet{background:var(--card)}${B} .modal{border-radius:calc(var(--r) + 4px)}
-${B} .tq{background:${t.tq}}${B} .side-fab{background:${t.btn}}
+${B} .tq,${B} .hm-hero{background:${t.tq}}${B} .side-fab{background:${t.btn}}
 ${t.font ? `${B} .card h2,${B} .card h3,${B} .modal h3,${B} main h1,${B} .tq-wk h2{font-family:'${t.font}','GE SS Two','Tajawal',sans-serif;letter-spacing:0}` : ''}
 ${t.isw ? `${B}[data-ico]{--isw:${t.isw}}` : ''}
 ${t.x(B)}`;
@@ -168,7 +168,7 @@ ${t.x(B)}`;
     pop: ['thPopR .5s cubic-bezier(.34,1.56,.64,1)', 'thPop .35s cubic-bezier(.34,1.56,.64,1)'],
     grace: ['thFade .6s ease', 'thUp .35s ease']
   };
-  const ANIM_SEL = 'main :is(.card,.kpi,.tq,.notice,.lesson,.res,.claim,.exrow,.tpl)';
+  const ANIM_SEL = 'main :is(.card,.kpi,.tq,.hm-hero,.hm-grp,.notice,.lesson,.res,.claim,.exrow,.tpl)';
   const motionCSS = Object.entries(DIRS).map(([k, t]) => `body[data-th=${k}]{--th-anim:${MO[t.mo][0]};--th-modal:${MO[t.mo][1]}}`).join('\n') + `
 body[data-mo=calm]{--th-anim:thFade .22s ease-out;--th-modal:thFade .16s ease-out}
 @media (prefers-reduced-motion:no-preference){
@@ -218,7 +218,7 @@ html.th-night body[data-th=night] .btn${NOTB}{background:#44B2B1;color:#000;box-
 html.th-night .ovl{background:rgba(255,255,255,.5)}
 html.th-night .top,html.th-night :is(img,video,canvas,iframe,picture,.no-inv):not(.top *){filter:${INV}}
 @media (min-width:761px){${navDarkSel.join(',')}{filter:${INV}}${navDarkSel.map(s => s + ' :is(img,video,canvas,iframe,picture)').join(',')}{filter:none}}
-html.th-night .kpi.navy,html.th-night .tq{filter:${INV}}html.th-night .kpi.navy :is(img,video,canvas),html.th-night .tq :is(img,video,canvas){filter:none}
+html.th-night .kpi.navy,html.th-night .tq,html.th-night .hm-hero{filter:${INV}}html.th-night .kpi.navy :is(img,video,canvas),html.th-night .tq :is(img,video,canvas),html.th-night .hm-hero :is(img,video,canvas){filter:none}
 @media print{html.th-night,html.th-night *{filter:none!important}}`;
 
   // ---------- معاينات مصغّرة في نافذة الاختيار ----------
@@ -233,6 +233,7 @@ html.th-night .kpi.navy,html.th-night .tq{filter:${INV}}html.th-night .kpi.navy 
     P('bento', '#F6F5EF', '#1D2433', 'background:conic-gradient(#D7F3EC 0 50%,#FDE7D9 0);border-radius:12px', '#1D2433'),
     P('royal', '#FAF8F2', '#0B2545', 'background:#fff;box-shadow:inset 0 2px 0 #C1A463,0 3px 8px -3px rgba(11,37,69,.3)', '#0B2545')
   ].join('\n') + `
+#thPick .thp{--navy:#082B5A;--blue:#005499;--sky:#3AB1DB}html.th-night #thPick .thp{filter:invert(1) hue-rotate(180deg)}
 #thOpts{margin-top:4px;border:1px solid var(--border);border-radius:14px;padding:12px;background:var(--pale)}
 #thOpts>b{display:block;margin-bottom:6px;color:var(--navy)}#thOpts .field{margin:8px 0 0}#thOpts .ui-opt button{min-height:40px}`;
 

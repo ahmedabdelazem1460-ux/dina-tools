@@ -32,18 +32,18 @@ header button[hidden]{display:none}
 .nbar button:focus-visible{outline:3px solid #3AB1DB;outline-offset:3px}
 @media(max-width:420px){header{gap:8px;padding-inline:10px}header img{height:32px}header button{padding:0 10px}}
 </style>
-<script src="digits.js?v=1797052018"></script>
+<script src="digits.js?v=1797069998"></script>
 </head>
 <body>
-<header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="bell" class="bell" hidden aria-label="الإشعارات والصوت" title="الإشعارات والصوت">🔔</button><button id="inst" hidden>⬇ تثبيت</button><button id="out" hidden>قفل</button></header>
+<header><img src="assets/logo_white.svg" alt=""><div><b id="ht">بوابة المدرسة</b><small id="hs">النداء والاستئذان</small></div><button id="bell" class="bell" hidden aria-label="الإشعارات والصوت" title="الإشعارات والصوت">🔔</button><button id="inst" hidden>📲 تثبيت التطبيق</button><button id="out" hidden>قفل</button></header>
 <main id="m"></main>
-<script src="config.js?v=1797052018"></script>
-<script src="brand.js?v=1797052018"></script>
-<script src="vendor/jsQR.js?v=1797052018"></script>
-<script src="vendor/xlsx.full.min.js?v=1797052018"></script>
-<script src="bellcore.js?v=1797052018"></script>
-<script src="clstag.js?v=1797052018"></script>
-<script src="gatekit.js?v=1797052018"></script>
+<script src="config.js?v=1797069998"></script>
+<script src="brand.js?v=1797069998"></script>
+<script src="vendor/jsQR.js?v=1797069998"></script>
+<script src="vendor/xlsx.full.min.js?v=1797069998"></script>
+<script src="bellcore.js?v=1797069998"></script>
+<script src="clstag.js?v=1797069998"></script>
+<script src="gatekit.js?v=1797069998"></script>
 <script>
 (function () {
   'use strict';
@@ -127,7 +127,7 @@ header button[hidden]{display:none}
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
   if (iOS && !standalone && token) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); if (!pick(location.search)) history.replaceState(null, '', location.pathname + '?t=' + encodeURIComponent(token)); inst.hidden = false; }
   if (!standalone && /Android|iPad|iPhone|iPod/.test(navigator.userAgent)) inst.hidden = false; // الزر ظاهر دائماً على الجوال قبل التثبيت
-  inst.onclick = () => { if (dp) { dp.prompt(); dp = null; inst.hidden = true; } else alert(iOS ? 'في Safari: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».' : 'في Chrome: القائمة ⋮ ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'); };
+  inst.onclick = () => { if (dp) { dp.prompt(); dp = null; inst.hidden = true; } else alert(iOS ? 'في Safari: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».' : 'في Chrome: القائمة ⋮ ثم «تثبيت التطبيق» ثم «تثبيت». إن اخترت «إضافة إلى الشاشة الرئيسية» فاختر «تثبيت» وليس «إنشاء اختصار» حتى يظهر في قائمة التطبيقات بأيقونته.'); };
   addEventListener('appinstalled', () => { inst.hidden = true; alert('تم التثبيت. ابحث عن «البوابة» بالأيقونة الزرقاء في قائمة التطبيقات وافتحها منها.'); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
   const saved = ss.get('dina_gate_pin');
